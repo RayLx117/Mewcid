@@ -35,6 +35,7 @@ static var offline := false
 static var visits: Array = []       # every address anyone asked for
 static var clicks := 0
 static var counted := 0             # by how much the number on the page about the harbor has moved
+static var more := {}               # pages a check adds to the ones above
 static var looks: Texture2D         # for pictures of the world: what the page looks like
 
 var url := "":
@@ -98,10 +99,14 @@ func pass_time(delta: float) -> void:
 			load_error.emit(url, -106, "no internet")
 			return
 		if url.contains("Special:Random"):
-			_at = "https://en.wikipedia.org/wiki/" + THINGS.keys()[randi() % THINGS.size()].replace(" ", "_")
+			_at = "https://en.wikipedia.org/wiki/" + _all().keys()[randi() % _all().size()].replace(" ", "_")
 		_page = _look_up(url)
 		url_changed.emit(url)
 		load_finished.emit(url, _page.get("code", 200))
+
+
+static func _all() -> Dictionary:
+	return THINGS if more.is_empty() else THINGS.merged(more)
 
 
 func _look_up(at: String) -> Dictionary:
@@ -111,21 +116,21 @@ func _look_up(at: String) -> Dictionary:
 			return {"title": "DuckDuckGo", "rows": [["field", "Search without being tracked", ""]]}
 		var asked := at.get_slice("?q=", 1).uri_decode()
 		var rows := [["field", "Search", ""]]
-		for name: String in THINGS:
+		for name: String in _all():
 			rows.append(["link", name.capitalize() + (" and " + asked if randf() < 0.3 else ""), "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
 		rows.append(["link", "Buy a gun", "https://guns.example.com/"])
 		rows.append(["link", "Sign in", "https://accounts.example.com/login"])
 		return {"title": asked + " at DuckDuckGo", "rows": rows}
 	if host == "en.wikipedia.org" or host == "simple.wikipedia.org":
 		var name := at.get_slice("/wiki/", 1).replace("_", " ").to_lower()
-		if THINGS.has(name):
-			var rows := [["big", name.capitalize(), ""], ["text", THINGS[name][1], ""], ["picture", name, ""]]
+		if _all().has(name):
+			var rows := [["big", name.capitalize(), ""], ["text", _all()[name][1], ""], ["picture", name, ""]]
 			for i in 6:
-				var other: String = THINGS.keys()[(name.hash() + i * 5) % THINGS.size()]
+				var other: String = _all().keys()[(name.hash() + i * 5) % _all().size()]
 				rows.append(["link", other, "https://en.wikipedia.org/wiki/" + other.replace(" ", "_")])
 				rows.append(["text", "More about it, in quite a few words so there is something to read here, number %d." % i, ""])
 			rows.append(["link", "Edit", "https://en.wikipedia.org/w/index.php?action=edit"])
-			return {"title": name.capitalize() + " - Wikipedia", "about": THINGS[name][0], "rows": rows}
+			return {"title": name.capitalize() + " - Wikipedia", "about": _all()[name][0], "rows": rows}
 	if at.contains("/games/wordle"):
 		return {"title": "Wordle - The New York Times", "game": true, "rows": [["button", "Reject all", "cookies"], ["button", "Play", "play"]]}
 	if host == "robots.example.com":

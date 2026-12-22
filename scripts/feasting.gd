@@ -3,6 +3,7 @@ extends RefCounted
 ## Keeping a special day, see feast.gd: one custom after another, all day long, each in its own way.
 
 const GOING := ["feast_go"]
+const MOST_LIGHTS := 9
 const STATES := ["feast"]
 const DANCE := {"moves": {"beat": 0.42, "path": [[-0.8, 0.0, 0.5], [0.0, 0.9, 0.5], [0.8, 0.0, 0.5], [0.0, -0.7, 0.5], [-0.8, 0.0, 0.5], [0.0, 1.0, 0.5], [0.8, 0.0, 0.5]]}}
 
@@ -104,6 +105,8 @@ func _go(to: Vector2) -> void:
 
 ## Something of its own that nothing hangs over yet.
 func _bare_thing() -> Dictionary:
+	if _m._world.items.filter(func(i: Dictionary) -> bool: return i.has("feast")).size() >= MOST_LIGHTS:
+		return {}
 	var all := _m.mine().filter(func(i: Dictionary) -> bool: return i.type == "piece" and not i.has("unfinished") and not i.has("making") and not i.has("air") and not i.has("feast"))
 	return all[_m._rng.randi() % all.size()] if not all.is_empty() else {}
 

@@ -186,6 +186,9 @@ func _begin() -> void:
 		_world.wonder_about = ""
 		_search(words)
 		return
+	if Game.known.size() < 3 and _world.other_of(_name) and _rng.randf() < 0.08: # there are two of them, and they know no games
+		_search("games for two to play outside|what do children play outside|old playground games".get_slice("|", _rng.randi() % 3))
+		return
 	# The pages it loves, the doors, and whatever is on its mind.
 	var doors := []
 	var today := _world.visited_today(_name)
@@ -385,7 +388,26 @@ func _first_look() -> void:
 			near = maxf(near, _f.subjects[name].interest)
 	var known: Dictionary = _world.places_online.get(page_key(_page.address), {})
 	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * (World.liking_of(known, _name) if not known.is_empty() else 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
-	_world.read_words(_page.all_text())
+	var all := _page.all_text()
+	_liking = minf(_liking + _use_of(all), 1.0)
+	_world.read_words(all)
+
+
+## It knows what it can do here. A page with something in it that could be brought over catches its eye.
+func _use_of(all: String) -> float:
+	var use := 0.0
+	var name := short_title(_page.title)
+	if _page.host() == Page.host_of(Web.HOME):
+		return 0.0
+	var game := Game.from_text(name, _page.about, all)
+	if not game.is_empty() and not Game.known.has(game.name):
+		use += 0.22
+	var special := Feast.in_page(_page, all)
+	if not special.is_empty() and not Feast.known.has(special.name):
+		use += 0.22
+	if (not _page.place.is_empty() or not Reader.place_in(all).is_empty()) and not Cards.scraps_of(name).has("at"):
+		use += 0.18
+	return use
 
 
 ## The paw goes along the lines it reads.
@@ -899,7 +921,7 @@ func _take_in() -> void:
 		if not some.is_empty():
 			Cards.keep_scraps(title, some)
 			var s := _f._meet(title, 0.3)
-			s.interest = maxf(s.interest, _liking * 0.75)
+			s.interest = minf(maxf(s.interest, _liking * (0.75 if not some.has("at") else 0.95)) + 0.1, 1.0) # something can be done with this
 	var find := ""
 	if _liking > 0.5:
 		# The picture that pulls it most: big, near the middle.
