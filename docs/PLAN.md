@@ -450,6 +450,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
+| **5b. It isn't alone** | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
@@ -503,6 +504,20 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - Places that change with its life: a sad corner it avoids, a place it stops visiting and later finds again
 - Rows by size or color that it has to redo because one thing doesn't fit
 - Bridges and platforms, so the world also grows up
+
+**For step 5b, the raccoon** (his body, walk, sniffing and paw rubbing are built, see `scripts/raccoon.gd`)
+- As colorful as the cat where a real one is gray, black where a real one is black. Black eyes with one tiny sparkle.
+- Shows his moods the same way: tint, posture, thoughts, pixel words. Also a little in his own world, but in another way:
+  the cat plans and sorts, he rummages, carries things around, washes them, and hides favorites
+- **Opposites, once in a while:** he sees what the cat makes and makes its counterpart: moon and sun, tall and flat, one loud
+  color and a quiet one, a tidy row and a heap. Not a rule, more a habit that comes and goes with his mood
+- **Together:** one holds, one stacks; passing cubes; a drawing half each; a tower with alternating taste; an act for two;
+  racing each other; sitting back to back; one asks, the other brings
+- **Not so friendly:** borrowing without asking, moving something the cat had just put straight, sulking at opposite ends,
+  both wanting the computer, a stolen cube and a chase, then a gift left at the door to make up
+- How they feel about each other is a set of scales like those about you, so a friendship has a history
+- They notice each other the honest way: only what they could really see. Each keeps its own notebook; they don't always agree
+- He's awake at night more. His own corner, his own path, his own idea of tidy
 
 **For step 5, the computer**
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses

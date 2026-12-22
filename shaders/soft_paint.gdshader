@@ -5,7 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 
-const int MAX_PATCHES = 14;
+const int MAX_PATCHES = 20;
 
 instance uniform float vivid : hint_range(0.0, 1.0) = 1.0;
 instance uniform int thing_id = 0;

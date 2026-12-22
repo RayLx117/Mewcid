@@ -6,7 +6,6 @@ extends SoftThing
 const EYE_SHADER := preload("res://shaders/eye.gdshader")
 ## Radians of leg swing per metre walked; matched to leg length so paws don't skate.
 const STRIDE_RATE := 4.6
-const EYE_SIZE := Vector2(0.29, 0.115)
 
 # Render layers, see scripts/block_filter.gd.
 const EYE_MODEL_LAYERS := 4 | 16
@@ -90,6 +89,16 @@ const TAIL_PAINT := ["b264c4", [
 ## Set by main.gd. Metres per second along the ground.
 var speed := 0.0
 
+## Its build. Other animals that move the same way change these, see raccoon.gd.
+var leg := 0.72                       # from the ground to the hips
+var apart := 0.17                     # legs from the middle
+var neck := Vector3(0, 1.2, -0.5)
+var waddle := 0.0                     # how much it rolls from side to side as it walks
+var stride_rate := STRIDE_RATE
+var eye_size := Vector2(0.29, 0.115)
+var eye_dark := 0.66                  # how much of an eye is dark
+var eye_sparkle := 0.0                # size of a tiny white dot on each eye
+
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _tail: Array[Node3D] = []
@@ -136,7 +145,9 @@ var _look := Vector2.ZERO
 
 func _ready() -> void:
 	_eye_material.shader = EYE_SHADER
-	_eye_material.set_shader_parameter("size", EYE_SIZE)
+	_eye_material.set_shader_parameter("size", eye_size)
+	_eye_material.set_shader_parameter("dark_part", eye_dark)
+	_eye_material.set_shader_parameter("sparkle", eye_sparkle)
 	_build()
 	bounds = AABB(Vector3(-0.75, 0.0, -1.15), Vector3(1.5, 2.95, 2.9))
 	super()
@@ -169,8 +180,8 @@ func _process(delta: float) -> void:
 	_taps = (_taps - Vector2.ONE * delta * 5.0).max(Vector2.ZERO)
 	var up := 0.75 * _typing
 	rotation.x += up
-	position.y += 0.72 - (0.72 * cos(up) - 0.53 * sin(up))
-	var slid := 0.72 * sin(up) + 0.53 * cos(up) - 0.53
+	position.y += leg - (leg * cos(up) - 0.53 * sin(up))
+	var slid := leg * sin(up) + 0.53 * cos(up) - 0.53
 	position -= Vector3(sin(rotation.y), 0, cos(rotation.y)) * (slid - _slid) # so the hind paws stay put
 	_slid = slid
 	_curl = lerpf(_curl, 1.0 if asleep else 0.0, 1.0 - exp(-1.8 * delta))
@@ -178,22 +189,22 @@ func _process(delta: float) -> void:
 	_droop = lerpf(_droop, droop, 1.0 - exp(-1.2 * delta))
 	_tint = _tint.lerp(tint, 1.0 - exp(-0.8 * delta))
 	_set_on_meshes("tint", _tint)
-	var fold := acos(clampf(1.0 - _pose.w / 0.68, 0.0, 1.0))
+	var fold := acos(clampf(1.0 - _pose.w / (leg - 0.04), 0.0, 1.0))
 	_time += delta
-	_walk = fmod(_walk + speed * delta * STRIDE_RATE, TAU)
+	_walk = fmod(_walk + speed * delta * stride_rate, TAU)
 	var stride := clampf(speed / 1.6, 0.0, 1.0)
 	for i in _hips.size():
 		# Diagonal legs move together.
 		var phase := _walk + (0.0 if i == 0 or i == 3 else PI)
 		_hips[i].rotation.x = sin(phase) * 0.42 * stride + fold
-		_hips[i].position.y = 0.72 - _pose.w
+		_hips[i].position.y = leg - _pose.w
 		_knees[i].rotation.x = -maxf(cos(phase), 0.0) * 0.75 * stride - fold * 2.0 # lift on the way forward
 		# Lying down: front legs stretched ahead, back legs tucked along the sides.
 		var front := i < 2
 		_hips[i].rotation.x = lerpf(_hips[i].rotation.x, 1.5, _curl)
 		_knees[i].rotation.x *= 1.0 - _curl
-		_hips[i].position.y -= _curl * 0.59
-		_hips[i].position.x = (1.0 if i % 2 == 1 else -1.0) * (0.17 if front else lerpf(0.17, 0.27, _curl))
+		_hips[i].position.y -= _curl * (leg - 0.13)
+		_hips[i].position.x = (1.0 if i % 2 == 1 else -1.0) * (apart if front else lerpf(apart, apart + 0.1, _curl))
 	_hips[1].rotation.x += _paw * 1.25
 	for i in 2:
 		var hit := sin(_taps[i] * PI) * _typing # lifts, then comes down
@@ -201,14 +212,22 @@ func _process(delta: float) -> void:
 		_knees[i].rotation.x -= 0.25 * hit
 		_hips[i + 2].rotation.x -= up
 	var bob := absf(cos(_walk)) * stride
-	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * (0.05 + spring * 0.05) - _pose.w - 0.5 * _curl
+	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * (0.05 + spring * 0.05) - _pose.w - (leg - 0.22) * _curl
+	_body.rotation.z = sin(_walk) * waddle * stride
 	_body.scale.y = 1.0 + sin(_time * 1.3) * 0.02 * _curl # slow breathing
-	_head.position = Vector3(0, 1.2 - bob * 0.02 - 0.5 * _curl, -0.5 - 0.3 * _curl)
+	_head.position = neck + Vector3(0, -bob * 0.02 - 0.5 * neck.y / 1.2 * _curl, -0.3 * _curl)
 	_look = _look.lerp(_look_angles(), 1.0 - exp(-3.5 * delta))
 	_head.rotation = Vector3(
 		-up * 0.92 + sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y - 0.32 * _droop * (1.0 - _curl),
 		sin(_time * 0.5) * 0.06 * (1.0 - stride * 0.7) + _look.x,
 		sin(_time * 0.9) * 0.3 * _wonder)
+	_move_tail(stride, up)
+	var blink := 0.28 if fmod(_time, 4.7) > 4.56 else 1.0
+	for eye in _eyes:
+		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop)
+
+
+func _move_tail(stride: float, up: float) -> void:
 	for i in _tail.size():
 		var idle := sin(_time * (1.2 + spring) - i * 0.45) * (0.028 + 0.03 * spring) * (1.0 - _droop * 0.7)
 		var walking := sin(_walk - i * 0.45) * 0.055
@@ -220,15 +239,12 @@ func _process(delta: float) -> void:
 			_tail[i].rotation.x -= 0.68 * _curl
 		else:
 			_tail[i].rotation.z += 0.46 * _curl
-	var blink := 0.28 if fmod(_time, 4.7) > 4.56 else 1.0
-	for eye in _eyes:
-		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop)
 
 
 func _look_angles() -> Vector2:
 	if not look_target.is_finite():
 		return Vector2.ZERO
-	var to := to_local(look_target) - Vector3(0, 1.55, -0.5)
+	var to := to_local(look_target) - (neck + Vector3(0, 0.35, 0))
 	var turn := atan2(-to.x, -to.z)
 	if absf(turn) > 1.9:
 		return Vector2.ZERO # behind it
@@ -300,7 +316,7 @@ func _eye(pos: Vector3) -> void:
 	mi.extra_cull_margin = 1.0
 	mi.sorting_offset = 0.8 # drawn after the body's blocks
 	# ...and as plain boxes for the white model and the floor reflection.
-	for part: Array in [[Vector3(EYE_SIZE.x, EYE_SIZE.y, 0.03), 0.92], [Vector3(EYE_SIZE.x * 0.66, EYE_SIZE.y, 0.05), 0.2]]:
+	for part: Array in [[Vector3(eye_size.x, eye_size.y, 0.03), 0.92], [Vector3(eye_size.x * minf(eye_dark, 1.06), eye_size.y * (1.06 if eye_dark > 1.0 else 1.0), 0.05), 0.2]]:
 		var box := BoxMesh.new()
 		box.size = part[0]
 		var m := _add_mesh(eye, Vector3.ZERO, box, EYE_MODEL_LAYERS)

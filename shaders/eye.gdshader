@@ -5,6 +5,8 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_dis
 #include "res://shaders/look.gdshaderinc"
 
 uniform vec2 size = vec2(0.3, 0.13);
+uniform float dark_part = 0.66; // how much of the width is dark
+uniform float sparkle = 0.0;   // size of a tiny white dot on it, in metres
 instance uniform float vivid = 1.0;
 uniform sampler2D mask_tex : filter_nearest, repeat_disable;
 
@@ -33,7 +35,14 @@ void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	vec2 soft = max(vec2(0.022) / shown_size, fwidth(p));
 	vec2 border = smoothstep(vec2(0.0), soft, 1.0 - abs(p));
-	float pupil = smoothstep(0.66 + soft.x * 0.5, 0.66 - soft.x * 0.5, abs(p.x));
+	float pupil = smoothstep(dark_part + soft.x * 0.5, dark_part - soft.x * 0.5, abs(p.x));
 	ALBEDO = mix(vec3(0.78, 0.77, 0.76), vec3(0.045, 0.042, 0.04), pupil) * mix(0.3, 1.0, vivid);
+	if (sparkle > 0.0) {
+		ALBEDO *= 0.06; // truly black
+		vec2 d = abs(p - vec2(-0.3, -0.36)) * shown_size * 0.5;
+		vec2 edge = max(fwidth(p) * shown_size * 0.5, vec2(0.006));
+		vec2 dot_on = smoothstep(vec2(sparkle * 0.5) + edge, vec2(sparkle * 0.5) - edge, d);
+		ALBEDO = mix(ALBEDO, vec3(0.95), dot_on.x * dot_on.y * smoothstep(0.3, 0.7, shown_size.y / size.y));
+	}
 	ALPHA = border.x * border.y * visible_amount;
 }
