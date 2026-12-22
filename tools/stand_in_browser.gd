@@ -31,6 +31,10 @@ const THINGS := {
 const ROW := 46.0
 
 static var answer := "whale"
+static var given := "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79"
+static var friends := [["cat", "owl", "fox", "bee"], ["red", "blue", "pink", "gold"], ["oak", "elm", "ash", "pine"], ["drum", "harp", "lute", "bell"]]
+static var filled := ""             # the square, as it was left
+static var takes_keys := true       # or only the buttons on the page
 static var offline := false
 static var visits: Array = []       # every address anyone asked for
 static var clicks := 0
@@ -57,6 +61,11 @@ var _typed := ""
 var _in_field := false
 var _guesses: Array = []
 var _closed := {}
+var _cells := ""
+var _field := -1
+var _still: Array = []              # words that are left
+var _on := {}
+var _mistakes := 0
 
 
 func _init() -> void:
@@ -101,6 +110,13 @@ func pass_time(delta: float) -> void:
 		if url.contains("Special:Random"):
 			_at = "https://en.wikipedia.org/wiki/" + _all().keys()[randi() % _all().size()].replace(" ", "_")
 		_page = _look_up(url)
+		_cells = given
+		_field = -1
+		_still = []
+		for i in 16: # mixed up
+			_still.append(friends[i * 5 % 16 / 4][i * 5 % 4])
+		_on = {}
+		_mistakes = 0
 		url_changed.emit(url)
 		load_finished.emit(url, _page.get("code", 200))
 
@@ -133,6 +149,10 @@ func _look_up(at: String) -> Dictionary:
 			return {"title": name.capitalize() + " - Wikipedia", "about": _all()[name][0], "rows": rows}
 	if at.contains("/games/wordle"):
 		return {"title": "Wordle - The New York Times", "game": true, "rows": [["button", "Reject all", "cookies"], ["button", "Play", "play"]]}
+	if at.contains("/puzzles/sudoku"):
+		return {"title": "Sudoku - a square every day", "square": true, "rows": []}
+	if at.contains("/games/connections"):
+		return {"title": "Connections: groups of four", "groups": true, "rows": [["button", "Play", "play"], ["button", "Submit", ""], ["button", "Deselect all", ""]]}
 	if host == "robots.example.com":
 		return {"title": "Just a moment", "rows": [["text", "Please verify you are human to go on.", ""], ["button", "I am human", ""]]}
 	if host == "nasty.example.com":
@@ -177,6 +197,12 @@ func eval(_script: String) -> void:
 			var marks := Guesser.marks(word, answer) if y < _guesses.size() else PackedByteArray()
 			for x in 5:
 				out.tiles.append([word[x] if x < word.length() else "", marks[x] if not marks.is_empty() else -1, 400 + x * 60, 100 + y * 60])
+	if _page.has("square"):
+		out.grid = {"n": int(sqrt(_cells.length())), "at": [100, 100], "step": [40, 40], "cells": _cells}
+		for i in 10:
+			out.things.append({"kind": "button", "words": str(i) if i > 0 else "Erase", "at": [600 + i * 44, 100, 40, 40], "to": "", "ad": false})
+	if _page.has("groups") and _closed.has("Play"):
+		out.fours = range(_still.size()).map(func(i: int) -> Array: return [_still[i], 200 + i % 4 * 150, 380 + i / 4 * 50, _on.has(_still[i])])
 	out.numbers = _page.get("numbers", []).map(func(n: Array) -> Array: return [n[0], "77" if n[1] == "77" else str(1204 + counted)])
 	ipc_message.emit(JSON.stringify(out, "", false))
 
@@ -199,18 +225,54 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	clicks += 1
 	_in_field = false
+	if _page.has("square"):
+		var n := int(sqrt(_cells.length()))
+		var p := Vector2i(((event.position - Vector2(80, 80)) / 40.0).floor())
+		var key := floori((event.position.x - 600.0) / 44.0)
+		if key >= 0 and key < 10 and absf(event.position.y - 120.0) < 20.0:
+			_fill(key)
+		elif p.x >= 0 and p.y >= 0 and p.x < n and p.y < n:
+			_field = p.y * n + p.x
+		return
+	if _page.has("groups") and _closed.has("Play"):
+		for i in _still.size():
+			if Rect2(130 + i % 4 * 150, 358 + i / 4 * 50, 140, 44).has_point(event.position):
+				if not _on.erase(_still[i]) and _on.size() < 4:
+					_on[_still[i]] = true
+				return
 	for i in _page.rows.size():
 		var at := _box(i)
 		if Rect2(at[0], at[1], at[2], at[3]).has_point(event.position) and not _closed.has(_page.rows[i][1]):
 			match _page.rows[i][0]:
 				"link": url = _page.rows[i][2]
 				"field": _in_field = true
+				"button" when _page.rows[i][1] == "Submit":
+					if _on.size() == 4 and friends.any(func(f: Array) -> bool: return f.all(func(w: String) -> bool: return _on.has(w))):
+						_still = _still.filter(func(w: String) -> bool: return not _on.has(w))
+						_on = {}
+					elif _on.size() == 4:
+						_mistakes += 1
+						if _mistakes == 4:
+							_still = []
+				"button" when _page.rows[i][1] == "Deselect all": _on = {}
 				"button": _closed[_page.rows[i][1]] = true
 			return
 
 
+func _fill(digit: int) -> void:
+	if _field >= 0 and given[_field] == ".":
+		_cells[_field] = str(digit) if digit > 0 else "."
+		filled = _cells
+
+
 ## Tried by hand, because without a window nothing has the focus.
 func key_down(event: InputEventKey) -> void:
+	if event.pressed and _page.has("square") and takes_keys:
+		if event.keycode == KEY_BACKSPACE:
+			_fill(0)
+		elif event.unicode > 48 and event.unicode < 58:
+			_fill(event.unicode - 48)
+		return
 	var playing: bool = _page.has("game") and _closed.has("Play")
 	if not event.pressed or not (_in_field or playing):
 		return

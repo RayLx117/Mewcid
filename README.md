@@ -41,7 +41,7 @@ and changes, moves and takes apart old things instead.
 
 In the middle stands a **big computer**, with a beam of light you can find it by. It shows the time and the date, until someone uses it. Then
 it shows **the web, for real**: there is a full browser inside. The cat surfs with a mouse and a keyboard, reads, follows links, looks at pictures,
-plays the daily Wordle on its real page, and brings home what it can't stop thinking about. A small thinking model on your own
+plays the daily Wordle, sudoku and Connections on their real pages, and brings home what it can't stop thinking about. A small thinking model on your own
 computer decides where it clicks. You can sit down and use the browser too.
 
 And **what isn't possible yet, they can ask for.** They read what people do with a thing, want to try it, and find that they can't. If you allow it,

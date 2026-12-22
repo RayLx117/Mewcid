@@ -77,6 +77,66 @@
     if (tiles.length > 200) break;
   }
 
+  // A square of numbers: 9, 6 or 4 fields each way, all the same size, with one digit or nothing in them.
+  let grid = null;
+  const squares = new Map();
+  for (const el of all) {
+    if (/^(SCRIPT|STYLE|svg|path)$/.test(el.tagName) || el.childElementCount > 12) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 16 || r.width > 110 || Math.abs(r.width - r.height) > r.width * 0.2) continue;
+    const said = (el.tagName === 'INPUT' ? el.value : el.innerText || '').trim() || (el.getAttribute('data-number') || el.getAttribute('data-value') || el.getAttribute('aria-label') || '').trim();
+    if (el.tagName !== 'INPUT' && el.querySelector('input')) continue;
+    const size = Math.round(r.width / 3);
+    const key = Math.round((r.left + r.width / 2) / 4) + ',' + Math.round((r.top + r.height / 2) / 4);
+    for (const k of [size, size + 1]) {
+      if (!squares.has(k)) squares.set(k, new Map());
+      const old = squares.get(k).get(key), digit = /^[1-9]$/.test(said) ? said : '';
+      if (!old || digit && !old.digit) squares.get(k).set(key, { el, digit, x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    }
+  }
+  const lines = v => v.sort((a, b) => a - b).filter((a, i) => !i || a - v[i - 1] > 8);
+  for (const cells of squares.values()) {
+    // The keys to press are often as big as the fields, but there are never as many in a line.
+    let list = [...cells.values()], n = 0;
+    for (const want of [9, 6, 4]) {
+      let left = list, before = -1;
+      while (left.length !== before && left.length >= want * want) {
+        before = left.length;
+        left = left.filter(c => left.filter(d => Math.abs(d.x - c.x) < 5).length >= want && left.filter(d => Math.abs(d.y - c.y) < 5).length >= want);
+      }
+      if (left.length === want * want) { list = left; n = want; break; }
+    }
+    if (!n || cells.size > 400) continue;
+    const xs = lines(list.map(c => c.x)), ys = lines(list.map(c => c.y));
+    if (xs.length !== n || ys.length !== n || xs[0] < 0 || ys[0] < 0 || xs[n - 1] > W || ys[n - 1] > H) continue;
+    if (list.filter((c, i) => i % 7 === 0 && !reachable(c.el, box(c.el))).length > 2) continue; // something lies on top of it
+    const digits = Array(n * n).fill('.');
+    const near = (v, p) => v.reduce((best, q, i) => Math.abs(q - p) < Math.abs(v[best] - p) ? i : best, 0);
+    for (const c of list) digits[near(ys, c.y) * n + near(xs, c.x)] = c.digit || '.';
+    if (digits.filter(d => d !== '.').length < n || digits.some(d => +d > n)) continue;
+    grid = { n, at: [Math.round(xs[0]), Math.round(ys[0])], step: [(xs[n - 1] - xs[0]) / (n - 1), (ys[n - 1] - ys[0]) / (n - 1)], cells: digits.join('') };
+    break;
+  }
+
+  // Words of which four each belong together: rows of four fields of one size, and a button to say so.
+  let fours = [];
+  if (all.some(el => (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') && /^submit$/i.test((el.innerText || '').trim()) && onScreen(box(el)))) { // it may sleep until four are chosen
+    const sizes = new Map();
+    for (const el of all) {
+      if (!(el.tagName === 'LABEL' || el.tagName === 'BUTTON' || /^(button|checkbox|option)$/.test(el.getAttribute('role') || ''))) continue;
+      const b = box(el), words = clean(el.innerText, 26);
+      if (b[2] < 50 || b[3] < 30 || words.length < 1 || words.length > 24 || !onScreen(b) || !shown(el) || !reachable(el, b)) continue;
+      const key = Math.round(b[2] / 6) + ',' + Math.round(b[3] / 6);
+      const on = !!el.querySelector('input:checked') || el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || /(^|[\s_-])selected\b/i.test(typeof el.className === 'string' ? el.className : '');
+      if (!sizes.has(key)) sizes.set(key, []);
+      if (!sizes.get(key).some(t => t[0] === words)) sizes.get(key).push([words, Math.round(b[0] + b[2] / 2), Math.round(b[1] + b[3] / 2), on]);
+    }
+    for (const list of sizes.values()) {
+      if (list.length % 4 || list.length > 16 || lines(list.map(t => t[1])).length !== 4 || lines(list.map(t => t[2])).length !== list.length / 4) continue;
+      if (list.length > fours.length) fours = list;
+    }
+  }
+
   // Lists of numbers: names on one side, how much on the other.
   const tables = [];
   for (const el of document.querySelectorAll('table')) {
@@ -139,6 +199,6 @@
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles, tables, numbers, place, feeds, files, code
+    things, pictures, text, tiles, grid, fours, tables, numbers, place, feeds, files, code
   }));
 })();

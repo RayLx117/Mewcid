@@ -115,6 +115,9 @@ When someone does, it shows the web. Nothing else.** It is a real browser (Chrom
   interesting places; where they lead, nobody knows. A page it loves becomes a door of its own, and after a few good days a daily hobby.
 - **A small thinking model decides** (`scripts/brain.gd`): it runs on the computer itself, free, without a key, and sends nothing anywhere. One
   model for all animals; who they are, how they feel and what is on their mind goes in with every question. Without it, instinct decides.
+- **Number squares and words that belong together** (`scripts/puzzling.gd`), on any page that has one: sudokus of 4, 6 or 9, and sixteen words in
+  four groups. It clicks, types or presses the keys on the page, sees the easy numbers first, makes slips and takes them back, and gets better.
+  For the groups it asks its thinking model, and without one goes by what kind of thing the words are. What it solved can hang on a wall.
 - **Real daily puzzles, on their real pages.** It plays Wordle and the like with real key presses, from the hints it can see and the words it
   knows, and gets better. It never looks at an answer. The New York Times' rules are strict about programs that collect things from its site;
   before the game is ever sold, that has to be looked at again.
@@ -623,7 +626,7 @@ and hiding things, racing, a drawing half each, being awake at night)
   - they keep pages, too, in the same list, so you can see what they liked, and open it. A small mark says whose it is
   - the history is shared as well: one goes where the other has just been. A page all three have been to becomes "ours", has its own place in the list, and may become a thing in the world
   - *never:* pages of places where you sign in, mail, banks, shops. Those are not shown to them, even if you bookmark them
-- More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
+- More kinds of puzzles it can really play on their own pages: number squares and groups of four are done; next chess puzzles, drawing games
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
 - The beam takes on the color of its mood; it gets brighter when it finds something wonderful

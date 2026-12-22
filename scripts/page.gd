@@ -16,6 +16,9 @@ var pictures: Array[Dictionary] = []   # {"words", "at", "to"}
 var text: Array[Dictionary] = []       # {"words", "at", "big"}
 var tiles: Array[Dictionary] = []      # {"letter", "how": -1 empty, 0 not in it, 1 elsewhere, 2 right, "at": Vector2}
 
+var grid := {}             # a square of numbers: {"n", "at": middle of the first field, "step": Vector2, "cells": digits, "." for an empty one}
+var fours: Array[Dictionary] = []      # words of which four each belong together: {"words", "at": Vector2, "on"}
+
 var place: Array = []                  # [latitude, longitude], if it's about a place on Earth
 var feeds: Array[String] = []          # where it tells what's new
 var tables := []           # lists of numbers: {"of", "rows": [[name, number as written]]}
@@ -57,6 +60,20 @@ static func from_message(message: String) -> Page:
 		for t: Variant in tiles_in.slice(0, 200):
 			if t is Array and t.size() == 4 and t[0] is String and t[0].length() <= 1:
 				p.tiles.append({"letter": t[0], "how": clampi(int(_number(t[1])), -1, 2), "at": Vector2(_number(t[2]), _number(t[3]))})
+	var square: Variant = d.get("grid")
+	if square is Dictionary and square.get("n") in [4.0, 6.0, 9.0] and square.get("cells") is String and square.get("at") is Array and square.get("step") is Array and square.at.size() == 2 and square.step.size() == 2:
+		var n := int(square.n)
+		var fits: bool = square.cells.length() == n * n
+		for letter: String in square.cells:
+			fits = fits and (letter == "." or (letter >= "1" and letter <= str(n)))
+		var step := Vector2(_number(square.step[0]), _number(square.step[1]))
+		if fits and step.x > 10.0 and step.y > 10.0:
+			p.grid = {"n": n, "at": Vector2(_number(square.at[0]), _number(square.at[1])), "step": step, "cells": square.cells}
+	var words_in: Variant = d.get("fours")
+	if words_in is Array and words_in.size() <= 16 and words_in.size() % 4 == 0:
+		for t: Variant in words_in:
+			if t is Array and t.size() == 4 and t[0] is String:
+				p.fours.append({"words": _words(t[0], 26), "at": Vector2(_number(t[1]), _number(t[2])), "on": t[3] == true})
 	var at: Variant = d.get("place")
 	if at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) <= 90.0 and absf(at[1]) <= 180.0:
 		p.place = at

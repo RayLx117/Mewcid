@@ -15,6 +15,8 @@ const DOORS := [
 	["https://en.wikipedia.org/wiki/Main_Page", "what the big book shows today"],
 	["https://wiby.me/surprise/", "somebody's own old website"],
 	["https://www.nytimes.com/games/wordle/index.html", "Wordle, a new word every day"],
+	["https://www.nytimes.com/games/connections", "words that belong together, new every day"],
+	["https://www.nytimes.com/puzzles/sudoku/easy", "a square of numbers, new every day"],
 	["https://lichess.org/training/daily", "the chess puzzle of today"],
 	["https://apod.nasa.gov/apod/astropix.html", "today's picture of space"],
 	["https://www.artic.edu/collection", "an art museum"],
@@ -74,6 +76,9 @@ var _new_page := true
 var _refused := []
 var _unheard := 0
 var _last_guess := ""
+var _puzzling: Puzzling           # the other kinds of puzzle, new for every page
+var _quick := false               # it knows what comes next, so it doesn't look for long
+var _rub := false                 # takes something away instead of typing
 var _puzzle_rows := 0
 var _goal := ""
 var _asked := 0
@@ -112,6 +117,7 @@ func _init(mind: CatMind, goal := "") -> void:
 
 func leave() -> void:
 	_state = "over"
+	_puzzling = null
 	if _web.arrived.is_connected(_on_arrived):
 		_web.arrived.disconnect(_on_arrived)
 		_web.lost.disconnect(_on_lost)
@@ -129,7 +135,7 @@ func tick(delta: float) -> bool:
 		_state = "over"
 	_timer -= delta
 	_left -= delta
-	if _left < 0.0 and _last_guess == "": # there is a world outside, too. A puzzle gets finished first.
+	if _left < 0.0 and _last_guess == "" and not (_puzzling and _puzzling.is_busy()): # there is a world outside, too. A puzzle gets finished first.
 		_most = 0
 	match _state:
 		"start":
@@ -155,6 +161,9 @@ func tick(delta: float) -> bool:
 		"thinking":
 			if _timer <= 0.0:
 				_do(instinct())
+		"puzzling":
+			if _timer <= 0.0:
+				_puzzling.thought(_page)
 		"moving":
 			_move(delta)
 		"pressing":
@@ -350,6 +359,7 @@ func _on_arrived(page: Page) -> void:
 	_new_page = _new_page or other
 	if other:
 		_tried = {}
+		_puzzling = Puzzling.new(self)
 	if not is_kind(page) or page.secret:
 		_f.feel("it saw a page it didn't like", {"calm": -0.03})
 		_forget_door(page.address)
@@ -373,6 +383,13 @@ func _on_arrived(page: Page) -> void:
 		_words = ""
 	_choice = {}
 	if not page.letter_rows().is_empty() and _puzzle_step():
+		return
+	var playing := _puzzling.is_busy()
+	if _puzzling.step(page):
+		return
+	if playing: # it's over. It leaves everything as it is
+		_take_in()
+		_go_back_or_on("finished the puzzle")
 		return
 	if _new_page:
 		_lines = {}
@@ -789,10 +806,11 @@ func _move(delta: float) -> void:
 func _after_press() -> void:
 	if _choice.get("then") == "type":
 		_state = "typing"
-		_timer = 0.4
+		_timer = 0.2 if _quick else 0.4
 		return
 	_state = "settling"
-	_timer = 1.3
+	_timer = 0.35 if _quick else 1.3
+	_quick = false
 
 
 func _type_on() -> void:
@@ -808,13 +826,18 @@ func _type_on() -> void:
 		_mind.cat.tap()
 		_timer = _rng.randf_range(0.09, 0.22) if _rng.randf() < 0.92 else _rng.randf_range(0.35, 0.8)
 		return
+	if _rub:
+		_web.key(KEY_BACKSPACE)
+		_mind.cat.tap()
+	_rub = false
 	if _enter:
 		_web.key(KEY_ENTER)
 		_mind.cat.tap()
 	_choice = {}
 	_scrolls = 0
 	_state = "settling"
-	_timer = 2.6 if _last_guess != "" else 1.8
+	_timer = 2.6 if _last_guess != "" else (0.35 if _quick else 1.8)
+	_quick = false
 
 
 func _scroll_on() -> void:
@@ -921,6 +944,20 @@ func _finish_puzzle(won: bool, rows: Array) -> void:
 	_world.remember_page(name, _page.address, _liking, _name)
 	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
 	best = {"name": "", "find": _world.keep_find(puzzle_picture(rows, name), "I solved %s today. I want to remember it." % name, 0.7) if won else "", "liking": _liking, "title": name, "address": _page.address}
+
+
+## Any other puzzle is over (puzzling.gd).
+func _won(won: bool, liking: float, name: String, changes: Dictionary, note: String, picture: Dictionary) -> void:
+	solved = 1 if won else -1
+	_liking = liking
+	_f.feel("it solved the puzzle" if won else "it didn't solve the puzzle", changes, note)
+	if won:
+		_mind.cat.hop = 1.0
+		_world.computer.wonder = 0.8
+		_f.say("everything fits.|done. all of it.", "happy", 0.85)
+	_world.remember_page(name, _page.address, _liking, _name)
+	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
+	best = {"name": "", "find": _world.keep_find(picture, "I solved %s today. I want to remember it." % name, 0.7) if won else "", "liking": _liking, "title": name, "address": _page.address}
 
 
 ## How it went, only the colors, to hang up.

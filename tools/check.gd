@@ -340,6 +340,28 @@ func _check_surfing(number: int) -> void:
 		await process_frame
 	_check(won > 1, "solved %d of 12 on the page itself, key by key" % won)
 	_check(world.days.things.has("site:Wordle"), "and could grow to love it")
+	# A square of numbers, and words that belong together.
+	for how in 6:
+		StandInBrowser.takes_keys = how != 1
+		var words := how > 3
+		var s := Surfing.new(mind, "https://www.nytimes.com/games/connections" if words else "https://www.nytimes.com/puzzles/sudoku/easy")
+		var took := 0.0
+		while took < 1500.0 and s.solved == 0 and not s.tick(0.1):
+			world.web._process(0.1)
+			took += 0.1
+		_check(s.solved == 1 or (words and s.solved == -1), "it plays %s until it's over, in %d s: %d" % ["the groups" if words else "the numbers" if how != 1 else "the numbers with the buttons", took, s.solved] + (" " + str(f.notes.slice(-3).map(func(n: Dictionary) -> String: return n.text)) if s.solved < 1 else ""), s.solved == 1)
+		_check(words or Puzzling.is_right(StandInBrowser.filled, 9), "and every number is right", true)
+		if s.solved == 1:
+			var made := Design.from_recipe(Puzzling.four_colors("Groups", 2) if words else Puzzling.picture_of(StandInBrowser.filled, "Numbers"))
+			_check(made.problem == "", "which can hang on the wall " + made.problem, true)
+		s.leave()
+		world.web._idle = 999.0
+		world.web._process(0.1)
+		world.web._process(0.1)
+		await process_frame
+	StandInBrowser.takes_keys = true
+	_check(f.practice.get("numbers", 0.0) > 0.2, "it gets better at numbers: %.2f" % f.practice.get("numbers", 0.0))
+	_check(Page.from_message('{"eyes":1,"size":[900.0,600.0],"grid":{"n":9,"at":[1,1],"step":[40,40],"cells":"12"},"fours":[["a",1,1,false]]}').grid.is_empty(), "nonsense isn't a puzzle", true)
 	# Pages it leaves again.
 	for row: Array in [["https://nasty.example.com/", "an unkind page"], ["https://robots.example.com/", "a page asking for a human"], ["https://club.example.org/", "a page with a password"], ["https://gone.example.com/", "a page that's gone"]]:
 		var s := Surfing.new(mind, row[0])
