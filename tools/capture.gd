@@ -6,14 +6,14 @@ const SHOTS := {
 	"default": {},
 	"panel": {"panel": true},
 	"white": {"filter": false},
-	"front": {"yaw": 0.0},
-	"side": {"yaw": 1.5},
-	"back": {"yaw": 2.8, "pitch": 0.5},
-	"far": {"zoom": 16.0},
-	"near": {"zoom": 3.0},
+	"front": {"yaw": -0.5},
+	"side": {"yaw": 1.0},
+	"back": {"yaw": 2.75, "pitch": 0.25},
+	"far": {"zoom": 24.0},
+	"near": {"zoom": 5.0},
 	"walk": {"walk": true, "frames": 70},
 	"later": {"frames": 150},
-	"hidden": {"yaw": 2.32, "zoom": 7.5},
+	"hidden": {"yaw": 2.32, "pitch": 0.1, "zoom": 11.0},
 }
 
 

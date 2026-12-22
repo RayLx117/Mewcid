@@ -1,34 +1,83 @@
-// Put this on the white model. What it draws depends on which camera looks:
-//  - filter off: plain glowing white
-//  - mask cameras: distance and colour, slightly shrunken. Used for the colour fill
-//    under the squares, to hide squares behind the cat, and for the glitch smears.
+// Put this on the model. The normal camera sees plain glowing white (filter off);
+// the hidden cameras see it painted with overlapping, slowly shifting patches.
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 
-uniform int kind = 0;
-// Where this part sits on the resting body, so colours are continuous across parts.
-uniform mat4 rest_xform = mat4(1.0);
-uniform float shrink = 0.03;
+const uint LAYER_WHITE = 4u; // see scripts/main.gd
+const int MAX_PATCHES = 14;
 
-varying vec3 body_pos;
+uniform bool dark = false; // pupils
+// From mesh space to this part's paint box, where each side is at -1 or 1.
+uniform mat4 to_paint = mat4(1.0);
+uniform vec3 paint_size = vec3(1.0); // half size of the paint box, in metres
+uniform vec3 base_color = vec3(1.0);
+uniform int patch_count = 0;
+uniform vec3 patch_center[MAX_PATCHES];
+uniform vec3 patch_half[MAX_PATCHES];
+uniform vec3 patch_color[MAX_PATCHES];
+uniform float seed = 0.0;
+
+global uniform float color_drift;
+global uniform float patch_wander;
+
+varying vec3 paint_pos;
+varying vec3 world_normal;
 varying float view_dist;
 
 void vertex() {
-	body_pos = (rest_xform * vec4(VERTEX, 1.0)).xyz;
-	if ((CAMERA_VISIBLE_LAYERS & LAYER_WHITE) == 0u) {
-		// Eyes and nose are drawn as rectangles instead (squares.gdshader).
-		VERTEX = kind == KIND_FUR ? VERTEX - NORMAL * shrink : vec3(0.0);
-	}
+	paint_pos = (to_paint * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
+vec3 drift(vec3 c, float id, float along) {
+	// Starts at the painted colour; every patch then swings at its own slow pace.
+	vec2 pace = (vec2(fract(id * 0.618), fract(id * 0.414)) - 0.5) * 0.5;
+	pace += sign(pace) * 0.1;
+	float a = sin(shift_time * pace.x) + 0.6 * sin(shift_time * pace.y);
+	return turn_hue(c, a * color_drift + along * 0.16);
+}
+
+vec3 paint() {
+	vec3 metres = paint_pos * paint_size;
+	// Shift whole rows and columns a little, so patch borders are clean stair steps.
+	float across = metres.x - metres.z;
+	float row = hash12(vec2(floor(metres.y / 0.13 + seed), seed + 3.0)) - 0.5;
+	float column = hash12(vec2(floor(across / 0.17 + seed), seed + 8.0)) - 0.5;
+	float step_size = min(0.1, min(paint_size.x, paint_size.y) * 0.45);
+	vec3 p = (metres + vec3(row, column, row) * step_size) / paint_size;
+
+	vec3 col = drift(base_color, seed, p.y);
+	for (int i = 0; i < patch_count; i++) {
+		float id = seed + float(i) * 1.7 + 1.0;
+		vec3 wander = sin(shift_time * vec3(0.23, 0.29, 0.21) + id * vec3(3.1, 4.7, 2.3)) * patch_wander / paint_size;
+		vec3 grow = 1.0 + 0.1 * sin(shift_time * vec3(0.27, 0.17, 0.2) + id * vec3(1.3, 2.9, 5.3)) * vec3(1.0);
+		vec3 d = (abs(p - patch_center[i] - wander) - patch_half[i] * grow) * paint_size;
+		float outside = max(d.x, max(d.y, d.z));
+		float cover = smoothstep(0.012, -0.012, outside);
+		// Patches are almost solid, so a little of what's underneath mixes in.
+		cover *= 0.93 + 0.07 * sin(shift_time * 0.37 + id * 6.0);
+		vec3 local = (p - patch_center[i]) / max(patch_half[i], vec3(0.01));
+		col = mix(col, drift(patch_color[i], id, clamp(local.y, -1.0, 1.0)), cover);
+	}
+
+	// Faint larger squares of light and shade that fade in and out on top.
+	vec3 h = hash33(vec3(floor(across / 0.23 + 0.31 + seed), floor(metres.y / 0.23 + 0.31 + seed), 9.0));
+	float tone = sin(shift_time * mix(0.25, 0.5, h.x) + h.y * TAU);
+	col = mix(col, tone > 0.0 ? mix(col, vec3(1.0), 0.45) : col * 0.72, abs(tone) * 0.2 * step(0.5, h.z));
+	return mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 1.16);
+}
+
 void fragment() {
-	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	vec3 n = normalize(world_normal);
+	float shade = 0.96 + 0.06 * n.y;
 	if ((CAMERA_VISIBLE_LAYERS & LAYER_WHITE) != 0u) {
-		ALBEDO = kind == KIND_PUPIL ? vec3(0.03) : vec3(mix(0.62, 1.15, facing));
+		float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		ALBEDO = dark ? vec3(0.03) : vec3(mix(0.62, 1.15, facing));
 	} else {
-		ALBEDO = vec3(view_dist / MASK_DEPTH_RANGE, fract(body_phase(body_pos)), 1.0);
+		vec3 col = patch_count == 0 ? base_color : paint() * shade;
+		ALBEDO = pack_mask(view_dist, col);
 	}
 }

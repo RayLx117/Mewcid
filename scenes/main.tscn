@@ -4,12 +4,13 @@
 [ext_resource type="Script" path="res://scripts/cat.gd" id="cat"]
 [ext_resource type="Script" path="res://scripts/panel.gd" id="panel"]
 [ext_resource type="Shader" path="res://shaders/floor.gdshader" id="floor"]
-[ext_resource type="Shader" path="res://shaders/under_squares.gdshader" id="overlay"]
+[ext_resource type="Shader" path="res://shaders/filter.gdshader" id="filter"]
 [ext_resource type="Shader" path="res://shaders/screen_finish.gdshader" id="finish"]
+[ext_resource type="Shader" path="res://shaders/blocks.gdshader" id="blocks"]
 
 [sub_resource type="Environment" id="env_main"]
 background_mode = 1
-background_color = Color(0.09, 0.115, 0.2, 1)
+background_color = Color(0.09, 0.133, 0.222, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.35, 0.4, 0.7, 1)
 ambient_light_energy = 0.5
@@ -23,8 +24,11 @@ glow_hdr_threshold = 0.8
 background_mode = 1
 background_color = Color(0, 0, 0, 1)
 
-[sub_resource type="Environment" id="env_mirror"]
-background_mode = 0
+[sub_resource type="ShaderMaterial" id="blocks_mat"]
+shader = ExtResource("blocks")
+
+[sub_resource type="ShaderMaterial" id="mirror_blocks_mat"]
+shader = ExtResource("blocks")
 
 [sub_resource type="PlaneMesh" id="plane"]
 size = Vector2(160, 160)
@@ -37,7 +41,7 @@ size = Vector2(2, 2)
 
 [sub_resource type="ShaderMaterial" id="overlay_mat"]
 render_priority = -100
-shader = ExtResource("overlay")
+shader = ExtResource("filter")
 
 [sub_resource type="ShaderMaterial" id="finish_mat"]
 shader = ExtResource("finish")
@@ -77,45 +81,54 @@ position = Vector3(-3.4, 0.4, 2.5)
 mesh = SubResource("crate")
 
 [node name="Cat" type="Node3D" parent="."]
-rotation_degrees = Vector3(0, 180, 0)
+rotation_degrees = Vector3(0, 148, 0)
 script = ExtResource("cat")
 
 [node name="Camera" type="Camera3D" parent="."]
 position = Vector3(0, 1.3, 6)
-fov = 38.0
+fov = 24.0
 far = 200.0
 current = true
 
-[node name="UnderSquares" type="MeshInstance3D" parent="Camera"]
+[node name="Filter" type="MeshInstance3D" parent="Camera"]
 material_override = SubResource("overlay_mat")
 cast_shadow = 0
 extra_cull_margin = 16384.0
 mesh = SubResource("quad")
 
-[node name="MaskView" type="SubViewport" parent="."]
+[node name="PaintView" type="SubViewport" parent="."]
 use_hdr_2d = true
 render_target_update_mode = 4
 
-[node name="Camera" type="Camera3D" parent="MaskView"]
+[node name="Camera" type="Camera3D" parent="PaintView"]
 environment = SubResource("env_mask")
 current = true
 
-[node name="MirrorMaskView" type="SubViewport" parent="."]
-use_hdr_2d = true
-render_target_update_mode = 4
-
-[node name="Camera" type="Camera3D" parent="MirrorMaskView"]
-environment = SubResource("env_mask")
-current = true
-
-[node name="MirrorView" type="SubViewport" parent="."]
+[node name="BlocksView" type="SubViewport" parent="."]
+disable_3d = true
 transparent_bg = true
 use_hdr_2d = true
 render_target_update_mode = 4
 
+[node name="Rect" type="ColorRect" parent="BlocksView"]
+material = SubResource("blocks_mat")
+
+[node name="MirrorView" type="SubViewport" parent="."]
+use_hdr_2d = true
+render_target_update_mode = 4
+
 [node name="Camera" type="Camera3D" parent="MirrorView"]
-environment = SubResource("env_mirror")
+environment = SubResource("env_mask")
 current = true
+
+[node name="MirrorBlocksView" type="SubViewport" parent="."]
+disable_3d = true
+transparent_bg = true
+use_hdr_2d = true
+render_target_update_mode = 4
+
+[node name="Rect" type="ColorRect" parent="MirrorBlocksView"]
+material = SubResource("mirror_blocks_mat")
 
 [node name="Finish" type="CanvasLayer" parent="."]
 

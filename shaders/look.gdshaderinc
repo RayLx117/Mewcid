@@ -1,23 +1,19 @@
-// Colours and settings shared by all the Mewcid shaders.
+// Shared by all the Mewcid shaders.
+//
+// How the look is made:
+//  1. cat.gdshader paints colour patches onto the model, seen only by hidden cameras.
+//  2. blocks.gdshader averages that picture into a small one: one pixel per block.
+//  3. filter.gdshader draws those blocks over the scene with soft edges.
+// Averaging means blocks fade in and out as the model moves; they never pop.
 
-global uniform float block_px;    // row height of the glitch smears, in pixels
-global uniform vec2 block_origin;
-global uniform float fx_time;     // background lines and floor
-global uniform float square_time; // squares fading, sliding and drifting in colour
-global uniform float color_spread;
-global uniform float color_mix;
+global uniform float block_px;     // size of a block on screen, in pixels
+global uniform vec2 block_origin;  // the grid is pinned here, so it follows the cat
+global uniform float block_soft;   // 0 crisp block edges, 1 fully blurred
+global uniform float fx_time;      // background lines and floor
+global uniform float shift_time;   // colour patches
 global uniform float brightness;
 
-// Render layers, matching scripts/main.gd.
-const uint LAYER_WHITE = 4u;
-const uint LAYER_MIRROR = 16u; // only the mirror camera has this one
-
 const float MASK_DEPTH_RANGE = 100.0;
-
-const int KIND_FUR = 0;
-const int KIND_EYE_WHITE = 1;
-const int KIND_PUPIL = 2;
-const int KIND_NOSE = 3;
 
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -32,32 +28,43 @@ vec3 hash33(vec3 p) {
 }
 
 vec3 to_linear(vec3 c) {
-	return pow(c, vec3(2.2));
+	return pow(max(c, vec3(0.0)), vec3(2.2));
 }
 
-// Looping palette picked from the reference picture. phase 0..1 goes once round.
-vec3 palette(float phase) {
-	const vec3 colors[8] = {
-		vec3(0.27, 0.42, 0.86), // blue
-		vec3(0.42, 0.87, 0.90), // cyan
-		vec3(0.68, 0.88, 0.45), // green
-		vec3(0.94, 0.87, 0.45), // yellow
-		vec3(0.93, 0.43, 0.27), // orange
-		vec3(0.90, 0.42, 0.62), // pink
-		vec3(0.71, 0.30, 0.79), // purple
-		vec3(0.86, 0.62, 0.93)  // lavender
-	};
-	float x = fract(phase) * 8.0;
-	int i = int(x) % 8;
-	return to_linear(mix(colors[i], colors[(i + 1) % 8], smoothstep(0.2, 0.8, fract(x))));
+// Turns a colour's hue without changing how light it looks.
+vec3 turn_hue(vec3 c, float angle) {
+	const vec3 k = vec3(0.57735);
+	float s = sin(angle);
+	float co = cos(angle);
+	return c * co + cross(k, c) * s + k * dot(k, c) * (1.0 - co);
 }
 
-// Colour fill under the squares, from a mask pixel (see cat.gdshader).
-vec3 fill_color(vec3 mask) {
-	return palette(mask.g) * brightness * 0.9;
+// The mask stores r = distance, g and b = a 7-7-7 bit colour (exact in half floats).
+vec3 pack_mask(float dist, vec3 srgb) {
+	vec3 q = floor(clamp(srgb, 0.0, 1.0) * 127.0 + 0.5);
+	float hi = floor(q.b / 8.0);
+	return vec3(dist / MASK_DEPTH_RANGE, (q.r * 16.0 + hi) / 2048.0, (q.g * 8.0 + q.b - hi * 8.0) / 2048.0);
 }
 
-// Smooth rainbow running across the resting body.
-float body_phase(vec3 body_pos) {
-	return dot(body_pos, vec3(1.0, 0.75, 0.6)) * color_spread + square_time * 0.02;
+vec3 unpack_mask_color(vec3 m) {
+	float a = floor(m.g * 2048.0 + 0.5);
+	float b = floor(m.b * 2048.0 + 0.5);
+	float r = floor(a / 16.0);
+	float g = floor(b / 8.0);
+	return vec3(r, g, (a - r * 16.0) * 8.0 + b - g * 8.0) / 127.0;
+}
+
+// Grid index of the top-left block in the small picture.
+vec2 first_block() {
+	return floor(-block_origin / block_px);
+}
+
+// Soft-edged lookup of the block picture. Returns premultiplied colour and coverage.
+vec4 sample_blocks(sampler2D blocks, vec2 pixel) {
+	vec2 size = vec2(textureSize(blocks, 0));
+	vec2 p = (pixel - block_origin) / block_px - first_block() - 0.5;
+	vec2 f = fract(p);
+	float s = max(0.5 * block_soft, 0.6 / block_px);
+	f = smoothstep(vec2(0.5 - s), vec2(0.5 + s), f);
+	return textureLod(blocks, (floor(p) + f + 0.5) / size, 0.0);
 }

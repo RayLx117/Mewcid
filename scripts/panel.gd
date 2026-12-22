@@ -2,15 +2,14 @@ extends CanvasLayer
 ## Slider panel for tuning the look live.
 
 const SLIDERS := [
-	["square_size", "Square size", 0.4, 2.0],
-	["opacity", "Square opacity", 0.2, 1.0],
-	["softness", "Edge softness", 0.0, 0.5],
-	["stray", "Stray distance", 0.0, 1.5],
-	["lag", "Trail behind", 0.0, 1.5],
-	["shift_speed", "Shift speed", 0.0, 3.0],
-	["color_spread", "Rainbow spread", 0.0, 1.0],
-	["color_mix", "Color randomness", 0.0, 1.0],
-	["brightness", "Brightness", 0.4, 2.0],
+	["block_size", "Block size", 0.02, 0.12],
+	["block_soft", "Block softness", 0.0, 1.0],
+	["shift_speed", "Shift speed", 0.0, 4.0],
+	["move_boost", "Faster when walking", 0.0, 3.0],
+	["color_drift", "Color change", 0.0, 1.5],
+	["patch_wander", "Patch movement", 0.0, 0.2],
+	["brightness", "Brightness", 0.4, 1.6],
+	["rim", "Edge light", 0.0, 1.0],
 	["glow", "Glow", 0.0, 2.0],
 	["reflection", "Floor reflection", 0.0, 1.0],
 	["glitch", "Glitch lines", 0.0, 1.5],

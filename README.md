@@ -1,7 +1,7 @@
 # Mewcid
 
 A 3D game where glowing white models are seen through a filter that turns them
-into soft, overlapping squares of color. Right now this is a **look test**: one cat, one
+into soft, slowly shifting blocks of color. Right now this is a **look test**: one cat, one
 room, and sliders for tuning the filter.
 
 ![The test scene](docs/look_test.png)
@@ -26,23 +26,29 @@ room, and sliders for tuning the filter.
 
 ## How it works
 
-The cat is a smooth white model. With the filter on, hundreds of flat rectangles are
-pinned to its surface, always facing the camera. They overlap, blend, fade in and out,
-and poke slightly past the outline. A few "strays" follow with a delay, so the cat
-slides away from them when it moves.
+The cat is a plain, glowing white model (press **F** to see it). The look is a filter:
 
-- `scripts/squares.gd`: scatters squares over a model and moves them each frame.
-- `shaders/squares.gdshader`: each square's size, color, softness, fading and sliding.
-- `shaders/cat.gdshader`: the white model, and the hidden color/distance picture made from it.
-- `shaders/under_squares.gdshader`: color fill beneath the squares, background lines, and smears.
+1. Hidden cameras see the cat painted with overlapping rectangular patches. Their colors
+   were sampled from the reference picture, and they slowly drift, a bit faster when walking.
+2. That picture is shrunk to one pixel per block. Each block averages what it covers, so
+   blocks fade in and out as the cat moves and never pop.
+3. The blocks are drawn over the scene with soft edges, a pale light on left-hand edges,
+   a dark one on the right, and glow.
+
+- `scripts/cat.gd`: the model, its walk, and the **patch colors for each body part**.
+- `shaders/cat.gdshader`: paints the patches and moves them (step 1).
+- `shaders/blocks.gdshader`: makes the blocks (step 2).
+- `shaders/filter.gdshader`: draws them, plus the background lines (step 3).
+- `shaders/eye.gdshader`: the eyes, kept crisp on top of the filter.
 - `shaders/floor.gdshader`: the checkered floor and its reflection.
 - `shaders/screen_finish.gdshader`: color fringing, glitches, and vignette.
-- `shaders/look.gdshaderinc`: shared palette. **Change colors here.**
-- `scripts/cat.gd`: the placeholder cat. `scripts/main.gd`: movement, camera, and default settings.
+- `shaders/look.gdshaderinc`: code shared by all of them.
+- `scripts/main.gd`: movement, camera, and default settings.
 
 ## Known limits
 
 - It needs a graphics card with Vulkan, Direct3D 12, or Metal support.
+- Block size is worked out from one cat's distance. Several filtered characters at
+  very different distances would share that size until this is extended.
 - The floor reflects the cat only, not the pillar or crate.
 - Nothing has collision yet.
-- Squares follow rigid parts. A rigged model that bends will need its squares pinned to bones.
