@@ -127,6 +127,7 @@ var _day_timer := 1.0
 var sharing := Sharing.new(self)  # your hands on its things
 var talking := Talking.new(self)
 var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
+var counting := Counting.new(self)    # whether what it made has as many legs as it read
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
@@ -310,6 +311,7 @@ func tick(delta: float) -> void:
 	_company.tick(delta)
 	_with_you.tick(delta)
 	_settling.tick(delta)
+	counting.tick(delta)
 	_hosting.tick(delta)
 	_wanting.tick(delta)
 	_feasting.tick(delta)
@@ -431,6 +433,8 @@ func _next() -> void:
 				_with_you.next(doing)
 			elif Settling.STATES.has(doing) or Settling.GOING.has(doing):
 				_settling.next(doing)
+			elif Counting.STATES.has(doing) or Counting.GOING.has(doing):
+				counting.next(doing)
 			elif Wanting.STATES.has(doing) or Wanting.GOING.has(doing):
 				_wanting.next(doing)
 			elif doing in ["host", "host_go"]:
@@ -505,6 +509,10 @@ func _decide() -> void:
 		return
 	if WithYou.KINDS.has(what):
 		if not _with_you.start(what):
+			_rest()
+		return
+	if Counting.KINDS.has(what):
+		if not counting.start(what):
 			_rest()
 		return
 	if Settling.KINDS.has(what):
@@ -637,6 +645,7 @@ func _choose() -> String:
 	_imagining.wish(wishes)
 	_with_you.wish(wishes)
 	_settling.wish(wishes)
+	counting.wish(wishes)
 	_hosting.wish(wishes)
 	_wanting.wish(wishes)
 	_feasting.wish(wishes)
@@ -1836,7 +1845,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -2972,6 +2981,8 @@ func _show(delta: float) -> void:
 		look = _company.look_at()
 	elif WithYou.STATES.has(doing):
 		look = _with_you.look_at()
+	elif Counting.STATES.has(doing):
+		look = counting.look_at()
 	elif Settling.STATES.has(doing):
 		look = _settling.look_at()
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
@@ -3000,6 +3011,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node and not quirks.is_moving():
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and not quirks.is_moving() and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES + ["want"] and look.is_finite():
+	if not _walking and not quirks.is_moving() and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Counting.STATES + Hosting.STATES + ["want"] and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

@@ -169,6 +169,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var stages := Becoming.in_text(Surfing.short_title(page.title), text)
 	if not stages.is_empty():
 		s.stages = stages
+	var parts := Counting.in_text(Surfing.short_title(page.title), text)
+	if not parts.is_empty():
+		s.parts = parts
 	var bond := Bond.in_text(Surfing.short_title(page.title), text)
 	if not bond.is_empty():
 		s.bond = bond
@@ -216,6 +219,8 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if s.has("stuff") and not Stuff.is_sound(s.stuff):
 		return false
 	if s.has("luck") and not Luck.is_sound(s.luck):
+		return false
+	if s.has("parts") and not Counting.is_sound(s.parts):
 		return false
 	if s.has("wants") and not Wants.all_sound(s.wants):
 		return false

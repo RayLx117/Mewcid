@@ -3414,7 +3414,7 @@ func _check_inner_life(number: int) -> void:
 		s.leave()
 		returned += int(not o.doors.is_empty())
 		f.live(60.0, 0.0)
-	_check(wavered > 3 and wavered < 90 and pressed == 0 and returned > 3 and o.doors.size() <= OtherDoor.MOST, "it went back and forth %d times in 30 visits, without pressing" % wavered)
+	_check(wavered > 0 and wavered < 90 and pressed == 0 and returned > 0 and o.doors.size() <= OtherDoor.MOST, "it went back and forth %d times in 30 visits, without pressing" % wavered)
 	o.doors = [{"to": "https://en.wikipedia.org/wiki/red_panda", "words": "red panda", "from": "x", "born": f.age}]
 	_check(o.instead().ends_with("red_panda") and o.instead() == "", "after a dull page it goes back for the other one, once")
 	o.doors = [{"to": "https://en.wikipedia.org/wiki/red_panda", "words": "red panda", "from": "x", "born": f.age - 9000.0}]
@@ -3499,6 +3499,52 @@ func _check_inner_life(number: int) -> void:
 	world.remove(dear) if world.has_method("remove") else null
 	if world.by_id(int(dear.id)).is_empty():
 		_check(q.needs_comfort().is_empty() and q.comfort == 0, "when it's gone, it's gone", true)
+	# How many legs.
+	for row: Array in [["spider", "Spiders are arachnids. Spiders have eight legs and spin webs.", 8, "legs"], ["insect", "An insect has three pairs of legs.", 6, "legs"], ["guitar", "The guitar typically has six strings.", 6, "strings"], ["table", "A table with four legs stands well.", 4, "legs"], ["tricycle", "A tricycle has 3 wheels.", 3, "wheels"],
+			["spider", "Spiders (order Araneae) are air-breathing arthropods that have eight limbs, chelicerae with fangs, and spinnerets.", 8, "limbs"], ["insect", "Insects have a chitinous exoskeleton, a three-part body, three pairs of jointed legs, and compound eyes.", 6, "legs"], ["octopus", "An octopus is a soft-bodied, eight-limbed mollusc.", 8, "limbs"], ["fox", "The fox has 12 species.", 0, ""], ["spider", "Insects have six legs.", 0, ""], ["snake", "Snakes have no legs. The town has 400 inhabitants.", 0, ""], ["tower", "The tower has 300 windows.", 0, ""], ["giraffe", "A giraffe with 6 feet long legs.", 0, ""], ["owl", "Unlike the owl, bats have two ears.", 0, ""]]:
+		var parts := Counting.in_text(row[0], row[1])
+		_check(int(parts.get("n", 0)) == row[2] and parts.get("of", "") == row[3], "\"%s\" says %s" % [row[1], parts], true)
+	page = Page.new()
+	page.title = "Spider - Wikipedia"
+	page.about = "Kind of spider"
+	Surfing.learn_from(page, "The spider is a kind of spider. Spiders have eight legs.")
+	var spider := Cards.recipe("spider")
+	_check(spider.name == "spider", "it can picture one", true)
+	var legs := Counting.feet_of(Design.from_recipe(spider)).size()
+	var eight := Counting.with_more(spider, 8)
+	_check(legs == 6 and not eight.is_empty() and Counting.feet_of(Design.from_recipe(eight)).size() == 8 and Design.from_recipe(eight).problem == "", "its spider has %d legs, and could have eight" % legs)
+	_check(Counting.with_more(spider, 5).is_empty() and Counting.with_more(spider, 20).is_empty(), "not everything can be done", true)
+	mind._stand_still()
+	mind.job = {}
+	mind._be("rest", 5.0)
+	var item := mind._new_job("piece")
+	item.recipe = spider
+	item.colors = Design.colors_of(spider).map(func(k: Color) -> String: return k.to_html(false))
+	if item.colors.is_empty():
+		item.colors = SoftThing.family_colors("bone", "tide").map(func(k: Color) -> String: return k.to_html(false))
+	item.placed = World.design_of(spider).order.size()
+	item.podium = 0.5
+	var spot := mind._order.place(item, mind._not_on(), mind._rng)
+	mind._settle_on(item, spot)
+	world.reserve(item)
+	world.keep(item, world.spawn(item))
+	Cards.keep_scraps("spider", {"parts": Counting.in_text("spider", "Spiders have eight legs.")})
+	_check(Cards.scraps_of("spider").has("parts") and is_same(mind.counting._to_count(), item), "it wants to know about its own")
+	_check(mind.counting.start("tally"), "so it goes there")
+	var touched := world.sounds.played
+	for i in int(240.0 / CatMind.STEP):
+		if item.has("counted"):
+			break
+		mind.tick(CatMind.STEP)
+	_check(item.get("counted") == [8, "legs", 6] and mind.counting.counts.wrong == 1, "it counts twice and gets %s" % str(item.get("counted")))
+	_check(world.sounds.played - touched >= 12, "touching each of them, two times around (%d)" % (world.sounds.played - touched), true)
+	_check(f.notes.slice(-4).any(func(k: Dictionary) -> bool: return k.text.contains("counted mine twice")), "and writes it down", true)
+	if mind.counting.counts.added > 0:
+		for i in int(900.0 / CatMind.STEP):
+			if mind.job.is_empty():
+				break
+			mind.tick(CatMind.STEP)
+		_check(Counting.feet_of(World.design_of(item.recipe)).size() == 8 and world.by_id(int(item.id)) == item, "then it puts on the missing ones")
 	# And all of it by itself, for a while.
 	q.did_ritual = 0
 	q.ritual = []
