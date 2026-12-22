@@ -245,9 +245,10 @@ func tick(run: Run, delta: float) -> void:
 	kit._since = Time.get_ticks_usec()
 	var finished: Variant = run.doing.tick(delta)
 	var took := Time.get_ticks_usec() - kit._since
-	run.slow = run.slow + 1 if took > 11000 else maxi(run.slow - 1, 0)
+	# On a busy computer everything takes long. It's only this one's fault when it eats a good part of the frame.
+	run.slow = run.slow + 1 if took > 11000 and took > delta * 200000.0 else maxi(run.slow - 1, 0)
 	_listen(run)
-	if run.slow > 20:
+	if run.slow > 40:
 		run.problems.append("tick() takes too long: %d thousandths of a second, again and again" % (took / 1000))
 	if not run.problems.is_empty():
 		end(run, "broken")
@@ -273,6 +274,12 @@ func end(run: Run, went := "stopped") -> void:
 	ears.take()
 	_mark("")
 	over.emit(run, went)
+
+
+## Closing the game in the middle of it is no accident.
+func _exit_tree() -> void:
+	runs.clear()
+	_mark("")
 
 
 func run_of(who: String) -> Run:

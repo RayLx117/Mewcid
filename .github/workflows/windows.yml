@@ -59,7 +59,7 @@ jobs:
           }
           touch first_try.txt
           runs=""
-          for part in quick web doors saving two pastimes visions you lived; do
+          for part in quick web doors saving two pastimes visions you lived wishes; do
             check $part &
             runs="$runs $!:$part"
           done
@@ -78,3 +78,30 @@ jobs:
           path: build/windows
           retention-days: 14
           compression-level: 6
+
+  # The game starts Claude Code by itself on the player's computer. Only a real Windows shows if that way works. The
+  # Claude in here is a stand-in, so nobody's account is used, and the browser add-on isn't there.
+  session:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: The way to Claude Code and back
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stand = Join-Path $env:RUNNER_TEMP "it's a stand-in"
+          New-Item -ItemType Directory $stand | Out-Null
+          Add-Type -TypeDefinition (Get-Content -Raw tools/stand_in_claude.cs) -OutputAssembly (Join-Path $stand "claude.exe") -OutputType ConsoleApplication
+          $zip = Join-Path $env:RUNNER_TEMP "godot.zip"
+          curl.exe -fsSL --retry 4 -o $zip "$env:GODOT/Godot_v4.8-stable_win64.exe.zip"
+          if ((Get-FileHash -Algorithm SHA512 $zip).Hash -ne "77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a") { throw "That isn't the Godot it should be" }
+          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP "godot")
+          $godot = (Get-ChildItem (Join-Path $env:RUNNER_TEMP "godot") -Filter "*console.exe").FullName
+          $env:Path = "$stand;$env:Path"
+          $env:STAND_IN_LOG = Join-Path $env:RUNNER_TEMP "log.txt"
+          $env:STAND_IN_ANSWER = Join-Path $env:RUNNER_TEMP "answer.txt"
+          $ErrorActionPreference = "Continue"
+          & $godot --headless --path . --import 2>&1 | Out-Null
+          & $godot --headless --path . --script tools/check_session.gd 2>&1 | ForEach-Object { "$_" }
+          exit $LASTEXITCODE

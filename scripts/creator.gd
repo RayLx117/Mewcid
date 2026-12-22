@@ -543,3 +543,8 @@ func from_data(d: Variant) -> void:
 				and a.get("problem") is String and a.get("how") is Array and a.how.all(func(s: Variant) -> bool: return s is String) and a.get("state") in ["waiting", "sent", "made", "no", "failed"]:
 			a.id = int(a.id)
 			asks.append(a)
+	# The session may have finished after the game was closed.
+	_all.look_around(true)
+	for a in waiting("sent"):
+		if a.problem == "" and _all.library.has(a.file):
+			_done.call_deferred("made", "", a)
