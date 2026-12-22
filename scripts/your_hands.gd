@@ -93,6 +93,8 @@ func spot() -> Vector2:
 
 func _process(delta: float) -> void:
 	_reach_out(delta)
+	if not _petition().is_empty() and question.is_empty() and not main.panel.visible and not main.player.seated:
+		_shown[int(_petition().id)] = _shown.get(int(_petition().id), 0.0) + delta
 	var quiet: bool = main.panel.visible or main.player.seated and doing != "draw" and not _field.visible
 	visible = not quiet
 	_asks.text = _asked()
@@ -122,6 +124,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if doing != "draw":
 					return
 				finish()
+			KEY_G:
+				if not try_it_too():
+					return
 			KEY_X:
 				if doing != "" or not take_away(main.get_node("Journal")._target.get("item", {})):
 					return
@@ -139,6 +144,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif doing == "draw" and event is InputEventMouse:
 		_draw_with(event)
 		get_viewport().set_input_as_handled()
+
+
+## Whatever they learned to do with this thing, you can do, too. The same key ends it.
+func try_it_too() -> bool:
+	var all: Abilities = main.world.abilities
+	var run := all.run_of("you")
+	if run:
+		all.end(run)
+		return true
+	var item: Dictionary = main.get_node("Journal")._target.get("item", {})
+	var can := all.for_thing(item) if not item.is_empty() else []
+	return doing == "" and not can.is_empty() and all.begin(can[0], "you", item) != null
 
 
 func choose(to: int) -> void:
@@ -542,9 +559,24 @@ func take_away(item: Dictionary) -> bool:
 
 # --- Answering -----------------------------------------------------------------------------
 
+var _shown := {}                 # wish -> how long you could see it, in seconds
+
+## A wish of theirs that needs your word first, see creator.gd. After a while it only waits in the menu.
+func _petition() -> Dictionary:
+	for a: Dictionary in main.world.creator.waiting("waiting"):
+		if _shown.get(int(a.id), 0.0) < 40.0:
+			return a
+	return {}
+
+
 func _asked() -> String:
-	if question.is_empty() or _field.visible or doing == "draw":
+	if _field.visible or doing == "draw":
 		return ""
+	if main.world.abilities.run_of("you"):
+		return "W A S D   steer            G   enough"
+	if question.is_empty():
+		var a := _petition()
+		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [a.by.replace(" ", " and the "), a.doing] if not a.is_empty() else ""
 	match question.kind:
 		"yes": return "Y   yes            N   no"
 		"pick":
@@ -558,8 +590,20 @@ func _asked() -> String:
 
 
 func _answer_key(key: int) -> bool:
-	if question.is_empty() or doing == "draw":
+	if doing == "draw":
 		return false
+	if question.is_empty():
+		var a := _petition()
+		if a.is_empty() or not key in [KEY_Y, KEY_N]:
+			return false
+		if key == KEY_N:
+			main.world.creator.decline(a)
+			return true
+		main.world.creator.approve(a)
+		if not main.world.creator.is_linked():
+			main.show_menu(true)
+			main.panel.turn_to("creator")
+		return true
 	if key == KEY_N and question.kind != "pick":
 		answer(false)
 	elif key == KEY_Y and question.kind == "yes":

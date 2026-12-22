@@ -166,6 +166,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var bond := Bond.in_text(Surfing.short_title(page.title), text)
 	if not bond.is_empty():
 		s.bond = bond
+	var wants := Wants.in_text(Surfing.short_title(page.title), text)
+	if not wants.is_empty():
+		s.wants = wants
 	var chart := Chart.in_page(page)
 	if not chart.is_empty():
 		s.chart = chart
@@ -203,6 +206,8 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if (s.has("air") and not Air.is_sound(s.air)) or (s.has("chart") and not Chart.is_sound(s.chart)):
 		return false
 	if s.has("stages") and not Becoming.is_sound(s.stages):
+		return false
+	if s.has("wants") and not Wants.all_sound(s.wants):
 		return false
 	if s.has("bond") and not Bond.all_sound(s.bond):
 		return false

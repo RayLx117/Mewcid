@@ -1,0 +1,111 @@
+# Making something possible in Mewcid
+
+Mewcid is a quiet first-person sandbox (Godot 4.8, GDScript). A cat and a raccoon live in it. They read about things on the real internet, build them from cubes, and wonder what one does with them. When they want to do something the game can't do, a wish lands in `asks/`. You answer it with **one small script**. The running game picks it up within seconds, without a restart. Nobody tests it first: the animal tries it right away, and if it breaks you get the wish back with what happened.
+
+**Everything you need is on this page.** Don't look for the game's source; it isn't here and an ability can't use it. Read the wish, write `abilities/<name>.gd` exactly where the wish says, and stop. No other files, no long explanation. If the kit below really can't do it, write nothing and answer `NO: ` with the reason in a few plain words.
+
+## The shape of it
+
+```gdscript
+extends Ability
+
+const ABOUT := {
+	"doing": "riding",        # small letters, 1 to 3 words; "I want to try ___"
+	"on": ["horse", "pony"],  # things it works with, [] if it needs none
+	"long": 40,               # seconds an animal keeps at it (5 to 180)
+}
+
+var angle := 0.0
+var spot := Vector3.ZERO
+var speed := 0.0
+var sits := false
+
+func start() -> void:
+	spot = kit.where(kit.thing())
+	angle = kit.turned(kit.thing())
+	kit.go(spot)
+
+func tick(delta: float) -> bool:   # every frame; return true when it's over
+	if not sits:
+		if not kit.arrived():
+			return false
+		sits = kit.take(kit.thing())
+		if not sits:
+			return true
+		kit.say("up we go.", "happy")
+	var way := kit.steer()
+	speed = move_toward(speed, way.y * 4.0, delta * 3.0)
+	angle -= way.x * delta * 1.4
+	var to := spot + kit.ahead(angle) * speed * delta
+	if kit.blocked(to, 0.9):
+		speed = 0.0
+	else:
+		spot = to
+	var up := absf(sin(kit.time() * 6.0)) * 0.12 * absf(speed) / 4.0
+	kit.move(kit.thing(), spot + Vector3(0, up, 0), angle)
+	kit.pose("sit")
+	kit.place(spot + Vector3(0, kit.size(kit.thing()).y * 0.7 + up, 0), angle)
+	return kit.done()
+
+func stop() -> void:
+	kit.write("I sat up there and the ground went by. It was me who said where.")
+```
+
+Always end with `kit.done()` in some way: it's true when the animal had enough or the player pressed G. Taken things go back and loose parts vanish by themselves afterwards, so `stop()` can be empty or left out.
+
+## The world
+
+Metres, y is up, the floor is flat at y = 0. Angle 0 looks to -Z; angles grow to the left. The cat is about 1.8 m tall and 2 m long, its back at 1.3 m. Things are 0.5 to 3 m, made of 10 cm cubes, and stand 1.5 m or more apart. Style: soft, calm, a little dreamy. No violence, nothing scary, no money, no text on screen.
+
+`thing` below is a number: above 0 for things in the world, below 0 for parts you made. 0 is nothing. The one doing it can be the cat, the raccoon **or the player**, and the same script serves all three.
+
+## kit
+
+Who and where
+- `me() you() other() -> Vector3` the one doing it, the player, the other animal. `facing() -> float`, `who() -> String` "cat", "raccoon", "you"
+- `ahead(angle) -> Vector3` one metre that way. `angle_to(from, to) -> float`
+- `time() -> float` seconds so far. `done() -> bool`
+- `steer() -> Vector2` x -1 left to 1 right, y -1 back to 1 forward. Keys for the player; an animal picks its own way around things. `jump() -> bool`
+
+Body
+- `go(spot)` walks there; then wait for `arrived() -> bool`
+- `place(spot, angle)` puts them there at once, also in the air (y). For riding, climbing, flying, sliding. Call it every frame
+- `pose("stand"|"sit"|"lie"|"crouch"|"lean"|"stretch"|"curl")`, `turn_to(spot)`, `look_at(spot)`, `tap()` paws, `hop()`
+
+Things
+- `thing() -> int` the one from "on". `things(name) -> Array` others nearby, nearest first
+- `where(thing) -> Vector3` (middle of its underside; for blocks and loose parts their middle), `turned(thing) -> float`, `size(thing) -> Vector3` width, height, length, `name_of(thing) -> String`
+- `take(thing) -> bool` first, then `move(thing, spot, angle, tilt := Vector2.ZERO)` every frame. `put_down(thing, spot)`
+- `blocked(spot, around := 0.5) -> bool` is something standing there? `free_spot(near, around := 1.0) -> Vector3`
+
+Making (at most 220 at once)
+- `block(size, color, solid := false, shine := 0.0) -> int` a smooth box for walls, roofs, roads, water; solid can't be walked through; shine 1.0 is a lamp. Then `move()` it: it starts at the one doing it
+- `shape(parts, colors) -> int` from cubes: `parts` = `[{"shape": "box", "at": [x,y,z], "size": [x,y,z], "color": 0}]` ("box", "ball", "tube" or "cone", the last two stand upright unless `"axis"` is "x" or "z"; whole cubes; `at` is the corner with the smallest numbers; up to 24 a side), `colors` = six Colors
+- `loose(size, color, ball := false, bounce := 0.3) -> int` real physics. `push(part, speed)`, `speed_of(part) -> Vector3`
+- `color(part, color)`, `remove(part)`
+- `keep(part) -> int` it stays in the world for good, also tomorrow (0 if it would block the way). `kept() -> Array` what this ability kept so far. For building over many days
+- `make(name, parts, colors, near) -> int` a real new thing, like the ones they build: at least 12 cubes, in one piece, standing by itself. For a harvest, a trophy
+
+Being heard and seen
+- `say(text, tone := "plain")` a few small words, seldom. Tones: plain idea surprise sad angry scared happy sleepy
+- `write(text)` a line in its notebook: first person, plain, odd, honest, what it was like. At most 3
+- `feel({"joy": 0.2})` joy calm interest energy pride company safety, -0.3 to 0.3
+- `note(half_steps, at, loud := 0.6)`, `knock(at, hard := 0.5)`, `burst(at, color, count := 8)`
+
+Remembering
+- `remember(key, value)`, `recall(key, otherwise)` numbers, words, lists; kept when the game closes. Good for getting better at it
+- `chance() -> float` 0 to 1, `between(a, b) -> float`
+
+## Rules the game checks
+
+- Plain GDScript with numbers, words, lists, `Vector2/3`, `Color` and the usual maths (`lerp`, `clampf`, `sin`, `move_toward`…). No nodes, no `self`, no `await`, no signals, classes, enums or `@`. `kit` only as `kit.something(...)`.
+- Every loop on its own lines, `range()` only in `for i in range(...)`, no function that calls itself.
+- What comes out of an Array or Dictionary has no type: write `var n: int = list[0]`, not `:=`.
+- `tick()` has about 10 ms. Do big things bit by bit, over many frames: it looks better, too.
+
+## What makes it good
+
+- Do what one really does there, in its simplest true form. The first seconds should already show it.
+- Let it be a little different every time, and let practice show (`remember`).
+- Building something big: a few parts per visit, `keep()` them, and go on from `recall()` next time.
+- 40 to 120 lines are usually enough.

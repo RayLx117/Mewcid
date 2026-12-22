@@ -155,7 +155,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, windows to far places, voices, tunes, real shapes, blown-up
+Built so far: bonds (who belongs with whom), growing up in stages, behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, windows to far places, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
@@ -207,6 +207,43 @@ of things it can do. It answers with an **event built only from those things**: 
 beside it; feel protective". The game checks it, then plays it out. So the answer can be anything, and still can't break the world.
 The search part has its own limits (listed as 5,000 free a month on newer models, but developers report free keys being
 refused), so the cat uses it rarely, and plain thinking most of the time.
+
+### Asking the creator: what isn't possible yet (built; Claude Code on Windows still has to be tried on a real PC)
+
+The animals have no limit on what they think they could do. They do know what they *can't* do. The doorways above need a mechanic that
+is already here. This one makes new ones, while the game runs.
+
+1. **They read what people do** with a thing: "used for riding", "to fly a kite", "architecture is the art of". No activity is listed in the game.
+2. **They want to try it.** If there is no such thing here yet, they build one first. Then they go there, put their paws on it, and nothing happens.
+3. **They ask.** They look up, and a small light goes up into the dark. You see: "The cat wants to try driving. Y ask the creator, N no."
+   Nothing is sent before you say so, unless you ticked "Send their wishes without asking me".
+4. **A Claude Code session that is only there for this game** gets the wish. It works in one small folder (`creator`, next to the exe). It never
+   reads the game's files: one page, [`data/creator_guide.md`](../data/creator_guide.md), says how the world works and what every building block does.
+   The first real one (driving) took 38 seconds.
+5. **What it writes is in the running game at once**, without a restart. A light comes down, the animal notices that somebody heard it, and tries.
+6. **Nobody tests it first. The animals do.** If it breaks while they do it, what happened goes back to the session, and it gets mended (up to four
+   times by itself).
+7. Then it's something they can do: they do it again when they feel like it, get tired of it, and the other one learns it by watching. You can do it, too (G).
+   Every ability is a file, and works in every world on this computer.
+
+**Safe:** a new script goes through a strict gate first (`ability_guard.gd`). It can only count, remember, and use the building blocks in `kit.gd`. It can't
+reach files, the internet, other programs, or the rest of the game, because it can't even name them. The session can only read and write in its folder, and has no
+commands and no web. Whatever an ability moves goes back afterwards. If the whole game ever stops while one runs, that one is put aside and sent for repair.
+
+**Other ways to link somebody:** your own key for the Claude API, or copy and paste for any other AI (ChatGPT, for example). Any coding agent you open in the `creator`
+folder also works: the guide and the wishes you allowed are there as files.
+
+**Before selling the game:** the Claude Code way uses the player's own Claude Code and own sign-in, and is meant for playing by yourself. Check Anthropic's
+[terms](https://code.claude.com/docs/en/legal-and-compliance) first; for a sold game the API key is the clear way.
+
+| File | What it does |
+|---|---|
+| `wants.gd` | reads what people do with something |
+| `wanting.gd` | wanting, trying, asking, noticing the answer, doing it |
+| `creator.gd` | wishes, your settings, the session, the key, copy and paste |
+| `abilities.gd` | brings new abilities into the running game, runs them, keeps what they built |
+| `kit.gd` | the building blocks an ability can use |
+| `ability_guard.gd` | the gate |
 
 ## 4. How it makes things
 

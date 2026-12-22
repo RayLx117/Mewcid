@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -64,6 +64,10 @@ func _run() -> void:
 	if part in ["", "order"]:
 		_check_ground(number)
 		await _check_full_world(number)
+	if part in ["", "wishes"]:
+		_check_guard()
+		_check_reading_wants()
+		await _check_wishes(number)
 	if part in ["", "saving"]:
 		await _check_saving()
 	_clear_folder()
@@ -2120,6 +2124,136 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 
 # --- Saving --------------------------------------------------------------------------------
 
+# --- Asking for what isn't possible -----------------------------------------------------------
+
+const HEAD := "extends Ability\nconst ABOUT := {\"doing\": \"x\"}\nfunc tick(delta: float) -> bool:\n\t"
+
+func _check_guard() -> void:
+	for bad: String in ["OS.execute(\"x\", [])", "var f = FileAccess.open(\"a\", 1)", "self.free()", "kit._world.save()", "var k = kit", "call(\"x\")", "get_script()", "load(\"res://x\")", "$A", "%A.x()", "while true: pass", "tick(1.0)",
+			"var call = 1", "[].call()", "kit.me().get_script()", "var r = range(1000000000)", "@warning_ignore(\"x\")", "await kit.me()", "script.x", "Engine.get_main_loop()", "World.folder = \"\"", "var x = \"%s\" % $A", "kit.nope()", "kit.tired()",
+			"var a = {kit = 1}", "print(1)", "notification(1)", "kit\n\t._world.x()", "kit . _mind.x()", "var ClassDB = 1", "Ability.new()", "set(\"kit\", null)", "[kit].back()", "preload(\"res://scripts/world.gd\").new()", "var r\n\tr\"a\".x()", "ProjectSettings.x", "instance_from_id(1)", "str_to_var(\"\")", "JavaScriptBridge.eval(\"\")"]:
+		_check(AbilityGuard.look(HEAD + bad + "\n\treturn true\n").problem != "", "an ability can't do this: %s" % bad, true)
+	for good: String in ["for i in range(9):\n\t\tkit.tap()", "var a := kit.me() + Vector3.UP * 2.0\n\tkit.go(a)", "var l := [3, 1]\n\tl.sort_custom(func(a: int, b: int) -> bool: return a < b)", "var s := \"%d x\" % 3\n\tkit.say(s)", "while kit.chance() < 0.5:\n\t\t# hm\n\n\t\tkit.hop()",
+			"match kit.who():\n\t\t\"cat\": kit.hop()\n\t\t_: kit.tap()", "for p: Vector3 in [Vector3.ZERO]:\n\t\tfor q in 3:\n\t\t\tkit.knock(p)", "var o := {\"a\": 1}\n\tfor k: String in o:\n\t\tif k == \"b\":\n\t\t\tcontinue\n\t\tkit.remember(k, o[k])"]:
+		var seen := AbilityGuard.look(HEAD + good + "\n\treturn true\n")
+		var script := GDScript.new()
+		script.source_code = seen.code
+		_check(seen.problem == "" and script.reload() == OK, "an ability can do this: %s %s" % [good, seen.problem], true)
+	print("ok    abilities can only do what they may")
+
+
+func _check_reading_wants() -> void:
+	Cards.from_data(null)
+	Pastime.from_data(null)
+	for row: Array in [["Car", "A car is a motor vehicle with wheels. Many people learn to drive a car when they are young. Driving a car needs a steering wheel and pedals. Buying a car can be expensive.", "driving", "car"],
+			["Horse", "The horse is a domesticated, hoofed mammal. Horses are used for riding and racing. Riding a horse takes balance. People brush their horses.", "riding", "horse"],
+			["Kite", "A kite is a light craft on a string. To fly a kite you need wind. Kite flying is popular in many countries.", "flying", "kite"],
+			["Architecture", "Architecture is the art and technique of designing and building. It is both the process and the product of planning, designing and constructing buildings.", "architecture", ""],
+			["Skateboarding", "Skateboarding is an action sport that involves riding and performing tricks using a skateboard. A skateboard has four wheels. The skateboard rolls.", "skateboarding", "skateboard"],
+			["Tulip", "Tulips are spring-blooming plants. The flowers are large and showy. Tulips are used in gardens.", "", ""]]:
+		var found := Wants.in_text(row[0], row[1])
+		_check((found.is_empty() and row[2] == "") or (not found.is_empty() and found[0].doing == row[2] and found[0].on == row[3] and Wants.all_sound(found)), "it reads what people do with %s: %s" % [row[0], found], true)
+	print("ok    it reads what people do with things")
+
+
+## The whole way: it reads about riding, tries, can't, asks, somebody answers, it notices, and does it. The answer is
+## the example in the guide, so this also checks what the guide teaches.
+func _check_wishes(number: int) -> void:
+	seed(number)
+	_clear_folder()
+	Pastime.ahead = 0.0
+	var example: String = Creator.guide().get_slice("```gdscript\n", 1).get_slice("```", 0)
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	mind.use_rng_seed(number)
+	_check(FileAccess.file_exists(world.abilities.folder.path_join("CLAUDE.md")), "whoever works in the folder finds the guide there")
+	for i in int(200.0 / CatMind.STEP): # until it made something
+		mind.tick(CatMind.STEP)
+	Cards.keep_scraps("horse", {"wants": Wants.in_text("Horse", "The horse is a domesticated, hoofed mammal. Horses are used for riding. Riding a horse takes balance.")})
+	mind.feelings._meet("horse").interest = 1.0
+	mind._wanting._since = 1e5
+	var asks: Array = []
+	world.creator.settings.auto = false
+	var time := _live(world, mind, func() -> bool: return not world.creator.asks.is_empty(), 7200.0)
+	_check(not world.creator.asks.is_empty() and world.creator.asks[0].doing == "riding", "it wants to ride, finds that it can't, and asks (%d min)" % int(time / 60.0))
+	if world.creator.asks.is_empty():
+		await _close_world(main)
+		return
+	var wish: Dictionary = world.creator.asks[0]
+	_check(wish.state == "waiting" and not FileAccess.file_exists(world.abilities.folder.path_join("asks/%d.md" % wish.id)), "nothing is sent before you say so")
+	var question := world.creator.question(wish)
+	_check(question.length() < 1500 and question.contains("riding") and question.contains("abilities/riding_horse.gd") and question.contains("wide"), "the question is short and says what it needs to")
+	var words := world.creator.session_words(wish)
+	_check(words[2].begins_with("--session-id=") and Creator._is_id(world.creator._session.id) and world.creator.session_words(wish)[2] == "--session-id=" + world.creator._session.id if world.creator._session.asks > 0 else words[2].begins_with("--session-id="), "there's a session only for this game")
+	# The first answer doesn't work, and gets repaired. The second does.
+	world.creator.pretend = func(a: Dictionary) -> String:
+		asks.append(a.duplicate(true))
+		return "Here you are:\n```gdscript\n%s```\n" % (example.replace("kit.steer()", "kit.stear()") if asks.size() == 1 else example)
+	world.creator.approve(wish)
+	await _frames(4)
+	_check(asks.size() == 2 and asks[1].problem.contains("stear"), "an answer that can't come in goes back with the reason: %s" % (asks[1].problem if asks.size() > 1 else "nothing went back"))
+	_check(wish.state == "made" and world.abilities.library.has("riding_horse"), "what was written is in the running game (%s %s)" % [wish.state, wish.problem])
+	time = _live(world, mind, func() -> bool: return mind._wanting.skills.has("riding_horse"), 5400.0)
+	_check(mind._wanting.skills.has("riding_horse"), "it notices, and does what it wished for (%d min)" % int(time / 60.0))
+	_check(world.abilities.runs.is_empty() and not world.items.any(func(i: Dictionary) -> bool: return i.has("lifted")), "afterwards everything stands where it belongs")
+	_check(mind.feelings.notes.any(func(n: Variant) -> bool: return str(n).contains("isn't") or str(n).contains("answer") or str(n).contains("I did it")), "and it's in its notebook", true)
+	# You can, too, and something that goes wrong while somebody does it goes back as well.
+	var horse: Dictionary = mind._wanting._nearest(["horse"])
+	main.player.position = Vector3(horse.at[0] + 2.0, 0, horse.at[1])
+	var run := world.abilities.begin("riding_horse", "you", horse)
+	_check(run != null, "you can do it, too")
+	for i in 40:
+		world.abilities.tick(run, 0.05)
+	_check(main.player.carried, "you sit on it")
+	world.abilities.end(run)
+	_check(not main.player.carried and not horse.has("lifted"), "and get off again")
+	asks.assign([{}])
+	world.creator.take_answer(wish, HEAD.replace("\"x\"", "\"riding\", \"on\": [\"horse\"]") + "return true\n") # nothing happens
+	_check(wish.state == "made", "a new version comes in while the game runs: %s" % wish.problem)
+	run = world.abilities.begin("riding_horse", "cat", horse)
+	mind._wanting._run = run
+	mind.doing = "skill"
+	world.abilities.tick(run, 0.05)
+	await _frames(4)
+	_check(asks.size() == 2 and asks[1].problem.length() > 10 and wish.state == "made", "what broke while it tried goes back, and comes back mended: %s" % (asks[1].problem if asks.size() > 1 else "nothing"))
+	# Building that stays, and doesn't lock anybody in.
+	var build := "extends Ability\nconst ABOUT := {\"doing\": \"architecture\", \"on\": [], \"long\": 30}\nvar n := 0\nfunc tick(_delta: float) -> bool:\n\tvar at := kit.free_spot(kit.me() + Vector3(6, 0, 0), 2.0)\n\tfor i in 4:\n\t\tvar w := kit.block(Vector3(2, 2, 0.2), Color.GRAY, true)\n\t\tkit.move(w, at + Vector3(0, 1.0 + i * 2.0, 0), 0.0)\n\t\tif kit.keep(w) != 0:\n\t\t\tn += 1\n\tkit.remember(\"n\", int(kit.recall(\"n\", 0)) + n)\n\treturn kit.time() > 1.5\n"
+	var why := world.abilities.take_in("architecture", build)
+	_check(why == "", "building comes in %s" % why)
+	run = world.abilities.begin("architecture", "cat")
+	mind._wanting._run = run
+	mind.doing = "skill"
+	while world.abilities.runs.has(run):
+		world.abilities.tick(run, 0.3)
+	var stood := world.abilities.standing.size()
+	_check(stood >= 4 and world.ground.reachable(mind._here()) > 1000, "what was built stays, and every way is open (%d parts)" % stood)
+	# All of that is still there tomorrow.
+	world.save()
+	var skills := mind._wanting.skills.duplicate(true)
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	world.abilities.look_around(true)
+	_check(world.abilities.standing.size() == stood and world.creator.asks.size() == 1 and main.mind._wanting.skills.size() == skills.size() and world.abilities.library.has("riding_horse"), "all of that is there again after a restart (%d of %d parts, %d wishes, %d of %d)" % [world.abilities.standing.size(), stood, world.creator.asks.size(), main.mind._wanting.skills.size(), skills.size()])
+	_check(world.abilities.recall("architecture", "n", 0) >= 4, "what an ability remembers, too")
+	await _close_world(main)
+
+
+func _live(world: World, mind: CatMind, until: Callable, most: float) -> float:
+	var time := 0.0
+	while time < most and not until.call():
+		mind.tick(CatMind.STEP)
+		if world.friend:
+			world.friend.tick(CatMind.STEP)
+		time += CatMind.STEP
+	return time
+
+
 func _check_saving() -> void:
 	# Stop in the middle of building something.
 	var main := _open_world()
@@ -2204,6 +2338,11 @@ func _clear_folder() -> void:
 	if World.folder.begins_with(FOLDER) and DirAccess.dir_exists_absolute(World.folder):
 		for name in DirAccess.get_files_at(World.folder):
 			DirAccess.remove_absolute(World.folder.path_join(name))
+		var creator := World.folder.path_join("creator")
+		for sub: String in ["abilities", "asks", ""]:
+			for name in DirAccess.get_files_at(creator.path_join(sub)) if DirAccess.dir_exists_absolute(creator.path_join(sub)) else PackedStringArray():
+				DirAccess.remove_absolute(creator.path_join(sub).path_join(name))
+			DirAccess.remove_absolute(creator.path_join(sub).trim_suffix("/"))
 		DirAccess.remove_absolute(World.folder)
 
 

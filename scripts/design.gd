@@ -47,6 +47,9 @@ static func from_recipe(recipe: Dictionary) -> Design:
 		d._add_part(part, 1.0)
 		if _yes(part.get("mirror")):
 			d._add_part(part, -1.0)
+	if _yes(recipe.get("loose")): # a piece of something bigger, see kit.gd
+		d._as_it_is()
+		return d
 	d._finish()
 	if _yes(recipe.get("flat")) and d.order.size() >= MIN_CUBES: # only for drawing, so it needn't stand up
 		if d.problem.begins_with("has pieces") or d.problem.begins_with("would fall"):
@@ -360,6 +363,25 @@ func _fill(at: Vector3, dims: Vector3, shape: String, axis: String, color: int, 
 						cells.erase(Vector3i(x, y, z))
 					else:
 						cells[Vector3i(x, y, z)] = color
+
+
+## Needn't stand by itself or hang together.
+func _as_it_is() -> void:
+	if cells.is_empty() or cells.size() > MAX_CUBES:
+		problem = "has no cubes" if cells.is_empty() else "needs too many cubes"
+		return
+	low = cells.keys()[0]
+	var high := low
+	for c: Vector3i in cells:
+		low = Vector3i(mini(low.x, c.x), mini(low.y, c.y), mini(low.z, c.z))
+		high = Vector3i(maxi(high.x, c.x), maxi(high.y, c.y), maxi(high.z, c.z))
+	size = high - low + Vector3i.ONE
+	if size.x > MAX_SIZE.x or size.y > MAX_SIZE.y or size.z > MAX_SIZE.z:
+		problem = "is too big"
+		return
+	for c: Vector3i in cells:
+		if not DIRECTIONS.all(func(d: Vector3i) -> bool: return cells.has(c + d)):
+			order.append(c)
 
 
 func _finish() -> void:

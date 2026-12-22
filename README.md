@@ -44,6 +44,10 @@ it shows **the web, for real**: there is a full browser inside. The cat surfs wi
 plays the daily Wordle on its real page, and brings home what it can't stop thinking about. A small thinking model on your own
 computer decides where it clicks. You can sit down and use the browser too.
 
+And **what isn't possible yet, they can ask for.** They read what people do with a thing, want to try it, and find that they can't. If you allow it,
+a Claude Code session on your computer writes that one missing piece, and it comes into the running game. The animal notices, and tries it. To link it:
+menu (H), **What they wish for**. How it works is in [the plan](docs/PLAN.md#asking-the-creator-what-isnt-possible-yet-built-claude-code-on-windows-still-has-to-be-tried-on-a-real-pc).
+
 Everything is saved when you quit.
 
 ![The cat pushing a tower over](docs/look_test.png)
@@ -67,6 +71,7 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | T | Touch a thing that reacts to it, or give it what it needs |
 | B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |
 | C | Draw on a canvas. Hold to draw, right button rubs out, C again when it's finished |
+| G | Do with a thing what they learned to do with it |
 | X | Take away something you made yourself |
 | Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |

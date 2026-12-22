@@ -21,7 +21,7 @@ const SLIDERS := [
 ]
 const KEYS := [
 	["W A S D", "walk"], ["Shift", "run"], ["Space", "jump"], ["Left button, held", "your hand, on an animal close by"],
-	["E", "read, or use the computer"], ["T", "touch a thing"], ["B", "build with blocks"], ["C", "draw"], ["X", "take away something you made"],
+	["E", "read, or use the computer"], ["T", "touch a thing"], ["G", "do with it what they learned"], ["B", "build with blocks"], ["C", "draw"], ["X", "take away something you made"],
 	["F3", "what they feel"], ["F", "the plain models"], ["F11", "full screen"], ["Drop a file on the window", "a present"],
 ]
 const INK := Color("e9f1ff")
@@ -58,7 +58,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 22)
 	add_child(column)
 	column.add_child(Name.new())
-	for page: String in ["first", "keys", "look"]:
+	for page: String in ["first", "keys", "look", "creator"]:
 		var room := ScrollContainer.new()
 		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		room.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -71,6 +71,7 @@ func _ready() -> void:
 	_first_page(_pages.first.get_child(0))
 	_keys_page(_pages.keys.get_child(0))
 	_look_page(_pages.look.get_child(0))
+	main.ready.connect(func() -> void: _creator_page(_pages.creator.get_child(0)), CONNECT_ONE_SHOT) # needs the world
 	turn_to("first")
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -128,6 +129,10 @@ func _first_page(box: VBoxContainer) -> void:
 		how.visible = brain.button_pressed
 		where.visible = main.world.mailbox.is_open())
 	_gap(box)
+	var wishes := _link(box, "What they wish for", func() -> void: turn_to("creator"))
+	_wakes.append(func() -> void:
+		var open: int = main.world.creator.waiting("waiting").size()
+		wishes.text = "What they wish for" + ("  (%d)" % open if open > 0 else ""))
 	_link(box, "Keys", func() -> void: turn_to("keys"))
 	_link(box, "The look", func() -> void: turn_to("look"))
 	var fresh := _link(box, "Start a new world", Callable())
@@ -178,6 +183,105 @@ func _look_page(box: VBoxContainer) -> void:
 	_link(row, "      Reset", func() -> void:
 		for key: String in _sliders:
 			_sliders[key].value = main.DEFAULTS[key])
+
+
+# --- What they wish for ------------------------------------------------------------------------
+
+const SAID := {"waiting": "waits for your word", "sent": "is being made", "made": "it works", "no": "no", "failed": "it doesn't hold together"}
+
+func _creator_page(box: VBoxContainer) -> void:
+	var creator: Creator = main.world.creator
+	_link(box, "Back", func() -> void: turn_to("first"))
+	_gap(box)
+	_wrapped(box, "When they want to do something that isn't possible here, they ask for it. Claude can make it possible while the game runs.")
+	var how := _wrapped(box, "", 0.95)
+	_gap(box)
+	_tick(box, "Claude Code on this computer (your Claude account)", func() -> bool: return creator.settings.way == "session", func(on: bool) -> void:
+		creator.find_claude()
+		creator.settings.way = "session" if on else ""
+		creator.keep())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	_small(row, "Sign in", creator.sign_in)
+	_small(row, "Get Claude Code", func() -> void: OS.shell_open("https://code.claude.com/docs/en/setup"))
+	var by_key := _tick(box, "Or a key for the Claude API", func() -> bool: return creator.settings.way == "key", func(on: bool) -> void:
+		creator.settings.way = "key" if on else ""
+		creator.keep())
+	var key_row := HBoxContainer.new()
+	key_row.add_theme_constant_override("separation", 14)
+	box.add_child(key_row)
+	var field := LineEdit.new()
+	field.secret = true
+	field.custom_minimum_size.x = 210
+	field.placeholder_text = "paste it here"
+	key_row.add_child(field)
+	_small(key_row, "Keep", func() -> void:
+		creator.use_key(field.text)
+		field.text = ""
+		_bring_up_to_date())
+	_small(key_row, "Get one", func() -> void: OS.shell_open("https://platform.claude.com/settings/keys"))
+	_gap(box)
+	_tick(box, "Send their wishes without asking me", func() -> bool: return creator.settings.auto, func(on: bool) -> void:
+		creator.settings.auto = on
+		creator.keep())
+	var most := _slider(box, "Most a day", 1.0, 30.0, func() -> float: return creator.settings.limit, func(v: float) -> void:
+		creator.settings.limit = roundi(v)
+		how.text = creator.how_it_is() + ".  %d of %d today." % [creator._today.sent, creator.settings.limit])
+	most.step = 1.0
+	most.drag_ended.connect(func(_c: bool) -> void: creator.keep())
+	_gap(box)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 12)
+	box.add_child(list)
+	_gap(box)
+	_small(box, "Open the folder", func() -> void: OS.shell_show_in_file_manager(creator._all.folder))
+	var fill := func() -> void:
+		how.text = creator.how_it_is() + ".  %d of %d today." % [creator._today.sent, creator.settings.limit]
+		key_row.visible = by_key.button_pressed and not creator.has_key() or field.text != ""
+		by_key.text = "Or a key for the Claude API" + (" (kept)" if creator.has_key() else "")
+		for old in list.get_children():
+			old.queue_free()
+		for a: Dictionary in creator.asks.slice(-14):
+			_wish_row(list, a)
+			list.move_child(list.get_child(-1), 0)
+	_wakes.append(fill)
+	creator.changed.connect(func() -> void:
+		if visible:
+			_bring_up_to_date())
+
+
+func _wish_row(list: VBoxContainer, a: Dictionary) -> void:
+	var creator: Creator = main.world.creator
+	var one := VBoxContainer.new()
+	list.add_child(one)
+	_label(one, "%s%s" % [a.doing, "  with a " + a.on if a.on != "" and not a.doing.contains(a.on) else ""], 16, 1.0)
+	_wrapped(one, "the %s   -   %s%s" % [a.by.replace(" ", " and the "), SAID[a.state], ":  " + a.problem.left(160) if a.problem != "" else ""])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	one.add_child(row)
+	if a.state in ["waiting", "no", "failed"]:
+		_small(row, "Make it" if a.state == "waiting" else "Try again", func() -> void: creator.approve(a))
+	if a.state == "waiting":
+		_small(row, "No", func() -> void: creator.decline(a))
+	if a.state != "made":
+		_small(row, "Copy for another AI", func() -> void: DisplayServer.clipboard_set(creator.question_for_anyone(a)))
+		_small(row, "Paste its answer", func() -> void: creator.take_answer(a, DisplayServer.clipboard_get()))
+
+
+func _wrapped(parent: Node, text: String, strong := 0.6) -> Label:
+	var l := _label(parent, text, 14, strong)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = WIDE - 20
+	return l
+
+
+func _small(parent: Node, text: String, then: Callable) -> Button:
+	var b := _link(parent, text, then)
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", Color("7fe0d0", 0.85))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	return b
 
 
 # --- Parts ------------------------------------------------------------------------------------

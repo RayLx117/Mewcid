@@ -78,11 +78,14 @@ func _label(size: int) -> Label:
 
 func _process(_delta: float) -> void:
 	_find_target()
-	_hint.visible = not _open and not _target.is_empty() and not main.panel.visible
+	_hint.visible = not _open and not main.world.abilities.run_of("you") and not _target.is_empty() and not main.panel.visible
 	if _hint.visible:
 		var hand := ""
 		if _target.has("item") and Life.answers_to_touch(_target.item):
 			hand = "      T   " + (Pastime.told(_target.item)[-1].trim_prefix("Next: ").trim_suffix(".") + (" it" if not Pastime.told(_target.item)[-1].ends_with("it.") else "") if Pastime.is_due(_target.item) else _target.item.needs.care if _target.item.has("needs") else "touch it")
+		var can: Array = main.world.abilities.for_thing(_target.item) if _target.has("item") else []
+		if not can.is_empty():
+			hand += "      G   " + str(main.world.abilities.about(can[0]).doing)
 		_hint.text = "E   " + ("read its notebook" if _target.has("notebook") else (_computer_hint() if _target.has("computer") else _target.name)) + hand
 	if _open and (_target.is_empty() or _target.has("computer")):
 		close()

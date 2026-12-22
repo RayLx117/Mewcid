@@ -32,6 +32,8 @@ var playing := Playing.new(self)
 var wonder_about := ""    # something somebody said in passing, that one of them wants to look up
 var ways := Ways.new()       # everything that could come in
 var life := Life.new()
+var abilities := Abilities.new() # what they asked for and somebody made possible, while the game runs
+var creator := Creator.new()     # whoever does that
 var mailbox := Mailbox.new() # for other programs on this computer
 var presents := Presents.new() # from you
 var sounds := Sounds.new()
@@ -94,6 +96,10 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(visitors)
 	bonds.setup(self)
 	add_child(bonds)
+	abilities.setup(self)
+	add_child(abilities)
+	creator.setup(self)
+	add_child(creator)
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -219,6 +225,8 @@ func arrive(saved := {}) -> void:
 	his._settling.from_data(saved.get("settled"))
 	his._feasting = Feasting.new(his)
 	his._feasting.from_data(saved.get("feasts"))
+	his._wanting = Wanting.new(his)
+	his._wanting.from_data(saved.get("wants"))
 	his.petting = Petting.new(his)
 	his.petting.from_data(saved.get("fur"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
@@ -596,7 +604,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
@@ -606,7 +614,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -697,6 +705,8 @@ func _load() -> bool:
 		mind._settling.from_data(data.get("settled"))
 		mind._feasting = Feasting.new(mind)
 		mind._feasting.from_data(data.get("feasts"))
+		mind._wanting = Wanting.new(mind)
+		mind._wanting.from_data(data.get("wants"))
 		mind.petting = Petting.new(mind)
 		mind.petting.from_data(data.get("fur"))
 		Cards.scraps_from_data(data.get("scraps"))
@@ -727,12 +737,16 @@ func _load() -> bool:
 		for i in range(0, stones.size() - 1, 2):
 			lay_stone(Vector2i(int(stones[i]), int(stones[i + 1])))
 		for item: Variant in data.items:
+			if item is Dictionary:
+				item.erase("lifted") # it was in the air when the world was saved
 			if is_sound(item) and _has_room(item):
 				reserve(item)
 				_take_in(item)
 				tiles.add(item)
 			else:
 				push_warning("Left out something from the save that doesn't make sense: %s" % str(item).left(300))
+		abilities.from_data(data.get("abilities"))
+		creator.from_data(data.get("creator"))
 		var home := ground.nearest_free(Vector2(data.cat[0], data.cat[1]))
 		cat.position = Vector3(home.x, 0, home.y)
 		cat.rotation.y = data.cat[2]

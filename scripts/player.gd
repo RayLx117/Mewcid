@@ -8,6 +8,7 @@ const LOOK_SPEED := 0.0022
 
 ## At the keys of the computer: letters are letters now, not steps.
 var seated := false
+var carried := false          # something you sit on moves you, see kit.gd
 var look_speed := 1.0         # how quick the mouse is, from the menu
 var gentle := 1.0             # less while your hand is on somebody
 
@@ -39,7 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if seated:
+	if seated or carried:
 		velocity = Vector3.ZERO
 		body.speed = 0.0
 		return
