@@ -61,6 +61,19 @@ func _ready() -> void:
 			main.apply_settings())
 		_sliders[key] = s
 
+	# What it may look at out there. Nothing about you is ever sent.
+	_label(box, "The cat may look things up in")
+	var lines := HBoxContainer.new()
+	box.add_child(lines)
+	for def: Array in [["encyclopedia", "Wikipedia"], ["museum", "museum art"], ["earth", "news from the ground"]]:
+		var tick := CheckBox.new()
+		tick.text = def[1]
+		tick.focus_mode = Control.FOCUS_NONE
+		tick.add_theme_font_size_override("font_size", 13)
+		lines.add_child(tick)
+		visibility_changed.connect(func() -> void: tick.set_pressed_no_signal(main.world.switchboard.on[def[0]]))
+		tick.toggled.connect(func(on: bool) -> void: main.world.switchboard.on[def[0]] = on)
+
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	var copy := _button(row, "Copy settings")

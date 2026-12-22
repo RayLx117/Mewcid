@@ -88,6 +88,10 @@ func type(letter: String) -> void:
 	_since = EVERY # show it right away
 
 
+func press() -> void:
+	_since = EVERY
+
+
 func answer() -> void:
 	answered = true
 

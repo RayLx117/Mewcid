@@ -87,7 +87,7 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		show_menu(false)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif event is InputEventKey and event.pressed and not event.echo and not player.seated:
 		match event.physical_keycode:
 			KEY_F: set_filter(not filter.enabled)
 			KEY_H, KEY_ESCAPE: show_menu(not panel.visible)

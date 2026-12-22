@@ -269,6 +269,31 @@ func _check_controls() -> void:
 	await _frames(2)
 	_check("why" in main.get_node("Journal")._whys.text, "F3 shows every feeling")
 	_key(KEY_F3, false)
+	var computer: Computer = main.world.computer
+	player.position = computer.seat(1, 3.0).origin
+	player.look_at(Vector3(0, player.position.y, 0))
+	await _frames(3)
+	_key(KEY_E, true)
+	_key(KEY_E, false)
+	await _frames(25)
+	_check(player.seated and player.position.distance_to(computer.seat(1, 2.75).origin) < 0.05, "E sits you down at the word of the day")
+	var puzzle: WordPuzzle = main.world.puzzle
+	for word: String in ["zzzzz", "whale" if puzzle.word != "whale" else "tiger", puzzle.word]:
+		for letter in word:
+			_key(OS.find_keycode_from_string(letter.to_upper()), true, letter)
+			_key(OS.find_keycode_from_string(letter.to_upper()), false)
+		_key(KEY_ENTER, true)
+		_key(KEY_ENTER, false)
+		await _frames(2)
+		if word == "zzzzz":
+			_check(puzzle.yours.is_empty() and computer.screen.your_word != "", "nonsense is not a word")
+			for i in 5:
+				_key(KEY_BACKSPACE, true)
+	_check(puzzle.yours.size() == 2 and puzzle.is_won(puzzle.yours) and player.position.distance_to(computer.seat(1, 2.75).origin) < 0.05, "you can solve it, and letters don't walk you away %s" % str(puzzle.yours))
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(2)
+	_check(not player.seated and not main.panel.visible, "Esc stands you up")
 	for run: Array in [
 			[Vector3(1.6, 0, 9.4), Vector3(0, 0, -1), "the cat"],
 			[Vector3(-9.2, 0, -11), Vector3(-1, 0, 0), "the bed"],
@@ -790,9 +815,11 @@ func _frames(count: int) -> void:
 		await process_frame
 
 
-func _key(code: Key, down: bool) -> void:
+func _key(code: Key, down: bool, letter := "") -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
+	e.keycode = code
+	e.unicode = letter.unicode_at(0) if letter != "" else 0
 	e.pressed = down
 	Input.parse_input_event(e)
 

@@ -163,6 +163,8 @@ func tick(delta: float) -> void:
 		_day_timer = 20.0
 		if _world.days.turn(feelings):
 			_new_day()
+		_world.computer.screen.hobbies = _world.days.hobbies().slice(0, 4).map(func(k: String) -> Array: return [_world.days.name_of(k).trim_prefix("the ").trim_prefix("reading "), _world.days.streak(k), int(_world.days.things[k].last) == _world.days.today])
+		_world.computer.screen.streak = _world.days.streak("puzzle")
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
@@ -610,6 +612,27 @@ func _heard_the_ground(places: Array) -> void:
 		return
 	_world.computer.screen.note = ("THE GROUND SHOOK A LITTLE NEAR " + where.to_upper()).left(60)
 	feelings.write("The ground shook a little today, near %s. I didn't feel it. I stood very still to check." % where)
+
+
+## You did today's word too. If it has seen how that went, it has something to feel about it.
+func you_finished_the_puzzle() -> void:
+	var p := _world.puzzle
+	var who := feelings.your_name()
+	if not p.is_done(p.its):
+		_world.days.played["you were first"] = 1
+		if senses.sees:
+			feelings.feel("you did the word before it", {"interest": 0.15, "you.curiosity": 0.15}, "%s already knows today's word. Don't tell me." % Senses._first(who))
+			feelings.say("don't tell me.", "surprise", 0.75)
+		return
+	var you := p.yours.size() if p.is_won(p.yours) else 9
+	var me := p.its.size() if p.is_won(p.its) else 9
+	if you == me:
+		feelings.feel("you both got the word the same way", {"company": 0.25, "you.warmth": 0.04}, "%s and I did the word in the same number of tries. We think alike, a little." % Senses._first(who))
+	elif you < me:
+		feelings.feel("you were better at the word", {"pride": -0.12, "interest": 0.08, "you.curiosity": 0.12}, "%s was faster than me at the word. I'll look at how." % Senses._first(who))
+		feelings.practice.puzzle = minf(feelings.practice.get("puzzle", 0.0) + 0.02, 1.0)
+	else:
+		feelings.feel("it was better than you at the word", {"pride": 0.25, "company": 0.1}, "I was faster than %s at the word. I won't say it out loud." % who)
 
 
 # --- You, and old work ---------------------------------------------------------------------

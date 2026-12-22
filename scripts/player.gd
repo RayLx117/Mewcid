@@ -6,6 +6,9 @@ const WALK_SPEED := 2.6
 const RUN_SPEED := 5.5
 const LOOK_SPEED := 0.0022
 
+## At the keys of the computer: letters are letters now, not steps.
+var seated := false
+
 var pitch := 0.0:
 	set(value):
 		pitch = clampf(value, -1.45, 1.45)
@@ -27,6 +30,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if seated:
+		velocity = Vector3.ZERO
+		body.speed = 0.0
+		return
 	var input := Vector2(
 		float(_key(KEY_D) or _key(KEY_RIGHT)) - float(_key(KEY_A) or _key(KEY_LEFT)),
 		float(_key(KEY_S) or _key(KEY_DOWN)) - float(_key(KEY_W) or _key(KEY_UP))).limit_length()
