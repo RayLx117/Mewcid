@@ -1,0 +1,163 @@
+class_name Chat
+extends CanvasLayer
+## Enter, and you can say something. Whoever is close enough hears it, or the one you call by name. What they answer
+## stands here, too, in case you looked away. See talking.gd.
+
+const HEARD := 14.0
+const KEPT := 7
+const STAYS := 16.0             # seconds
+
+var to: CatMind                 # whom you picked in the wheel
+var _field := LineEdit.new()
+var _log := VBoxContainer.new()
+var _lines: Array[Dictionary] = []
+var _talked := -1e6             # when you said something last
+var _time := 0.0
+
+@onready var main: Node3D = get_parent()
+
+
+func _ready() -> void:
+	main.world.somebody_said.connect(heard)
+	layer = 2
+	_field.max_length = 160
+	_field.placeholder_text = "say something"
+	_field.visible = false
+	_field.anchor_top = 1.0
+	_field.anchor_bottom = 1.0
+	_field.offset_left = 28
+	_field.offset_right = 28 + 560
+	_field.offset_top = -136
+	_field.offset_bottom = -96
+	_field.text_submitted.connect(func(text: String) -> void:
+		close()
+		say(text))
+	add_child(_field)
+	_log.anchor_top = 1.0
+	_log.anchor_bottom = 1.0
+	_log.offset_left = 30
+	_log.offset_right = 600
+	_log.offset_bottom = -148
+	_log.offset_top = -148
+	_log.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_log.add_theme_constant_override("separation", 4)
+	_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_log)
+
+
+func is_open() -> bool:
+	return _field.visible
+
+
+func open(m: CatMind = null) -> void:
+	to = m
+	_field.text = ""
+	_field.placeholder_text = "say something to the " + m.whose if m else "say something"
+	_field.visible = true
+	_field.grab_focus.call_deferred()
+
+
+func close() -> void:
+	_field.visible = false
+	_field.release_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if is_open() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not is_open() \
+			and not main.panel.visible and not main.player.seated and not main.world.away and not main.hands.is_busy() and main.hands.question.get("kind", "") != "word":
+		open()
+		get_viewport().set_input_as_handled()
+
+
+## Who hears that?
+func listener(text: String) -> CatMind:
+	var words := " " + text.to_lower() + " "
+	var best: CatMind
+	var near := HEARD
+	for m: CatMind in main.world.minds():
+		var far: float = m._here().distance_to(CatMind._flat(main.player.position))
+		if far > HEARD * 1.6:
+			continue
+		if m == to and far < HEARD or (words.contains(m.whose) and not words.contains("the " + m.whose)):
+			return m
+		if far < near:
+			near = far
+			best = m
+	return best
+
+
+func say(text: String) -> void:
+	text = text.strip_edges()
+	if text == "":
+		return
+	_put("you", text)
+	_talked = _time
+	var m := listener(text)
+	if m == null:
+		_put("", "nobody is close enough to hear that")
+		return
+	if _answers_a_question(text, m):
+		return
+	if m.doing == "sleep":
+		_put("", "the %s is asleep" % m.whose)
+	m.talking.hear(text)
+
+
+## If one of them just asked you something, that may be the answer.
+func _answers_a_question(text: String, m: CatMind) -> bool:
+	var hands: YourHands = main.hands
+	if hands.question.is_empty() or hands.asker != m._with_you:
+		return false
+	var said := text.to_lower()
+	match hands.question.kind:
+		"yes":
+			var meant: String = m.talking.understand(text).kind
+			if meant in ["yes", "no"]:
+				hands.answer(meant == "yes")
+				return true
+		"pick":
+			for i in hands.question.options.size():
+				if said.contains(str(hands.question.options[i]).to_lower()):
+					hands.answer(i)
+					return true
+		"word":
+			var word := YourHands.clean_word(text)
+			if word != "" and not word.contains(" "):
+				hands.answer(word)
+				return true
+	return false
+
+
+## Something one of them said. Only while you two are talking; the rest stands above their heads.
+func heard(whose: String, text: String) -> void:
+	if _time - _talked < 45.0:
+		_put(whose, text)
+
+
+func _put(whose: String, text: String) -> void:
+	var l := SoftUi.label(_log, 20)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 560
+	l.text = (whose + ":  " if whose != "" else "") + text
+	l.add_theme_color_override("font_color", {"cat": Color("ffc9e2"), "raccoon": Color("a9e6d2"), "": Color("8f9cc4")}.get(whose, SoftUi.INK))
+	_lines.append({"label": l, "at": _time})
+	while _lines.size() > KEPT:
+		_lines.pop_front().label.queue_free()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	visible = not main.panel.visible and not main.player.seated
+	for l: Dictionary in _lines.duplicate():
+		var old: float = _time - l.at
+		l.label.modulate.a = 1.0 if is_open() else clampf((STAYS - old) / 2.0, 0.0, 1.0)
+		if old > STAYS * 3.0:
+			l.label.queue_free()
+			_lines.erase(l)

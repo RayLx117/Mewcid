@@ -41,6 +41,9 @@ var plain := false:
 			if mi.layers & 2 or mi.layers == 1:
 				mi.layers = 1 if plain else BODY_LAYERS
 
+## Close to your eyes, blocks have to be smaller than out there, or a hand would be three of them.
+var grain := 1.0
+
 ## The space the whole model needs, in its own coordinates, including movement.
 var bounds := AABB()
 ## Seen in the floor but not directly. Used for the player's own body.

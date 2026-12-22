@@ -64,10 +64,14 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 |---|---|
 | WASD or arrows | Walk |
 | Shift | Run |
-| Space | Jump. In some corners you jump much higher |
+| Space | Jump, higher if you hold it. In some corners you jump much higher |
 | Mouse | Look around |
-| E | Read the notebook. Again: what the cat has worked out about you, then the raccoon's pages. Or what the cat thinks of the thing in front of you. At the computer: use it, at any side that is free (Esc gets you up again; + or Ctrl+D keeps a page, = shows what all three of you kept, ! shows your page to the cat and the raccoon) |
-| Left mouse button, held | Your hand, on an animal close by. Everyone likes to be touched in other places and has enough at some point: watch the eyes, the ears and the end of the tail |
+| E | Does what the small E box is on: pick up a thing, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; + or Ctrl+D keeps a page, = shows what all three of you kept, ! shows your page to the cat and the raccoon) |
+| Left click | Place what you hold, where the green shape stands. Red means something is in the way. R turns it |
+| Right button, held | Throw it. The longer, the further |
+| 1 to 5, mouse wheel | What is in your hand |
+| Enter | Say something. If they understand it, they answer |
+| R, empty hand | Read what the cat thinks of the thing in front of you |
 | T | Touch a thing that reacts to it, or give it what it needs |
 | B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |
 | C | Draw on a canvas. Hold to draw, right button rubs out, C again when it's finished |

@@ -2,6 +2,8 @@ class_name World
 extends Node3D
 ## Everything the cat has made: remembers it, shows it, and saves it.
 
+signal somebody_said(who: String, text: String)
+
 const VERSION := 1
 const SAVE_EVERY := 30.0
 const BACKUPS := 3
@@ -412,9 +414,13 @@ func keep(item: Dictionary, node: Node3D) -> void:
 
 
 func _take_in(item: Dictionary) -> void:
-	if not item.has("id") or _by_id.has(int(item.id)):
+	var away := {} # what you carry keeps its number
+	for one: Dictionary in pocket + loose:
+		if one.has("id") and not is_same(one, item):
+			away[int(one.id)] = true
+	if not item.has("id") or _by_id.has(int(item.id)) or away.has(int(item.id)):
 		var id := 1
-		while _by_id.has(id):
+		while _by_id.has(id) or away.has(id):
 			id = maxi(id + 1, _by_id.size())
 		item.id = id
 	_by_id[int(item.id)] = item
@@ -451,10 +457,79 @@ func put_down(item: Dictionary, node: Node3D, where: Dictionary) -> void:
 	item.at = [where.at.x, where.at.y]
 	item.turn = where.turn
 	item.part = where.part
+	if item.type == "piece" and not ground.is_free(area_of(item).grow(-0.05), Ground.GAP): # you put something there while it was up
+		var spot := room_for(item, where.at)
+		if spot.is_finite():
+			item.at = [spot.x, spot.y]
+			item.part = -1
 	reserve(item)
 	node.position = Vector3(item.at[0], node.position.y, item.at[1])
 	node.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)
 	tiles.add(item, node)
+
+
+# --- What you carry ------------------------------------------------------------------------
+
+const POCKETS := 5
+const HANDY := 2.45           # metres; anything bigger stays where it is
+var pocket: Array = [{}, {}, {}, {}, {}]   # what you carry, one in each place
+var loose: Array[Dictionary] = [] # what is in the air because you threw it
+
+## Not everything can be picked up: only what is finished, not too big, and isn't part of the ground it stands on.
+static func is_handy(item: Dictionary) -> bool:
+	if item.is_empty() or item.type != "piece" or ["unfinished", "making", "lifted", "map", "law", "cells", "sky", "chart"].any(func(k: String) -> bool: return item.has(k)):
+		return false
+	var size := size_of(item)
+	return maxf(size.x, size.y) <= HANDY + (0.3 if item.podium > 0.0 else 0.0) and item.get("tall", 9.0) - item.podium <= HANDY
+
+
+## Nobody has it in their paws, and nobody is in the middle of something with it.
+func is_in_use(item: Dictionary) -> bool:
+	return abilities.runs.any(func(r: Abilities.Run) -> bool: return r.kit.thing() == int(item.id) or r.kit._held.has(int(item.id))) \
+			or minds().any(func(m: CatMind) -> bool: return m.is_busy_with(item))
+
+
+## Out of the world and into one of your five places. While it's there, nobody else can find it.
+func pocket_it(item: Dictionary, place: int) -> void:
+	forget(item)
+	item.erase("size") # it won't stand on a podium any more
+	item.podium = 0.0
+	size_of(item)
+	pocket[place] = item
+
+
+## Where something you hold would stand, close to a point, or INF.
+func room_for(item: Dictionary, at: Vector2) -> Vector2:
+	var size := size_of(item)
+	for ring in 14:
+		for i in 1 if ring == 0 else 12:
+			var spot := (at + Vector2.from_angle(i * TAU / 12.0) * ring * 0.25).snappedf(0.05)
+			var area := Rect2(spot - size * 0.5, size)
+			if ground.is_free(area, Ground.GAP - 0.2) and not walkers().any(func(p: Vector2) -> bool: return area.grow(0.36).has_point(p)) and ground.keeps_ways_open(area):
+				return spot
+	return ground.find_plot(size, at, walkers(), rng)
+
+
+## Back into the world. Returns what you see of it.
+func unpocket(place: int, spot: Vector2, turn: int) -> Node3D:
+	var item: Dictionary = pocket[place]
+	pocket[place] = {}
+	return settle_in(item, spot, turn)
+
+
+func settle_in(item: Dictionary, spot: Vector2, turn: int) -> Node3D:
+	item.at = [spot.x, spot.y]
+	item.turn = turn
+	var p := order.part(int(item.get("part", -1)))
+	if p.is_empty() or not Order.area(p).has_point(spot):
+		item.part = -1
+	item.let_be = Pastime.now() + 1500.0 # you put it there. That counts for a while
+	reserve(item)
+	_take_in(item)
+	var node := spawn(item)
+	tiles.add(item, node)
+	save(false)
+	return node
 
 
 # --- Paths ---------------------------------------------------------------------------------
@@ -630,12 +705,12 @@ func save(wait := true) -> void:
 	for c in ground.paved():
 		stones.append_array([c.x, c.y])
 	var data := {
-		"version": VERSION, "items": items.map(_copy), "style": style, "seed": rng.seed, "state": str(rng.state),
+		"version": VERSION, "items": items.map(_copy) + loose.map(_copy), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
-		"job": _copy(mind.job), "presents": presents.to_data(minds()),
+		"pocket": pocket.map(_copy), "you": player.to_data() if player.has_method("to_data") else {}, "job": _copy(mind.job), "presents": presents.to_data(minds()),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
@@ -785,6 +860,12 @@ func _load() -> bool:
 				tiles.add(item)
 			else:
 				push_warning("Left out something from the save that doesn't make sense: %s" % str(item).left(300))
+		if player.has_method("from_data"):
+			player.from_data(data.get("you"))
+		if data.get("pocket") is Array:
+			for i in mini(data.pocket.size(), POCKETS):
+				if is_sound(data.pocket[i]) and is_handy(data.pocket[i]):
+					pocket[i] = data.pocket[i]
 		abilities.from_data(data.get("abilities"))
 		creator.from_data(data.get("creator"))
 		var home := ground.nearest_free(Vector2(data.cat[0], data.cat[1]))
@@ -847,6 +928,8 @@ static func is_sound(item: Variant) -> bool:
 			return false
 	if item.has("life") and not Life.is_sound(item.life):
 		item.erase("life")
+	if item.has("let_be") and not item.let_be is float:
+		item.erase("let_be")
 	if item.has("needs") and not Life.needs_are_sound(item.needs):
 		item.erase("needs")
 	if item.has("tune") and not Tune.is_sound(item.tune):

@@ -36,6 +36,7 @@ var _written := 0
 var _pose_now := "stand"
 var _deeds := 0                 # what it did that anybody could see
 var _over := false
+var _whom := ""        # who you picked for this, until they come
 var _guest: Kit                 # somebody who does it too: a kit of its own, for its body only
 var _guest_there := false
 var _asked_at := -INF
@@ -193,6 +194,13 @@ func invite(spot: Vector3) -> String:
 			_guest_there = true
 			_guest.turn_to(me())
 		return _guest._who if _guest_there else ""
+	if _whom != "": # you asked this one
+		var m: CatMind = _world.mind if _whom == "cat" else _world.friend
+		_whom = ""
+		if m and m != _mind and m.is_free_for_you():
+			_join(m.whose)
+			_guest.go(spot)
+			return ""
 	_place_free = spot
 	_free_until = _age + 0.6
 	if _asked_at == -INF: # if you stand right there, you may go first
@@ -567,6 +575,46 @@ func happened(what: String) -> int:
 	if not _heard.has(what):
 		_heard[what] = now
 	return now - int(_heard[what])
+
+
+# --- The player ------------------------------------------------------------------------------
+
+## Other clothes, another color: "arms", "shirt", "pants", "shoes". It stays that way.
+func dress(part: String, hex: Color) -> void:
+	var body: PlayerBody = _world.player.body
+	if PlayerBody.LOOK.has(part):
+		body.colors[part] = hex.to_html(false)
+		body.build()
+		_deeds += 1
+
+
+## Something to put on: "hand" (both), "foot" (both), "head" or "back". Metres, from the middle of that part.
+func wear(where: String, spot: Vector3, size: Vector3, hex: Color) -> void:
+	var body: PlayerBody = _world.player.body
+	var one := {"where": where, "spot": [spot.x, spot.y, spot.z], "size": [size.x, size.y, size.z], "color": hex.to_html(false)}
+	if PlayerBody.is_sound(one) and body.wears.size() < PlayerBody.MOST:
+		body.wears.append(one)
+		body.build()
+		_deeds += 1
+
+
+func undress(where := "") -> void:
+	var body: PlayerBody = _world.player.body
+	body.wears = body.wears.filter(func(w: Dictionary) -> bool: return where != "" and w.where != where)
+	body.build()
+	_deeds += 1
+
+
+## How the player moves: "walk", "run" (metres a second) or "jump" (metres a second, upwards). Only within reason.
+func change_player(what: String, to: float) -> void:
+	(_world.player as Player).change(what, to)
+	_deeds += 1
+
+
+## What the player has in their hand: a thing, or 0. Not while it's put away.
+func in_hand() -> int:
+	var c: Carrying = _world.get_parent().get("carrying")
+	return int(c.held().get("id", 0)) if c else 0
 
 
 # --- Remembering -----------------------------------------------------------------------------

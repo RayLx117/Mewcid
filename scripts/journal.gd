@@ -6,7 +6,6 @@ extends CanvasLayer
 
 const NEAR := 2.6
 
-var _hint: Label
 var _page: PanelContainer
 var _title: Label
 var _text: RichTextLabel
@@ -26,11 +25,6 @@ var _eyes_were := Transform3D.IDENTITY
 
 func _ready() -> void:
 	layer = 2
-	_hint = _label(18)
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position.y -= 110
-	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	add_child(_hint)
 
 	_page = PanelContainer.new()
 	var paper := StyleBoxFlat.new()
@@ -79,15 +73,6 @@ func _label(size: int) -> Label:
 
 func _process(_delta: float) -> void:
 	_find_target()
-	_hint.visible = not _open and not main.world.abilities.run_of("you") and not _target.is_empty() and not main.panel.visible
-	if _hint.visible:
-		var hand := ""
-		if _target.has("item") and Life.answers_to_touch(_target.item):
-			hand = "      T   " + (Pastime.told(_target.item)[-1].trim_prefix("Next: ").trim_suffix(".") + (" it" if not Pastime.told(_target.item)[-1].ends_with("it.") else "") if Pastime.is_due(_target.item) else _target.item.needs.care if _target.item.has("needs") else "touch it")
-		var can: Array = main.world.abilities.for_thing(_target.item) if _target.has("item") else []
-		if not can.is_empty():
-			hand += "      G   " + str(main.world.abilities.about(can[0]).doing)
-		_hint.text = "E   " + ("read its notebook" if _target.has("notebook") else (_computer_hint() if _target.has("computer") else _target.name)) + hand
 	if _open and (_target.is_empty() or _target.has("computer")):
 		close()
 	if _meters.visible:
@@ -105,7 +90,13 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and not main.player.seated:
 		match event.physical_keycode:
-			KEY_E: turn_the_page() if _open else open()
+			_ when main.chat.is_open(): return
+			KEY_E: turn_the_page() if _open else main.e_box.press()
+			KEY_R: # read about whatever you look at
+				if _open:
+					turn_the_page()
+				elif not _target.has("computer") and main.carrying.held().is_empty():
+					open()
 			KEY_T: touch()
 			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: rub_out(event.physical_keycode - KEY_0)
 			KEY_F3: # the cat, then the raccoon, then nothing
@@ -116,17 +107,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Your turn at the computer -------------------------------------------------------------
 
-func _computer_hint() -> String:
-	var web: Web = main.world.web
-	if not Web.exists():
-		return "(this copy has no browser in it)"
-	if not web.on:
-		return "(the internet is off, see the menu)"
-	return "use the computer" if main.world.whoever_is_at(int(_target.computer)) == null else "ask for a turn"
-
-
 func sit_down(side: int) -> void:
 	var player: Player = main.player
+	if not Web.exists() or not main.world.web.on:
+		main.carrying.tell("this copy has no browser in it" if not Web.exists() else "the internet is off, see the menu")
+		return
 	var there: CatMind = main.world.whoever_is_at(side)
 	if there:
 		there.you_want_a_turn()
@@ -136,7 +121,6 @@ func sit_down(side: int) -> void:
 		return
 	_side = side
 	player.seated = true
-	_hint.visible = false
 	_eyes_were = player.camera.transform
 	var glide := create_tween().set_trans(Tween.TRANS_SINE)
 	glide.tween_property(player.camera, "global_transform", main.world.computer.close_up(side, player.camera.fov), 0.6)
@@ -340,7 +324,7 @@ func _find_target() -> void:
 	for side in 4:
 		var seat := computer.seat(side, 2.9).origin
 		if here.distance_to(Vector2(seat.x, seat.z)) < 1.6 and facing.dot((Vector2(computer.position.x, computer.position.z) - here).normalized()) > 0.6:
-			_target = {"computer": side}
+			_target = {"computer": side, "spot": computer.face_of(side)}
 			return
 	var best := NEAR
 	for solid: Node in get_tree().get_nodes_in_group("solids"):
@@ -348,7 +332,7 @@ func _find_target() -> void:
 			var to := Vector2(solid.global_position.x, solid.global_position.z) - here
 			if to.length() < best and facing.dot(to.normalized()) > 0.75:
 				best = to.length()
-				_target = {"notebook": true}
+				_target = {"notebook": true, "spot": solid.global_position + Vector3(0, 1.1, 0)}
 	for item: Dictionary in main.world.items:
 		var area := World.area_of(item)
 		var close_by := here.clamp(area.position, area.end)
@@ -356,6 +340,9 @@ func _find_target() -> void:
 		if here.distance_to(close_by) < best and facing.dot(to.normalized()) > 0.8:
 			best = here.distance_to(close_by)
 			_target = {"item": item, "name": Senses._first(World.name_of(item))}
+	var straight: Dictionary = main.carrying.aimed() if main.carrying else {}
+	if not straight.is_empty(): # what you look at counts more than what is next to you
+		_target = {"item": straight, "name": Senses._first(World.name_of(straight))}
 
 
 func meters(who: CatMind) -> String:

@@ -124,6 +124,9 @@ var _missing := ""         # somebody that belongs to a thing here, and isn't he
 var _errand := ""          # what it goes to the computer for, if it has something in mind
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
+var sharing := Sharing.new(self)  # your hands on its things
+var talking := Talking.new(self)
+var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
 var _goes := 0                # how often in a row it tried its luck
 var _presents: Array = []  # from you, not looked at yet
@@ -215,6 +218,30 @@ func mine() -> Array[Dictionary]:
 	return _world.made_by(whose)
 
 
+## You took that. Whatever it wanted to do with it is over.
+func lets_go_of(item: Dictionary) -> void:
+	if not is_same(_old, item):
+		return
+	_old = {}
+	if doing.trim_suffix("_go") in ["revisit", "give", "tend"]:
+		_stand_still()
+		_rest()
+
+
+## Could it do something with you right now?
+func is_free_for_you() -> bool:
+	return doing != "sleep" and not feelings.asleep and _hold.is_empty() and (doing in Petting.AT_REST or doing in ["wander", "visit_go", "petted", "beside", "admire"])
+
+
+func _stand_still() -> void:
+	_walking = false
+	cat.pose = Vector4.ZERO
+
+
+func is_busy_with(item: Dictionary) -> bool:
+	return is_same(item, job) or (_hold.has("item") and is_same(_hold.item, item)) or (_try != null and is_same(_try.item, item))
+
+
 func use_rng_seed(value: int) -> void:
 	_rng.seed = value
 
@@ -285,6 +312,8 @@ func tick(delta: float) -> void:
 	if _world.playing.host == self:
 		_world.playing.tick(delta)
 	petting.tick(delta)
+	talking.tick(delta)
+	looks_at_you = maxf(looks_at_you - delta, 0.0)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
 	if _flight > 0.0:
@@ -418,6 +447,7 @@ func _rest() -> void:
 
 
 func _speak(text: String, tone: String) -> void:
+	_world.somebody_said.emit(whose, text)
 	if with_pictures and words:
 		words.say(text, tone)
 		if senses.distance < Words.HEARD:
@@ -1767,6 +1797,9 @@ func _give_up() -> void:
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
+			if _hold.get("how", "") == "given": # then right here
+				sharing.put_away()
+				return
 		_hold = {}
 		_rest()
 		return
@@ -2244,6 +2277,9 @@ func _set_down() -> void:
 
 
 func _is_it_better() -> void:
+	if _hold.get("how", "") == "given":
+		sharing.put_away()
+		return
 	if _hold.has("how"):
 		_company.put_down()
 		return
@@ -2905,6 +2941,8 @@ func _show(delta: float) -> void:
 		look = _wanting.look_at()
 	if doing == "game":
 		look = _world.playing.look_at(self)
+	if looks_at_you > 0.0 and doing != "sleep" and _flight <= 0.0:
+		look = _player.position + Vector3(0, 1.5, 0)
 	if doing == "petted":
 		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
 	cat.look_target = look

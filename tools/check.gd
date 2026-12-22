@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -55,6 +55,9 @@ func _run() -> void:
 	if part in ["", "you"]:
 		await _check_you(number)
 		await _check_petting(number)
+	if part in ["", "hands"]:
+		_check_understanding()
+		await _check_carrying(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -116,6 +119,161 @@ func _check_designs(number: int) -> void:
 			accepted += 1
 			_check(d.order.size() > 0 and d.size.x <= 25 and d.size.y <= 30 and d.size.z <= 25, "accepted designs are buildable", true)
 	print("ok    400 nonsense designs handled (%d were buildable after all)" % accepted)
+
+
+# --- Your hands, and what you say ------------------------------------------------------------
+
+func _check_understanding() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var mind := CatMind.new()
+	mind.feelings = Feelings.newborn(rng)
+	mind._world = World.new()
+	Cards.from_data(null)
+	for row: Array in [["Hello!", "hello", ""], ["hi there", "hello", ""], ["how are you?", "how", ""], ["What are you doing", "doing", ""], ["what\u2019s that", "doing", ""], ["i love you", "sweet", ""],
+			["Can you make me a big owl please?", "make", "owl"], ["build a zeppelin for me", "make", "zeppelin"], ["look up volcanoes", "look up", "volcanoes"], ["do you like snails?", "like", "snail"],
+			["i really like whales", "i like", "whale"], ["what is a zeppelin", "what is", "zeppelin"], ["sorry, i didn't mean to", "sorry", ""], ["go away", "leave", ""], ["come here!", "come", ""], ["let's play", "play", ""],
+			["good night", "sleep", ""], ["you're stupid", "mean", ""], ["that owl over there", "topic", "owl"], ["asdf", "", ""], ["flurbish grompf", "", "flurbish"], ["", "", ""], ["????", "", ""], ["yes", "yes", ""]]:
+		var got: Dictionary = mind.talking.understand(row[0])
+		_check(got.kind == row[1] and got.about == row[2], "understands \"%s\": %s" % [row[0], got], true)
+	for text: String in ["<b>hi</b>", "x".repeat(4000), "make a gun", "make me a bomb now", "\u0000\u202e"]:
+		var got: Dictionary = mind.talking.understand(text)
+		_check(got.about.length() < 40 and not got.about in ["gun", "bomb"], "strange words do nothing", true)
+	_check(Talking.sayable("Hello, you! \U01F600 {x}") != "" and not Talking.sayable("Hello {x} \U01F600").contains("{"), "only says letters it has", true)
+	mind._world.free()
+	mind.free()
+	_check(not PlayerBody.is_sound({"where": "hand", "spot": [0.0, 9.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}) and PlayerBody.is_sound({"where": "foot", "spot": [0.0, 0.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}), "only wears what makes sense", true)
+	print("ok    understands you, or knows that it doesn't")
+
+
+func _check_carrying(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var minds := world.minds()
+	for m in minds:
+		m.with_pictures = false
+		m.set_process(false)
+	main.mind.use_rng_seed(number)
+	world.rng.seed = number
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number * 7
+	var c: Carrying = main.carrying
+	main.panel.visible = false
+	var live := func(steps: int) -> void:
+		for i in steps:
+			for m in world.minds():
+				m.tick(CatMind.STEP)
+			if world.web.is_busy():
+				world.web._process(CatMind.STEP)
+	for i in 400:
+		live.call(400)
+		if world.items.filter(func(it: Dictionary) -> bool: return World.is_handy(it)).size() >= 5:
+			break
+	var handy := func() -> Array: return world.items.filter(func(it: Dictionary) -> bool: return World.is_handy(it) and not world.is_in_use(it))
+	_check(handy.call().size() >= 3, "%d of %d things can be carried" % [handy.call().size(), world.items.filter(func(it: Dictionary) -> bool: return it.type == "piece").size()])
+	var did := {"took": 0, "put": 0, "threw": 0, "gave": 0, "no": 0}
+	for turn in 160:
+		live.call(rng.randi_range(1, 260))
+		var ids := {}
+		for it: Dictionary in world.items + world.pocket + world.loose:
+			if not it.is_empty():
+				_check(not ids.has(int(it.id)), "nothing is there twice", true)
+				ids[int(it.id)] = true
+		c.choose(rng.randi_range(-3, 9))
+		var free: Array = handy.call()
+		if c.held().is_empty() and not free.is_empty():
+			var it: Dictionary = free[rng.randi() % free.size()]
+			main.player.position = Vector3(it.at[0] + 1.6, 0, it.at[1])
+			did.took += 1
+			_check(c.pick_up(it) and is_same(c.held(), it) and not world.items.has(it), "takes the %s" % World.name_of(it), true)
+		elif not c.held().is_empty():
+			var it: Dictionary = c.held()
+			main.player.rotation.y = rng.randf() * TAU
+			main.player.position += Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3))
+			match rng.randi_range(0, 2):
+				0:
+					main.player.camera.rotation.x = -rng.randf_range(0.05, 1.3)
+					var ok := c.put_down()
+					did["put" if ok else "no"] += 1
+					_check(ok == world.items.has(it), "it stands there or it's still in your hand", true)
+				1:
+					did.threw += 1
+					await _frames(2)
+					c.throw(rng.randf())
+				2:
+					var who: CatMind = minds[rng.randi() % minds.size()]
+					var ok := c.give(who)
+					did["gave" if ok else "no"] += 1
+					_check(ok == world.items.has(it), "it has it or you still have it", true)
+			await _frames(rng.randi_range(1, 30))
+			await _physics_frames(1)
+		var data: Dictionary = JSON.parse_string(JSON.stringify({"items": world.items.map(world._copy) + world.loose.map(world._copy)}))
+		_check(data.items.all(func(it: Dictionary) -> bool: return World.is_sound(it)), "everything can be saved", true)
+	_check(did.put > 2 and did.threw > 2, "carried things around: %s" % did)
+	for i in 400:
+		if c.loose.is_empty():
+			break
+		await _physics_frames(2)
+	_check(c.loose.is_empty(), "what you threw came to rest")
+	live.call(6000)
+	_check(minds.all(func(m: CatMind) -> bool: return m._hold.is_empty() or m.doing in ["lift", "lift_go", "carry", "look", "look_go", "consider", "apart"]), "nobody is stuck with something in its paws: %s" % [minds.map(func(m: CatMind) -> String: return m.doing)])
+	var bodies := world.items.filter(func(it: Dictionary) -> bool: return it.type == "piece" and not it.has("lifted"))
+	for a: Dictionary in bodies:
+		for b: Dictionary in bodies:
+			if int(a.id) < int(b.id):
+				_check(not World.area_of(a).grow(-0.06).intersects(World.area_of(b).grow(-0.06)), "the %s and the %s don't stand in each other" % [World.name_of(a), World.name_of(b)], true)
+	# Your pockets are still full tomorrow, and you still have your red shoes.
+	for i in World.POCKETS:
+		c.choose(i)
+		var free: Array = handy.call()
+		if c.held().is_empty() and not free.is_empty():
+			c.pick_up(free[0])
+	main.player.body.colors.shoes = "ff0000"
+	main.player.change("jump", 900.0)
+	_check(main.player.can.jump == Player.CAN.jump[2], "nobody jumps off the world")
+	var had := world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "")
+	var many := world.items.size()
+	_check(had.any(func(n: String) -> bool: return n != ""), "you carry %s" % ", ".join(had.filter(func(n: String) -> bool: return n != "")))
+	# The wheel.
+	var w: Wheel = main.wheel
+	main.mind.doing = "rest"
+	main.mind._timer = 60.0
+	main.player.position = main.cat.position + Vector3(0, 0, 1.8)
+	main.hands._over = {"who": main.mind, "far": 1.5, "at": main.cat.position}
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_check(main.e_box.look().get("kind") == "animal" and main.e_box.press() and w.is_open(), "E meets the cat")
+	main.hands._over = {}
+	_check(w._all[0].label == "pet" and w._all.any(func(o: Dictionary) -> bool: return o.label == "talk") and w.many() == 1, "the wheel offers %s" % [w._all.map(func(o: Dictionary) -> String: return o.label)])
+	for k in 9:
+		w._all.append({"label": "more %d" % k, "then": func() -> void: did["wheel"] = k})
+	w._fill()
+	_check(w.many() == 2 and w._words[4].text == "X", "what doesn't fit goes on a second page")
+	w.turn(1)
+	w.point(Vector2(0, -80))
+	w.take()
+	_check(did.has("wheel") and not w.is_open(), "the second page works, too")
+	w.open(main.mind)
+	w.point(Vector2(0, 90))
+	w.take()
+	_check(not w.is_open(), "X closes it")
+	# You talk.
+	main.player.position = main.cat.position + Vector3(1.5, 0, 0)
+	main.chat.to = main.mind
+	for text: String in ["hello", "make an owl", "flurbish grompf", "i love you", "", "   ", "go away", "x".repeat(900)]:
+		main.chat.say(text)
+		live.call(80)
+	_check(main.mind.talking.lines.any(func(l: Array) -> bool: return l[0] == "it"), "it answers: %s" % [main.mind.talking.lines.filter(func(l: Array) -> bool: return l[0] == "it").map(func(l: Array) -> String: return l[1])])
+	world.save(false)
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	world = main.world
+	_check(world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "") == had and world.items.size() == many, "your pockets are as they were")
+	_check(main.player.body.colors.shoes == "ff0000" and main.player.can.jump == Player.CAN.jump[2], "and so are you")
+	await _close_world(main)
+	_clear_folder()
 
 
 # --- What it knows and finds --------------------------------------------------------------

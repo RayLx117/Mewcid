@@ -13,6 +13,7 @@ const ABOUT := {
 	"doing": "riding",        # small letters, 1 to 3 words; "I want to try ___"
 	"on": ["horse", "pony"],  # things it works with, [] if it needs none
 	"long": 40,               # seconds an animal keeps at it (5 to 180)
+	"with": "",               # "animal" puts it in the wheel the player opens in front of an animal: a high five, a dance. That one comes when you invite()
 }
 
 var angle := 0.0
@@ -89,6 +90,11 @@ Making (at most 220 at once)
 - `color(part, color)`, `remove(part)`
 - `keep(part) -> int` it stays in the world for good, also tomorrow (0 if it would block the way). `kept() -> Array` what this ability kept so far. For building over many days
 - `make(name, parts, colors, near) -> int` a real new thing, like the ones they build: at least 12 cubes, in one piece, standing by itself. For a harvest, a trophy
+
+The player (they have hands, five pockets and a body; all of this stays, also tomorrow)
+- `dress("arms"|"shirt"|"pants"|"shoes", color)` another color. `wear("hand"|"foot"|"head"|"back", spot, size, color)` a soft box on that part, in metres from its middle, both hands or feet at once (a ring, a hat, a cape, claws), at most 40. `undress(where := "")`
+- `change_player("walk"|"run"|"jump", to)` normal is 2.6, 5.8 and 4.1; at most 9, 16 and 12
+- `in_hand() -> int` the number of the thing they hold, or 0
 
 Being heard and seen
 - `say(text, tone := "plain")` a few small words, seldom. Tones: plain idea surprise sad angry scared happy sleepy

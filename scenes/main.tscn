@@ -184,6 +184,7 @@ script = ExtResource("world")
 script = ExtResource("block_filter")
 
 [node name="Finish" type="CanvasLayer" parent="."]
+layer = 5
 
 [node name="Rect" type="ColorRect" parent="Finish"]
 material = SubResource("finish_mat")

@@ -1,9 +1,8 @@
 class_name Player
 extends CharacterBody3D
-## You, in first person: walk with WASD, jump with Space, look with the mouse.
+## You, in first person: walk with WASD, run with Shift, jump with Space, look with the mouse.
 
-const WALK_SPEED := 2.6
-const RUN_SPEED := 5.5
+const CAN := {"walk": [2.6, 0.5, 9.0], "run": [5.8, 1.0, 16.0], "jump": [4.1, 0.0, 12.0]} # as it is, and what the creator may make of it
 const LOOK_SPEED := 0.0022
 
 ## At the keys of the computer: letters are letters now, not steps.
@@ -12,8 +11,11 @@ var carried := false          # something you sit on moves you, see kit.gd
 var look_speed := 1.0         # how quick the mouse is, from the menu
 var gentle := 1.0             # less while your hand is on somebody
 
-const JUMP := 3.3
+const LATE := 0.12            # seconds in which a jump still counts, too early or too late
+const VIEW := 62.0
 
+var can := {"walk": CAN.walk[0], "run": CAN.run[0], "jump": CAN.jump[0]}
+var runs := 0.0               # 0 to 1
 var up := 0.0                 # how fast you're going up, or down
 var field: LawField           # where you are now, things may move differently
 var pitch := 0.0:
@@ -24,6 +26,13 @@ var pitch := 0.0:
 
 var _on_something := false
 var _fell := 0.0              # how fast you came down
+var _stood := 0.0             # seconds since you last stood on something
+var _wants := 9.0             # and since you pressed the key
+var _held_key := false
+var _bob := 0.0
+var _dip := 0.0               # your knees, after a landing
+var _dip_speed := 0.0
+var _steps := 0.0
 
 @onready var camera: Camera3D = $Camera
 @onready var body: PlayerBody = $Body
@@ -43,19 +52,30 @@ func _process(delta: float) -> void:
 	if seated or carried:
 		velocity = Vector3.ZERO
 		body.speed = 0.0
+		runs = 0.0
+		camera.fov = VIEW
 		return
 	var input := Vector2(
 		float(_key(KEY_D) or _key(KEY_RIGHT)) - float(_key(KEY_A) or _key(KEY_LEFT)),
 		float(_key(KEY_S) or _key(KEY_DOWN)) - float(_key(KEY_W) or _key(KEY_UP))).limit_length()
-	var target := global_basis * Vector3(input.x, 0, input.y) * (RUN_SPEED if _key(KEY_SHIFT) else WALK_SPEED)
+	var target: Vector3 = global_basis * Vector3(input.x, 0, input.y) * (can.run if _key(KEY_SHIFT) and input.y < 0.5 else can.walk)
 	var law := field.law if field and is_instance_valid(field) else {}
 	var thick: float = law.get("thick", 0.0)
-	velocity = velocity.lerp(target * (1.0 - 0.6 * thick), 1.0 - exp(-10.0 * delta))
 	var stands := position.y <= 0.001 or _on_something
-	if stands and _key(KEY_SPACE):
-		up = JUMP
+	velocity = velocity.lerp(target * (1.0 - 0.6 * thick), 1.0 - exp(-(10.0 if stands else 3.5) * delta)) # in the air you can only steer a little
+	runs = move_toward(runs, 1.0 if _key(KEY_SHIFT) and velocity.length() > can.walk * 1.15 else 0.0, delta * 4.0)
+	_stood = 0.0 if stands else _stood + delta
+	var pressed := _key(KEY_SPACE)
+	_wants = 0.0 if pressed and (not _held_key or stands and up <= 0.0) else _wants + delta
+	_held_key = pressed
+	if _wants < LATE and _stood < LATE and up <= 0.0:
+		up = can.jump
+		_stood = LATE
+		_wants = LATE
+		_dip_speed += 0.5
 	elif not stands or up > 0.0:
-		up -= law.get("gravity", 9.81) * delta
+		# Let go early and it's a small jump.
+		up -= law.get("gravity", 9.81) * (1.7 if up > 0.0 and not pressed and law.is_empty() else 1.0) * delta
 		up *= exp(-3.0 * thick * delta)
 		_fell = minf(up, 0.0)
 	elif law.has("bounce") and _fell < -0.9:
@@ -75,6 +95,47 @@ func _process(delta: float) -> void:
 	position.y = maxf(position.y, 0.0)
 	velocity = Vector3(walked.x, 0.0, walked.z)
 	body.speed = velocity.length()
+	body.air = 0.0 if position.y <= 0.001 or _on_something else minf(position.y, 1.0)
+	_move_your_eyes(delta, stands, before)
+
+
+## Your head goes up and down a little with every step, down with a landing, and running makes the world wider.
+func _move_your_eyes(delta: float, stood: bool, before: float) -> void:
+	var stands := position.y <= 0.001 or _on_something
+	if stands and not stood:
+		_dip_speed -= clampf((before - position.y) / maxf(delta, 0.001), 0.0, 9.0) * 0.28
+	_dip_speed += (-140.0 * _dip - 17.0 * _dip_speed) * minf(delta, 0.03)
+	_dip = clampf(_dip + _dip_speed * minf(delta, 0.03), -0.3, 0.12)
+	_steps = fmod(_steps + body.speed * delta * (1.9 if runs > 0.5 else 2.4), TAU)
+	var want := _dip + (sin(_steps * 2.0) * (0.012 + 0.02 * runs) * clampf(body.speed / 2.0, 0.0, 1.0) if stands else 0.0)
+	camera.position.y += want - _bob
+	_bob = want
+	camera.fov = lerpf(camera.fov, VIEW + 9.0 * runs, 1.0 - exp(-7.0 * delta))
+
+
+## Whatever the creator made different about you.
+func to_data() -> Dictionary:
+	return {"can": can.duplicate(), "colors": body.colors.duplicate(), "wears": body.wears.duplicate(true)}
+
+
+func from_data(d: Variant) -> void:
+	if not d is Dictionary:
+		return
+	for key: String in CAN:
+		if d.get("can") is Dictionary and d.can.get(key) is float:
+			change(key, d.can[key])
+	for part: String in PlayerBody.LOOK:
+		if d.get("colors") is Dictionary and d.colors.get(part) is String:
+			body.colors[part] = Color.from_string(d.colors[part], Color(PlayerBody.LOOK[part])).to_html(false)
+	for one: Variant in d.wears if d.get("wears") is Array else []:
+		if PlayerBody.is_sound(one):
+			body.wears.append(one)
+	body.build()
+
+
+func change(key: String, to: float) -> void:
+	if CAN.has(key) and is_finite(to):
+		can[key] = clampf(to, CAN[key][1], CAN[key][2])
 
 
 func _key(code: Key) -> bool:

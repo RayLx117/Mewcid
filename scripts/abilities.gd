@@ -160,7 +160,7 @@ static func is_sound(about: Variant) -> bool:
 	var doing: String = about.doing
 	var long: Variant = about.get("long", 45.0)
 	return doing.length() > 1 and doing.length() <= DOING_WORDS and Gate.kind_words(doing) and sayable(doing) == doing and (long is float or long is int) and long >= 5 and long <= 180 \
-			and about.get("on", []).size() <= 12 and about.get("on", []).all(func(n: Variant) -> bool: return n is String and n.length() > 1 and n.length() < 30)
+			and about.get("with", "") in ["", "animal"] and about.get("on", []).size() <= 12 and about.get("on", []).all(func(n: Variant) -> bool: return n is String and n.length() > 1 and n.length() < 30)
 
 
 ## Small letters, and only those there are in this world.
@@ -207,7 +207,8 @@ func for_thing(item: Dictionary) -> Array:
 
 # --- Doing it --------------------------------------------------------------------------------
 
-func begin(name: String, who: String, item := {}) -> Run:
+## with: the animal you picked for it in the wheel. It comes along at once, if it isn't busy.
+func begin(name: String, who: String, item := {}, with := "") -> Run:
 	if not library.has(name) or guest_run(who) or runs.any(func(r: Run) -> bool: return r.who == who or (not item.is_empty() and r.kit.thing() == int(item.id))) or item.has("lifted"):
 		return null
 	var run := Run.new()
@@ -219,6 +220,7 @@ func begin(name: String, who: String, item := {}) -> Run:
 	kit._name = name
 	kit._who = who
 	kit._about = item
+	kit._whom = with
 	kit._mind = null if who == "you" else (_world.mind if who == "cat" else _world.friend)
 	kit._body = _world.player if who == "you" else kit._mind.cat
 	kit._from = kit.me()

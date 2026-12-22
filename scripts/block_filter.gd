@@ -184,7 +184,7 @@ func _add_entry(entries: Array[Dictionary], thing: SoftThing, mirror: int, coars
 	# Blocks have a real-world size, so a thing keeps the same detail at any distance.
 	var anchor := to_cam * thing.anchor()
 	var depth := maxf(-anchor.z, 0.4)
-	var px := clampf(block_size * focal / depth, screen.y / MOST_ROWS, screen.y / FEWEST_ROWS) * coarser
+	var px := clampf(block_size * thing.grain * focal / depth, screen.y / MOST_ROWS, screen.y / FEWEST_ROWS * thing.grain) * coarser
 	area = area.grow(px).intersection(Rect2(Vector2.ZERO, screen))
 	if not area.has_area():
 		return

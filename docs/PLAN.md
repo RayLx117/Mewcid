@@ -546,13 +546,12 @@ world turns out different and none gets stuck.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
-**You, in this world** (your idea of December 22; next, in this order)
-1. Sprint and jump that feel good. Picking things up, carrying, putting down and throwing them. Finished things that are small enough count as
-   *grabbable*; big things, floors and furniture stay where they are. They notice when you take something of theirs
-2. A wheel of choices when you click on one of them from close by: "pet", "give" when you hold something, an X at the bottom to leave. Empty
-   places for whatever comes later; when a wheel is full a second one begins, and the mouse wheel turns the pages. New abilities can add their own
-3. Your body: plain tan arms that reach, hold, give and pet; blue pants and black shoes when you look down. The creator can change all of it
-4. A chat: you type, and if they understand, they answer in their own way, each with their own character. If they don't, they show that, too
+**You, in this world** (your ideas of December 22; first version built, see `scripts/carrying.gd`, `player_body.gd`, `wheel.gd`, `talking.gd`)
+- Built: running and jumping that feel better; things up to about 2.5 m can be picked up (E), carried in five pockets, placed with a green or
+  red shape that shows where they will stand, thrown and given; they notice when it was theirs. A round wheel in front of an animal, with empty
+  places and pages; abilities with `"with": "animal"` put themselves in. Your own arms, pants and shoes, which the creator can change. A chat
+- Still open: placing things on top of each other; giving things to each other through you; they hand you something in your hand;
+  furniture that can be moved; words you use often become words of theirs; they talk about what they looked up for you
 
 **For step 3 again, feeling and wondering** (built: noticing you, being startled, showing off, dreams, open questions)
 - Wondering out loud: a thought shape showing what it *expects* to happen, then what did

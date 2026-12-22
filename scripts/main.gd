@@ -29,6 +29,10 @@ const LINE_SPEED := 0.5
 var settings := DEFAULTS.duplicate()
 
 var hands: YourHands
+var carrying: Carrying
+var wheel: Wheel
+var chat: Chat
+var e_box: EBox
 var updates := Updates.new()
 
 var _time := 0.0
@@ -51,6 +55,10 @@ var _fringe := 1.0
 @onready var env: Environment = $WorldEnvironment.environment
 
 
+func _enter_tree() -> void:
+	PixelFont.put_everywhere()
+
+
 func _ready() -> void:
 	floor_mat.set_shader_parameter("mirror_mask", filter.mirrored_picture())
 	floor_mat.set_shader_parameter("laid_floors", world.floors.texture)
@@ -59,6 +67,18 @@ func _ready() -> void:
 	hands = YourHands.new()
 	hands.name = "Hands"
 	add_child(hands)
+	carrying = Carrying.new()
+	carrying.name = "Carrying"
+	add_child(carrying)
+	wheel = Wheel.new()
+	wheel.name = "Wheel"
+	add_child(wheel)
+	chat = Chat.new()
+	chat.name = "Chat"
+	add_child(chat)
+	e_box = EBox.new()
+	e_box.name = "EBox"
+	add_child(e_box)
 	_remember_settings()
 	apply_settings()
 	set_filter(true)
@@ -98,7 +118,7 @@ func _remember_settings() -> void:
 		if was.get("full") == true:
 			set_full(true)
 	else:
-		_say_hello()
+		keep_settings()
 
 
 func keep_settings() -> void:
@@ -126,25 +146,6 @@ func leave() -> void:
 	world.save()
 	world.mind = null # so nothing saves again on the way out
 	get_tree().quit()
-
-
-## Only the very first time.
-func _say_hello() -> void:
-	var l := Label.new()
-	l.text = "W A S D  walk          Mouse  look around          H  menu"
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.12, 0.8))
-	l.add_theme_constant_override("outline_size", 7)
-	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 60)
-	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	hands.add_child(l)
-	l.modulate.a = 0.0
-	var t := create_tween()
-	t.tween_property(l, "modulate:a", 0.95, 1.5).set_delay(1.0)
-	t.tween_interval(11.0)
-	t.tween_property(l, "modulate:a", 0.0, 2.0)
-	t.tween_callback(l.queue_free)
-	keep_settings()
 
 
 ## The menu needs the mouse pointer; walking around needs it hidden.
@@ -201,7 +202,7 @@ func _process(delta: float) -> void:
 	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
 	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
 	# Someone who is reading wants a calm picture.
-	_fringe = lerpf(_fringe, 0.3 if player.seated else 1.0, 1.0 - exp(-4.0 * delta))
+	_fringe = lerpf(_fringe, 0.3 if player.seated or panel.visible or $Journal._open else 1.0, 1.0 - exp(-4.0 * delta))
 	finish.material.set_shader_parameter("fringe", settings.fringe * _fringe)
 	finish.material.set_shader_parameter("mood", _mood)
 	world.computer.mood = Color(_mood.r, _mood.g, _mood.b, minf(_mood.a * 1.6, 0.75))
