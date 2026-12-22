@@ -39,6 +39,7 @@ func _run() -> void:
 		await _check_surfing(number)
 		await _check_threads(number)
 		await _check_visitors(number)
+		await _check_feasts(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -401,6 +402,51 @@ func _check_threads(number: int) -> void:
 	again.from_data(JSON.parse_string(JSON.stringify(threads.to_data())))
 	_check(again.all.keys() == threads.all.keys() and again.seen.size() == threads.seen.size(), "threads are kept", true)
 	Services.pretended = {}
+	await _close_world(main)
+
+
+## Special days come from pages, and are kept on the real date.
+func _check_feasts(number: int) -> void:
+	var read := func(title: String, about: String, text: String) -> Dictionary:
+		var page := Page.new()
+		page.title = title
+		page.about = about
+		return Feast.in_page(page, text)
+	var lantern: Dictionary = read.call("Lantern Festival - Encyclopedia", "Yearly festival", "The Lantern Festival is a festival held on the 5th of February each year. People hang lanterns over their houses, dance in the streets and give each other sweets. Children sing songs and carry a paper fish.")
+	_check(lantern.get("day") == 5 and lantern.get("month") == 2 and lantern.does == ["light", "give", "sing", "dance"] and lantern.air == "fireflies" and lantern.things.has("fish"), "reads what a day is about: %s" % lantern)
+	var owls: Dictionary = read.call("Owl Day", "Yearly observance", "Owl Day is celebrated on the first Saturday of August. People bake cakes.")
+	_check(owls.get("week") == 1 and Feast.is_on(owls, {"year": 2026, "month": 8, "day": 1, "weekday": 6}) and not Feast.is_on(owls, {"year": 2026, "month": 8, "day": 8, "weekday": 6}), "and days that move: %s" % (Feast.date_of(owls) if not owls.is_empty() else "none"))
+	var last := {"month": 5, "week": -1, "weekday": 1}
+	_check(Feast.is_on(last, {"year": 2026, "month": 5, "day": 25, "weekday": 1}) and not Feast.is_on(last, {"year": 2026, "month": 5, "day": 18, "weekday": 1}), "the last Monday is the last one", true)
+	_check(read.call("Victory Day", "Holiday", "Victory Day is celebrated on May 9 to remember the war.").is_empty() and read.call("Owl", "Bird", "Owls were first seen on May 3 in a park. Every day they sleep.").is_empty() and read.call("December 25", "Day", "December 25 is a day. Christmas is celebrated on December 25.").is_empty(), "not everything with a date is one", true)
+	# Living through one.
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(30, 0, 30)
+	var date := Days.date()
+	lantern.month = date.month
+	lantern.day = date.day
+	_check(Feast.learn(lantern) and not Feast.learn(lantern) and Feast.today() == lantern, "it knows what day it is", true)
+	for i in 72000:
+		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+	var did := mind._feasting.counts
+	var hung := world.items.filter(func(i: Dictionary) -> bool: return i.has("feast"))
+	_check(did.size() >= 2 and mind._feasting.kept.get("Lantern Festival") == 1, "an hour of it: %s" % did)
+	_check(not hung.is_empty() and Air.is_sound(hung[0].feast), "lights hang over %d things" % hung.size())
+	Feast.from_data(JSON.parse_string(JSON.stringify(Feast.known)))
+	_check(Feast.today().get("name") == "Lantern Festival", "the calendar is kept", true)
+	Days.ahead += 1
+	mind._feasting.look_at_the_calendar()
+	_check(not world.items.any(func(i: Dictionary) -> bool: return i.has("feast")), "and the next day it's all taken down again")
+	Days.ahead -= 1
+	Feast.from_data(null)
 	await _close_world(main)
 
 

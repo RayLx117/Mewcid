@@ -39,6 +39,7 @@ var _practice: Practice       # what it does again and again, because it read ab
 var _with_you: WithYou        # how it is with you
 var petting: Petting         # your hand on its fur
 var _hosting: Hosting        # small visitors
+var _feasting: Feasting      # special days
 var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
@@ -149,6 +150,8 @@ func begin(saved_job: Dictionary) -> void:
 		_settling = Settling.new(self)
 	if _hosting == null:
 		_hosting = Hosting.new(self)
+	if _feasting == null:
+		_feasting = Feasting.new(self)
 	if _practice == null:
 		_practice = Practice.new(self)
 	thought = Thought.new()
@@ -230,6 +233,7 @@ func tick(delta: float) -> void:
 		feelings.obsess(func(name: String) -> bool: return not _ways.possible(name).is_empty())
 		if _days.turn(feelings):
 			_new_day()
+		_feasting.look_at_the_calendar()
 		_company.look_around()
 		_with_you.notice_the_hour(Time.get_time_dict_from_system().hour)
 		if whose == "cat" and _world.friend == null and not World.alone and feelings.age > 420.0 and mine().size() >= 3 and doing != "sleep":
@@ -260,6 +264,7 @@ func tick(delta: float) -> void:
 	_with_you.tick(delta)
 	_settling.tick(delta)
 	_hosting.tick(delta)
+	_feasting.tick(delta)
 	petting.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
@@ -375,6 +380,8 @@ func _next() -> void:
 				_settling.next(doing)
 			elif doing in ["host", "host_go"]:
 				_hosting.next(doing)
+			elif doing in ["feast", "feast_go"]:
+				_feasting.next(doing)
 
 
 func _be(what: String, seconds := 0.0) -> void:
@@ -448,6 +455,10 @@ func _decide() -> void:
 		return
 	if what == "host":
 		if not _hosting.start():
+			_rest()
+		return
+	if what == "feast":
+		if not _feasting.start():
 			_rest()
 		return
 	match what:
@@ -550,6 +561,7 @@ func _choose() -> String:
 	_with_you.wish(wishes)
 	_settling.wish(wishes)
 	_hosting.wish(wishes)
+	_feasting.wish(wishes)
 	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -1562,7 +1574,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing) or Feasting.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")

@@ -372,6 +372,8 @@ func meters(who: CatMind) -> String:
 	var book: Dictionary = main.world.visitors.book
 	if not book.is_empty():
 		out += "came by: %s\n" % ", ".join(PackedStringArray(book.keys().slice(-4).map(func(n: String) -> String: return "small %s (%d%s)" % [n, book[n].times, ", " + book[n].from if book[n].from != "" else ""])))
+	if not Feast.known.is_empty():
+		out += "special days: %s\n" % ", ".join(PackedStringArray(Feast.known.keys().slice(-4).map(func(n: String) -> String: return "%s (%s)" % [n, Feast.date_of(Feast.known[n]).trim_prefix("on ")])))
 	var ways := PackedStringArray()
 	for way: String in who.tried_ways():
 		ways.append("%s %d/%d" % [way, who.tried_ways()[way].worked, who.tried_ways()[way].tried])

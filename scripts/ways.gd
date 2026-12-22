@@ -96,7 +96,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.7, "flip": 1.4, "moves": 1.7, "paint": 1.3, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -253,7 +253,7 @@ func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: 
 
 
 static func is_alive(about: String) -> bool:
-	return Cards.of(about).get("plan", "") in Reader.OUT_THERE
+	return Cards.of(about).get("plan", "") in Reader.OUT_THERE and not Pastime.known.has(about.to_lower()) # "gardening" is about plants, but nobody meets one
 
 
 func _hang_on(of: String, rng: RandomNumberGenerator, back: Callable) -> void:

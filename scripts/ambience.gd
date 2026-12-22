@@ -218,16 +218,28 @@ func _hum(who: CatMind, delta: float) -> void:
 		return
 	var known := known_tunes(who.whose)
 	var tune: Array = own_tune(_seed_of(who.whose)) if known.is_empty() or randf() < 0.4 else known[randi() % known.size()]
+	_sing(who, tune, 0.34, randi_range(5, 9))
+
+
+## Not under its breath this time. A song for something.
+func sing_aloud(who: CatMind) -> void:
+	if humming.has(who.whose):
+		return
+	var known := known_tunes(who.whose)
+	_sing(who, own_tune(_seed_of(who.whose)) if known.is_empty() else known[randi() % known.size()], 0.7, 16)
+
+
+func _sing(who: CatMind, tune: Array, loud: float, many: int) -> void:
 	humming[who.whose] = true
 	var low := 0.0
 	for n: Array in tune.slice(0, 9):
 		if n[0] != Tune.REST:
 			low = roundf((n[0] - 3.0) / 12.0) * 12.0
 			break
-	for n: Array in tune.slice(0, randi_range(5, 9)):
+	for n: Array in tune.slice(0, many):
 		if not is_instance_valid(who) or who.words and not who.words.lines.is_empty() and who.words.lines[-1].age < 1.0: # it has something to say
 			break
 		if n[0] != Tune.REST:
-			_world.sounds.call_out(who.cat.position + Vector3(0, 1.2, 0), who.whose, "hm", 0.34, clampf(pow(2.0, (n[0] - low - 5.0) / 12.0), 0.4, 2.2))
+			_world.sounds.call_out(who.cat.position + Vector3(0, 1.2, 0), who.whose, "hm", loud, clampf(pow(2.0, (n[0] - low - 5.0) / 12.0), 0.4, 2.2))
 		await get_tree().create_timer(clampf(n[1], 0.5, 2.0) * 0.36).timeout
 	humming.erase(who.whose)

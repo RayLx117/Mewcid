@@ -27,7 +27,8 @@ func wish(w: Dictionary) -> void:
 	var v := _m._world.visitors.for_whom(_m.whose, _m._here(), 55.0)
 	if v:
 		# Somebody who doesn't talk is easier than somebody who does.
-		w.host = 22.0 * clampf(0.5 + 0.5 * f.now.interest + 0.4 * f.who.open - 0.4 * maxf(-f.now.safety, 0.0), 0.1, 1.5)
+		var often: int = _m._world.visitors.book.get(v.about, {}).get("met", {}).get(_m.whose, 0)
+		w.host = 22.0 / (1.0 + 0.35 * mini(often, 12)) * clampf(0.5 + 0.5 * f.now.interest + 0.4 * f.who.open - 0.4 * maxf(-f.now.safety, 0.0), 0.1, 1.5)
 
 
 ## In the middle of its work: that can wait, a visitor can't.
@@ -80,9 +81,11 @@ func _met() -> void:
 	if times == 2:
 		note = "The small %s was here again. Or another one. I didn't ask." % name
 	elif times > 2:
-		note = "The small %s came for the %dth time. I think it knows the way now." % [name, times] if times > 3 else "The small %s, for the third time. I moved over a bit, so it can see better." % name
+		# By now it only writes down the round numbers.
+		note = "The small %s, for the third time. I moved over a bit, so it can see better." % name if times == 3 else ("The small %s came for the %dth time. I think it knows the way now." % [name, times] if times % 10 == 0 else "")
 	f.feel("a small visitor came by", {"joy": 0.2, "company": 0.22, "interest": 0.2, "calm": 0.05}, note)
-	f.say("you came by yourself?|hello, small one.|did you find it alright?" if times == 1 else "you again.|oh. it's you.", "happy", 0.6)
+	if times < 4 or _m._rng.randf() < 0.3:
+		f.say("you came by yourself?|hello, small one.|did you find it alright?" if times == 1 else "you again.|oh. it's you.", "happy", 0.6)
 	_m.cat.hop = 0.6
 
 

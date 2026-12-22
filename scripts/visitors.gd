@@ -5,7 +5,8 @@ extends Node3D
 ## again. Which ones, when and how often, only the world out there decides, see "call" in life.gd.
 
 const MOST := 3                # at the same time
-const APART := 45.0            # seconds between two calls of the same thing
+const APART := 360.0           # seconds between two of the same kind
+const QUIET := 60.0            # and between any two
 const FROM := 38.0             # metres
 const TALL := 0.85
 const KEPT := 80
@@ -35,7 +36,7 @@ var all: Array[Visitor] = []
 var book := {}                 # about -> {"times", "from", "met": {who: times}}
 
 var _world: World
-var _called := {}              # item id -> when, in seconds of this run
+var _called := {}              # what -> when, in seconds of this run; "" is anyone
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -48,9 +49,10 @@ func setup(world: World) -> void:
 func come(item: Dictionary, what := "", about := "") -> bool:
 	if about == "":
 		about = World.name_of(item)
-	if _world.away or all.size() >= MOST or _clock - _called.get(int(item.id), -INF) < APART or not Cards.can_make(about) or all.any(func(v: Visitor) -> bool: return v.about == about):
+	if _world.away or all.size() >= MOST or _clock - _called.get(about, -INF) < APART or _clock - _called.get("", -INF) < QUIET or not Cards.can_make(about) or all.any(func(v: Visitor) -> bool: return v.about == about):
 		return false
-	_called[int(item.id)] = _clock
+	_called[about] = _clock
+	_called[""] = _clock
 	var v := Visitor.new()
 	v.about = about
 	v.from = Gate.cut(what, 60)

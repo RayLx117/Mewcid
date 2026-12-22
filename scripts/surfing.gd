@@ -882,6 +882,9 @@ func _take_in() -> void:
 	var name := learn_from(_page, said)
 	_mind._practice.read(_page, said, _liking)
 	_mind._imagining.heard(_page, said, _liking)
+	var special := Feast.in_page(_page, said)
+	if not special.is_empty() and Feast.learn(special):
+		_f.write("There's a day called \"%s\". It's %s. They %s then. I'll remember that." % [special.name, Feast.date_of(special), Feast.told(special)])
 	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
 		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))

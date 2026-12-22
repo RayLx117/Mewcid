@@ -390,7 +390,7 @@ func _who_is_near() -> void:
 	_living = {}
 	for id: int in world.tiles.shown_ids():
 		var item := world.by_id(id)
-		if item.is_empty() or not is_alive(item) or _living.size() >= AWAKE:
+		if item.is_empty() or not (is_alive(item) or item.has("feast")) or _living.size() >= AWAKE:
 			continue
 		var node := world.tiles.node_of(item)
 		_living[id] = before[id] if before.has(id) and before[id].node == node and is_same(before[id].item, item) else Living.new(item, node)
@@ -527,7 +527,7 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 			"pull", "push": _wind(l, s if r["do"] == "push" else -s)
 	if l.item.has("law"):
 		_keep_field(l)
-	if l.item.has("air"):
+	if l.item.has("air") or l.item.has("feast"):
 		_keep_air(l, delta, closest)
 	if l.item.has("cells"):
 		_live_cells(l, delta, closest)
@@ -575,7 +575,8 @@ func _keep_field(l: Living) -> void:
 
 func _keep_air(l: Living, delta: float, closest: float) -> void:
 	var want := 1.0
-	match l.item.air.when:
+	var what: Dictionary = l.item.air if l.item.has("air") else l.item.feast
+	match what.when:
 		"near": want = smoothstep(5.0, 3.0, closest)
 		"alone": want = smoothstep(3.0, 6.0, closest)
 		"dark": want = maxf(LiveNumbers.darkness(), 0.15)
@@ -588,7 +589,7 @@ func _keep_air(l: Living, delta: float, closest: float) -> void:
 		return
 	if not is_instance_valid(l.air):
 		var tall: float = l.item.get("tall", 1.0)
-		l.air = Air.new(l.item.air, Vector3(l.area.size.x, tall, l.area.size.y), int(l.item.get("seed", 0)))
+		l.air = Air.new(what, Vector3(l.area.size.x, tall, l.area.size.y), int(l.item.get("seed", 0)))
 		l.air.position = Vector3(l.area.get_center().x, 0, l.area.get_center().y)
 		add_child(l.air)
 	l.air.much(l.air_much)
