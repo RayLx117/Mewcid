@@ -104,15 +104,7 @@ static func _alike(key: String, a: Dictionary, b: Dictionary) -> float:
 
 
 static func related(one: String, two: String) -> float:
-	if one == two:
-		return 1.0
-	var best := 0.0
-	if StarterDesigns.LINKS.get(one, []).has(two) or StarterDesigns.LINKS.get(two, []).has(one):
-		best = 0.75
-	for tag: String in StarterDesigns.tags_of(one):
-		if StarterDesigns.tags_of(two).has(tag):
-			best = maxf(best, 0.85)
-	return best
+	return Cards.related(one, two)
 
 
 static func tone_of(item: Dictionary) -> Color:
@@ -411,7 +403,7 @@ func rename(p: Dictionary, things: Array = []) -> bool:
 	var fond := 0.0
 	var sum := Color(0, 0, 0)
 	for item: Dictionary in things:
-		for tag: String in StarterDesigns.tags_of(World.name_of(item)):
+		for tag: String in Cards.tags_of(World.name_of(item)):
 			tags[tag] = tags.get(tag, 0) + 1
 		drawings += 1.0 if item.type == "drawing" else 0.0
 		fond += item.fondness / n
@@ -515,7 +507,7 @@ func missing(p: Dictionary) -> Array:
 	for item in members(p):
 		here[World.name_of(item)] = true
 	var tag: String = p.get("theme", "")
-	var all := StarterDesigns.TAGS.keys().filter(func(name: String) -> bool: return StarterDesigns.tags_of(name).has(tag))
+	var all := _world.feelings.subjects.keys().filter(func(name: String) -> bool: return Cards.tags_of(name).has(tag))
 	var out := all.filter(func(name: String) -> bool: return not here.has(name))
 	return out if not all.is_empty() and out.size() * 2 <= all.size() else ["-"]
 

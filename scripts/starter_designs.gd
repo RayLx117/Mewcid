@@ -146,13 +146,48 @@ const PLACES := {
 	"night": ["night", "late", "moon side", "dark end", "shh"],
 	"stone": ["old stones", "ruins", "steps", "heavy things", "gray row"],
 	"odd": ["odd things", "questions", "sideways", "why not", "other"],
+	"sky": ["the sky", "up high", "far away", "above", "the air"],
+	"kitchen": ["the kitchen", "second lunch", "crumbs", "warm things", "the table"],
+	"home": ["house things", "indoors", "the drawer", "useful things", "attic"],
+	"cloth": ["the wardrobe", "soft things", "things to wear", "folded", "too many hats"],
+	"music": ["the band", "loud corner", "shh, music", "echoes", "the stage"],
+	"town": ["the town", "tall street", "doors", "the square", "other people's houses"],
+	"roads": ["the road", "fast things", "wheels", "the garage", "going places"],
+	"wild": ["the wild", "far country", "big animals", "the plain", "no fences"],
+	"farm": ["the farm", "hay", "early mornings", "muddy", "the field"],
+	"small": ["tiny things", "look closely", "under the leaf", "many legs", "crumb sized"],
+	"games": ["the game", "rules", "my turn", "your turn", "pieces"],
+	"old": ["long ago", "very old", "before me", "dusty", "the museum"],
 	"drawings": ["drawings", "gallery", "flat things", "paper row", "pictures"],
 	"unsure": ["not sure", "maybes", "sorry corner", "half good", "later"],
 }
 
 
-static func tags_of(name: String) -> Array:
-	return TAGS.get(name, [])
+## Where their article is, when it isn't under their own name.
+const TITLES := {"stairs to nowhere": "Stairs"}
+## The nearest of the rough shapes in body_plans.gd, for telling what else is like them.
+const PLAN := {"owl": "owl", "fish": "fish", "whale": "whale", "moon": "moon", "tree": "tree", "mushroom": "mushroom", "snail": "snail", "cactus": "cactus"}
+
+
+static func named(name: String) -> Dictionary:
+	for r in LIST:
+		if r.name == name:
+			return r
+	return LIST[0]
+
+
+## The same thing longer, taller or deeper.
+static func bent(name: String, by: Vector3) -> Dictionary:
+	var out := named(name).duplicate(true)
+	for part: Dictionary in out.parts:
+		for key: String in ["at", "size", "from", "to"]:
+			if part.has(key):
+				for i in 3:
+					var odd: bool = key == "size" and int(part[key][i]) % 2 == 1
+					part[key][i] = roundi(part[key][i] * by[i])
+					if key == "size":
+						part[key][i] = maxi(part[key][i] | 1 if odd else part[key][i], 1)
+	return out
 
 
 ## What it can't help telling you about something it loves. "/" starts a new line.

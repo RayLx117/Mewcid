@@ -106,6 +106,7 @@ func _process(delta: float) -> void:
 	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
 	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
 	finish.material.set_shader_parameter("mood", _mood)
+	world.computer.mood = Color(_mood.r, _mood.g, _mood.b, minf(_mood.a * 1.6, 0.75))
 	RenderingServer.global_shader_parameter_set("fx_time", _time)
 	RenderingServer.global_shader_parameter_set("shift_time", _shift_time)
 	finish.material.set_shader_parameter("t", _time)

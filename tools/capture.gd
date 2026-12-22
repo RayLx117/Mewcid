@@ -16,6 +16,11 @@ const SHOTS := {
 	"computer_up": {"at": Vector3(3.3, 0, 4.6), "to": Vector3(0, 6.4, 0)},
 	"computer_far": {"things": 14, "at": Vector3(-23, 0, 21), "to": Vector3(0, 7.5, 0)},
 	"computer_tap": {"things": 3, "tap": 2, "after": 34},
+	"look_page": {"things": 6, "at": Vector3(-2.2, 0, 8.6), "to": Vector3(0, 3.9, 0), "page": "teapot"},
+	"look_known": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "page": "aloe vera", "line": 1},
+	"look_offers": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "offers": true},
+	"word_puzzle": {"things": 6, "at": Vector3(2.0, 0, 8.0), "to": Vector3(0, 3.9, 0), "puzzle": 7},
+	"your_puzzle": {"at": Vector3(3.6, 0, -0.35), "to": Vector3(1.5, 1.45, 0), "puzzle": 3, "yours": ["whale", "moist", "tiger"]},
 	"computer_page": {"things": 8, "at": Vector3(-2.6, 0, 8.4), "to": Vector3(0, 3.7, 0), "page": "owl"},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
@@ -71,6 +76,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	Switchboard.pretend = not OS.has_environment("MEWCID_ONLINE") # no bothering anyone for a picture
 	var names: Array = args.slice(1) if args.size() > 1 else SHOTS.keys()
 	World.folder = "user://capture_world_%d" % OS.get_process_id()
 	for shot: String in names:
@@ -187,12 +193,28 @@ func _run() -> void:
 		if o.has("to"):
 			_look(main.player, o.to)
 		if o.has("page"): # as it will look in step 5
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 5
-			var recipe := StarterDesigns.varied(rng, [], o.page)
-			var picture := Sketch.picture_of(World.design_of(recipe), Design.colors_of(recipe), 80, 80)
-			main.world.computer.screen.show_page(o.page, StarterDesigns.FACTS[o.page], picture)
-			main.world.computer.screen._clock += 9.0
+			var b := Browsing.new(main.mind, o.page)
+			main.mind._desk = b
+			main.mind._at_desk = "browse"
+			for i in 4000:
+				if b._state == "read" and b._timer < 1.0 and b._view.line >= o.get("line", 0):
+					break
+				b.tick(0.05)
+				main.world.computer.screen._clock += 0.05
+			await create_timer(0.4).timeout
+			main.world.computer.screen._clock += 4.0
+			b._timer = 60.0
+		if o.has("offers"):
+			var b := Browsing.new(main.mind)
+			main.mind._desk = b
+			b._timer = 60.0
+		if o.has("puzzle"):
+			var p: WordPuzzle = main.world.puzzle
+			while p.its.size() < o.puzzle and not p.is_done(p.its):
+				p.its.append(p.think(0.5, ["whale"], main.mind._rng))
+			for g: String in o.get("yours", []):
+				p.yours.append(g)
+			main.world.computer.screen.bring_up({"kind": "puzzle"})
 		if o.has("above"): # not something you can do in the game
 			main.player.set_process(false)
 			main.player.position = Vector3(0, o.above, o.above * 0.62)

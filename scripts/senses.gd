@@ -102,9 +102,9 @@ func _notice_looking(delta: float, there: Vector2, facing: Vector2, items: Array
 		var name := World.name_of(item)
 		if item.fondness < 0.25:
 			_feelings.say("not that one.|please don't look at that.", "scared", 0.8)
-		elif item.fondness > 0.55 and StarterDesigns.FACTS.has(name):
+		elif item.fondness > 0.55 and Cards.fact_of(name) != "":
 			# It loves this, so it has to tell you. Then it's done talking.
-			_feelings.say(StarterDesigns.FACTS[name], "idea", 0.55 + 0.35 * item.fondness)
+			_feelings.say(Cards.fact_of(name), "idea", 0.55 + 0.35 * item.fondness)
 		item.fondness = minf(item.fondness + 0.12, 1.0)
 		item.care = minf(item.care + 0.25, 1.0)
 		_feelings.feel("you looked at %s for a long time" % Feelings.the(name), {"pride": 0.2, "you.warmth": 0.03, "you.curiosity": 0.25, "you.gratitude": 0.2},

@@ -46,6 +46,106 @@ static func from_recipe(recipe: Dictionary) -> Design:
 	return d
 
 
+## The same recipe, put right where it can be: shrunk until it fits, loose pieces held by a thin
+## stalk, and a foot under anything that would fall over.
+static func mended(recipe: Dictionary) -> Dictionary:
+	var fixed := recipe.duplicate(true)
+	for attempt in 6:
+		var d := from_recipe(fixed)
+		if d.problem == "" or d.cells.is_empty():
+			break
+		match d.problem:
+			"is too big":
+				var fit := Vector3(MAX_SIZE) / Vector3(d.size)
+				_rescale(fixed, minf(minf(fit.x, fit.y), minf(fit.z, 0.97)) * 0.98)
+			"needs too many cubes":
+				_rescale(fixed, 0.8)
+			"is too small to be anything":
+				_rescale(fixed, 2.0)
+			"has pieces floating in the air":
+				fixed.parts.append_array(d._stalks())
+			"would fall over":
+				fixed.parts.append(d._foot())
+			_:
+				break
+	return fixed
+
+
+static func _rescale(recipe: Dictionary, by: float) -> void:
+	for part: Dictionary in recipe.parts:
+		for key: String in ["at", "from", "to"]:
+			if part.has(key):
+				var v := _vector(part[key]) * by
+				part[key] = [roundi(v.x), roundi(v.y), roundi(v.z)]
+		if part.has("size"):
+			var v := _vector(part.size, 1.0)
+			var out := []
+			for i in 3:
+				var n := maxi(floori(v[i] * by), 1)
+				out.append(maxi(n - 1, 1) if n % 2 == 0 and int(v[i]) % 2 == 1 else n) # odd stays odd
+			part.size = out
+
+
+## Thin lines from every loose piece to what stands on the ground.
+func _stalks() -> Array:
+	var standing: Array[Vector3i] = []
+	var seen := {}
+	for c: Vector3i in cells:
+		if c.y == low.y:
+			standing.append(c)
+			seen[c] = true
+	_spread(standing, seen)
+	var out := []
+	for c: Vector3i in cells:
+		if seen.has(c):
+			continue
+		var loose: Array[Vector3i] = [c]
+		seen[c] = true
+		_spread(loose, seen)
+		var best := INF
+		var from := c
+		var to := standing[0]
+		for a in range(0, loose.size(), maxi(loose.size() / 60, 1)):
+			for b in range(0, standing.size(), maxi(standing.size() / 400, 1)):
+				var far := Vector3(loose[a]).distance_squared_to(standing[b])
+				if far < best:
+					best = far
+					from = loose[a]
+					to = standing[b]
+		out.append({"shape": "line", "from": [from.x, from.y, from.z], "to": [to.x, to.y, to.z], "thick": 1, "color": cells[from]})
+	return out
+
+
+## Adds every cube that can be reached from these, side to side.
+func _spread(group: Array[Vector3i], seen: Dictionary) -> void:
+	var i := 0
+	while i < group.size():
+		for dir in DIRECTIONS:
+			var n := group[i] + dir
+			if cells.has(n) and not seen.has(n):
+				seen[n] = true
+				group.append(n)
+		i += 1
+
+
+func _foot() -> Dictionary:
+	var weight := Vector3.ZERO
+	for c: Vector3i in cells:
+		weight += Vector3(c)
+	weight /= cells.size()
+	var on := Vector3.ZERO
+	var count := 0
+	for c: Vector3i in cells:
+		if c.y == low.y:
+			on += Vector3(c)
+			count += 1
+	on /= count
+	# From where it stands to under its middle, and a bit more.
+	var wide := Vector2(absf(weight.x - on.x) + 4.0, absf(weight.z - on.z) + 4.0)
+	return {"shape": "box", "at": [roundi((weight.x + on.x) * 0.5), low.y, roundi((weight.z + on.z) * 0.5)],
+			"size": [int(wide.x) | 1, 1, int(wide.y) | 1], "color": 3}
+
+
 ## The recipe's own six colours, or an empty list if it has none.
 static func colors_of(recipe: Dictionary) -> Array[Color]:
 	var out: Array[Color] = []

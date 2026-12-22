@@ -88,6 +88,12 @@ var _dream_timer := 0.0
 var _seat := 0           # of the computer
 var _tap_timer := 0.0
 var _typed := ""
+var _desk: RefCounted      # what it is doing at the computer: a Browsing, a Puzzling or nothing
+var _at_desk := ""         # and which of them it is going to
+var _about := ""           # what the next thing it does should be about, if that is settled
+var _day_timer := 1.0
+var pages_read := 0
+var puzzles := 0
 var _from_seat := Transform3D.IDENTITY
 var _dream := []
 var _look := Feelings.new().look()
@@ -152,6 +158,11 @@ func _process(delta: float) -> void:
 
 func tick(delta: float) -> void:
 	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit", "tap", "look", "consider"] else 1.0))
+	_day_timer -= delta
+	if _day_timer <= 0.0:
+		_day_timer = 20.0
+		if _world.days.turn(feelings):
+			_new_day()
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
@@ -220,7 +231,7 @@ func _next() -> void:
 		"revisit_go": _be("revisit", _rng.randf_range(7.0, 14.0))
 		"revisit": _remember()
 		"tap_go": _get_up_on_it()
-		"tap_up": _be("tap", _rng.randf_range(9.0, 20.0))
+		"tap_up": _start_at_the_keys()
 		"tap": _get_down()
 		"tap_down": _rest()
 		"bed_go": _climb_in()
@@ -315,8 +326,9 @@ func _decide() -> void:
 			_go(_beside_you())
 		"avoid": _get_away()
 		"arrange": _plan_arranging()
-		"tap":
-			_seat = _rng.randi() % 4
+		"tap", "browse", "puzzle":
+			_at_desk = what
+			_seat = {"tap": _rng.randi() % 4, "browse": 0, "puzzle": 1}[what]
 			doing = "tap_go"
 			_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 		"revisit":
@@ -330,6 +342,19 @@ func _decide() -> void:
 func _choose() -> String:
 	if _world.items.is_empty():
 		return "piece"
+	if _about == "result":
+		return "drawing"
+	if _about != "" and _rng.randf() < 0.85:
+		return _what_to_do_about(_about)
+	_about = ""
+	var due := _world.days.due()
+	if not due.is_empty() and _rng.randf() < 0.3 * _world.days.things[due[0]].love:
+		var hobby: String = due[0]
+		_about = hobby.get_slice(":", 1) if hobby.contains(":") else ""
+		var what: String = {"read": "browse", "draw": "drawing"}.get(hobby.get_slice(":", 0), hobby.get_slice(":", 0))
+		if what == "browse":
+			_about = Cards.any_of(_about, _rng)
+		return what
 	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true, _world.order.untidy())
 	wishes.furniture *= 1.0 + minf(_world.order.bare(), 5) * 0.35
 	if not _world.strain.is_full:
@@ -342,6 +367,8 @@ func _choose() -> String:
 			wishes[more] = 0.0
 		wishes.arrange = wishes.arrange * 2.0 + 0.6
 		wishes.revisit *= 1.5
+	if _world.puzzle.is_done(_world.puzzle.its):
+		wishes.puzzle = 0.0
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
@@ -353,6 +380,18 @@ func _choose() -> String:
 	return "wander"
 
 
+## It has something on its mind and wants to do something with it: be it, draw it or build it.
+func _what_to_do_about(name: String) -> String:
+	var full: bool = _world.strain.is_full and _made_room <= 0
+	var act: float = 0.25 + 0.3 * feelings.who.playful
+	var still: Array = ["stand", "rest", "shine"]
+	var doing_words: Array = Cards.of(name).get("doing", [])
+	act *= 0.4 if doing_words.is_empty() or still.has(doing_words[0]) else 1.3
+	if full or _rng.randf() < act:
+		return "act"
+	return "drawing" if _rng.randf() < 0.4 - 0.15 * feelings.now.joy else "piece"
+
+
 # --- Getting ideas -------------------------------------------------------------------------
 
 ## It stops, tilts its head, and a blurry shape forms above it.
@@ -360,30 +399,36 @@ func _ponder(what: String) -> void:
 	_idea = {"what": what}
 	var shapes := []
 	match what:
-		"drawing" when _wants_a_map():
+		"drawing" when _about == "result":
+			_idea.recipe = _world.puzzle.picture()
+			_idea.why = "Today's word. I want to remember it."
+			_idea.map = true
+			shapes = [_shape(_idea.recipe)]
+		"drawing" when _about == "" and _wants_a_map():
 			_idea.recipe = _world.order.map_recipe()
 			_idea.why = "I wanted to see all of it at once."
 			_idea.map = true
 			shapes = [_shape(_idea.recipe)]
 		"piece", "drawing":
-			var pick := feelings.pick_subject(_rng, _world.names_made(4))
-			_idea.recipe = StarterDesigns.varied(_rng, [], pick[0])
+			var pick := feelings.pick_subject(_rng, _world.names_made(4), _about)
+			_idea.recipe = Cards.recipe(pick[0], _rng)
 			_idea.why = pick[2]
 			shapes = [_shape(_idea.recipe)]
 			if pick[1] != "":
-				shapes.append(_shape(_recipe_named(pick[1])))
+				shapes.append(_shape(Cards.recipe(pick[1])))
 		"play":
-			_idea.try = _pick_experiment()
+			_idea.try = _pick_experiment() if not Play.KINDS.has(_about) else Play.most_curious(_world.known, _rng, "", _about)
 			shapes = [_sign(_idea.try[0])]
 		"act":
-			var names := _world.names_made(8).filter(func(n: String) -> bool: return Acting.ACTS.has(n))
-			if names.is_empty():
+			var names := _world.names_made(8).filter(func(n: String) -> bool: return Cards.can_make(n))
+			if names.is_empty() and not Cards.can_make(_about):
 				_rest()
 				return
-			_idea.name = names[_rng.randi() % names.size()]
-			shapes = [_shape(_recipe_named(_idea.name))]
+			_idea.name = names[_rng.randi() % names.size()] if not Cards.can_make(_about) else _about
+			shapes = [_shape(Cards.recipe(_idea.name))]
 		"furniture":
 			shapes = [_sign("home")]
+	_about = ""
 	_think_of(shapes)
 	_decided = false
 	cat.wonder = 1.0
@@ -433,13 +478,6 @@ func _think_of(shapes: Array) -> void:
 		thought.think_of(shapes)
 
 
-func _recipe_named(name: String) -> Dictionary:
-	for recipe in StarterDesigns.LIST:
-		if recipe.name == name:
-			return recipe
-	return StarterDesigns.LIST[0]
-
-
 func _shape(recipe: Dictionary) -> Dictionary:
 	return Thought.from_design(World.design_of(recipe), Design.colors_of(recipe)) if with_pictures else {}
 
@@ -461,7 +499,7 @@ func _pick_experiment() -> Array:
 
 
 # --- The computer --------------------------------------------------------------------------
-# It can't really use it yet (that's step 5). It just likes pressing the keys.
+# What it does there is in browsing.gd and puzzling.gd. Now and then it just likes pressing the keys.
 
 func _get_up_on_it() -> void:
 	_typed = ""
@@ -480,6 +518,11 @@ func _at_the_keys(delta: float) -> void:
 			cat.position = Vector3(at.x, cat.position.y, at.z)
 		else:
 			cat.typing = 1.0
+	elif doing == "tap" and _desk:
+		if _desk.tick(delta):
+			_timer = 0.0
+		else:
+			_timer = 60.0
 	elif doing == "tap":
 		_tap_timer -= delta
 		if _tap_timer > 0.0 or _timer < 1.0:
@@ -499,11 +542,74 @@ func _at_the_keys(delta: float) -> void:
 		_tap_timer = _rng.randf_range(0.16, 0.34) if _rng.randf() < 0.8 else _rng.randf_range(0.5, 1.0)
 
 
-func _get_down() -> void:
+func _start_at_the_keys() -> void:
+	_be("tap", _rng.randf_range(9.0, 20.0))
+	match _at_desk:
+		"browse": _desk = Browsing.new(self, _about)
+		"puzzle": _desk = Puzzling.new(self)
+	_about = ""
+
+
+## Whatever it was doing there, it stops.
+func _leave_desk() -> void:
 	cat.typing = 0.0
+	if _desk:
+		_desk.leave()
+	_desk = null
 	_world.computer.screen.leave()
+
+
+func _get_down() -> void:
+	if _desk is Browsing:
+		_came_away_with(_desk)
+	elif _desk is Puzzling:
+		puzzles += 1
+		# Something to be proud of goes on the wall.
+		if _world.puzzle.is_won(_world.puzzle.its) and _rng.randf() < 0.75 - 0.1 * _world.puzzle.its.size():
+			_about = "result"
+	if _desk:
+		_leave_desk()
+		_be("tap_down", 1.2)
+		return
+	_leave_desk()
 	feelings.feel("it pressed all the buttons", {"interest": 0.16, "joy": 0.08}, "I pressed the buttons on the tower for a while. I like the sound they make in my paws.|The tower never knows what I mean. I'll keep asking.|I typed something. The tower said there is no such thing. There is now.")
 	_be("tap_down", 1.2)
+
+
+## It read a few things. The best of them it may take with it, and do something about.
+func _came_away_with(b: Browsing) -> void:
+	pages_read += b.pages
+	if b.best == "":
+		return
+	var tags := Cards.tags_of(b.best)
+	if not tags.is_empty():
+		_world.days.enjoyed("read:" + tags[0], b.best_liking, feelings)
+	if b.best_liking > 0.55 or _rng.randf() < b.best_liking * 0.6:
+		_about = b.best
+		var s := feelings._meet(b.best)
+		s.interest = minf(s.interest + 0.2, 1.0)
+
+
+func _new_day() -> void:
+	_world.puzzle.turn(_world.days.today)
+	var screen := _world.computer.screen
+	screen.note = ""
+	var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()
+	if _world.days.today != _world.days.born:
+		feelings.feel("a new day began", {"interest": 0.12, "calm": 0.05}, "It's %s. There was %s.|%s. A new word is waiting.|It's %s now. I can tell by the tower." % [day, Days.moon_words(), day, day])
+	_world.switchboard.ask("shaking", "", func(found: Dictionary) -> void: _heard_the_ground(found.get("places", [])))
+
+
+## Somewhere on earth the ground always moves a little. Nothing about the big ones.
+func _heard_the_ground(places: Array) -> void:
+	if places.is_empty() or places.any(func(p: Array) -> bool: return p[0] >= 6.0):
+		return
+	var p: Array = places[_rng.randi() % places.size()]
+	var where: String = Gate.plain(p[1].get_slice(" of ", 1) if p[1].contains(" of ") else p[1])
+	if where == "" or not Gate.kind_words(where):
+		return
+	_world.computer.screen.note = ("THE GROUND SHOOK A LITTLE NEAR " + where.to_upper()).left(60)
+	feelings.write("The ground shook a little today, near %s. I didn't feel it. I stood very still to check." % where)
 
 
 # --- You, and old work ---------------------------------------------------------------------
@@ -542,9 +648,8 @@ func _leave_you() -> void:
 
 
 func _get_away() -> void:
-	if cat.typing > 0.0:
-		cat.typing = 0.0
-		_world.computer.screen.leave()
+	if cat.typing > 0.0 or _desk:
+		_leave_desk()
 	cat.wonder = 0.0
 	cat.pose = Vector4.ZERO
 	thought.forget()
@@ -651,8 +756,8 @@ func _have_dream() -> void:
 	_dream = [one, two]
 	if with_pictures:
 		var mixed := {}
-		var a := _shape(_recipe_named(one))
-		var b := _shape(_recipe_named(two))
+		var a := _shape(Cards.recipe(one))
+		var b := _shape(Cards.recipe(two))
 		for p: Vector3i in a:
 			if p.y < 0:
 				mixed[p] = a[p]
@@ -1016,6 +1121,7 @@ func _judge() -> void:
 		feelings.feel("it finished %s" % Feelings.the(name), {"joy": 0.1, "pride": 0.08, "calm": 0.05}, "%s %s done." % [thing, be])
 	if job.has("map"):
 		return
+	_world.days.enjoyed(("draw:" if job.type == "drawing" else "piece:") + name, score, feelings)
 	var next := feelings.made(name, score)
 	if next != "" and _rng.randf() < 0.5:
 		feelings.write("It makes me think of %s." % Feelings.a(next))
@@ -1471,6 +1577,7 @@ func _see_what_happened() -> void:
 		_timer = 0.2
 		return
 	experiments += 1
+	_world.days.enjoyed("play:" + _play.kind, 0.45 + 0.4 * _surprise + 0.2 * feelings.now.joy, feelings)
 	_round += 1
 	_surprise = Play.learn(_world.known, _play.kind, _play.step, _play.outcome())
 	var answer := feelings.settle(_play.kind, _play.step)
@@ -1532,7 +1639,7 @@ func _stage() -> Vector2:
 ## Pretends to be something it recently made or drew.
 func _start_act() -> void:
 	acting_as = _idea.name
-	_act = Acting.ACTS[acting_as]
+	_act = Cards.act_of(acting_as)
 	_act_time = 0.0
 	doing = "act_go"
 	_go(_world.ground.random_place(_stage(), 3.0, _rng))
@@ -1541,7 +1648,7 @@ func _start_act() -> void:
 func _act_out(delta: float) -> void:
 	_act_time += delta
 	cat.pose = Acting.pose(_act, _act_time)
-	cat.paw = _act.get("paw", 0.0)
+	cat.paw = Acting.paw(_act, _act_time)
 	var turn: float = _act.get("turn", 0.0) + _act.get("weave", 0.0) * cos(_act_time * 1.7)
 	var speed: float = _act.get("speed", 0.0)
 	# Stay out of things: look ahead, and steer away or stop.
@@ -1558,6 +1665,7 @@ func _act_out(delta: float) -> void:
 
 func _stop_acting() -> void:
 	performances += 1
+	_world.days.enjoyed("act:" + acting_as, 0.4 + 0.3 * feelings.now.joy + 0.2 * feelings.who.playful + _rng.randfn(0.0, 0.15), feelings)
 	thought.forget()
 	var name := acting_as
 	var watched := senses.sees and senses.distance < 8.0

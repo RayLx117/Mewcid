@@ -1,0 +1,161 @@
+# What the cat already knows about, for when there is no internet. Made by tools/make_subjects.gd.
+# name, title, grammar, plan, tags, what it does, colors, how stretched, what it leads to, one fact.
+# The facts and titles come from Wikipedia (en.wikipedia.org), by its authors, CC BY-SA 4.0. See data/CREDITS.md.
+3D printing		c	machine	home	walk	8692b1 acb8cd e0e5e9 4e5371 e2914a f9ef6b	0.96 0.95 0.96		
+52-hertz whale		c	whale	sea	sing glide	4a7cc8 7299d4 d3e0e3 325488 e7ad5f 25354f	1.09 1.08 0.9	whale	
+Aberdeen Angus		c	cow	farm	walk	c8483c 3a3848 f5d5a3 883129 ece6da 362d4b	0.75 0.72 0.78		
+Abstract art		c	painting	drawings odd	shine	84a0ae aec3ca dee6e6 4c5d6e df4e3e f6b560	0.94 1.09 0.9		
+Abyssinian cat		c	cat	home	stalk	a47b48 865b32 f0e1a2 664835 d3964e 3c3046	1.06 0.96 1.01	agouti	They are a highly social breed and can be demanding for attention.
+Acacia melanoxylon		c	tree	woods	sway	3a3848 ecd05c cac563 272631 ece6da e39a3c	0.96 0.9 0.97	acacia;tree	
+Adelie penguin	Adélie penguin	c	penguin	sea	walk	366b93 418eb4 cddadb 1a436b df9a60 1b3147	0.93 0.97 0.98	fish	
+African buffalo		c	cow	farm	walk	3a3848 656470 d2c890 272631 b58f5a 221a28	0.98 0.76 1.16		
+African bullfrog		c	frog	woods	hop	549954 7fc04e bad773 377864 e17580 f0e25c	1.26 0.94 0.97		
+African bush elephant		c	elephant	wild	stomp	8c929c a5aab2 e3d5b2 5f636a c56f40 efcc63	1.5 1.06 1.05		
+African civet		c	cat	wild	stalk rest	3a3848 c8483c ddbd95 272631 ece6da 272333	0.93 0.9 1.04	eye	It detects prey primarily by smell and sound rather than by sight.
+African elephant		c	elephant	wild	stomp	8c929c c8483c faeacd 5f636a f0e8d4 ffca63	1.08 1.04 0.92	African bush elephant;African forest elephant	The name refers to the lozenge-shaped enamel of their molar teeth.
+African forest elephant		c	elephant	wild	stomp	b39c7c cfba90 e1d7bd 776d66 c36b3e edcb6e	0.86 0.87 0.88	tree	
+African mask	Traditional African masks	p	mask	odd	wave	b14b60 8b3c70 edd7c2 4b3f69 e1b659 78c1ba	0.97 1.09 1.05		
+African palm civet		c	cat	wild	stalk	c8483c d47067 f9eaad 883129 dca769 43364f	0.77 0.88 0.85		
+African penguin		c	penguin	sea	walk	3a3848 e88cac c8d0d6 272631 ece6da 1c2042	0.84 1.09 0.81	eye;fish	They can be found along the coast of South Africa and Namibia.
+African sacred ibis		c	flamingo	sea	stand walk	a86147 8a4c3b f4d2ad 6a433e d78365 37314a	0.86 0.74 0.76		
+African spurred tortoise		c	turtle	sea	crawl	478049 6fa74b 9fbe60 385f54 c8777c d7cf4c	1.13 1.21 1.24	Aldabra giant tortoise	
+African wild dog		c	dog	woods	stalk walk	c8483c d47067 e8cbaa 883129 cb7250 2b253e	1.14 1.14 1.18		The young have the privilege of feeding first on carcasses.
+African wolf		c	dog	woods	walk	c8483c e2b04a e1dfa2 883129 c4a152 302137	0.9 1.0 0.96		
+Airbus A380		c	plane	sky	fly	73849e a0adba cdd3d6 454c5e cf6a32 e6c738	1.47 0.98 0.95		It is the world's largest passenger airliner and the only full-length double-deck jet airliner.
+Alaska pollock		c	fish	sea	swim	294ba7 4c79c8 dce9ef 1d327f f3c944 242f5b	1.17 1.24 1.13	fish	
+Aldabra giant tortoise		c	turtle	sea	crawl	44904d 7eb763 abce7a 336f63 d87473 e3e756	1.07 1.07 1.01	atoll;Antarctica	It is one of the largest tortoises in the world.
+Alder		c	tree	woods	sway	52944c 88bb51 bcd26b 37735c dc7e8f ebd04f	0.95 0.97 0.96	Andes;tree	
+Alpha Centauri		p	star	night	shine spin	6566b0 9898cc e6dda3 3a3970 f2d570 e8a2b6	1.05 1.05 0.99	eye	
+Alphabet pasta		c	bowl	kitchen	rest	c88b52 a75c32 e1cba7 d7c8b6 b72724 89a74f	0.81 0.77 0.72	alphabet	
+Alpine	Alpine (American goat breed)	c	sheep	farm	walk	967644 785326 e2d9a2 584231 c59957 2e2238	1.04 0.94 0.93		
+Alps		t	mountain	stone	stand grow	bdaf7f d9d098 ebe7c2 817768 cd8b40 f7ec5a	0.74 0.73 0.73	Alpine;arch	As of 2010, the region is home to 14 million people and has 120 million annual visitors.
+Amargasaurus		c	giraffe	old	walk	94703d 765127 e0d597 564233 c39350 2c2136	0.72 0.71 0.82		
+Amazon River		t	wave	sea	flow	3c79a7 56a2c8 dfeeef 2d577f f38e39 2a425b	1.08 1.23 1.16		
+Amazon parrot		c	bird	sky	fly	5b9a54 7fb07a e3dca5 3e6939 c6994b 312639	0.89 0.88 1.05		Many amazons have the ability to mimic human speech and other sounds.
+Amazon river dolphin		c	whale	sea	glide swim	e88cac eda5be e5f3f7 9e5f75 fbbe4d 2f3f63	1.06 1.02 0.97	whale;Amazon River;fish	Adults acquire a pink color, more prominent in males, giving it its nickname pink river dolphin.
+Amchoor		c	fruit	kitchen	tumble	5b9a54 7fb07a e6e2ad 3e6939 bc5f32 69ac44	1.07 1.07 1.06		
+American Brahman		c	cow	farm	walk	9f5b48 814538 ebc9a9 613f3d ce6446 2f2b41	0.96 1.04 1.07		
+Analytical Engine	Analytical engine	c	machine	home	walk	707897 97a0b3 c8cccf 3b3c57 c88b3f dddf5e	1.0 1.09 0.93		
+Andes		t	mountain	stone	grow stand	c0aa87 dccca5 eee3c4 84786f d07e4d fada6d	1.2 0.84 0.86	Antarctica	
+Andromeda Galaxy		t	galaxy	night sky	spin shine	7367b2 9f96ce e6e8a7 403472 f4ed53 ea939c	0.93 1.06 0.9	moon;eye	
+Angel Falls		p	wave	sea	flow	427a9c 59a1bd d3e4e4 2e5674 e88a4a 253d50	1.13 1.24 1.04		It is the world's tallest uninterrupted waterfall, with a height of 979 metres, and a plunge of 807 m.
+Angkor Wat		p	temple	town stone	stand	ac917f c8ac91 dac5ae 70625e bc4a35 e6a555	1.08 1.24 1.09		
+Antarctica		c	penguin	sea	walk	214988 4f7ba9 c3cdd0 293b60 d4a24a 19243c	1.18 1.07 1.12		The first confirmed landing was by a Norwegian team in 1895.
+Antares		p	star	night	shine	5773a4 8b9ec0 dac4ac 374664 e69d65 dc91c0	1.01 1.08 1.01	asteroid belt;eye	
+Antigravity	Anti-gravity	p	idea	odd	wave spin	9c6ab2 ba6390 eadd99 594982 ecea79 70b9ba	0.96 0.97 1.07		
+Antikythera mechanism		c	machine	home	walk	7d9cad afc2c9 dde5e5 505e6d de5d4d f5b867	1.03 1.03 0.89	moon	The largest gear is about 13 cm in diameter and originally had 223 teeth.
+Antler		c	coral	sea	rest	386ba8 5094c9 deeef0 355380 f4a842 253b5c	0.92 0.92 1.0		They are generally found only on males, with the exception of reindeer or caribou.
+Aoraki or Mount Cook	Aoraki / Mount Cook	p	mountain	stone	stand	afa77d cbc690 dddbb2 736c5e bf8632 e9e752	1.0 0.88 1.01	Alps	A popular tourist destination, it is also a favourite challenge for mountaineers.
+Apollo 11		p	rocket	sky night	launch	7d6bbe a99bda ecf4ad 55477e fdff82 f6a5a9	1.09 0.94 1.02	moon;astronaut	Armstrong became the first human to walk on the Moon approximately six hours after landing.
+Apollo Lunar Module		t	rocket	sky night	launch fly	666ea2 878dbe d8c99a 2a3062 e4b350 da87a7	0.92 1.05 1.07	moon;Apollo 11	Its crew of two flew the Lunar Module from lunar orbit to the Moon's surface.
+Apple II		c	screen	home odd	shine	808caf a8b4cb dee3e7 4f526f e09342 f7f347	0.9 0.99 0.95	apple	
+Arachne		c	spider	small	scuttle	ad583c 8f4533 f9d5b1 6f4b48 dc6f4b 3c374f	1.0 0.92 0.93		
+Archimedean spiral		t	spiral	odd	spin	5a5aaa 9292c6 e0dab0 3b3a6a ecd373 e2a1b2	1.01 1.09 0.96		Equivalently, in polar coordinates it can be described by the equation r=b with real number b.
+Arctic Ocean		t	wave	sea	flow	2f61ab 5490cc e1eff3 385283 f7b13a 24375f	0.77 0.86 0.78		
+Arctic tern		c	bird	sky	fly	955241 77362b e1c0a4 573937 c4644d 282537	0.89 0.94 0.96	fish	In winter, the forehead becomes partly white, and the bill and legs are black.
+Arcturus		p	star	night	shine	c8483c d47067 f2f3bf 883129 fff77f f5a6b0	1.09 1.16 1.25		
+Arenal Volcano		p	volcano	stone	erupt	a69873 c2b78c d4cda7 6a635a b67233 e0d26c	0.91 0.96 1.09		
+Artificial intelligence		p	idea	odd	wave	8f6ba8 b05f91 e0cd93 504778 e2d151 5eb0a8	1.02 1.01 1.1		
+Asparagus fern		c	fern	woods	sway	4c9f4f 8ec66a b8dd6d 4a7e71 e78a8f f6f068	0.92 1.01 0.91	asparagus	
+Atlantic puffin		c	bird	sky	fly swim	8c7744 6e5a33 d8d694 4e4132 bb9d56 281b2e	0.89 0.99 1.08	autumn;fish	It nests in clifftop colonies, digging a burrow in which a single white egg is laid.
+Atlas moth	Attacus atlas	c	butterfly	small sky	flutter	ece6da f0ece2 eccfac a09c94 f8b277 eeabd3	1.11 1.11 1.09	atlas	
+Atmosphere of Earth		t	cloud	sky	float	6777b7 9aa6d3 eddbb4 3a4577 f9c579 efa4c7	1.0 1.1 0.96		
+Autumn leaf color		c	tree	woods	sway	5b9a54 ecd05c aedf6b 3e6939 e08038 f1f843	0.95 0.98 0.89	autumn;tree	
+Avalon		p	island	sea	stand	c5bb8b e1dca8 f3f1c2 898171 d5a55f fffd82	1.06 1.02 1.02		The particular motif of his rest in Morgan's care in Avalon has become especially popular.
+Azalea		c	bush	garden woods	sway	5a8241 97a94b c0b867 2e613e ca6796 d99951	0.89 0.94 0.89	tree	
+Azurite		p	crystal	stone	stand	c07848 4a7cc8 d3c4b0 835231 b55d44 dfa952	0.96 1.03 1.04		
+BMX bike		c	bicycle	roads	drive	86a1b6 b1c7d2 e6edee 4c5d76 e76a4c febd3f	0.99 0.9 1.04		
+Bagheera kiplingi		c	spider	small	scuttle hop	8b7140 6d5737 d7d2a3 4d3d2e ba9654 271e2d	1.07 0.98 0.94		
+aardvark		c	pig	wild	dig walk	a26140 84462e eed4ae 643e36 d18058 322a44	1.06 1.01 1.1		
+aardwolf		c	cat	wild	stalk	8c4931 6e4136 d8b590 4e302d bb664a 211d2e	0.96 0.91 0.88	African civet;tree	
+abacus		c	blocks	games	stomp	b56186 8f5088 f1d8ce 43416d e58331 73c5ab	1.18 0.73 1.09		
+abalone		s	snail	woods	crawl	5e9e60 7fc551 badc75 397d6b e68a90 f5ec42	1.16 0.89 1.27	snail	Though some species are small, the largest abalone can attain a length of 12 inches.
+acacia		c	tree	woods	sway	509d57 79c451 b8db80 3c7c6e e58c8d f4f445	1.1 1.0 0.98	tree	
+acai	Açaí palm	c	berries	kitchen	tumble grow	3a3848 8a5cb8 e4c9a5 272631 ba373a 8eaa4a	0.62 1.02 0.74	tree	Acai palms are tall, slender trees growing to more than 25 m tall, with pinnate leaves up to 3 m long.
+accentor		c	bird	sky	fly	a06b52 82513e ecd3b0 62433d cf7950 312a42	0.76 0.77 0.77		
+accordion		c	piano	music	sing ring	a25778 7c4376 dec3b9 39385a d28549 77b29e	1.06 1.03 0.89		In Europe and North America, some popular music acts also make use of the instrument.
+accretion disk		c	ringed planet	night sky	spin	3a3848 656470 d3cc9e 272631 dfc35a d5849a	1.08 0.91 1.04		
+acorn		c	fruit	kitchen	tumble	e2ab3c c1771f fbedae f1e8cd d16548 92c168	1.04 0.94 0.93		
+acorn worm		c	worm	small	slither dig	5a9f51 96c65b cedd86 437e65 e77e95 f6d65d	1.08 0.91 1.08	acorn	Due to secretions containing elements like iodine, the animals have an iodoform-like smell.
+addax		c	deer	wild	walk	ece6da 8a5e42 e3d3a7 a09c94 c68246 2c2239	1.14 0.88 1.0		It can live without water for long periods of time.
+adzuki bean		c	long fruit	kitchen	sway	c8483c ece6da ffe5c2 883129 3a3848 a7c750	0.76 0.87 0.71		
+aeolian harp		c	guitar	music	sing	9c4171 763575 d8beb9 373954 cc7b4e 6cac91	0.89 1.04 0.94		
+afterglow		c	sun	sky	shine	8a5cb8 a480c8 e9d3b5 5e3f7d f5a354 eb9dca	1.11 0.84 1.03	arch	
+afternoon tea	Tea (meal)	c	plate	kitchen	rest burn	ca7a43 a95c3e e3ccaf d9c8b8 b9333a 8fa948	0.99 0.96 0.92		Tea can refer to a light meal or a snack.
+agave		c	cactus	garden	open grow	417d3e 7aa454 a7bb6a 325c4e c56e7b d4c144	0.82 0.75 0.88		
+agouti		c	mouse	woods	hop	8a5e42 e08038 dbcc97 5e402d be8241 292131	0.88 0.95 0.94		They are related to guinea pigs and look quite similar, but they are larger and have longer legs.
+air conditioning		m	machine	home	walk	8696af afbccb dee4e7 4c546f e08954 f7da46	0.92 1.04 1.03		Heat pumps work in a similar way but have a reversing valve, so they can both heat and cool.
+airplane		c	plane	sky	fly glide	8197a5 a3b8c1 d5dcdd 435265 d65540 edad49	1.02 0.87 0.99		The first jet aircraft was the German Heinkel He 178 in 1939.
+airship		c	balloon	sky	float fly	656aaa 868ac6 e0d7b0 30326a ecc96d e29bb2	1.09 1.06 0.89		
+alarm clock		c	clock	home	tick	89a2b7 b5c8d3 e5edef 4d5d77 e86d4b ffcf6a	0.89 0.99 0.97		Most alarm clocks make sounds, some make light or vibration.
+albatross		c	bird	sea	fly glide	957343 775937 e1d8a8 574335 c49657 2f2637	1.1 1.08 1.07	fish	A Laysan albatross named Wisdom on Midway Island is the oldest-known wild bird in the world.
+alcyonacea		c	coral	sea	rest	3d778a 489dab c5d2d0 1c4d62 d65e33 20353e	1.05 1.08 1.01		
+alfalfa		c	flower	garden	open	659852 a1bf5b d4d675 367751 e0739c efb248	1.17 1.0 0.98		
+alligator		c	crocodile	sea	crawl	6ca360 a3ca68 d4e171 498267 eb8ba5 fad362	1.0 1.1 1.01		Alligators first appeared during the late Eocene epoch about 37 million years ago.
+alligator pepper		c	flower	garden	open	67a05d 93c74c cede71 397f60 e88aa1 f7d25a	0.99 0.96 1.05	alligator	
+alligator snapping turtle		c	turtle	sea	crawl	559946 98c05a ced782 367858 e18ea6 f0c654	1.2 1.14 1.09	alligator	They are the largest freshwater turtle in North America.
+almond		c	fruit	kitchen	tumble	ece6da f0ece2 e0d2a3 a09c94 b63219 7fa654	0.99 0.93 1.01	tree	
+aloe		c	cactus	garden	open	72a260 aec96e dde073 4b8162 ea7ea6 f9c66c	1.08 1.01 0.94	aloe vera;agave	
+aloe vera		c	leaf	woods garden	sway grow	649b55 9bc253 d1d96c 367a57 e38faa f2c661	1.01 1.0 1.04	aloe	
+alpaca		c	horse	wild	walk climb	926b4b 744c33 deca9d 543c32 c1783e 2a2434	0.89 1.07 1.09	Andes	Alpacas are especially popular in North America, Europe, and Australia.
+alphabet		c	blocks	games	stomp	b25c71 8c4c78 eedac9 4c436a e2a537 84c2ba	0.87 0.74 0.84		Later on, these phonemic symbols were used to transcribe foreign words.
+alphorn		c	horn	music	sing	af575f 894a6c ebdbc0 4f3f67 dfbe40 81bebf	1.12 1.0 0.89	Alps	
+amaranth		c	leaf	kitchen	grow sway	5b9a54 7fb07a e0d37c 3e6939 ea91bf f9b16c	0.95 1.15 0.91		The plant can grow from 1 to 2.5 metres tall with a succulent, hollow stem.
+amaryllis		c	flower	garden	open	70a24c b7c958 e0d68a 3f8152 ea84b8 f9aa5b	0.86 0.79 0.74		
+amber		m	rock	stone old	stand	b5ad81 d1cda0 e3e2b6 797366 c59141 efef67	0.93 0.93 1.09	tree	
+amblypygi		c	crab	small	scuttle hide	3e80a8 59a9c9 e0f0f0 235780 f48c43 28445c	0.94 0.94 1.06		
+amethyst		m	crystal	stone	stand	9a6cc8 b08cd4 e0c5b2 694988 c25b56 ec9f61	1.07 0.89 0.91		
+amethyst deceiver	Laccaria amethystina	c	mushroom	woods	shine grow	538443 8aab47 bec278 2c6345 cc688a dba944	0.83 0.84 0.83	amethyst;mushroom	The mushroom is edible, but can absorb arsenic from the soil.
+amoeba		c	drop	sea sky	flow	486ea8 6296c9 e0edf0 264580 f4bf66 23355c	1.08 1.01 1.07		
+ampersand		c	key	home odd	stomp	8395b1 abbbcd e0e6e9 525971 e27532 f9df50	1.07 0.92 0.95		
+amphitheatre		c	temple	town stone	stand	a89578 c4b18b d6cbae 6c6057 b85e2f e2c269	0.92 0.89 0.92		They can be indoor or outdoor.
+amphora		c	bottle	kitchen	pour	8c9450 a5ac77 e5d5bb 5f6536 c77456 f1c573	0.9 1.07 0.89		
+anchor		c	anchor	sea	stomp	7e8bac aab4c8 dbe0e4 4f526c dd9a58 f4ee63	0.88 1.05 0.92		Anchors can either be temporary or permanent.
+android	Android (robot)	c	robot	odd	walk	78949e 9ab4ba cdd6d6 3e515e cf3f3b e69547	1.02 1.02 0.94		
+ankh		c	key	home odd	stomp	82aab9 b3ced5 e6f0f1 566a79 ea534d ffa246	0.91 1.09 1.02		
+ant colony		c	insect	small	crawl	59934f 90ba56 c3d172 397258 db7e95 eac240	0.92 1.0 1.03		
+ant farm	Formicarium	c	insect	small	crawl	64a35b a1ca6e cee176 498269 eb7d95 fad344	1.03 1.0 0.91	ant colony	
+anthill	Ant colony	c	insect	small	crawl	49844e 6fab4e a6c276 346358 cc7274 dbda5a	0.97 1.04 1.09	ant colony	
+antlion		c	insect	small	crawl dig	5f8643 a0ad58 c4ba6c 346542 ce7da7 dd9854	1.08 1.06 1.02		
+anvil		c	hammer	home	stomp	899fbc bccad8 eaf1f4 545f7c ed8a5c ffdd5f	1.26 0.92 1.37		
+apartment		c	skyscraper	town	stand	a69175 c2b397 d4c9b0 6a605a b65f35 e0bd62	1.07 0.84 1.17		
+apple		c	fruit	kitchen	tumble	d88835 b76c3e f1d9ab e7d8c2 c7271f 94b756	1.06 1.05 0.91	apple tree;tree	There are more than 7,500 cultivars of apples.
+apple pie		c	bread	kitchen	grow burn	e77431 c6502a ffdebc f6e0cf d64d59 b0c662	1.0 0.99 1.05	apple	
+apple tree	Apple	c	tree	woods	sway	56a350 99ca6a cce185 4b826e eb8697 fadd43	0.96 0.98 0.88	apple;tree	There are more than 7,500 cultivars of apples.
+apron		c	dress	cloth home	wave	b15563 8b4d73 eddac2 4f4269 e1bd59 7fc1be	0.97 0.91 0.97		
+aquamarine	Aquamarine (gem)	m	crystal	stone	stand	4a7cc8 5b9a54 ede1c1 325488 cf865d f9db80	0.91 1.01 0.91		
+aquarium		c	box	home	open	9f4b65 793569 dbc9bc 3c3657 cf903a 74afa3	0.97 0.97 1.1	fish;whale	
+aqueduct	Aqueduct (bridge)	c	bridge	roads	stand	ab9e7c c7be96 d9d3ad 6f675d bb742f e5d560	0.9 0.91 0.98	boat	The term aqueduct may also be used to refer to the entire watercourse, as well as the bridge.
+aragonite		m	crystal	stone	stand	aea77a cac89d dcdcb6 726d61 be9756 e5e860	1.03 0.99 0.94		
+arcade video game		c	screen	home odd	shine	6f8b9f 9eb2bb ced5d7 45505f d06550 e7a93f	1.13 1.05 1.19		
+archerfish		s	fish	sea	swim	2f57a9 6892ca e0ecf1 243d81 f5c962 2d395d	0.85 0.84 0.86	fish	Sizes are fairly small, typically up to about 12-18 cm, but T. chatareus can reach 40 cm.
+archimedes' screw		c	spiral	odd	spin	8273bb a293d7 ebf1b7 51437b fbfd7b f3a0a3	1.04 1.08 0.9		
+archipelago		c	island	sea	stand	b19978 cdbda0 dfd3b8 756960 c17550 ebc971	1.07 1.08 1.06		
+arepa		c	plate	kitchen	rest	e38f59 c26442 fce1c1 f2e0d0 d21e2b a8c256	0.89 0.96 1.01	avocado	It can also be split to make sandwiches.
+armillary sphere		c	telescope	night sky	shine	88a6b8 b9ccd4 e6eff0 546578 e94a31 ffb443	0.94 0.9 0.91		
+arrow		c	kite	sky games	float	6576a8 8c9ac4 dec9a6 384368 eab577 e098bd	1.21 0.97 0.83		
+asparagus		c	cactus	garden	open	597e3c 98a53e bcaf68 2c5d38 c6679b d5935a	0.92 0.99 0.98		
+assistance dog		c	dog	home	walk	875340 693d31 d3b89b 492e2a b66a4f 1c1929	1.0 1.08 0.88		
+association football		m	ball	games	tumble	a54375 7f467d e1c5be 3c3d5d d56f32 79b59d	0.89 1.02 0.9		Only the goalkeepers may use their hands and arms, but only within their own penalty area.
+asteroid		c	comet	night sky	launch	5d649e 878dba d4c9a3 2e325e e0b457 d694ad	0.83 0.76 0.86	asteroid belt;moon	The total mass of all the asteroids combined is only 3 percent that of Earth's Moon.
+asteroid belt		c	ringed planet	night sky	spin	6868af 9292cb e5dea8 3a386f f1d76f e797ac	1.01 1.05 1.0	asteroid;moon	The asteroid belt is the innermost and smallest circumstellar disc in the Solar System.
+astrolabe		c	telescope	night sky	shine	8196af b0becb dde4e7 4b556f e08156 f7d55e	0.91 1.0 1.04		
+astronaut		c	robot	odd	walk	7e9aaa abbfc6 d9e1e2 45576a db4833 f2af4c	1.01 0.91 1.03		
+astronomical clock		c	clock	home	tick	8d9ab5 b1bed1 e5e9ed 545975 e69858 fdee4f	1.09 1.04 0.88	moon	
+atlas		c	book	home	open	a14d58 7b395f ddd0bd 453959 d1ab34 7ab1b0	1.03 1.02 1.02		
+atoll		c	island	sea	stand grow	a89070 c4b08a d6caae 6c625b b86c46 e2bf62	0.97 1.08 0.92		
+atom		c	ringed planet	night sky	spin	c07848 ce9670 d8c898 835231 e4b556 da8fac	0.92 1.0 1.01		More than 99.94 percent of an atom's mass is in the nucleus.
+aurora		c	cloud	sky	float	5b9a54 c8483c d3d2a7 3e6939 8a5cb8 d5949f	0.89 0.96 1.05	atom	
+autogyro		c	helicopter	sky	spin hover	83a3b9 b8ccd5 e9f0f1 4f6179 ea6246 ffc765	0.95 1.04 1.03		The aircraft resembled the fixed-wing aircraft of the day, with a front-mounted engine and propeller.
+automaton		c	robot	odd	walk	6f7a94 949eb0 c3c8cc 393d54 c57630 dcd353	1.13 0.84 0.97		
+autumn		c	tree	woods	sway	52945a 73bb52 b1d282 3b7368 dc7270 e6eb3c	1.0 0.89 1.06	tree	
+avalanche		c	mountain	stone	stand grow	c1a983 ddc89d efe2bf 857970 d18358 fbd76b	1.03 1.03 0.88	tree	Avalanches can happen in any mountain range that has an enduring snowpack.
+avocado		c	fruit	kitchen	tumble	ea7946 c9492d ffd7b6 f9e4d7 d91d39 b6c955	0.99 0.9 0.95	alligator;tree	It was prized for its large and unusually oily fruit.
+axe		c	hammer	home	stomp	c07848 a87848 e2e6eb 835231 e4a55b fafb3f	0.98 1.08 0.93		Most axes are double bevelled, but some specialist broadaxes have a single bevel blade.
+axolotl		c	frog	woods	hop swim	63844c 9aab45 c2ba78 3a6346 cc719f db974f	0.88 1.07 1.08	aquarium;eye	
+backgammon		m	board	games	shine	8098ae a9bdca dee4e6 515c6e df6d49 f6c654	0.92 0.98 0.92		
+backpack		c	shirt	cloth home	wave	b35567 8d4d76 efdac2 4d406b e3b64e 75c3bd	1.23 0.87 0.9		
+badminton		m	spoon	kitchen	stomp	6c8a9b 9db0b7 cbd2d3 424e5b cc3e2d e3a756	1.05 1.01 1.07		Each side may only strike the shuttlecock once before it passes over the net.
+bagpipes		c	horn	music	sing	a05055 7a405e dccfb8 453658 d0ba52 6dacb0	1.05 1.03 0.88		
+baguette		c	bread	kitchen	grow	ece6da f0ece2 ffe7c3 a09c94 da4a4a a6ca59	1.28 0.97 0.98		
+baked beans		s	bowl	kitchen	burn rest	ece6da 34508a debd97 a09c94 ecd05c 8ea44d	0.97 0.84 1.0		

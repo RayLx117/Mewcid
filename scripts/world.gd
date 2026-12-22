@@ -20,6 +20,10 @@ var strain := Strain.new()
 var kept: Array = []      # what it took apart, remembered in a few words each
 var known := {} # what the cat has learned from its experiments, see play.gd
 var feelings: Feelings
+var switchboard := Switchboard.new()
+var days := Days.new()
+var puzzle := WordPuzzle.new()
+var trail: Array = []     # what it looked up: {"name", "how", "liking", "day"}, oldest first
 var player: Node3D
 var cat: MewCat
 var mind: CatMind
@@ -47,13 +51,16 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		if solid is Computer:
 			computer = solid
 			computer.screen.things = _for_the_map
+			computer.screen.puzzle = puzzle
 	if computer:
 		for open: Rect2 in computer.open_ground():
 			ground.add(open, true)
 	tiles.setup(self)
 	add_child(tiles)
 	add_child(strain)
+	add_child(switchboard)
 	if not _load():
+		Cards.from_data(null)
 		rng.randomize()
 		style = Sketch.random_style(rng)
 		feelings = Feelings.newborn(rng)
@@ -289,6 +296,13 @@ func path_cells(area: Rect2) -> Array:
 	return out
 
 
+## It read about something. How it got there is worth remembering too.
+func remember_page(name: String, how: String, liking: float) -> void:
+	trail.append({"name": name, "how": how, "liking": snappedf(liking, 0.01), "day": days.today})
+	if trail.size() > 300:
+		trail.pop_front()
+
+
 func names_made(count: int) -> Array:
 	var names := []
 	for item in items.slice(-count):
@@ -322,6 +336,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "puzzle": puzzle.to_data().duplicate(true), "trail": trail.duplicate(), "lines": switchboard.on.duplicate(),
 		"known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
@@ -396,6 +411,15 @@ func _load() -> bool:
 				DirAccess.copy_absolute(_file(copy), _file(copy) + ".damaged")
 			continue
 		style = data.style
+		Cards.from_data(data.get("cards"))
+		days.from_data(data.get("days"))
+		puzzle.from_data(data.get("puzzle"))
+		if data.get("trail") is Array:
+			trail = data.trail.filter(func(t: Variant) -> bool: return t is Dictionary and t.get("name") is String and t.has_all(["how", "liking", "day"]))
+		if data.get("lines") is Dictionary:
+			for key: String in switchboard.on:
+				if data.lines.get(key) is bool:
+					switchboard.on[key] = data.lines[key]
 		rng.seed = int(data.seed)
 		rng.state = str(data.state).to_int()
 		known = data.known if data.get("known") is Dictionary else {}

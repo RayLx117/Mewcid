@@ -210,7 +210,9 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
 		"arrange": (1.1 + 2.2 * untidy) * (1.0 + 0.8 * who.tidy + 0.3 * up.call(-now.calm)) * rested,
-		"tap": 0.8 * (1.0 + 0.5 * who.playful + 0.7 * up.call(-now.interest)),
+		"browse": 2.3 * (1.0 + 0.4 * who.open + 0.9 * up.call(-now.interest) + 0.3 * now.interest) * (0.4 + rested * 0.6),
+		"puzzle": 1.3 * (1.0 + 0.4 * who.playful + 0.3 * who.patient) * rested,
+		"tap": 0.15 * (1.0 + 0.5 * who.playful),
 		"sleep": 14.0 * up.call(-now.energy - 0.45),
 		"visit": 0.0,
 		"avoid": 0.0,
@@ -230,14 +232,14 @@ func did(activity: String) -> void:
 	habits[activity] = minf(habits.get(activity, 0.0) * 0.8 + 0.5, 1.0)
 
 
-## Picks a subject by interest. Returns [name, runner-up, why].
-func pick_subject(rng: RandomNumberGenerator, recent: Array) -> Array:
+## Picks a subject by interest, unless it is settled already. Returns [name, runner-up, why].
+func pick_subject(rng: RandomNumberGenerator, recent: Array, settled := "") -> Array:
 	var best := ""
 	var second := ""
 	var top := -1.0
 	var next := -1.0
 	for name: String in subjects:
-		if not StarterDesigns.TAGS.has(name):
+		if not Cards.can_make(name):
 			continue # not something it can picture
 		var s: Dictionary = subjects[name]
 		var pull: float = (s.interest + 0.25 * s.fondness) * rng.randf_range(0.6, 1.4) * (0.15 if recent.has(name) else 1.0)
@@ -249,6 +251,10 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array) -> Array:
 		elif pull > next:
 			next = pull
 			second = name
+	if Cards.can_make(settled):
+		second = best if best != settled else second
+		best = settled
+		_meet(settled)
 	var s: Dictionary = subjects[best]
 	var why := "I felt like it."
 	if s.has("wanted"):
@@ -322,7 +328,7 @@ func made(subject: String, score: float) -> String:
 
 ## Thinking about one subject leads to another. Returns the one it led to.
 func spark(subject: String, amount: float) -> String:
-	var links: Array = StarterDesigns.LINKS.get(subject, [])
+	var links: Array = Cards.leads_of(subject)
 	var chosen := ""
 	for name: String in links:
 		var other := _meet(name)
@@ -411,29 +417,24 @@ func your_name() -> String:
 
 
 static func a(name: String) -> String:
-	if many(name):
-		return "some " + name
-	if name == "moon":
-		return "the moon"
-	return ("an " if name[0] in "aeiou" else "a ") + name
+	return Cards.a(name)
 
 
 static func the(name: String) -> String:
-	return "the " + name
+	return Cards.the(name)
 
 
 static func The(name: String) -> String:
-	return "The " + name
+	var t := Cards.the(name)
+	return t[0].to_upper() + t.substr(1)
 
 
 static func many(name: String) -> bool:
-	return name.begins_with("stairs") or name == "blocks"
+	return Cards.many(name)
 
 
 static func plural(name: String) -> String:
-	if name.begins_with("stairs"):
-		return name
-	return {"fish": "fish", "arch": "arches", "cactus": "cactuses"}.get(name, name + "s")
+	return Cards.plural(name)
 
 
 # --- Saving --------------------------------------------------------------------------------

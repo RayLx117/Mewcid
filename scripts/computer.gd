@@ -2,7 +2,7 @@
 class_name Computer
 extends StaticBody3D
 ## The big computer in the middle of the world: a terminal on each side, a giant screen above each
-## one, and a beam into the sky so it can be found from anywhere. How it works comes in step 5.
+## one, and a beam into the sky so it can be found from anywhere. See computer_screen.gd for what it shows.
 
 ## One color per side, so you always know which side you're on: front (toward +z), right, back, left.
 const SIDES: Array[Color] = [Color("ff8fc4"), Color("ffd36b"), Color("7fe3c4"), Color("8fb4ff")]
@@ -20,6 +20,12 @@ enum {PLAIN, KEYS, LIGHTS, NONE}
 
 var screen := ComputerScreen.new()
 
+## 1 when the cat just found something wonderful in there; it fades by itself.
+var wonder := 0.0
+var mood := Color(1, 1, 1, 0)
+
+var _light: ShaderMaterial
+var _glow := 0.0
 var _view := SubViewport.new()
 var _halo: ComputerLights
 var _st: SurfaceTool
@@ -49,6 +55,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	wonder = move_toward(wonder, 0.0, delta * 0.12)
+	_glow = lerpf(_glow, wonder, 1.0 - exp(-3.0 * delta))
+	_light.set_shader_parameter("wonder", _glow)
+	_light.set_shader_parameter("mood", mood)
 	_halo.rotation.y += delta * 0.12
 	_halo.position.y = TOP + 0.5 + 0.08 * sin(Time.get_ticks_msec() * 0.0006)
 
@@ -169,6 +179,7 @@ func _build_beam() -> void:
 	mi.position.y = TOP - 0.2 + 75.0
 	mi.material_override = ShaderMaterial.new()
 	mi.material_override.shader = preload("res://shaders/beam.gdshader")
+	_light = mi.material_override
 	mi.custom_aabb = AABB(Vector3(-3, -75, -3), Vector3(6, 150, 6))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi, false, Node.INTERNAL_MODE_BACK)

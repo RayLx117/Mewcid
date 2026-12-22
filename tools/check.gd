@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "life", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "life", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -18,6 +18,7 @@ func _run() -> void:
 	var number := int(args[1]) if args.size() > 1 else 1
 	var part := args[2] if args.size() > 2 else ""
 	World.folder = FOLDER + part + str(number)
+	Switchboard.pretend = true
 	_clear_folder()
 	if part in ["", "quick"]:
 		_check_designs(number)
@@ -25,6 +26,12 @@ func _run() -> void:
 		await _check_physics(number)
 		_check_feelings(number)
 		await _check_noticing(number)
+	if part in ["", "web"]:
+		_check_cards(number)
+		_check_gate()
+		_check_days(number)
+		_check_puzzle(number)
+		await _check_browsing(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "order"]:
@@ -76,6 +83,152 @@ func _check_designs(number: int) -> void:
 			accepted += 1
 			_check(d.order.size() > 0 and d.size.x <= 25 and d.size.y <= 30 and d.size.z <= 25, "accepted designs are buildable", true)
 	print("ok    400 nonsense designs handled (%d were buildable after all)" % accepted)
+
+
+# --- What it knows and finds --------------------------------------------------------------
+
+func _check_cards(number: int) -> void:
+	Cards.from_data(null)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	_check(Cards.count() > 50, "%d subjects in its head" % Cards.count())
+	var names := Array(Cards.all_names())
+	names.shuffle()
+	var moving := {}
+	var bad := []
+	for name: String in names.slice(0, 220):
+		var c := Cards.of(name)
+		_check(Cards.is_sound(c), "the card for %s makes sense" % name, true)
+		var d := Design.from_recipe(Cards.recipe(name, rng))
+		if d.problem != "":
+			bad.append("%s (%s) %s" % [name, c.plan, d.problem])
+		var act := Cards.act_of(name)
+		moving[c.doing[0]] = true
+		for t in 40:
+			var pose := Acting.pose(act, t * 0.37)
+			_check(pose.is_finite() and pose.x >= -0.01 and pose.x < 2.2 and absf(pose.y) < 0.7 and pose.w >= 0.0 and pose.w <= 0.66, "acting like %s stays possible %s" % [name, pose], true)
+		_check(Gate.kind_words(c.fact), "the fact about %s is kind" % name, true)
+		for lead: String in c.leads:
+			_check(Cards.can_make(lead), "%s leads to something it knows (%s)" % [name, lead], true)
+	_check(bad.is_empty(), "everything it knows can be built %s" % str(bad.slice(0, 5)))
+	_check(moving.size() > 8, "they move in %d different ways" % moving.size())
+	# An article nobody prepared for.
+	var c := Reader.card("Glass frog", "frog", ["woods"], "Family of frogs", "Glass frogs are frogs belonging to the family Centrolenidae. The general background coloration of most glass frogs is primarily lime green. They are arboreal, living mainly in trees, and can jump more than three metres. Its heart can be seen through the skin.")
+	_check(c.name == "glass frog" and "hop" in c.doing and Color(c.colors[0]).g > Color(c.colors[0]).r, "reads an article: %s" % str(c))
+	for row: Array in [["Species of owl", "owl"], ["Mountain in Nepal", "mountain"], ["Species of bird", "bird"], ["Genus of flowering plants", "flower"], ["Type of flatbread from India", "plate"], ["Breed of dog", "dog"], ["American politician and lawyer", ""], ["2009 film by James Cameron", ""], ["Village in Poland", ""], ["Traditional soup", "bowl"]]:
+		_check(Reader.plan_for("X", row[0])[0] == row[1], "\"%s\" looks like a %s (%s)" % [row[0], row[1], Reader.plan_for("X", row[0])[0]], true)
+	for row: Array in [["owl", "an owl", "owls"], ["moon", "the moon", "the moon"]]:
+		_check(Cards.a(row[0]) == row[1] and Cards.plural(row[0]) == row[2], "says %s and %s" % [row[1], row[2]], true)
+
+
+func _check_gate() -> void:
+	for t: Array in [["Barn owl", "Species of owl", true], ["Battle of Hastings", "1066 battle", false], ["John Smith", "English footballer (born 1980)", false], ["Colt", "American gun company", false], ["Teapot", "Vessel for tea", true], ["Smallpox", "Infectious disease", false], ["Some film", "2009 film", false], ["Anything", "", false]]:
+		_check(Gate.lets_in(t[0], t[1], "") == t[2], "the gate %s %s" % ["opens for" if t[2] else "stays shut for", t[0]], true)
+	_check(not Gate.kind_words("It was used to kill rats.") and Gate.kind_words("It skilfully builds a nest."), "looks at whole words")
+	_check(Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7") == "Cafe - Sao 5 percent and 6 or 7", "plain text: " + Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7"))
+	for junk: Variant in [{}, {"query": 5}, {"query": {"pages": [5, {}, {"title": 9}]}}, {"objectIDs": "x"}, {"features": [{"properties": {"mag": "big"}}, 4]}, {"tags": [1]}]:
+		for need: String in Switchboard.LINES:
+			_check(Switchboard._read(need, junk) is Dictionary, "nonsense answers are turned down", true)
+	_check(Switchboard.picture_from("not a picture at all, but long enough".to_utf8_buffer()) == null, "nonsense pictures are turned down")
+	for need: String in Switchboard.LINES:
+		_check(Switchboard.LINES[need][0] in ["en.wikipedia.org", "collectionapi.metmuseum.org", "earthquake.usgs.gov"], "only asks known places", true)
+
+
+func _check_days(number: int) -> void:
+	Days.ahead = 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var f := Feelings.newborn(rng)
+	var d := Days.new()
+	d.turn(f)
+	for i in 8:
+		d.enjoyed("puzzle", 0.8, f)
+		Days.ahead += 1
+		_check(d.turn(f), "every day is a new day", true)
+	_check(d.hobbies() == ["puzzle"] and d.streak("puzzle") == 8 and d.due() == ["puzzle"], "it grew a hobby, %d days in a row" % d.streak("puzzle"))
+	var copy := Days.new()
+	copy.from_data(JSON.parse_string(JSON.stringify(d.to_data())))
+	_check(copy.streak("puzzle") == 8 and copy.hobbies() == ["puzzle"], "and still has it tomorrow")
+	Days.ahead += 2
+	var calm: float = f.now.calm
+	d.turn(f)
+	_check(d.streak("puzzle") == 0 and f.now.calm < calm, "a missed day hurts a little")
+	for i in 30:
+		Days.ahead += 1
+		d.turn(f)
+	_check(d.hobbies().is_empty(), "a hobby it never does fades")
+	Days.ahead = 0
+
+
+func _check_puzzle(number: int) -> void:
+	_check(Array(WordPuzzle.marks("geese", "eager")) == [1, 1, 1, 0, 0] and Array(WordPuzzle.marks("eager", "eager")) == [2, 2, 2, 2, 2], "counts letters properly")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var won := [0, 0]
+	for i in 160:
+		var p := WordPuzzle.new()
+		p.turn(20000 + i)
+		_check(WordPuzzle.is_word(p.word) and Gate.kind_words(p.word), "the word of the day is a kind word", true)
+		while not p.is_done(p.its):
+			p.its.append(p.think(float(i % 2), ["whale"], rng))
+		won[i % 2] += int(p.is_won(p.its))
+	_check(won[1] > won[0] + 10 and won[0] > 10, "it gets better at the puzzle: %d of 80, later %d" % won)
+
+
+func _check_browsing(number: int) -> void:
+	var main := _open_world()
+	await process_frame
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	var f: Feelings = main.world.feelings
+	# A hundred pages, one after the other, with only what it has in its head.
+	var hops := PackedStringArray()
+	var linked := 0
+	var last := ""
+	while hops.size() < 100:
+		var b := Browsing.new(mind)
+		var guard := 0
+		while not b.tick(0.1) and guard < 9000:
+			guard += 1
+		_check(guard < 9000 and b.pages > 0, "comes to an end", true)
+		for name: String in b.path:
+			if last != "" and Cards.related(last, name) > 0.0:
+				linked += 1
+			last = name
+			hops.append(name)
+		b.leave()
+	print("      ", " > ".join(hops.slice(0, 30)))
+	_check(linked > 45 and linked < 97, "%d of 100 steps follow from the last one, the rest are leaps" % linked)
+	var different := {}
+	for h in hops:
+		different[h] = true
+	_check(different.size() > mini(60, Cards.count() / 4), "%d different things" % different.size())
+	# With an answer from outside, for something that isn't in its head.
+	Switchboard.pretended = {"article": func(_about: String) -> Dictionary: return {"title": "Zorblatt fish", "description": "Species of fish", "text": "The zorblatt fish is a small purple fish. It can glow for three days without sleeping. It swims in circles.", "picture": ""}}
+	var b := Browsing.new(mind, "Zorblatt fish")
+	for i in 9000:
+		if b.pages > 0 or b.tick(0.1):
+			break
+	var c := Cards.of("zorblatt fish")
+	_check(c.get("plan") == "fish" and c.fact.contains("glow") and Cards.act_of("zorblatt fish").has("weave"), "understands something it has never heard of: %s" % str(c))
+	b.leave()
+	Switchboard.pretended = {"article": func(_about: String) -> Dictionary: return {"title": "Some battle", "description": "Battle of a war", "text": "Many were killed.", "picture": ""}}
+	b = Browsing.new(mind, "Some battle")
+	for i in 9000:
+		if b.pages > 0 or b.tick(0.1):
+			break
+	_check(not b.path.has("Some battle") and Cards.of("some battle").is_empty(), "and doesn't look at what the gate stops")
+	b.leave()
+	Switchboard.pretended = {}
+	main.world.save()
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	_check(Cards.can_make("zorblatt fish") and main.world.trail.size() > 90, "still knows it after coming back")
+	_check(f != main.world.feelings, "a fresh world was opened", true)
+	await _close_world(main)
+	_clear_folder()
 
 
 # --- The player ----------------------------------------------------------------------------
