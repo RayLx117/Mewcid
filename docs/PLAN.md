@@ -451,6 +451,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
 | **5b. It isn't alone** | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
+| **5c. Anything can sprout** | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
@@ -518,6 +519,26 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - How they feel about each other is a set of scales like those about you, so a friendship has a history
 - They notice each other the honest way: only what they could really see. Each keeps its own notebook; they don't always agree
 - He's awake at night more. His own corner, his own path, his own idea of tidy
+
+**For step 5c, anything can sprout**
+- The idea: gardening should be possible, but not built in. The game ships only general building blocks. A page about something people
+  do is read for its actions, things and order, and that becomes a **pastime card**, in one format for all, as acts and designs already are
+- **The building blocks**
+  - *Stages:* a thing goes through forms over real time: seed, sprout, flower; dough, loaf; egg, chick; sketch, painting
+  - *Needs:* something runs low and asks for care: water, warmth, turning, feeding, dusting, company
+  - *Actions:* what to do to it, from the verbs on the page: dig, pour, stir, stack, polish, fold, wind up, listen, let go
+  - *Reactions:* what happens if it's done well, too late, too much or never: thrives, wilts, burns, runs away, surprises
+  - *Results:* something to keep, show, give away, eat, collect or start again with
+  - *Company:* alone, side by side, one after the other, or against each other
+  - *A place:* it gets a plot of its own, with tools and props made from what the page says
+- **What could sprout:** a garden, a bakery, bee hives, an aquarium, bonsai, a weather station, a stamp or shell collection, a tiny railway,
+  kites, pottery with a kiln, a museum of buttons, star watching with a log, snail races, a band, a post office, a lighthouse that needs keeping
+- Mixing: two pastimes meet and something new comes out (a garden of clocks, a bakery for moons)
+- The cat follows the steps exactly and keeps lists; the raccoon improvises, digs things up too early and hides the harvest
+- They can fail at it, get better, lose interest and let it go wild. An abandoned garden is also a story
+- You can help: water it, bring something, or just watch it change between visits
+- Every card is checked before use: only known building blocks, numbers within limits, nothing from the internet run as code
+- With the AI brain (step 6) the cards get stranger and better; without it, they come from the page's own words
 
 **For step 5, the computer**
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
