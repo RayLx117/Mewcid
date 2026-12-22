@@ -823,6 +823,11 @@ func _do(choice: Dictionary) -> void:
 			_state = "over"
 
 
+## In numbers, for whoever looks after the game.
+func what_it_sees() -> Dictionary:
+	return {"title": _page.title.left(60), "things": _page.things.size(), "text": _page.text.size(), "fields": _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "field").size()} if _page else {}
+
+
 func _did(what: String) -> void:
 	_done.append(what)
 	if _done.size() > 8:

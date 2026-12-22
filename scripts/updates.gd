@@ -217,13 +217,16 @@ func _say_how_it_goes() -> void:
 	var memory := OS.get_memory_info() # what the game itself takes isn't counted in a finished one
 	var out := {"number": mine.number, "at": Time.get_datetime_string_from_system(), "running": snappedf(_ran, 0.1), "fps": Engine.get_frames_per_second(), "slowest_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1),
 		"pc_memory_mb": roundi(memory.get("physical", 0) / 1048576.0), "pc_free_mb": roundi(memory.get("available", 0) / 1048576.0), "video_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
-		"items": world.items.size(), "full": world.strain.is_full, "browser": Web.exists(), "model": world.brain.how_it_is(), "note": note, "sound_db": snappedf(_loudest, 0.1), "screen": DisplayServer.get_name(), "errors": ears.all() if ears else [], "who": {}, "sides": {}}
+		"items": world.items.size(), "full": world.strain.is_full, "browser": Web.exists(), "model": world.brain.how_it_is(), "thoughts": {"asked": world.brain.asked, "answered": world.brain.answered, "last": world.brain.last_said}, "note": note, "sound_db": snappedf(_loudest, 0.1), "screen": DisplayServer.get_name(), "errors": ears.all() if ears else [], "who": {}, "sides": {}}
 	_loudest = -80.0
 	for m in world.minds():
 		out.who[m.whose] = {"doing": m.doing, "at": [snappedf(m._here().x, 0.1), snappedf(m._here().y, 0.1)], "pages": m.pages_read, "rescues": m.rescues}
 	for w in world.web.pages():
 		if w.in_use != "" and w.in_use != "you": # what you look at is nobody's business
 			out.sides[w.side] = {"who": w.in_use, "address": w.address()}
+	for m in world.minds():
+		if m._desk: # what it did there, so it shows where it gets stuck
+			out.who[m.whose].surfing = {"now": m._desk._state, "did": m._desk._done.slice(-5), "pages": m._desk.pages, "sees": m._desk.what_it_sees()}
 	_put(folder.path_join("state.json"), JSON.stringify(out, "  "))
 
 

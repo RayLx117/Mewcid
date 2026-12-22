@@ -21,6 +21,9 @@ var on := true
 var size := "medium"
 var state := "asleep"    # asleep, waking, awake, none
 var last_took := 0.0
+var asked := 0           # and how often something came of it, for whoever looks after the game
+var answered := 0
+var last_said := ""
 
 var _model: Object
 var _chat: Object
@@ -119,9 +122,13 @@ func _think(row: Array) -> void:
 	get_tree().create_timer(PATIENCE).timeout.connect(func() -> void:
 		if _busy and _turn == turn and _chat:
 			_chat.call("stop_generation"))
-	var stream: Object = _chat.call("complete", [{"role": "system", "content": row[0]}, {"role": "user", "content": row[1]}],
-		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2]))})
+	# Everything the add-on does takes a moment, this too. Whoever doesn't wait for it gets nothing.
+	var stream: Object = await _chat.call("complete", [{"role": "system", "content": row[0]}, {"role": "user", "content": row[1]}],
+		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2].merged({"additionalProperties": false})))}) # and nothing it wasn't asked
 	var said: Variant = await stream.call("completed") if stream else null
+	asked += 1
+	answered += int(said is String and JSON.parse_string(said) is Dictionary)
+	last_said = str(said).left(160)
 	last_took = (Time.get_ticks_msec() - started) * 0.001
 	_busy = false
 	var answer: Variant = JSON.parse_string(said) if said is String else null

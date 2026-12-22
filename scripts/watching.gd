@@ -58,7 +58,7 @@ var _ends: Array[SoftUi.Block] = []
 
 
 func _ready() -> void:
-	layer = 2
+	layer = 6 # not through the filter: this is for reading
 	process_priority = 90 # when everything has moved, and before the blocks are drawn
 	_cam = Camera3D.new()
 	_cam.name = "Watcher"
