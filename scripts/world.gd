@@ -14,13 +14,14 @@ var ground := Ground.new()
 var items: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var style := {}
-var area_center := Vector2(1.0, -1.5) # the part of the world it is working in now
+var area_center := Vector2(6.0, 6.0) # the part of the world it is working in now
 var made_here := 0
 var known := {} # what the cat has learned from its experiments, see play.gd
 var feelings: Feelings
 var player: Node3D
 var cat: MewCat
 var mind: CatMind
+var computer: Computer
 
 var _nodes: Array[Node3D] = []
 static var _designs := {}
@@ -37,6 +38,12 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		var area: Rect2 = solid.ground_area()
 		if area.has_area():
 			ground.add(area, solid is Furniture and solid.kind == "rug")
+		if solid is Computer:
+			computer = solid
+			computer.screen.things = _for_the_map
+	if computer:
+		for open: Rect2 in computer.open_ground():
+			ground.add(open, true)
 	if not _load():
 		rng.randomize()
 		style = Sketch.random_style(rng)
@@ -263,7 +270,7 @@ func _load() -> bool:
 		feelings = Feelings.newborn(rng)
 		feelings.from_data(data.get("feelings"))
 		for item: Variant in data.items:
-			if is_sound(item) and not ground.overlaps_a_wall(area_of(item)):
+			if is_sound(item) and _has_room(item):
 				reserve(item)
 				items.append(item)
 				_nodes.append(spawn(item))
@@ -271,14 +278,37 @@ func _load() -> bool:
 					_nodes[-1].vivid = item.care
 			else:
 				push_warning("Left out something from the save that doesn't make sense.")
-		cat.position = Vector3(data.cat[0], 0, data.cat[1])
+		var home := ground.nearest_free(Vector2(data.cat[0], data.cat[1]))
+		cat.position = Vector3(home.x, 0, home.y)
 		cat.rotation.y = data.cat[2]
-		player.position = Vector3(data.player[0], 0, data.player[1])
+		var you := ground.nearest_free(Vector2(data.player[0], data.player[1]))
+		player.position = Vector3(you.x, 0, you.y)
 		player.rotation.y = data.player[2]
 		_time_away(float(data.saved_at) if data.get("saved_at") is float else INF)
-		mind.begin(data.job if is_sound(data.job) else {})
+		mind.begin(data.job if is_sound(data.job) and not ground.overlaps_a_wall(area_of(data.job)) else {})
 		return true
 	return false
+
+
+## Something may stand here now that didn't when the world was saved. Then it moves over.
+func _has_room(item: Dictionary) -> bool:
+	if not ground.overlaps_a_wall(area_of(item)):
+		return true
+	var spot := ground.find_plot(size_of(item), _spot(item), [], rng)
+	if spot.is_finite():
+		item.at = [spot.x, spot.y]
+	return spot.is_finite()
+
+
+## Where everything is, for the computer's map: [place, color, size in pixels].
+func _for_the_map() -> Array:
+	var out := []
+	for item in items:
+		var c := Color(str(item.colors[0])) if item.has("colors") else Color("6d7a99")
+		out.append([_spot(item), c.lerp(Color("6d7a99"), 0.6 * (1.0 - item.care)), 3 if item.type == "piece" else 2])
+	if cat:
+		out.append([Vector2(cat.position.x, cat.position.z), Color.WHITE, 3])
+	return out
 
 
 ## It noticed you were gone.

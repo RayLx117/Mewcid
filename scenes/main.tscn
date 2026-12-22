@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/solid.gd" id="solid"]
 [ext_resource type="Script" path="res://scripts/furniture.gd" id="furniture"]
 [ext_resource type="Script" path="res://scripts/panel.gd" id="panel"]
+[ext_resource type="Script" path="res://scripts/computer.gd" id="computer"]
 [ext_resource type="Shader" path="res://shaders/floor.gdshader" id="floor"]
 [ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
 [ext_resource type="Shader" path="res://shaders/screen_finish.gdshader" id="finish"]
@@ -50,7 +51,7 @@ script = ExtResource("main")
 environment = SubResource("env_main")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0.4, 0, 5)
+position = Vector3(2.6, 0, 11.5)
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("player")
@@ -76,6 +77,7 @@ mesh = SubResource("quad")
 script = ExtResource("player_body")
 
 [node name="Cat" type="Node3D" parent="."]
+position = Vector3(1.6, 0, 6.4)
 rotation_degrees = Vector3(0, 148, 0)
 script = ExtResource("cat")
 
@@ -86,84 +88,87 @@ script = ExtResource("mind")
 material_override = SubResource("floor_mat")
 mesh = SubResource("plane")
 
+[node name="Computer" type="StaticBody3D" parent="."]
+script = ExtResource("computer")
+
 [node name="Environment" type="Node3D" parent="."]
 
 [node name="BackWall" type="StaticBody3D" parent="Environment"]
-position = Vector3(0, 0, -8)
+position = Vector3(-9.2, 0, -13.4)
 script = ExtResource("solid")
-size = Vector3(13, 3.6, 0.4)
+size = Vector3(10, 3.6, 0.4)
 shade = 0.22
 
 [node name="LeftWall" type="StaticBody3D" parent="Environment"]
-position = Vector3(-8, 0, -3.2)
+position = Vector3(-14.2, 0, -8.4)
 script = ExtResource("solid")
-size = Vector3(0.4, 3.6, 10)
+size = Vector3(0.4, 3.6, 10.4)
 shade = 0.22
 
 [node name="ArchLeft" type="StaticBody3D" parent="Environment"]
-position = Vector3(9.4, 0, -5)
+position = Vector3(13, 0, -2.4)
 script = ExtResource("solid")
 size = Vector3(0.8, 3.8, 0.8)
 shade = 0.4
 
 [node name="ArchRight" type="StaticBody3D" parent="Environment"]
-position = Vector3(9.4, 0, -1)
+position = Vector3(13, 0, 2.4)
 script = ExtResource("solid")
 size = Vector3(0.8, 3.8, 0.8)
 shade = 0.4
 
 [node name="ArchTop" type="StaticBody3D" parent="Environment"]
-position = Vector3(9.4, 3.8, -3)
+position = Vector3(13, 3.8, 0)
 script = ExtResource("solid")
-size = Vector3(0.8, 0.7, 4.8)
+size = Vector3(0.8, 0.7, 5.6)
 shade = 0.4
 
 [node name="Furniture" type="Node3D" parent="."]
 
 [node name="NapRug" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-5.7, 0, -3.4)
+position = Vector3(-11.9, 0, -11)
 rotation_degrees = Vector3(0, 90, 0)
 script = ExtResource("furniture")
 kind = "rug"
 color = Color(0.490, 0.416, 0.525, 1)
 
 [node name="Bed" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-6.4, 0, -3.4)
+position = Vector3(-12.6, 0, -11)
 rotation_degrees = Vector3(0, 90, 0)
 script = ExtResource("furniture")
 kind = "bed"
 color = Color(0.541, 0.486, 0.573, 1)
 
 [node name="NapLamp" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-7.2, 0, -5.0)
+position = Vector3(-13.4, 0, -12.6)
 rotation_degrees = Vector3(0, 0, 0)
 script = ExtResource("furniture")
 kind = "lamp"
 color = Color(0.416, 0.392, 0.439, 1)
 
 [node name="PaintRug" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-5.6, 0, 1.4)
+position = Vector3(-11.8, 0, -6.2)
 rotation_degrees = Vector3(0, 90, 0)
 script = ExtResource("furniture")
 kind = "rug"
 color = Color(0.373, 0.478, 0.471, 1)
 
 [node name="Easel" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-6.7, 0, 1.4)
+position = Vector3(-12.9, 0, -6.2)
 rotation_degrees = Vector3(0, -90, 0)
 script = ExtResource("furniture")
 kind = "easel"
 color = Color(0.659, 0.604, 0.518, 1)
 
 [node name="Stool" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-5.2, 0, 2.6)
+position = Vector3(-11.4, 0, -5)
 rotation_degrees = Vector3(0, 20, 0)
 script = ExtResource("furniture")
 kind = "stool"
 color = Color(0.435, 0.541, 0.518, 1)
 
 [node name="Notebook" type="StaticBody3D" parent="Furniture"]
-position = Vector3(-7.0, 0, 4.4)
+position = Vector3(-13.2, 0, -3.2)
 rotation_degrees = Vector3(0, -90, 0)
 script = ExtResource("furniture")
 kind = "notebook"

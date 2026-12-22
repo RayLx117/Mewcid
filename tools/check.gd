@@ -102,7 +102,7 @@ func _check_controls() -> void:
 	await _frames(2)
 	_check(not main.filter.enabled, "F turns the filter off")
 	_key(KEY_F, false)
-	player.position = Vector3(-5.4, 0, 4.4)
+	player.position = Vector3(-11.6, 0, -3.2)
 	player.look_at(player.position + Vector3(-1, 0, 0))
 	await _frames(3)
 	_key(KEY_E, true)
@@ -114,9 +114,10 @@ func _check_controls() -> void:
 	_check("why" in main.get_node("Journal")._whys.text, "F3 shows every feeling")
 	_key(KEY_F3, false)
 	for run: Array in [
-			[Vector3(0, 0, 3), Vector3(0, 0, -1), "the cat"],
-			[Vector3(-3.0, 0, -3.4), Vector3(-1, 0, 0), "the bed"],
-			[Vector3(1.8, 0, -4), Vector3(0, 0, -1), "a wall"]]:
+			[Vector3(1.6, 0, 9.4), Vector3(0, 0, -1), "the cat"],
+			[Vector3(-9.2, 0, -11), Vector3(-1, 0, 0), "the bed"],
+			[Vector3(-6, 0, -10), Vector3(0, 0, -1), "a wall"],
+			[Vector3(-0.4, 0, 5), Vector3(0, 0, -1), "the computer"]]:
 		player.position = run[0]
 		player.look_at(player.position + run[1])
 		_key(KEY_W, true)
@@ -124,7 +125,7 @@ func _check_controls() -> void:
 		await _frames(90)
 		_key(KEY_W, false)
 		_key(KEY_SHIFT, false)
-		_check(player.position.z > -8.0 and player.position.x > -8.0 and _touching(player, 0.25) == "", "can't walk through " + run[2])
+		_check(player.position.z > -13.4 and player.position.x > -14.2 and _touching(player, 0.25) == "", "can't walk through " + run[2])
 		_check(player.position.distance_to(main.cat.position) > 0.5, "stays out of the cat, at " + run[2])
 	await _close_world(main)
 	_clear_folder()
@@ -403,6 +404,11 @@ func _check_long_life(goal: int, number: int) -> void:
 		if world.ground.path(Vector2(cat.position.x, cat.position.z), spot).is_empty():
 			cut_off += 1
 	_check(cut_off == 0, "everything can still be walked up to")
+	var in_the_way := 0
+	for item in world.items:
+		for open: Rect2 in world.computer.open_ground():
+			in_the_way += int(open.intersects(World.area_of(item)))
+	_check(in_the_way == 0, "the computer and the ways to it stay clear")
 	await _close_world(main)
 
 
@@ -456,6 +462,21 @@ func _check_saving() -> void:
 	main = _open_world()
 	await process_frame
 	_check(main.world.items.size() >= count, "a damaged save falls back to an older copy (%d things)" % main.world.items.size())
+	# A world from before the computer: what stood there moves aside.
+	var before: int = main.world.items.size()
+	var old: Dictionary = main.world.items[0].duplicate(true)
+	old.at = [0.3, 0.2]
+	main.world.items.append(old)
+	main.world.save()
+	main.world.items.pop_back()
+	main.world.mind = null
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	var moved: bool = main.world.items.size() == before + 1
+	for item: Dictionary in main.world.items:
+		moved = moved and not main.world.computer.ground_area().intersects(World.area_of(item))
+	_check(moved, "things that stood where the computer is now move aside")
 	# One bad thing in a good save is left out; the rest stays.
 	main.world.items.append({"type": "piece", "at": [0, 0], "turn": 0})
 	var good: int = main.world.items.size() - 1

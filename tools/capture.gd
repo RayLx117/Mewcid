@@ -9,6 +9,13 @@ extends SceneTree
 # how far. watch: stand and look at that work, from this far away.
 const SHOTS := {
 	"start": {},
+	"computer": {"at": Vector3(6.4, 0, 12.5), "to": Vector3(0, 4.6, 0)},
+	"computer_front": {"things": 8, "at": Vector3(-1.4, 0, 8.6), "to": Vector3(0, 3.9, 0)},
+	"computer_map": {"things": 14, "at": Vector3(-0.7, 0, -3.6), "to": Vector3(0, 1.45, -1.5)},
+	"computer_close": {"at": Vector3(-1.1, 0, 4.5), "to": Vector3(0.1, 1.35, 1.6)},
+	"computer_up": {"at": Vector3(3.3, 0, 4.6), "to": Vector3(0, 6.4, 0)},
+	"computer_far": {"things": 14, "at": Vector3(-23, 0, 21), "to": Vector3(0, 7.5, 0)},
+	"computer_page": {"things": 8, "at": Vector3(-2.6, 0, 8.4), "to": Vector3(0, 3.7, 0), "page": "owl"},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
 	"plan": {"things": 2, "job": "piece", "done": 0.0, "watch": 4.6},
@@ -39,11 +46,11 @@ const SHOTS := {
 	"talking": {"things": 3, "feel": {}, "portrait": 5.0, "say": [["what if it floated?", "idea"], ["it won't fall.", "plain"], ["nothing works.", "angry"], ["wait, what?", "surprise"]]},
 	"talking_soft": {"things": 3, "feel": {}, "portrait": 5.0, "say": [["it's a heavy day.", "sad"], ["too close.", "scared"], ["so tired.", "sleepy"], ["i still like this one.", "happy"]]},
 	"asleep": {"things": 6, "sleep": true},
-	"notebook": {"things": 9, "at": Vector3(-5.3, 0, 4.4), "yaw": 90.0, "look": -20.0, "read": true},
-	"notebook_stand": {"things": 3, "at": Vector3(-4.6, 0, 5.2), "yaw": 72.0, "look": -14.0},
+	"notebook": {"things": 9, "at": Vector3(-11.5, 0, -3.2), "yaw": 90.0, "look": -20.0, "read": true},
+	"notebook_stand": {"things": 3, "at": Vector3(-10.8, 0, -2.4), "yaw": 72.0, "look": -14.0},
 	"story": {"things": 6, "near": "piece", "read": true},
 	"meters": {"things": 9, "meters": true},
-	"nap_corner": {"at": Vector3(-2.6, 0, -1.6), "yaw": 62.0, "look": -8.0},
+	"nap_corner": {"at": Vector3(-8.8, 0, -9.2), "yaw": 62.0, "look": -8.0},
 }
 
 
@@ -130,7 +137,7 @@ func _run() -> void:
 				if main.mind.doing == "sleep":
 					break
 			main.mind._have_dream()
-			main.player.position = Vector3(-3.4, 0, -1.7)
+			main.player.position = Vector3(-9.6, 0, -9.3)
 			_look(main.player, main.cat.position + Vector3(0, 1.2, 0))
 			_pass(main, 110)
 		if o.has("portrait"):
@@ -154,6 +161,15 @@ func _run() -> void:
 					var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5) * 2.4
 					main.player.position = Vector3(item.at[0] + front.x + front.y * 0.2, 0, item.at[1] + front.y - front.x * 0.2)
 					_look(main.player, Vector3(item.at[0], 1.2, item.at[1]))
+		if o.has("to"):
+			_look(main.player, o.to)
+		if o.has("page"): # as it will look in step 5
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5
+			var recipe := StarterDesigns.varied(rng, [], o.page)
+			var picture := Sketch.picture_of(World.design_of(recipe), Design.colors_of(recipe), 80, 80)
+			main.world.computer.screen.show_page(o.page, StarterDesigns.FACTS[o.page], picture)
+			main.world.computer.screen._clock += 9.0
 		main.set_filter(o.get("filter", true))
 		main.show_menu(o.get("menu", false))
 		await _frames(8)

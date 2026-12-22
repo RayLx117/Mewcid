@@ -129,6 +129,11 @@ The heart of step 5, and maybe of the whole game: a huge old terminal in the wor
 over and *uses* it. Everything it does online happens here, on a giant screen, **live and real**: what it types, the page it
 found, the picture loading, the link it follows, the moment something catches its eye. Then it walks off and makes something of it.
 
+**It stands in the middle of the world** (built; it does nothing yet). A tower with a terminal on each side, a giant screen above
+each one, and a beam of light into the sky, so you and the cat can always find it. All four giant screens show what the
+cat is looking at. Every side has its own color, so you know where you are. A first idea for the terminals, one job each: *Look*
+(search and read), *Play* (daily puzzles), *Map* (its world from above, already real) and *Days* (the calendar, already real).
+
 - **The screen shows the real thing in the game's own look.** The cat reads through the services below, and we draw the page
   ourselves. That is light, safe and fits the style. A true web browser on a surface in the world also exists as free add-ons
   for Godot 4, on computers only. It would make the game bigger and open the door to anything on the web, so it's a later extra, for approved sites.
@@ -307,6 +312,15 @@ It has a system, it is its own, and it gets better at it.
   open or cozy, symmetry, color harmony, wall or center, clear views. Each cat weighs these differently. It
   notices what it keeps coming back to and enjoys, and the weights shift. A tiny brain: a few dozen numbers,
   no internet, saved with the world, and you can watch its taste drift over weeks.
+- **The computer is the middle.** The cat likes to keep ways open from it in all directions, and lays its world out around them.
+  Between them it thinks in **loose plots**: a sketch of what goes where, not a grid it must obey. It has a reason for each choice
+  ("the sea things are by the blue side"), bends its own plan when something fits better, and makes side paths when a part fills up.
+- **It grows outward.** The world has no end, but the cat starts beside the computer and only goes a little further when the near
+  plots are full. A quiet spot further out is a rare, deliberate choice.
+- **It must stay light, however much it makes.** The world is kept in square tiles. Near you: everything. Further away: simpler shapes.
+  Far away: only a dot on the map, though the cat still remembers it. Tiles load a little at a time as you walk. The cat also
+  keeps house: it stores, recycles or merges old things it no longer cares about. We test this with worlds of many
+  hundreds of things before calling step 4 done.
 - **It cares about the result.** A mess it made bothers a tidy cat. A well placed piece pleases it.
 
 ### The rest
@@ -426,7 +440,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | It looks right up close and far away |
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
 | **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
-| **4. It is organized** | Relations between things, sections, walls and paths, rearranging, taste that learns | You can tell the sections apart without being told, and two worlds are laid out differently |
+| **4. It is organized** | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
@@ -484,6 +498,7 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Bookmarks and favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
+- The beam takes on the color of its mood; it gets brighter when it finds something wonderful
 - Little keyboard sounds; the screen's light on its face; a doodle as its wallpaper
 - Offline hobbies too: a daily tower, a sketch of the same thing every morning
 - With no internet it finds the screen blank, sighs, and plays the puzzle that ships with the game

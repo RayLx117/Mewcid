@@ -55,16 +55,16 @@ func say(text: String, tone := "plain") -> void:
 
 
 ## Breaks a sentence into lines between words.
-static func split(text: String) -> PackedStringArray:
+static func split(text: String, widest := WIDEST) -> PackedStringArray:
 	if text.contains("/"):
 		var all: PackedStringArray = []
 		for part in text.split("/", false):
-			all.append_array(split(part))
+			all.append_array(split(part, widest))
 		return all
 	var out: PackedStringArray = []
 	var line := ""
 	for word in text.to_upper().split(" ", false):
-		if line != "" and line.length() + word.length() + 1 > WIDEST:
+		if line != "" and line.length() + word.length() + 1 > widest:
 			out.append(line)
 			line = ""
 		line += ("" if line == "" else " ") + word

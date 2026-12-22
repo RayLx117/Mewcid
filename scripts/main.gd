@@ -36,7 +36,8 @@ var _mood := Color(1, 1, 1, 0)
 @onready var mind: CatMind = $Cat/Mind
 @onready var world: World = $World
 @onready var panel: CanvasLayer = $Panel
-@onready var floor_mat: ShaderMaterial = $Floor.material_override
+@onready var floor_mesh: MeshInstance3D = $Floor
+@onready var floor_mat: ShaderMaterial = floor_mesh.material_override
 @onready var backdrop: MeshInstance3D = $Player/Camera/Backdrop
 @onready var finish: ColorRect = $Finish/Rect
 @onready var env: Environment = $WorldEnvironment.environment
@@ -94,6 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta * LINE_SPEED
+	floor_mesh.position = Vector3(player.position.x, 0, player.position.z) # it never ends
 	# Slow shifting, only a little quicker while the cat walks.
 	var walking := clampf(cat.speed / 1.6, 0.0, 1.0)
 	# The cat's feelings reach a little way into the world around it.
