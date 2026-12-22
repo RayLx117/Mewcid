@@ -13,6 +13,12 @@ const EMPTY := "(?i)^(?:be|have|includ|involv|us|mak|mean|refer|describ|consist|
 const CAN := ["painting", "drawing", "sculpting", "carving", "reading", "writing", "watching", "observing", "looking", "sleeping", "resting", "walking", "sitting", "dreaming", "listening", "touching", "decorating", "gardening", "planting", "growing", "collecting", "gathering", "displaying", "exhibiting", "arranging", "sorting", "studying", "photographing", "browsing", "acting", "dancing", "singing", "playing", "petting", "searching", "learning", "teaching", "building", "making"]
 ## "the art and technique of", "an activity that". A kite is "a light craft" too, so that isn't enough.
 const IS_ONE := "\\b(?:the|an?) (?:\\w+ ){0,2}(?:art|practice|process|activity|hobby|pastime|sport|skill|technique|study)(?: (?:and|or) \\w+)? (?:of|that|which|in which|where|involving|to)\\b"
+## A game or a sport nobody here knows the rules of. game.gd reads the ones it can play by itself.
+const PLAYED := "(?i)\\b(?:is|are|was) (?:an?|the|any of) (?:[\\w-]+,? (?:and |or )?){0,5}?(?:game|sport|puzzle|dance|martial art|toy)s?\\b"
+const NOT_PLAYED := "(?i)\\b(?:video ?games?|computer|console|developed by|software|gambl\\w*|bets?|betting|casinos?|lotter\\w+|drinking|money|hunt\\w*|shoot\\w*|shooter|guns?|rifles?|knives|boxing|bloodsport|bullfight\\w*|television|series|film|song|album|company|franchise)\\b"
+const RULES := "(?i)\\b(?:players?|teams?|moves?|turns?|wins?|won|goals?|board|ball|pieces?|throw\\w*|catch\\w*|hit|roll\\w*|steps?|circle|squares?|points?|partners?)\\b"
+## What things do that says nothing one could see.
+const PALE := "(?i)^(?:be|hav|do|can|may|will|must|might|could|should|would|vary|vari|rang|differ|appear|refer|exist|liv|weigh|measur|reach|last|form|play|serv|act|stay|remain|receiv|arriv|gain|lack|resembl|match|share|shar|compris|date|dat|evolv|emerg|spread|domin|prefer|requir|date|com|get|help|affect|caus|influenc|cover|contribut|die|di|kill|eat|feed|attack|bite|bit|mat|breed|suffer|cost|sell|earn|vot|think|feel|happen|occur|name|nam|typ|type|part|sit|li|lie|stand|look|seem|us|use|age|grow)(?:ing|e)?$"
 const VERB := "[a-z]{3,14}"
 
 static var _nouns := {}
@@ -28,11 +34,17 @@ static func in_text(title: String, text: String) -> Array:
 	var it := "(?:%s|%s|%s)" % [_safe(last), _safe(one), _safe(Cards.plural(one))]
 	var found := {} # doing -> [how often, on, [sentences]]
 	var sentences := Life.sentences(text)
-	# The page may be about doing it: "Skateboarding is", "Architecture is the art of".
 	var first := Gate.first_sentence(text).left(260)
+	# The page may be about doing it: "Skateboarding is", "Architecture is the art of".
 	if ((one.ends_with("ing") and Reader._match("[aeiouy]", one.trim_suffix("ing"))) or Reader._match(IS_ONE, first)) and _is_new_to_them(name, one):
 		var on := _thing_for(name, text)
 		found[name] = [3, on, []]
+	if found.is_empty() and Reader._match(PLAYED, first) and not Reader._match(NOT_PLAYED, first) and Game.from_text(title, "", text).is_empty() and _is_new_to_them(name, one):
+		var rules := []
+		for s in sentences:
+			if rules.size() < HOW and s.length() < 300 and Gate.kind_words(s) and Reader._match(RULES, s) and not Reader._match(NOT_PLAYED, s):
+				rules.append(_told(s))
+		return [{"doing": name, "on": one if name == one and Reader._match("(?i)\\btoy\\b", first) else "", "how": rules, "from": Gate.cut(Gate.plain(title), 60)}] if not rules.is_empty() and Abilities.sayable(name) == name else []
 	for s in sentences:
 		var low := s.to_lower()
 		if s.length() < 15 or s.length() > 300 or not Gate.kind_words(s) or Pastime._match(Pastime.NOT_HERE).search(s) or Reader._match(Bond.NOT_SO, s):
@@ -48,6 +60,9 @@ static func in_text(title: String, text: String) -> Array:
 			found[doing][0] += 1
 			if found[doing][2].size() < HOW:
 				found[doing][2].append(_told(s))
+	var does := _what_it_does(one, sentences)
+	if not does.is_empty() and Abilities.sayable(does[0]) == does[0]:
+		found[does[0]] = [does[1].size(), one if name == last else name.trim_suffix(last) + one, does[1].slice(0, HOW)]
 	var out := []
 	var order := found.keys()
 	order.sort_custom(func(a: String, b: String) -> bool: return found[a][0] > found[b][0])
@@ -55,6 +70,37 @@ static func in_text(title: String, text: String) -> Array:
 		if not found[doing][2].is_empty() and Abilities.sayable(doing) == doing:
 			out.append({"doing": doing, "on": found[doing][1], "how": found[doing][2], "from": Gate.cut(Gate.plain(title), 60)})
 	return out
+
+
+## Something it does by itself that nobody here knows how to show yet: "geysers gurgle", "the drawbridge opens". One would
+## have to see it more than once, in more than one form, to be sure that it's a verb. Returns ["making it open", [sentences]], or [].
+static func _what_it_does(one: String, sentences: PackedStringArray) -> Array:
+	var all := " ".join(sentences).to_lower()
+	var said := {}
+	for s in sentences:
+		var low := s.to_lower()
+		if s.length() > 300 or not Gate.kind_words(s) or Pastime._match(Pastime.NOT_HERE).search(s) or Reader._match(Bond.NOT_SO, s):
+			continue
+		for hit in Pastime._match("(?:\\b(?:an?|the|each|every|most|some|this) (?:[a-z]+ )?%s (?:slowly |suddenly |often |then |also |usually )?([a-z]{3,11}?)(?:s|es)\\b)|(?:\\b%s (?:can |may |slowly |suddenly |often |also |usually ){0,2}([a-z]{3,11})\\b)|(?:\\bit (?:slowly |suddenly |then )?([a-z]{3,11}?)(?:s|es)\\b)" % [_safe(one), _safe(Cards.plural(one))]).search_all(low):
+			var verb := hit.get_string(1) + hit.get_string(2) + hit.get_string(3)
+			var doing := gerund(verb)
+			if verb.ends_with("s") or verb.ends_with("ed") or verb.ends_with("ly") or doing == "" or Reader._match(PALE, doing) or Reader._match(EMPTY, doing) or not Gate.kind_words(verb):
+				continue
+			if Life.DEEDS.values().any(func(p: String) -> bool: return Life._find(p, verb) != null or Life._find(p, doing) != null or Life._find(p, s) != null):
+				continue # that much it can already do
+			if Pastime._match("\\b(?:a|an|the|of|its|their|and|in|with) %ss?\\b" % verb).search(all) or not Pastime._match("\\b(?:%s|%sed|to %s|can %s|will %s|%sd)\\b" % [doing, verb, verb, verb, verb, verb]).search(all):
+				continue
+			if not said.has(verb):
+				if hit.get_string(3) != "": # "it" could be anything
+					continue
+				said[verb] = []
+			if not said[verb].has(_told(s)):
+				said[verb].append(_told(s))
+	var best := ""
+	for verb: String in said:
+		if best == "" or said[verb].size() > said[best].size():
+			best = verb
+	return ["making it " + best, said[best]] if best != "" else []
 
 
 static func _told(s: String) -> String:

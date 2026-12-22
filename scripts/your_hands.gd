@@ -153,6 +153,12 @@ func try_it_too() -> bool:
 	if run:
 		all.end(run)
 		return true
+	if all.guest_run("you"):
+		all.guest_run("you").kit._leave()
+		return true
+	if doing == "" and all.room_for_you():
+		all.room_for_you().kit._join("you")
+		return true
 	var item: Dictionary = main.get_node("Journal")._target.get("item", {})
 	var can := all.for_thing(item) if not item.is_empty() else []
 	return doing == "" and not can.is_empty() and all.begin(can[0], "you", item) != null
@@ -574,6 +580,10 @@ func _asked() -> String:
 		return ""
 	if main.world.abilities.run_of("you"):
 		return "W A S D   steer            G   enough"
+	if main.world.abilities.guest_run("you"):
+		return "G   enough"
+	if question.is_empty() and main.world.abilities.room_for_you():
+		return "G   join in"
 	if question.is_empty():
 		var a := _petition()
 		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [Creator.names(a.by).trim_prefix("the "), a.doing] if not a.is_empty() else ""

@@ -20,6 +20,7 @@ class Run extends RefCounted:
 	var doing: Ability
 	var problems: Array[String] = []
 	var slow := 0
+	var with := ""              # who did it, too
 
 
 ## Hears what the engine says when a script doesn't work.
@@ -207,7 +208,7 @@ func for_thing(item: Dictionary) -> Array:
 # --- Doing it --------------------------------------------------------------------------------
 
 func begin(name: String, who: String, item := {}) -> Run:
-	if not library.has(name) or runs.any(func(r: Run) -> bool: return r.who == who or (not item.is_empty() and r.kit.thing() == int(item.id))) or item.has("lifted"):
+	if not library.has(name) or guest_run(who) or runs.any(func(r: Run) -> bool: return r.who == who or (not item.is_empty() and r.kit.thing() == int(item.id))) or item.has("lifted"):
 		return null
 	var run := Run.new()
 	run.name = name
@@ -268,6 +269,7 @@ func end(run: Run, went := "stopped") -> void:
 		return
 	runs.erase(run)
 	run.kit._since = Time.get_ticks_usec()
+	run.with = run.kit._guest._who if run.kit._guest and run.kit._guest_there else ""
 	run.doing.stop()
 	run.kit._tidy_up()
 	run.doing.kit = null
@@ -280,6 +282,22 @@ func end(run: Run, went := "stopped") -> void:
 func _exit_tree() -> void:
 	runs.clear()
 	_mark("")
+
+
+## What somebody does along with, without having begun it.
+func guest_run(who: String) -> Run:
+	for run in runs:
+		if run.kit._guest and run.kit._guest._who == who:
+			return run
+	return null
+
+
+## Something close to you that has room for one more.
+func room_for_you() -> Run:
+	for run in runs:
+		if run.who != "you" and run.kit._has_room() and run.kit._place_free.distance_to(_world.player.position) < 6.0:
+			return run
+	return null
 
 
 func run_of(who: String) -> Run:

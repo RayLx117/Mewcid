@@ -2150,6 +2150,13 @@ func _check_reading_wants() -> void:
 			["Kite", "A kite is a light craft on a string. To fly a kite you need wind. Kite flying is popular in many countries.", "flying", "kite"],
 			["Architecture", "Architecture is the art and technique of designing and building. It is both the process and the product of planning, designing and constructing buildings.", "architecture", ""],
 			["Skateboarding", "Skateboarding is an action sport that involves riding and performing tricks using a skateboard. A skateboard has four wheels. The skateboard rolls.", "skateboarding", "skateboard"],
+			["Chess", "Chess is a board game for two players. It is played on a square board with 64 squares. Players take turns to move one piece. The goal is to trap the king of the other player.", "chess", ""],
+			["Curling", "Curling is a sport in which players slide stones on a sheet of ice toward a target. Two teams take turns. Points are scored for stones close to the middle.", "curling", ""],
+			["Tango", "Tango is a partner dance that began in South America. Partners walk together in a close hold. The steps follow the music.", "tango", ""],
+			["Poker", "Poker is a card game in which players bet money on their cards.", "", ""],
+			["Space Chase", "Space Chase is a video game in which players move ships.", "", ""],
+			["Drawbridge", "A drawbridge is a bridge at the gate of a castle. The drawbridge opens when a ship comes. It can open in a minute. A drawbridge opens slowly. Opening it takes two people.", "making it open", "drawbridge"],
+			["Tree frog", "A tree frog is a small frog. Tree frogs live in trees. The tree frog has sticky toes. Tree frogs are found in many colors.", "", ""],
 			["Tulip", "Tulips are spring-blooming plants. The flowers are large and showy. Tulips are used in gardens.", "", ""]]:
 		var found := Wants.in_text(row[0], row[1])
 		_check((found.is_empty() and row[2] == "") or (not found.is_empty() and found[0].doing == row[2] and found[0].on == row[3] and Wants.all_sound(found)), "it reads what people do with %s: %s" % [row[0], found], true)
@@ -2240,6 +2247,47 @@ func _check_wishes(number: int) -> void:
 		world.abilities.tick(run, 0.3)
 	var found: Array = world.abilities.recall("measuring", "found", [])
 	_check(found.size() == 6 and found[0] == 25.0 and found[1] == 4 and found[2] >= 0.0 and found[2] <= 1.0 and found[4] == 0 and found[5] == 0, "it knows what they read, and what goes on out there: %s" % [found])
+	# Two can do something together, and so can you.
+	why = world.abilities.take_in("seesawing", "extends Ability\nconst ABOUT := {\"doing\": \"seesawing\", \"on\": [], \"long\": 60}\nvar at := Vector3.ZERO\nfunc start() -> void:\n\tat = kit.me()\nfunc tick(_delta: float) -> bool:\n\tvar up := 0.5 + 0.5 * sin(kit.time())\n\tkit.place(at + Vector3(0, up, 0), 0.0)\n\tif kit.invite(at + Vector3(0, 0, -3)) != \"\":\n\t\tkit.friend_place(at + Vector3(0, 1.0 - up, -3), PI)\n\t\tkit.friend_pose(\"sit\")\n\t\tkit.remember(\"with\", kit.invite(at))\n\treturn kit.done()\n")
+	_check(why == "", "something for two comes in %s" % why)
+	main.player.position = Vector3(mind.cat.position.x, 0, mind.cat.position.z + 2.0)
+	run = world.abilities.begin("seesawing", "cat")
+	mind._wanting._run = run
+	for i in 4:
+		world.abilities.tick(run, 0.1)
+	_check(world.abilities.room_for_you() == run and not main.player.carried, "there's room for you")
+	_check(main.hands.try_it_too(), "you join in")
+	for i in 10:
+		world.abilities.tick(run, 0.1)
+	_check(main.player.carried and main.player.position.y > 0.0 and world.abilities.recall("seesawing", "with", "") == "you", "and sit on the other end")
+	_check(main.hands.try_it_too() and not main.player.carried and world.abilities.runs.has(run), "you get off, and it goes on")
+	world.abilities.end(run)
+	mind._wanting._run = null
+	if world.friend == null:
+		world.arrive()
+	var pal: CatMind = world.friend
+	pal.with_pictures = false
+	var came := false
+	for i in 12: # not every time
+		pal.cat.position = mind.cat.position + Vector3(4, 0, 0)
+		pal._be("rest", 100.0)
+		run = world.abilities.begin("seesawing", "cat")
+		mind._wanting._run = run
+		mind.doing = "skill"
+		for k in 600:
+			mind.tick(CatMind.STEP)
+			pal.tick(CatMind.STEP)
+			if not world.abilities.runs.has(run):
+				break
+			came = came or run.kit._guest_there
+		if world.abilities.runs.has(run):
+			world.abilities.end(run)
+		mind._wanting._run = null
+		if came:
+			break
+	_check(came, "the other one comes along when it feels like it")
+	pal.tick(CatMind.STEP)
+	_check(pal.cat.pose.x == 0.0 and not pal.doing in ["skill", "skill_go"], "and goes back to its own things afterwards (%s)" % pal.doing)
 	# You can wish for something, too.
 	asks.clear()
 	asks.append({})

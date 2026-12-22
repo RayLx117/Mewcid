@@ -36,6 +36,11 @@ var _written := 0
 var _pose_now := "stand"
 var _deeds := 0                 # what it did that anybody could see
 var _over := false
+var _guest: Kit                 # somebody who does it too: a kit of its own, for its body only
+var _guest_there := false
+var _asked_at := -INF
+var _place_free := Vector3.INF  # where somebody could join in, and since when nobody asked any more
+var _free_until := -1.0
 var _heard := {}                # what happened outside before this began
 
 
@@ -174,6 +179,79 @@ func hop() -> void:
 	_deeds += 1
 	if _mind:
 		_mind.cat.hop = 1.0
+
+
+# --- Together ----------------------------------------------------------------------------------
+
+## There's room for one more, at that spot. Ask every frame while there is. "" until somebody is there, then who it is:
+## the other animal if it isn't busy and feels like it, or you, if you're close and say so.
+func invite(spot: Vector3) -> String:
+	if not _is_fine(spot):
+		return ""
+	if _guest:
+		if not _guest_there and _guest.arrived():
+			_guest_there = true
+			_guest.turn_to(me())
+		return _guest._who if _guest_there else ""
+	_place_free = spot
+	_free_until = _age + 0.6
+	if _asked_at == -INF: # if you stand right there, you may go first
+		_asked_at = _age + (4.0 if _mind and you().distance_to(spot) < 6.0 else -10.0)
+	if _age - _asked_at > 2.5:
+		_asked_at = _age
+		for m: CatMind in [_world.mind, _world.friend]:
+			if m and m != _mind and m._wanting.comes_along(self):
+				_join(m.whose)
+				_guest.go(spot)
+				break
+	return ""
+
+
+func friend_place(spot: Vector3, angle: float) -> void:
+	if _guest:
+		_guest_there = true
+		_guest.place(spot, angle)
+
+
+func friend_go(spot: Vector3) -> void:
+	if _guest:
+		_guest.go(spot)
+
+
+func friend_pose(which: String) -> void:
+	if _guest:
+		_guest.pose(which)
+
+
+func friend_at() -> Vector3:
+	return _guest.me() if _guest else other()
+
+
+func _has_room() -> bool:
+	return _guest == null and _age <= _free_until
+
+
+func _join(who_comes: String) -> void:
+	_guest = Kit.new()
+	_guest._world = _world
+	_guest._all = _all
+	_guest._name = _name
+	_guest._who = who_comes
+	_guest._mind = null if who_comes == "you" else (_world.mind if who_comes == "cat" else _world.friend)
+	_guest._body = _world.player if who_comes == "you" else _guest._mind.cat
+	_guest._from = _from
+	_guest._angle = _guest._body.rotation.y
+	_guest_there = who_comes == "you"
+	if _guest._mind:
+		_guest._mind.doing = "skill"
+
+
+func _leave() -> void:
+	if _guest:
+		_guest._tidy_up()
+		_guest = null
+		_guest_there = false
+		_asked_at = _age + 12.0
 
 
 # --- Things of this world --------------------------------------------------------------------
@@ -649,6 +727,7 @@ func _is_somebody_at(spot: Vector2, size_now: Vector2) -> bool:
 
 ## Everything goes back to where it was.
 func _tidy_up() -> void:
+	_leave()
 	for id: int in _held.keys():
 		_put_back(id)
 	for node: Node3D in _parts.values():

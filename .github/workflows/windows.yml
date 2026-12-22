@@ -52,8 +52,8 @@ jobs:
           # try as another life. What is really broken goes wrong again.
           check() {
             for life in 6 7; do
-              HOME=$(mktemp -d) timeout 600 $godot --headless --path . --fixed-fps 30 --script tools/check.gd -- 30 $life $1 > $1.txt 2>&1 && return 0
-              grep "^FAIL" $1.txt | sed "s/^/life $life, $1: /" >> first_try.txt || true
+              HOME=$(mktemp -d) timeout 600 $godot --headless --path . --fixed-fps 30 --script tools/check.gd -- 30 $life $1 > $1.txt 2>&1 && ! grep -q "SCRIPT ERROR" $1.txt && return 0
+              grep "^FAIL\|SCRIPT ERROR" $1.txt | sed "s/^/life $life, $1: /" >> first_try.txt || true
             done
             return 1
           }

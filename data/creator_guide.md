@@ -72,6 +72,10 @@ Body
 - `place(spot, angle)` puts them there at once, also in the air (y). For riding, climbing, flying, sliding. Call it every frame
 - `pose("stand"|"sit"|"lie"|"crouch"|"lean"|"stretch"|"curl")`, `turn_to(spot)`, `look_at(spot)`, `tap()` paws, `hop()`
 
+Together (a seesaw, a duet, two sides of a board). It must also work when nobody comes
+- `invite(spot) -> String` there is room for one more at that spot: the other animal if it feels like it, or the player if they're near and want to. Ask every frame while there is room; "" until somebody is there, then who
+- `friend_place(spot, angle)`, `friend_go(spot)`, `friend_pose(p)`, `friend_at() -> Vector3` the same as above, for the one who joined
+
 Things
 - `thing() -> int` the one from "on". `things(name) -> Array` others nearby, nearest first
 - `where(thing) -> Vector3` (middle of its underside; for blocks and loose parts their middle), `turned(thing) -> float`, `size(thing) -> Vector3` width, height, length, `name_of(thing) -> String`

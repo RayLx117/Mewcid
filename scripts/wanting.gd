@@ -248,8 +248,27 @@ func _do_it() -> bool:
 	return true
 
 
+## Somebody is doing something and has room for one more. Does it feel like it?
+func comes_along(kit: Kit) -> bool:
+	if _run or not _m.doing in ["rest", "wander", "revisit", "pace"] or _m._world.away or _all().guest_run(_m.whose) or _all().run_of(_m.whose) or kit._from.distance_to(_m.cat.position) > 26.0:
+		return false
+	var f := _m.feelings
+	if kit._who != "you" and f.them.hurt > 0.5:
+		return false
+	var like: float = 0.25 + 0.3 * f.now.interest + 0.25 * f.who.playful - 0.2 * f.now.company + (0.3 if fresh == kit._name else 0.0) + (0.3 * f.them.liking if kit._who != "you" else 0.3 * f.you.trust)
+	if _m._rng.randf() > clampf(like, 0.05, 0.9) * 0.6:
+		return false
+	_m._walking = false
+	f.say("me too?|is there room?|i'm coming.", "idea", 0.5)
+	return true
+
+
 func _over(run: Abilities.Run, went: String) -> void:
 	var name := run.name
+	if went != "broken" and run.with != "" and run.with != run.who and _m.whose in [run.with, run.who]:
+		var who: String = run.with if run.who == _m.whose else run.who
+		var with := "you" if who == "you" else _m.feelings.their_name()
+		_m.feelings.feel("doing something together", {"company": 0.25, "joy": 0.15, "you.trust" if who == "you" else "them.liking": 0.05}, "%s, the two of us, %s and I. It's a different thing when somebody else is on the other end." % [_all().about(name).get("doing", name).capitalize(), with] if _m.senses.ready_for("wrote about " + name, 1800.0) else "")
 	if run.who != _m.whose:
 		if went == "fine" or (run.who == "you" and went == "stopped"):
 			_saw(run)
@@ -311,6 +330,9 @@ func tick(delta: float) -> void:
 			_run = null
 		elif VoxelPiece.skip_meshes:
 			_all().tick(_run, delta)
+	elif _all().guest_run(_m.whose):
+		if not _m.doing in ["skill", "skill_go"]: # something else was more important
+			_all().guest_run(_m.whose).kit._leave()
 	elif _m.doing in ["skill", "skill_go"]:
 		_m._walking = false
 		_m._rest()
