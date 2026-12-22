@@ -572,6 +572,8 @@ func spot_beside(item: Dictionary, h: Dictionary, avoid: Array, rng: RandomNumbe
 		var at: Vector2 = (along[0] + side * off).snappedf(0.05)
 		if _world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(0.3).has_point(at) or Order.door(p).distance_to(at) < 2.4):
 			continue # that's for the place to say
+		if list.any(func(o: Dictionary) -> bool: return _rects(o).any(func(r: Rect2) -> bool: return r.grow(-0.7).has_point(at))):
+			continue # in a corner or a crossing it would stand in the way
 		var trial := item.duplicate()
 		trial.at = [at.x, at.y]
 		trial.turn = World.turn_toward(at, at - side)
