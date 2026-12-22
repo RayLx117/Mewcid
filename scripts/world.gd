@@ -20,10 +20,12 @@ var strain := Strain.new()
 var kept: Array = []      # what it took apart, remembered in a few words each
 var known := {} # what the cat has learned from its experiments, see play.gd
 var feelings: Feelings
-var switchboard := Switchboard.new()
+var web := Web.new()      # the real one
+var brain := Brain.new()
 var days := Days.new()
-var puzzle := WordPuzzle.new()
-var trail: Array = []     # what it looked up: {"name", "how", "liking", "day"}, oldest first
+var places_online := {}   # pages it has been to: address -> {"address", "title", "liking", "visits", "last"}
+var finds := {}           # pictures it saw there, in its own squares: id -> {"recipe", "why", "liking"}
+var words_read := {}      # word -> how often
 var player: Node3D
 var cat: MewCat
 var mind: CatMind
@@ -32,8 +34,6 @@ var computer: Computer
 var _by_id := {}
 var _wear := {}           # Vector2i cells of floor -> how worn, 0 to 1
 var _saving := -1
-var _map := []
-var _map_at := -99.0
 static var _designs := {}
 var _since_save := 0.0
 var _saves := 0
@@ -50,15 +50,15 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 			ground.add(area, solid is Furniture and solid.kind == "rug")
 		if solid is Computer:
 			computer = solid
-			computer.screen.things = _for_the_map
-			computer.screen.puzzle = puzzle
+			computer.web = web
 	if computer:
 		for open: Rect2 in computer.open_ground():
 			ground.add(open, true)
 	tiles.setup(self)
 	add_child(tiles)
 	add_child(strain)
-	add_child(switchboard)
+	add_child(web)
+	add_child(brain)
 	if not _load():
 		Cards.from_data(null)
 		rng.randomize()
@@ -67,7 +67,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		order = Order.newborn(self, rng)
 		feelings.write("I woke up here. It's empty. I could put something in it.")
 		mind.begin({})
-	puzzle.turn(Days.day_number())
+	brain.wake()
 	save()
 
 
@@ -297,11 +297,98 @@ func path_cells(area: Rect2) -> Array:
 	return out
 
 
-## It read about something. How it got there is worth remembering too.
-func remember_page(name: String, how: String, liking: float) -> void:
-	trail.append({"name": name, "how": how, "liking": snappedf(liking, 0.01), "day": days.today})
-	if trail.size() > 300:
-		trail.pop_front()
+# --- What it brought back from the web -----------------------------------------------------
+
+const PLACES_KEPT := 400
+const FINDS_KEPT := 40
+const WORDS_KEPT := 4000
+
+func remember_page(title: String, address: String, liking: float) -> void:
+	var key := Surfing.page_key(address)
+	var p: Dictionary = places_online.get(key, {"address": address, "title": title, "liking": liking, "visits": 0, "last": 0})
+	p.visits = int(p.visits) + 1
+	p.liking = snappedf(lerpf(p.liking, liking, 0.5), 0.01)
+	p.last = days.today
+	if title != "":
+		p.title = title
+	places_online[key] = p
+	if places_online.size() > PLACES_KEPT:
+		var worst := key
+		for k: String in places_online:
+			if places_online[k].last < days.today and places_online[k].liking < places_online[worst].liking:
+				worst = k
+		places_online.erase(worst if worst != key else places_online.keys()[0])
+
+
+func visited_today() -> Dictionary:
+	var out := {}
+	for k: String in places_online:
+		if int(places_online[k].last) == days.today:
+			out[k] = true
+	return out
+
+
+func loved_places(count: int) -> Array:
+	var out := places_online.values().filter(func(p: Dictionary) -> bool: return p.liking > 0.55)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.liking > b.liking)
+	return out.slice(0, count)
+
+
+func address_of(title: String) -> String:
+	for p: Dictionary in places_online.values():
+		if p.title.replace(":", "") == title:
+			return p.address
+	return title
+
+
+## A picture for later. Returns its id, or "" if there is nothing in it.
+func keep_find(recipe: Dictionary, why: String, liking: float) -> String:
+	if recipe.is_empty():
+		return ""
+	var id := "%d" % (Time.get_unix_time_from_system() * 1000.0)
+	while finds.has(id):
+		id += "b"
+	finds[id] = {"recipe": recipe, "why": why, "liking": liking}
+	if finds.size() > FINDS_KEPT:
+		finds.erase(finds.keys()[0])
+	return id
+
+
+func read_words(text: String) -> void:
+	for w in text.to_lower().split(" ", false):
+		w = w.trim_suffix(".").trim_suffix(",")
+		if w.length() < 4 or w.length() > 8 or not w.is_valid_ascii_identifier() or w.contains("_") or not Gate.kind_words(w):
+			continue
+		var plain := true
+		for letter in w:
+			plain = plain and letter >= "a" and letter <= "z"
+		if plain and (words_read.has(w) or words_read.size() < WORDS_KEPT):
+			words_read[w] = int(words_read.get(w, 0)) + 1
+
+
+func _load_web(data: Dictionary) -> void:
+	if data.get("places") is Dictionary:
+		for k: String in data.places:
+			var p: Variant = data.places[k]
+			if p is Dictionary and p.get("address") is String and p.get("title") is String and p.get("liking") is float and p.get("visits") is float and p.get("last") is float:
+				places_online[k] = p
+	if data.get("finds") is Dictionary:
+		for k: String in data.finds:
+			var f: Variant = data.finds[k]
+			if f is Dictionary and f.get("recipe") is Dictionary and f.recipe.get("name") is String and f.recipe.get("parts") is Array and f.get("why") is String:
+				finds[k] = f
+	if data.get("words_read") is Dictionary:
+		for w: String in data.words_read:
+			if data.words_read[w] is float:
+				words_read[w] = int(data.words_read[w])
+	if data.get("web") is Dictionary:
+		web.on = data.web.get("on") != false
+		for host: Variant in data.web.get("yours", []) if data.web.get("yours") is Array else []:
+			web.yours[str(host)] = true
+	if data.get("brain") is Dictionary:
+		brain.on = data.brain.get("on") != false
+		if Brain.MODELS.has(data.brain.get("size")):
+			brain.size = data.brain.size
 
 
 func names_made(count: int) -> Array:
@@ -337,7 +424,8 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "puzzle": puzzle.to_data().duplicate(true), "trail": trail.duplicate(), "lines": switchboard.on.duplicate(),
+		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
@@ -414,13 +502,7 @@ func _load() -> bool:
 		style = data.style
 		Cards.from_data(data.get("cards"))
 		days.from_data(data.get("days"))
-		puzzle.from_data(data.get("puzzle"))
-		if data.get("trail") is Array:
-			trail = data.trail.filter(func(t: Variant) -> bool: return t is Dictionary and t.get("name") is String and t.has_all(["how", "liking", "day"]))
-		if data.get("lines") is Dictionary:
-			for key: String in switchboard.on:
-				if data.lines.get(key) is bool:
-					switchboard.on[key] = data.lines[key]
+		_load_web(data)
 		rng.seed = int(data.seed)
 		rng.state = str(data.state).to_int()
 		known = data.known if data.get("known") is Dictionary else {}
@@ -462,20 +544,6 @@ func _has_room(item: Dictionary) -> bool:
 	if spot.is_finite():
 		item.at = [spot.x, spot.y]
 	return spot.is_finite()
-
-
-## Everything there is, for the computer's map: {"things": [[place, color, size in pixels]], "parts":
-## [[area, color]], "reach": metres to the furthest}.
-func _for_the_map() -> Dictionary:
-	if Time.get_ticks_msec() * 0.001 - _map_at > 3.0:
-		_map_at = Time.get_ticks_msec() * 0.001
-		_map = []
-		for item in items:
-			if item.type != "furniture":
-				_map.append([spot_of(item), Color(str(item.colors[0])).lerp(Color("6d7a99"), 0.6 * (1.0 - item.care)), 3 if item.type == "piece" else 2])
-	var things := _map.duplicate()
-	things.append([Vector2(cat.position.x, cat.position.z), Color.WHITE, 3])
-	return {"things": things, "parts": order.parts.map(func(p: Dictionary) -> Array: return [Order.area(p), Color(str(p.color))]), "reach": order.reach()}
 
 
 ## It noticed you were gone.

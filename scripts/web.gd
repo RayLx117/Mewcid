@@ -1,0 +1,365 @@
+class_name Web
+extends Node
+## A real web browser (Chromium), drawn onto a surface in this world. The animals and you use the
+## very same one, with the same mouse and the same keyboard.
+##
+## It comes as an addon, see addons/README.md. Without it, or without internet, the computer only shows
+## the time.
+
+signal arrived(page: Page)           # what is on the screen now, after look()
+signal lost(why: String)             # the page didn't come
+
+const VIEW := Vector2i(1120, 672)               # all of it
+const BAR := 40                                  # the address bar on top
+const SIZE := Vector2i(1120, 632)               # the page. Places on it are counted from its own corner
+const HOME := "https://safe.duckduckgo.com/"    # a search engine that keeps no profile, always in its strict mode
+const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
+## Places where people keep their own things. No animal goes there, and none goes where you signed in.
+const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|account)(/|\\?|$|\\.)"
+
+## Automatic checks put something else in the browser's place.
+static var stand_in: Callable
+
+static var _private: RegEx
+
+var on := true                  # the switch in the menu
+var in_use := ""                # who has it: "", "you", or an animal's name
+var yours := {}                 # hosts where you filled in something private; animals stay away
+var pointer := Vector2(SIZE) * Vector2(0.5, 0.8)
+var ready_at := 0.0             # when the page that's there now had loaded, 0 while it's loading
+
+var _browser: Control
+var _view: SubViewport
+var _script := ""
+var _idle := 0.0
+var _clock := 0.0
+var _looking := false
+var _buttons := 0
+var _peek := 0.0
+var _address: LineEdit
+var _bar: Control
+
+
+## Is there a browser in this copy of the game at all?
+static func exists() -> bool:
+	return stand_in.is_valid() or ClassDB.class_exists("CefTexture") and DisplayServer.get_name() != "headless"
+
+
+func is_there() -> bool:
+	return on and exists()
+
+
+func is_open() -> bool:
+	return _view != null and in_use != ""
+
+
+func is_pressing() -> bool:
+	return _buttons != 0
+
+
+## The browser only hears keys while this window is the one you're looking at.
+func can_type() -> bool:
+	return stand_in.is_valid() or get_window().has_focus()
+
+
+func picture() -> Texture2D:
+	return _view.get_texture() if _view else null
+
+
+## Takes the seat at the keyboard. False if someone else has it.
+func take(who: String) -> bool:
+	if not is_there() or (in_use != "" and in_use != who):
+		return false
+	in_use = who
+	_wake()
+	_browser.grab_focus()
+	return true
+
+
+func give_back(who: String) -> void:
+	if in_use == who:
+		if _buttons:
+			press(false)
+		in_use = ""
+		_idle = 0.0
+
+
+func _wake() -> void:
+	if _browser == null:
+		_view = SubViewport.new()
+		_view.size = VIEW
+		_view.disable_3d = true
+		_view.handle_input_locally = true
+		_view.gui_embed_subwindows = true
+		add_child(_view)
+		_script = FileAccess.get_file_as_string("res://web/eyes.js")
+		_browser = stand_in.call() if stand_in.is_valid() else ClassDB.instantiate("CefTexture")
+		_browser.set("url", HOME)
+		_browser.set("background_color", Color("f4f1ea"))
+		_browser.set("popup_policy", 2)          # a new window opens here instead, if someone clicked for it
+		_browser.set("permission_policy", 0)     # no camera, no microphone, no place, nothing
+		_browser.set("dialog_policy", 2)         # and no windows asking for files
+		_browser.set("position", Vector2(0, BAR))
+		_browser.set("size", Vector2(SIZE))
+		_connect("load_started", func(_url: String) -> void: ready_at = 0.0)
+		_connect("url_changed", func(url: String) -> void:
+			if not _address.has_focus():
+				_address.text = url)
+		_connect("load_finished", _on_loaded)
+		_connect("load_error", _on_error)
+		_connect("ipc_message", _on_message)
+		_connect("popup_requested", func(url: String, _how: int, clicked: bool) -> void:
+			if clicked:
+				open(url))
+		# Downloads only happen if someone answers "download_requested". Nobody does.
+		_view.add_child(_browser)
+		_build_bar()
+	_browser.set("browser_hidden", false)
+	_browser.call("set_audio_muted", in_use != "you")
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+func _connect(what: String, to: Callable) -> void:
+	if _browser.has_signal(what):
+		_browser.connect(what, to)
+
+
+## Back, forward, again, and where you are. As small as it can be.
+func _build_bar() -> void:
+	_bar = ColorRect.new()
+	_bar.color = Color("18223c")
+	_bar.size = Vector2(VIEW.x, BAR)
+	_view.add_child(_bar)
+	var x := 8.0
+	for b: Array in [["<", func() -> void: back()], [">", func() -> void: _browser.call("go_forward")], ["o", func() -> void: _browser.call("reload")]]:
+		var button := Button.new()
+		button.text = b[0]
+		button.flat = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.position = Vector2(x, 4)
+		button.size = Vector2(34, BAR - 8)
+		button.pressed.connect(b[1])
+		_bar.add_child(button)
+		x += 38.0
+	_address = LineEdit.new()
+	_address.position = Vector2(x + 4, 5)
+	_address.size = Vector2(VIEW.x - x - 14, BAR - 10)
+	_address.select_all_on_focus = true
+	_address.context_menu_enabled = false
+	_address.placeholder_text = "search, or type an address"
+	_address.add_theme_font_size_override("font_size", 16)
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("0d1426")
+	paper.content_margin_left = 12
+	_address.add_theme_stylebox_override("normal", paper)
+	_address.add_theme_stylebox_override("focus", paper)
+	_address.text_submitted.connect(func(words: String) -> void:
+		_browser.grab_focus()
+		open(address_for(words)))
+	_bar.add_child(_address)
+
+
+## What someone typed: an address, or words to search for.
+static func address_for(words: String) -> String:
+	words = words.strip_edges()
+	if words.begins_with("https://") or words.begins_with("http://"):
+		return words
+	if words.contains(".") and not words.contains(" ") and not words.ends_with(".") and not words.contains(":"):
+		return "https://" + words
+	return HOME + "?q=" + words.uri_encode()
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if stand_in.is_valid() and _browser:
+		_browser.call("pass_time", delta)
+	if in_use == "you" and ready_at > 0.0: # only to notice where you fill in something private
+		_peek -= delta
+		if _peek <= 0.0:
+			_peek = 1.5
+			look()
+	if _browser == null or in_use != "":
+		return
+	_idle += delta
+	if _view.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_browser.set("browser_hidden", true)
+		_browser.call("set_audio_muted", true)
+	if _idle > SLEEPS_AFTER: # give the memory back
+		_view.queue_free()
+		_view = null
+		_browser = null
+		ready_at = 0.0
+
+
+# --- Going somewhere ----------------------------------------------------------------------
+
+func open(url: String) -> void:
+	if _browser and (in_use == "you" or may_go(url)):
+		ready_at = 0.0
+		_browser.set("url", url)
+
+
+func back() -> bool:
+	if _browser == null or not _browser.call("can_go_back"):
+		return false
+	ready_at = 0.0
+	_browser.call("go_back")
+	return true
+
+
+## Where an animal may go: anywhere that's safe to reach, but not where people keep private things.
+func may_go(url: String) -> bool:
+	if not url.begins_with("https://") or url.length() > 1000:
+		return false
+	if _private == null:
+		_private = RegEx.create_from_string(PRIVATE)
+	var host := Page.host_of(url)
+	if host == "" or not host.contains(".") or host.is_valid_ip_address() or host.ends_with(".local") or yours.has(site_of(host)):
+		return false
+	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
+		return false
+	var file := url.get_slice("?", 0).get_extension().to_lower()
+	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:
+		return false
+	return Gate.kind_words(url.uri_decode().replace("-", " ").replace("_", " ").replace("/", " ").replace(".", " ").replace("+", " "))
+
+
+## "accounts.example.com" and "www.example.com" are both "example.com".
+static func site_of(host: String) -> String:
+	var parts := host.split(".", false)
+	var many := 3 if parts.size() > 2 and parts[-2].length() <= 3 and parts[-1].length() == 2 else 2 # "co.uk"
+	return ".".join(parts.slice(-many))
+
+
+func loaded_for() -> float:
+	return _clock - ready_at if ready_at > 0.0 else 0.0
+
+
+func _on_loaded(url: String, code: int) -> void:
+	if in_use != "you" and in_use != "" and not may_go(url) and url.begins_with("http"):
+		# It was sent somewhere it shouldn't be.
+		if not back():
+			_browser.set("url", HOME)
+		return
+	if not url.begins_with("http"):
+		return
+	if code >= 400:
+		lost.emit("NOTHING THERE")
+	ready_at = maxf(_clock, 0.001)
+
+
+func _on_error(_url: String, code: int, _text: String) -> void:
+	if code != -3: # -3 only means something else was opened first
+		lost.emit("NOBODY ANSWERS")
+
+
+# --- Eyes ---------------------------------------------------------------------------------
+
+## Look at the page. What is there comes with "arrived".
+func look() -> void:
+	if _browser:
+		_looking = true
+		_browser.call("eval", _script)
+
+
+func _on_message(message: String) -> void:
+	if not _looking:
+		return
+	var page := Page.from_message(message)
+	if page:
+		_looking = false
+		if in_use == "you" and page.secret:
+			yours[site_of(page.host())] = true
+		arrived.emit(page)
+
+
+## A piece of the page as it really looks right now, or null.
+func piece(at: Rect2) -> Image:
+	if _view == null:
+		return null
+	if stand_in.is_valid():
+		return _browser.call("paint", at)
+	var whole := _view.get_texture().get_image()
+	var part := Rect2i(at).intersection(Rect2i(Vector2i.ZERO, SIZE))
+	part.position.y += BAR
+	if whole == null or part.size.x < 24 or part.size.y < 24:
+		return null
+	var out := whole.get_region(part)
+	out.convert(Image.FORMAT_RGBA8)
+	return out
+
+
+# --- Hands --------------------------------------------------------------------------------
+
+## Move the pointer. The same as your mouse, also for the page.
+func point(at: Vector2) -> void:
+	at = at.clamp(Vector2.ZERO, Vector2(SIZE) - Vector2.ONE)
+	var e := InputEventMouseMotion.new()
+	e.position = at + Vector2(0, BAR)
+	e.global_position = e.position
+	e.relative = at - pointer
+	e.button_mask = _buttons as MouseButtonMask
+	pointer = at
+	_send(e)
+
+
+func press(down: bool, button := MOUSE_BUTTON_LEFT) -> void:
+	var bit := 1 << (button - 1)
+	_buttons = _buttons | bit if down else _buttons & ~bit
+	var e := InputEventMouseButton.new()
+	e.position = pointer + Vector2(0, BAR)
+	e.global_position = e.position
+	e.button_index = button
+	e.button_mask = _buttons as MouseButtonMask
+	e.pressed = down
+	_send(e)
+
+
+func scroll(up: bool, how_much := 1.0) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = pointer + Vector2(0, BAR)
+		e.global_position = e.position
+		e.button_index = MOUSE_BUTTON_WHEEL_UP if up else MOUSE_BUTTON_WHEEL_DOWN
+		e.factor = how_much
+		e.pressed = down
+		_send(e)
+
+
+func type(letter: String) -> void:
+	var code := OS.find_keycode_from_string("Space" if letter == " " else letter.to_upper())
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.key_label = code
+		e.unicode = letter.unicode_at(0)
+		e.pressed = down
+		_send(e)
+
+
+func key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.key_label = code
+		e.pressed = down
+		_send(e)
+
+
+## Your own mouse and keyboard, passed on as they are. at: where on the whole view, for the mouse.
+func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
+	if event is InputEventMouse:
+		event = event.duplicate()
+		event.position = at
+		event.global_position = at
+	_send(event)
+
+
+func _send(event: InputEvent) -> void:
+	if stand_in.is_valid() and event is InputEventKey and not _address.has_focus():
+		_browser.call("key_down", event)
+	elif _view:
+		_view.push_input(event, true)

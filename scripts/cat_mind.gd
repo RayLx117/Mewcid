@@ -86,12 +86,11 @@ var taken_apart := 0
 var _notice_timer := 0.0
 var _dream_timer := 0.0
 var _seat := 0           # of the computer
-var _tap_timer := 0.0
-var _typed := ""
-var _desk: RefCounted      # what it is doing at the computer: a Browsing, a Puzzling or nothing
-var _at_desk := ""         # and which of them it is going to
+var _desk: Surfing         # its time on the web, while it's there
+var _errand := ""          # what it goes to the computer for, if it has something in mind
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
+var _found := ""           # a picture it saw and wants to make its own, see World.finds
 var pages_read := 0
 var puzzles := 0
 var _from_seat := Transform3D.IDENTITY
@@ -163,8 +162,6 @@ func tick(delta: float) -> void:
 		_day_timer = 20.0
 		if _world.days.turn(feelings):
 			_new_day()
-		_world.computer.screen.hobbies = _world.days.hobbies().slice(0, 4).map(func(k: String) -> Array: return [_world.days.name_of(k).trim_prefix("the ").trim_prefix("reading "), _world.days.streak(k), int(_world.days.things[k].last) == _world.days.today])
-		_world.computer.screen.streak = _world.days.streak("puzzle")
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
@@ -328,9 +325,8 @@ func _decide() -> void:
 			_go(_beside_you())
 		"avoid": _get_away()
 		"arrange": _plan_arranging()
-		"tap", "browse", "puzzle":
-			_at_desk = what
-			_seat = {"tap": _rng.randi() % 4, "browse": 0, "puzzle": 1}[what]
+		"browse":
+			_seat = _rng.randi() % 4
 			doing = "tap_go"
 			_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 		"revisit":
@@ -344,19 +340,22 @@ func _decide() -> void:
 func _choose() -> String:
 	if _world.items.is_empty():
 		return "piece"
-	if _about == "result":
+	if _found != "" and not _world.strain.is_full:
 		return "drawing"
-	if _about != "" and _rng.randf() < 0.85:
+	if _about != "" and _rng.randf() < (0.35 if _world.strain.is_full and _made_room <= 0 else 0.85):
 		return _what_to_do_about(_about)
 	_about = ""
 	var due := _world.days.due()
 	if not due.is_empty() and _rng.randf() < 0.3 * _world.days.things[due[0]].love:
 		var hobby: String = due[0]
-		_about = hobby.get_slice(":", 1) if hobby.contains(":") else ""
-		var what: String = {"read": "browse", "draw": "drawing"}.get(hobby.get_slice(":", 0), hobby.get_slice(":", 0))
-		if what == "browse":
-			_about = Cards.any_of(_about, _rng)
-		return what
+		var about := hobby.get_slice(":", 1) if hobby.contains(":") else ""
+		var what: String = {"read": "browse", "site": "browse", "draw": "drawing"}.get(hobby.get_slice(":", 0), hobby.get_slice(":", 0))
+		if what != "browse":
+			_about = about
+			return what
+		if _can_surf():
+			_errand = _world.address_of(about) if hobby.begins_with("site:") else Days.name_of(hobby).trim_prefix("reading about ")
+			return what
 	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true, _world.order.untidy())
 	wishes.furniture *= 1.0 + minf(_world.order.bare(), 5) * 0.35
 	if not _world.strain.is_full:
@@ -367,10 +366,10 @@ func _choose() -> String:
 		# This is as much as the computer can carry. It lives with what it has, and changes that.
 		for more: String in ["piece", "drawing", "furniture"]:
 			wishes[more] = 0.0
-		wishes.arrange = wishes.arrange * 2.0 + 0.6
+		wishes.arrange = wishes.arrange * 3.0 + 1.5
 		wishes.revisit *= 1.5
-	if _world.puzzle.is_done(_world.puzzle.its):
-		wishes.puzzle = 0.0
+	if not _can_surf():
+		wishes.browse = 0.0
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
@@ -401,10 +400,12 @@ func _ponder(what: String) -> void:
 	_idea = {"what": what}
 	var shapes := []
 	match what:
-		"drawing" when _about == "result":
-			_idea.recipe = _world.puzzle.picture()
-			_idea.why = "Today's word. I want to remember it."
+		"drawing" when _world.finds.has(_found):
+			var find: Dictionary = _world.finds[_found]
+			_idea.recipe = find.recipe
+			_idea.why = find.why
 			_idea.map = true
+			_found = ""
 			shapes = [_shape(_idea.recipe)]
 		"drawing" when _about == "" and _wants_a_map():
 			_idea.recipe = _world.order.map_recipe()
@@ -501,10 +502,13 @@ func _pick_experiment() -> Array:
 
 
 # --- The computer --------------------------------------------------------------------------
-# What it does there is in browsing.gd and puzzling.gd. Now and then it just likes pressing the keys.
+# What it does there is in surfing.gd.
+
+func _can_surf() -> bool:
+	return _world.web.is_there() and _world.web.in_use == ""
+
 
 func _get_up_on_it() -> void:
-	_typed = ""
 	_climb = 0.0
 	_from_seat = Transform3D(Basis(Vector3.UP, cat.rotation.y), cat.position)
 	_be("tap_up", 1.3)
@@ -521,35 +525,13 @@ func _at_the_keys(delta: float) -> void:
 		else:
 			cat.typing = 1.0
 	elif doing == "tap" and _desk:
-		if _desk.tick(delta):
-			_timer = 0.0
-		else:
-			_timer = 60.0
-	elif doing == "tap":
-		_tap_timer -= delta
-		if _tap_timer > 0.0 or _timer < 1.0:
-			return
-		var screen := _world.computer.screen
-		if _typed.length() >= 9 or (_typed.length() > 3 and _rng.randf() < 0.12):
-			# It waits to see what that did.
-			screen.answer()
-			_typed = ""
-			_tap_timer = _rng.randf_range(2.2, 3.6)
-			return
-		# Paws press what is near, so letters come in bunches.
-		var letter: String = _typed[-1] if _typed != "" and _rng.randf() < 0.35 else "ASDFJKLGHBNM"[_rng.randi() % 12]
-		_typed += letter
-		screen.type(letter)
-		cat.tap()
-		_tap_timer = _rng.randf_range(0.16, 0.34) if _rng.randf() < 0.8 else _rng.randf_range(0.5, 1.0)
+		_timer = 0.0 if _desk.tick(delta) else 60.0
 
 
 func _start_at_the_keys() -> void:
-	_be("tap", _rng.randf_range(9.0, 20.0))
-	match _at_desk:
-		"browse": _desk = Browsing.new(self, _about)
-		"puzzle": _desk = Puzzling.new(self)
-	_about = ""
+	_be("tap", 60.0)
+	_desk = Surfing.new(self, _errand)
+	_errand = ""
 
 
 ## Whatever it was doing there, it stops.
@@ -558,81 +540,68 @@ func _leave_desk() -> void:
 	if _desk:
 		_desk.leave()
 	_desk = null
-	_world.computer.screen.leave()
 
 
 func _get_down() -> void:
-	if _desk is Browsing:
-		_came_away_with(_desk)
-	elif _desk is Puzzling:
-		puzzles += 1
-		# Something to be proud of goes on the wall.
-		if _world.puzzle.is_won(_world.puzzle.its) and _rng.randf() < 0.75 - 0.1 * _world.puzzle.its.size():
-			_about = "result"
 	if _desk:
-		_leave_desk()
-		_be("tap_down", 1.2)
-		return
+		_came_away_with(_desk)
 	_leave_desk()
-	feelings.feel("it pressed all the buttons", {"interest": 0.16, "joy": 0.08}, "I pressed the buttons on the tower for a while. I like the sound they make in my paws.|The tower never knows what I mean. I'll keep asking.|I typed something. The tower said there is no such thing. There is now.")
 	_be("tap_down", 1.2)
 
 
-## It read a few things. The best of them it may take with it, and do something about.
-func _came_away_with(b: Browsing) -> void:
-	pages_read += b.pages
-	if b.best == "":
+## It was somewhere, and saw things. The best of them it may take with it, and do something about.
+func _came_away_with(s: Surfing) -> void:
+	pages_read += s.pages
+	puzzles += int(s.solved != 0)
+	if s.pages > 1 and s.path.size() > 1:
+		var from: String = s.path[0]
+		var to: String = s.path[-1]
+		if from != to and senses.ready_for("wrote where it went", 200.0):
+			feelings.write("I started at \"%s\" and ended up at \"%s\". I don't know how.|From \"%s\" to \"%s\". It's all connected in there.|First \"%s\". Then I looked up and it was \"%s\"." % [from, to, from, to, from, to])
+	if s.pages > 0:
+		feelings.feel("it was on the web", {"interest": 0.08, "energy": -0.03})
+	if s.best.is_empty():
 		return
-	var tags := Cards.tags_of(b.best)
-	if not tags.is_empty():
-		_world.days.enjoyed("read:" + tags[0], b.best_liking, feelings)
-	if b.best_liking > 0.55 or _rng.randf() < b.best_liking * 0.6:
-		_about = b.best
-		var s := feelings._meet(b.best)
-		s.interest = minf(s.interest + 0.2, 1.0)
+	var liking: float = s.best.liking
+	for tag: String in Cards.tags_of(s.best.name).slice(0, 1):
+		_world.days.enjoyed("read:" + tag, liking, feelings)
+	var wish := s.thought_up.to_lower()
+	if wish != "" and senses.ready_for("wrote an idea", 120.0):
+		feelings.write("An idea: %s." % wish.trim_suffix("."))
+	if _rng.randf() > liking * 1.3:
+		return
+	# Something in its idea that it can picture counts more than what the page was about.
+	var about: String = s.best.name
+	for word in wish.replace(",", " ").replace(".", " ").split(" ", false):
+		for one: String in [word, word.trim_suffix("s")]:
+			if Cards.can_make(one):
+				about = one
+	var by_picture: bool = s.best.find != "" and (about == "" or _rng.randf() < 0.45 or wish.contains("draw") or wish.contains("paint"))
+	if by_picture:
+		_found = s.best.find
+	elif about != "":
+		_about = about
+		var had := feelings._meet(about)
+		had.interest = minf(had.interest + 0.2, 1.0)
+
+
+## You'd like to use the computer. It finishes what it's reading and makes room, or doesn't feel like it.
+func you_want_a_turn() -> void:
+	if not _desk or not senses.ready_for("your turn", 20.0):
+		return
+	var kind: float = 0.55 + 0.3 * feelings.who.kind + 0.4 * feelings.you.warmth - 0.8 * feelings.you.hurt
+	if _rng.randf() < maxf(kind, 0.25):
+		_desk.make_room()
+		feelings.feel("it let you use the computer", {"company": 0.1, "you.warmth": 0.01})
+		feelings.say("okay. your turn.|don't lose my page.", "plain", 0.7)
+	else:
+		feelings.say("one more page.|not yet.", "plain", 0.8)
 
 
 func _new_day() -> void:
-	_world.puzzle.turn(_world.days.today)
-	var screen := _world.computer.screen
-	screen.note = ""
-	var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()
 	if _world.days.today != _world.days.born:
-		feelings.feel("a new day began", {"interest": 0.12, "calm": 0.05}, "It's %s. There was %s.|%s. A new word is waiting.|It's %s now. I can tell by the tower." % [day, Days.moon_words(), day, day])
-	_world.switchboard.ask("shaking", "", func(found: Dictionary) -> void: _heard_the_ground(found.get("places", [])))
-
-
-## Somewhere on earth the ground always moves a little. Nothing about the big ones.
-func _heard_the_ground(places: Array) -> void:
-	if places.is_empty() or places.any(func(p: Array) -> bool: return p[0] >= 6.0):
-		return
-	var p: Array = places[_rng.randi() % places.size()]
-	var where: String = Gate.plain(p[1].get_slice(" of ", 1) if p[1].contains(" of ") else p[1])
-	if where == "" or not Gate.kind_words(where):
-		return
-	_world.computer.screen.note = ("THE GROUND SHOOK A LITTLE NEAR " + where.to_upper()).left(60)
-	feelings.write("The ground shook a little today, near %s. I didn't feel it. I stood very still to check." % where)
-
-
-## You did today's word too. If it has seen how that went, it has something to feel about it.
-func you_finished_the_puzzle() -> void:
-	var p := _world.puzzle
-	var who := feelings.your_name()
-	if not p.is_done(p.its):
-		_world.days.played["you were first"] = 1
-		if senses.sees:
-			feelings.feel("you did the word before it", {"interest": 0.15, "you.curiosity": 0.15}, "%s already knows today's word. Don't tell me." % Senses._first(who))
-			feelings.say("don't tell me.", "surprise", 0.75)
-		return
-	var you := p.yours.size() if p.is_won(p.yours) else 9
-	var me := p.its.size() if p.is_won(p.its) else 9
-	if you == me:
-		feelings.feel("you both got the word the same way", {"company": 0.25, "you.warmth": 0.04}, "%s and I did the word in the same number of tries. We think alike, a little." % Senses._first(who))
-	elif you < me:
-		feelings.feel("you were better at the word", {"pride": -0.12, "interest": 0.08, "you.curiosity": 0.12}, "%s was faster than me at the word. I'll look at how." % Senses._first(who))
-		feelings.practice.puzzle = minf(feelings.practice.get("puzzle", 0.0) + 0.02, 1.0)
-	else:
-		feelings.feel("it was better than you at the word", {"pride": 0.25, "company": 0.1}, "I was faster than %s at the word. I won't say it out loud." % who)
+		var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()
+		feelings.feel("a new day began", {"interest": 0.12, "calm": 0.05}, "It's %s. There was %s.|%s. The pages in the tower are new again.|It's %s now. I can tell by the tower." % [day, Days.moon_words(), day, day])
 
 
 # --- You, and old work ---------------------------------------------------------------------

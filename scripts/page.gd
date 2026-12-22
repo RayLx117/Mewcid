@@ -1,0 +1,123 @@
+class_name Page
+extends RefCounted
+## What an animal sees of the web page in front of it. web/eyes.js sends it; a page could try to
+## send something else, so only what looks right is taken.
+
+var address := ""
+var title := ""
+var about := ""
+var size := Vector2(1120, 632)
+var down := 0.0            # how far it has scrolled
+var tall := 632.0
+var secret := false        # there is a password or a card number to fill in here
+var writing := false       # the cursor is in a field
+var things: Array[Dictionary] = []     # {"kind": link|button|field|canvas, "words", "at": Rect2, "to", "ad"}
+var pictures: Array[Dictionary] = []   # {"words", "at", "to"}
+var text: Array[Dictionary] = []       # {"words", "at", "big"}
+var tiles: Array[Dictionary] = []      # {"letter", "how": -1 empty, 0 not in it, 1 elsewhere, 2 right, "at": Vector2}
+
+
+## The page in a message from the browser, or null if it isn't one.
+static func from_message(message: String) -> Page:
+	if message.length() > 400000 or not message.begins_with("{\"eyes\":1"):
+		return null
+	var d: Variant = JSON.parse_string(message)
+	if not d is Dictionary or not d.get("size") is Array or d.size.size() != 2:
+		return null
+	var p := Page.new()
+	p.address = _words(d.get("address"), 600)
+	p.title = _words(d.get("title"), 160)
+	p.about = _words(d.get("about"), 300)
+	p.size = Vector2(_number(d.size[0]), _number(d.size[1])).clamp(Vector2(100, 100), Vector2(8000, 8000))
+	p.down = maxf(_number(d.get("down")), 0.0)
+	p.tall = maxf(_number(d.get("tall")), p.size.y)
+	p.secret = d.get("secret") == true
+	p.writing = d.get("writing") == true
+	for t: Dictionary in _list(d, "things", 90):
+		if t.get("kind") in ["link", "button", "field", "canvas"]:
+			p.things.append({"kind": t.kind, "words": _words(t.get("words"), 90), "at": _box(t.get("at")), "to": _words(t.get("to"), 400), "ad": t.get("ad") == true})
+	for t: Dictionary in _list(d, "pictures", 16):
+		p.pictures.append({"words": _words(t.get("words"), 140), "at": _box(t.get("at")), "to": _words(t.get("to"), 400)})
+	for t: Dictionary in _list(d, "text", 24):
+		p.text.append({"words": _words(t.get("words"), 420), "at": _box(t.get("at")), "big": t.get("big") == true})
+	var tiles_in: Variant = d.get("tiles")
+	if tiles_in is Array:
+		for t: Variant in tiles_in.slice(0, 200):
+			if t is Array and t.size() == 4 and t[0] is String and t[0].length() <= 1:
+				p.tiles.append({"letter": t[0], "how": clampi(int(_number(t[1])), -1, 2), "at": Vector2(_number(t[2]), _number(t[3]))})
+	return p
+
+
+static func _words(v: Variant, most: int) -> String:
+	return v.left(most) if v is String else ""
+
+
+static func _number(v: Variant) -> float:
+	return v if v is float and is_finite(v) else 0.0
+
+
+static func _box(v: Variant) -> Rect2:
+	if not v is Array or v.size() != 4:
+		return Rect2()
+	return Rect2(_number(v[0]), _number(v[1]), maxf(_number(v[2]), 0.0), maxf(_number(v[3]), 0.0))
+
+
+static func _list(d: Dictionary, key: String, most: int) -> Array:
+	var v: Variant = d.get(key)
+	return v.slice(0, most).filter(func(t: Variant) -> bool: return t is Dictionary) if v is Array else []
+
+
+func host() -> String:
+	return host_of(address)
+
+
+static func host_of(url: String) -> String:
+	if not url.contains("://"):
+		return ""
+	var rest := url.get_slice("://", 1).replace("\\", "/")
+	for end: String in ["/", "?", "#"]:
+		rest = rest.get_slice(end, 0)
+	if rest.contains("@"): # "https://nice.org@bad.org" goes to bad.org
+		rest = rest.substr(rest.rfind("@") + 1)
+	return rest.get_slice(":", 0).to_lower().trim_prefix("www.")
+
+
+## Everything on the screen that can be read, in one piece.
+func all_text() -> String:
+	return "\n".join(PackedStringArray(text.map(func(t: Dictionary) -> String: return t.words)))
+
+
+func at_the_end() -> bool:
+	return down + size.y >= tall - 40.0
+
+
+## The part of a thing you can really see.
+func seen_part(at: Rect2) -> Rect2:
+	return at.intersection(Rect2(Vector2.ZERO, size))
+
+
+## Rows of letters, if this is that kind of puzzle: [[word so far, marks], ...], top to bottom.
+func letter_rows() -> Array:
+	var rows := {}
+	for t in tiles:
+		var y := roundi(t.at.y / 12.0)
+		var row: Variant = rows.get(y, rows.get(y - 1, rows.get(y + 1)))
+		if row == null:
+			row = []
+			rows[y] = row
+		row.append(t)
+	var keys := rows.keys()
+	keys.sort()
+	var out := []
+	for y: int in keys:
+		var row: Array = rows[y]
+		row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x < b.at.x)
+		if row.size() < 3 or row.size() > 12:
+			continue
+		var word := ""
+		var marks := PackedByteArray()
+		for t: Dictionary in row:
+			word += t.letter
+			marks.append(maxi(t.how, 0))
+		out.append([word, marks, row.size(), row.any(func(t: Dictionary) -> bool: return t.how >= 0)])
+	return out if out.size() >= 3 else []

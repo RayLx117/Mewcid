@@ -2,7 +2,8 @@
 class_name Computer
 extends StaticBody3D
 ## The big computer in the middle of the world: a terminal on each side, a giant screen above each
-## one, and a beam into the sky so it can be found from anywhere. See computer_screen.gd for what it shows.
+## one, and a beam into the sky so it can be found from anywhere. It shows the time (computer_screen.gd)
+## until someone uses it, and then the web (web.gd).
 
 ## One color per side, so you always know which side you're on: front (toward +z), right, back, left.
 const SIDES: Array[Color] = [Color("ff8fc4"), Color("ffd36b"), Color("7fe3c4"), Color("8fb4ff")]
@@ -19,6 +20,7 @@ const LANE := 0.5
 enum {PLAIN, KEYS, LIGHTS, NONE}
 
 var screen := ComputerScreen.new()
+var web: Web
 
 ## 1 when the cat just found something wonderful in there; it fades by itself.
 var wonder := 0.0
@@ -30,6 +32,9 @@ var _view := SubViewport.new()
 var _halo: ComputerLights
 var _st: SurfaceTool
 var _side := 0
+var _screens: Array[ShaderMaterial] = []
+var _on_web := 0.0
+var _shown: Texture2D
 
 
 func _ready() -> void:
@@ -59,8 +64,47 @@ func _process(delta: float) -> void:
 	_glow = lerpf(_glow, wonder, 1.0 - exp(-3.0 * delta))
 	_light.set_shader_parameter("wonder", _glow)
 	_light.set_shader_parameter("mood", mood)
+	_show_web(delta)
 	_halo.rotation.y += delta * 0.12
 	_halo.position.y = TOP + 0.5 + 0.08 * sin(Time.get_ticks_msec() * 0.0006)
+
+
+func _show_web(delta: float) -> void:
+	var page: Texture2D = web.picture() if web and web.is_open() else null
+	_on_web = move_toward(_on_web, 1.0 if page else 0.0, delta * 1.8)
+	if page and page != _shown:
+		_shown = page
+		for m in _screens:
+			m.set_shader_parameter("page", page)
+	if _on_web <= 0.0:
+		if _shown:
+			_shown = null
+			for m in _screens:
+				m.set_shader_parameter("web", 0.0)
+				m.set_shader_parameter("page", null)
+		return
+	var paw := Vector3(-1, -1, 0)
+	if web.in_use != "" and web.in_use != "you":
+		paw = Vector3(web.pointer.x / Web.VIEW.x, (web.pointer.y + Web.BAR) / Web.VIEW.y, float(web.is_pressing()))
+	for m in _screens:
+		m.set_shader_parameter("web", _on_web)
+		m.set_shader_parameter("paw", paw)
+
+
+## Where your eyes are when you use a side yourself: close, straight at the small screen.
+func close_up(side: int, fov: float) -> Transform3D:
+	var at := global_transform * Transform3D(Basis(Vector3.UP, side * PI * 0.5)) * _small_screen()
+	return Transform3D(at.basis, at.origin + at.basis.z * (SMALL.y * 0.54 / tan(deg_to_rad(fov) * 0.5)))
+
+
+## Which spot of the page a line of sight hits, from (0, 0) to (1, 1) on the small screen of a side.
+func spot_on_screen(side: int, from: Vector3, along: Vector3) -> Vector2:
+	var at := global_transform * Transform3D(Basis(Vector3.UP, side * PI * 0.5)) * _small_screen()
+	var hit: Variant = Plane(at.basis.z, at.origin).intersects_ray(from, along)
+	if hit == null:
+		return Vector2(-1, -1)
+	var p: Vector3 = at.affine_inverse() * (hit as Vector3)
+	return Vector2(p.x / SMALL.x + 0.5, 0.5 - p.y / SMALL.y)
 
 
 func ground_area() -> Rect2:
@@ -152,9 +196,8 @@ func _build_screens() -> void:
 			mi.material_override = ShaderMaterial.new()
 			mi.material_override.shader = preload("res://shaders/computer_screen.gdshader")
 			mi.material_override.set_shader_parameter("picture", _view.get_texture())
-			var part := ComputerScreen.part(-1 if big else side)
-			mi.material_override.set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
 			mi.material_override.set_shader_parameter("tint", SIDES[side])
+			_screens.append(mi.material_override)
 			mi.layers = 1 | 16
 			add_child(mi, false, Node.INTERNAL_MODE_BACK)
 

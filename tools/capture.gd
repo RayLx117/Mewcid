@@ -15,14 +15,10 @@ const SHOTS := {
 	"computer_close": {"at": Vector3(-1.1, 0, 4.5), "to": Vector3(0.1, 1.35, 1.6)},
 	"computer_up": {"at": Vector3(3.3, 0, 4.6), "to": Vector3(0, 6.4, 0)},
 	"computer_far": {"things": 14, "at": Vector3(-23, 0, 21), "to": Vector3(0, 7.5, 0)},
-	"computer_tap": {"things": 3, "tap": 2, "after": 34},
-	"look_page": {"things": 6, "at": Vector3(-2.2, 0, 8.6), "to": Vector3(0, 3.9, 0), "page": "teapot"},
-	"look_known": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "page": "aloe vera", "line": 1},
-	"look_live": {"at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "page": "Sea otter", "line": 1},
-	"look_offers": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "offers": true},
-	"word_puzzle": {"at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "puzzle": 7},
-	"your_puzzle": {"at": Vector3(2.75, 0, 0), "to": Vector3(1.5, 1.6, 0), "puzzle": 3, "yours": ["whale", "moist", "tiger"]},
-	"computer_page": {"things": 8, "at": Vector3(-2.6, 0, 8.4), "to": Vector3(0, 3.7, 0), "page": "owl"},
+	# With MEWCID_PAGE set to a picture of a page, that is what the screens show.
+	"web_front": {"things": 8, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.7, 0), "web": 34},
+	"web_far": {"things": 14, "at": Vector3(-13, 0, 12), "to": Vector3(0, 4.5, 0), "web": 34},
+	"web_you": {"things": 3, "sit": 2},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
 	"plan": {"things": 2, "job": "piece", "done": 0.0, "watch": 4.6},
@@ -77,7 +73,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	Switchboard.pretend = not OS.has_environment("MEWCID_ONLINE") # no bothering anyone for a picture
+	Web.stand_in = func() -> Control: return StandInBrowser.new()
+	if OS.has_environment("MEWCID_PAGE"):
+		StandInBrowser.looks = ImageTexture.create_from_image(Image.load_from_file(OS.get_environment("MEWCID_PAGE")))
 	var names: Array = args.slice(1) if args.size() > 1 else SHOTS.keys()
 	World.folder = "user://capture_world_%d" % OS.get_process_id()
 	for shot: String in names:
@@ -182,43 +180,19 @@ func _run() -> void:
 					var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5) * 2.4
 					main.player.position = Vector3(item.at[0] + front.x + front.y * 0.2, 0, item.at[1] + front.y - front.x * 0.2)
 					_look(main.player, Vector3(item.at[0], 1.2, item.at[1]))
-		if o.has("tap"):
+		if o.has("web"):
 			main.mind._walking = false
-			main.mind._seat = o.tap
-			main.cat.position = main.world.computer.seat(o.tap, 3.5).origin
+			main.mind._seat = 0
+			main.cat.position = main.world.computer.seat(0, 3.5).origin
 			main.mind._get_up_on_it()
-			_pass(main, 60 + o.after)
-			var seat: Transform3D = main.world.computer.seat(o.tap)
-			main.player.position = seat * Vector3(-3.4, 0, 1.5)
-			_look(main.player, seat * Vector3(0, 1.7, -0.9))
+			_pass(main, 60 + o.web)
+			main.mind.set_process(false)
+			main.world.web.point(Vector2(420, 260))
+		if o.has("sit"):
+			main.player.position = main.world.computer.seat(o.sit, 3.0).origin
+			main.get_node("Journal").sit_down(o.sit)
 		if o.has("to"):
 			_look(main.player, o.to)
-		if o.has("page"): # as it will look in step 5
-			main.mind.set_process(false)
-			var b := Browsing.new(main.mind, o.page)
-			main.mind._desk = b
-			main.mind._at_desk = "browse"
-			for i in 4000:
-				if b._state == "read" and b._timer < 1.0 and b._view.line >= o.get("line", 0):
-					break
-				b.tick(0.05)
-				if not Switchboard.pretend and b._state == "wait": # a real answer takes real time
-					await create_timer(0.05).timeout
-				main.world.computer.screen._clock += 0.05
-			await create_timer(0.4).timeout
-			main.world.computer.screen._clock += 4.0
-			b._timer = 60.0
-		if o.has("offers"):
-			var b := Browsing.new(main.mind)
-			main.mind._desk = b
-			b._timer = 60.0
-		if o.has("puzzle"):
-			var p: WordPuzzle = main.world.puzzle
-			while p.its.size() < o.puzzle and not p.is_done(p.its):
-				p.its.append(p.think(0.5, ["whale"], main.mind._rng))
-			for g: String in o.get("yours", []):
-				p.yours.append(g)
-			main.world.computer.screen.bring_up({"kind": "puzzle"})
 		if o.has("above"): # not something you can do in the game
 			main.player.set_process(false)
 			main.player.position = Vector3(0, o.above, o.above * 0.62)
@@ -251,7 +225,7 @@ func _run() -> void:
 		await _settle(main)
 		main.set_filter(o.get("filter", true))
 		main.show_menu(o.get("menu", false))
-		await _frames(8)
+		await _frames(8 if not o.has("sit") else 40)
 		if o.has("read"):
 			main.get_node("Journal").open()
 			await _frames(3)
@@ -340,7 +314,7 @@ func _frames(count: int) -> void:
 ## Lets time pass without drawing, which is slow without a graphics card.
 func _pass(main: Node3D, count: int) -> void:
 	for i in count:
-		for node: Node in [main.mind, main.cat, main]:
+		for node: Node in [main.mind, main.cat, main, main.world.web, main.world.computer]:
 			node._process(1.0 / 30.0)
 
 

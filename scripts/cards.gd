@@ -2,110 +2,42 @@ class_name Cards
 extends RefCounted
 ## What the cat knows about every subject, one understanding card for each, all in the same format:
 ## {name, grammar, title, plan, tags, doing, colors, stretch, fact, leads}. See reader.gd for how
-## they're made. The 14 starters have hand-written ones; thousands ship in data/subjects.txt, so it
-## has a head full of things without any internet; and what it finds itself is kept with the world.
+## they're made. It is born knowing 14 things. Everything else it found on the web itself, and that
+## is kept with the world.
 
-const FILE := "res://data/subjects.txt"
 const KEPT := 1200
 
 ## What it found itself in this world: name -> card.
 static var mine := {}
 
 static var _cache := {}
-static var _lines := {}        # name -> its line in the file
-static var _by_title := {}
-static var _names: PackedStringArray = []
-static var _stages := {}       # tag -> names
+static var _by_title := {}     # small letters -> name
 
 
-static func _open() -> void:
-	if not _lines.is_empty():
-		return
-	_lines[""] = ""
-	for r in StarterDesigns.LIST:
-		_by_title[r.name] = r.name
-	var text := FileAccess.get_file_as_string(FILE)
-	for line in text.split("\n", false):
-		if line.begins_with("#"):
-			continue
-		var name := line.get_slice("\t", 0)
-		_lines[name] = line
-		_names.append(name)
-		_by_title[name.to_lower()] = name
-		var title := line.get_slice("\t", 1)
-		if title != "":
-			_by_title[title.to_lower()] = name
-
-
-## The card, or nothing.
 static func of(name: String) -> Dictionary:
 	if mine.has(name):
 		return mine[name]
 	if _cache.has(name):
 		return _cache[name]
-	_open()
 	var card := {}
 	if StarterDesigns.TAGS.has(name):
 		card = {"name": name, "grammar": "s" if name.begins_with("stairs") else ("t" if name == "moon" else "c"), "title": StarterDesigns.TITLES.get(name, name.capitalize()),
 			"plan": StarterDesigns.PLAN.get(name, name), "tags": StarterDesigns.TAGS[name], "doing": [], "fact": StarterDesigns.FACTS[name], "leads": StarterDesigns.LINKS[name]}
-	elif _lines.has(name):
-		card = _parse(_lines[name])
 	if card.is_empty():
 		return {}
-	if _cache.size() > 600:
-		_cache.clear()
 	_cache[name] = card
 	return card
 
 
-static func _parse(line: String) -> Dictionary:
-	var f := line.split("\t")
-	if f.size() < 10:
-		return {}
-	return {"name": f[0], "title": f[1] if f[1] != "" else f[0].left(1).to_upper() + f[0].substr(1), "grammar": f[2], "plan": f[3], "tags": Array(f[4].split(" ", false)),
-		"doing": Array(f[5].split(" ", false)), "colors": Array(f[6].split(" ", false)), "stretch": Array(f[7].split_floats(" ")), "leads": Array(f[8].split(";", false)), "fact": f[9]}
-
-
-## One line of the file, for tools/make_subjects.gd.
-static func to_line(c: Dictionary) -> String:
-	var usual: String = c.name.left(1).to_upper() + c.name.substr(1)
-	return "\t".join(PackedStringArray([c.name, "" if c.title == usual else c.title, c.grammar, c.plan, " ".join(PackedStringArray(c.tags)), " ".join(PackedStringArray(c.doing)),
-		" ".join(PackedStringArray(c.colors)), " ".join(PackedStringArray(c.stretch.map(func(v: float) -> String: return str(v)))), ";".join(PackedStringArray(c.leads)), c.fact]))
-
-
-## The card's name for an article's title, or "".
+## The card's name for a title, or "".
 static func named(title: String) -> String:
-	_open()
+	if _by_title.is_empty():
+		for r in StarterDesigns.LIST:
+			_by_title[r.name] = r.name
+		for name: String in mine:
+			_by_title[name.to_lower()] = name
+			_by_title[mine[name].title.to_lower()] = name
 	return _by_title.get(title.to_lower(), "")
-
-
-static func count() -> int:
-	_open()
-	return _names.size()
-
-
-static func all_names() -> PackedStringArray:
-	_open()
-	return _names
-
-
-## Something it could look up without any reason at all.
-static func any(rng: RandomNumberGenerator) -> String:
-	_open()
-	return _names[rng.randi() % _names.size()] if not _names.is_empty() else StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].name
-
-
-## Any thing that belongs with a tag.
-static func any_of(tag: String, rng: RandomNumberGenerator) -> String:
-	_open()
-	if _stages.is_empty():
-		for name in _names:
-			for t in _lines[name].get_slice("\t", 4).split(" ", false):
-				if not _stages.has(t):
-					_stages[t] = PackedStringArray()
-				_stages[t].append(name)
-	var list: PackedStringArray = _stages.get(tag, PackedStringArray())
-	return list[rng.randi() % list.size()] if not list.is_empty() else any(rng)
 
 
 # --- Using what it knows ------------------------------------------------------------------
@@ -174,7 +106,7 @@ static func related(one: String, two: String) -> float:
 ## It understood something new.
 static func learn(card: Dictionary) -> void:
 	mine[card.name] = card
-	_cache.erase(card.name)
+	_by_title.clear()
 	if mine.size() > KEPT:
 		mine.erase(mine.keys()[0])
 
@@ -182,7 +114,7 @@ static func learn(card: Dictionary) -> void:
 ## Takes only cards that make sense from a save.
 static func from_data(data: Variant) -> void:
 	mine = {}
-	_cache.clear()
+	_by_title.clear()
 	if not data is Dictionary:
 		return
 	for name: Variant in data:

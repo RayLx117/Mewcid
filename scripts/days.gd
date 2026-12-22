@@ -112,11 +112,11 @@ func streak(key: String) -> int:
 	return int(things[key].streak) if things.has(key) and int(things[key].last) >= today - 1 else 0
 
 
-## "puzzle", or what and about what: "read:sea", "draw:owl", "act:fish", "play:tower".
+## What, and about what: "site:Wordle", "read:sea", "draw:owl", "act:fish", "play:tower".
 static func name_of(key: String) -> String:
 	var about := key.get_slice(":", 1) if key.contains(":") else ""
 	match key.get_slice(":", 0):
-		"puzzle": return "the word puzzle"
+		"site": return "\"%s\"" % about
 		"read": return "reading about " + {"sea": "the sea", "woods": "the woods", "night": "the night", "sky": "the sky", "home": "house things", "wild": "wild animals", "small": "tiny animals", "old": "long ago", "odd": "odd things", "roads": "things with wheels", "stone": "stones", "town": "buildings", "cloth": "clothes", "kitchen": "food"}.get(about, about)
 		"draw": return "drawing " + Feelings.the(about)
 		"piece": return "building " + Feelings.the(about)

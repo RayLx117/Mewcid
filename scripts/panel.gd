@@ -37,7 +37,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "WASD  walk      Shift  run      Mouse  look\nE  read a thing or the notebook      F  filter on/off\nClick the world, or press H or Esc, to go back")
+	_label(box, "WASD  walk      Shift  run      Mouse  look\nE  read, or use the computer      F  filter on/off\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -61,18 +61,25 @@ func _ready() -> void:
 			main.apply_settings())
 		_sliders[key] = s
 
-	# What it may look at out there. Nothing about you is ever sent.
-	_label(box, "The cat may look things up in")
-	var lines := HBoxContainer.new()
-	box.add_child(lines)
-	for def: Array in [["encyclopedia", "Wikipedia"], ["museum", "museum art"], ["earth", "news from the ground"]]:
-		var tick := CheckBox.new()
-		tick.text = def[1]
-		tick.focus_mode = Control.FOCUS_NONE
-		tick.add_theme_font_size_override("font_size", 13)
-		lines.add_child(tick)
-		visibility_changed.connect(func() -> void: tick.set_pressed_no_signal(main.world.switchboard.on[def[0]]))
-		tick.toggled.connect(func(on: bool) -> void: main.world.switchboard.on[def[0]] = on)
+	# The web, and the small model that thinks. It runs on this computer and sends nothing anywhere.
+	var web := _tick(box, "Internet")
+	web.toggled.connect(func(on: bool) -> void: main.world.web.on = on)
+	var line := HBoxContainer.new()
+	box.add_child(line)
+	var brain := _tick(line, "Thinking model")
+	brain.toggled.connect(func(on: bool) -> void:
+		main.world.brain.on = on
+		if on:
+			main.world.brain.wake()
+		else:
+			main.world.brain.sleep())
+	var how := _label(line, "")
+	visibility_changed.connect(func() -> void:
+		if visible:
+			web.set_pressed_no_signal(main.world.web.on)
+			web.text = "Internet" if Web.exists() else "Internet (this copy has no browser in it)"
+			brain.set_pressed_no_signal(main.world.brain.on)
+			how.text = main.world.brain.how_it_is())
 
 	var row := HBoxContainer.new()
 	box.add_child(row)
@@ -93,6 +100,15 @@ func _ready() -> void:
 		fresh.text = "Sure? The old one is kept as a file"
 		await get_tree().create_timer(4.0).timeout
 		fresh.text = "Start a new world")
+
+
+func _tick(parent: Node, text: String) -> CheckBox:
+	var t := CheckBox.new()
+	t.text = text
+	t.focus_mode = Control.FOCUS_NONE
+	t.add_theme_font_size_override("font_size", 13)
+	parent.add_child(t)
+	return t
 
 
 func _label(parent: Node, text: String) -> Label:

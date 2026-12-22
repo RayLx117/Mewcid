@@ -1,0 +1,88 @@
+// What an animal can see of the page it's on: only what is on the screen right now, and only what
+// a person could see too. Runs in the page, changes nothing in it, and sends back plain text.
+(() => {
+  const W = innerWidth, H = innerHeight;
+  const clean = (s, n) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const box = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+  const onScreen = ([x, y, w, h]) => w > 3 && h > 3 && x + w > 0 && y + h > 0 && x < W && y < H;
+  // The middle of the part you can see, and whether anything lies on top of it.
+  const spot = ([x, y, w, h]) => [(Math.max(x, 0) + Math.min(x + w, W)) / 2, (Math.max(y, 0) + Math.min(y + h, H)) / 2];
+  const reachable = (el, b) => { const p = spot(b), top = document.elementFromPoint(p[0], p[1]); return !!top && (el === top || el.contains(top) || top.contains(el)); };
+  const shown = el => { const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
+
+  // Things to press, click or write in. Buttons inside open shadow roots count too.
+  const all = [];
+  const walk = (root, deep) => {
+    for (const el of root.querySelectorAll('*')) {
+      all.push(el);
+      if (el.shadowRoot && deep < 4) walk(el.shadowRoot, deep + 1);
+      if (all.length > 20000) return;
+    }
+  };
+  walk(document, 0);
+  const things = [], taken = new Set();
+  const FIELDS = ['text', 'search', '', 'url', 'number'];
+  for (const el of all) {
+    if (things.length >= 90) break;
+    const tag = el.tagName, role = el.getAttribute('role') || '';
+    let kind = '';
+    if (tag === 'A' && el.href) kind = 'link';
+    else if (tag === 'BUTTON' || role === 'button' || role === 'tab' || role === 'menuitem' || tag === 'SUMMARY' || (tag === 'INPUT' && ['button', 'submit', 'checkbox', 'radio'].includes(el.type))) kind = 'button';
+    else if (tag === 'TEXTAREA' || el.isContentEditable && !el.parentElement?.isContentEditable || tag === 'INPUT' && FIELDS.includes(el.type)) kind = 'field';
+    else if (tag === 'CANVAS') kind = 'canvas';
+    if (!kind || el.disabled) continue;
+    const b = box(el);
+    if (!onScreen(b) || !shown(el) || !reachable(el, b)) continue;
+    const pic = el.querySelector?.('img');
+    const words = clean(el.innerText || el.getAttribute('aria-label') || el.placeholder || el.title || el.value || pic?.alt || el.name, 90);
+    const p = spot(b), key = kind + '|' + words + '|' + (el.href || Math.round(p[0] / 8) + ',' + Math.round(p[1] / 8));
+    if (taken.has(key) || (!words && kind !== 'canvas' && kind !== 'field')) continue;
+    taken.add(key);
+    things.push({ kind, words, at: b, to: kind === 'link' ? el.href.slice(0, 400) : '', ad: !!el.closest('[id*="google_ads"],[class*="advert"],[class*="sponsor"],[aria-label*="dvertis"],[data-ad]') });
+  }
+
+  // Pictures worth looking at.
+  const pictures = [];
+  for (const el of all) {
+    if (pictures.length >= 16) break;
+    if (!['IMG', 'VIDEO', 'CANVAS', 'svg'].includes(el.tagName)) continue;
+    const b = box(el);
+    if (b[2] < 70 || b[3] < 70 || !onScreen(b) || !shown(el) || !reachable(el, b)) continue;
+    const link = el.closest('a');
+    pictures.push({ words: clean(el.alt || el.getAttribute('aria-label') || el.closest('figure')?.querySelector('figcaption')?.innerText || link?.title || '', 140), at: b, to: link?.href?.slice(0, 400) || '' });
+  }
+
+  // What can be read, top to bottom.
+  const text = [];
+  for (const el of document.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,figcaption,td,dd,pre')) {
+    if (text.length >= 24) break;
+    const b = box(el);
+    if (!onScreen(b) || b[1] < -20 || !shown(el)) continue;
+    const words = clean(el.innerText, 420);
+    if (words.length < 4 || el.querySelector('p,li')) continue;
+    text.push({ big: /^H[1-4]$/.test(el.tagName), words, at: b });
+  }
+
+  // A puzzle made of letters: tiles that say how right they are. The keys to press are left out.
+  const tiles = [];
+  for (const el of all) {
+    const say = [el.dataset?.state, el.getAttribute?.('evaluation'), el.getAttribute?.('aria-label'), typeof el.className === 'string' ? el.className : ''].join(' ').toLowerCase();
+    const how = /\babsent\b/.test(say) ? 0 : /\b(present|elsewhere|misplaced)\b/.test(say) ? 1 : /\bcorrect\b/.test(say) ? 2 : /\b(empty|tbd)\b/.test(say) ? -1 : -2;
+    if (how === -2 || el.tagName === 'BUTTON' || el.closest('button,[role=button]')) continue;
+    const letter = clean(el.innerText || el.getAttribute('letter') || '', 3);
+    if (letter.length > 1 || (how >= 0 && !letter)) continue;
+    const b = box(el);
+    if (b[2] < 12 || b[2] > 140 || Math.abs(b[2] - b[3]) > b[2] * 0.6) continue;
+    tiles.push([letter.toLowerCase(), how, b[0], b[1]]);
+    if (tiles.length > 200) break;
+  }
+
+  const meta = n => document.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content;
+  const html = document.documentElement;
+  window.sendIpcMessage(JSON.stringify({
+    eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
+    language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
+    secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
+    things, pictures, text, tiles
+  }));
+})();

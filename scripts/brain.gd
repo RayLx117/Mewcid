@@ -1,0 +1,100 @@
+class_name Brain
+extends Node
+## A small thinking model that runs on this computer. No account, no key, nothing is sent anywhere.
+## There is one, and everyone who lives here thinks with it, each as itself: who they are, how they
+## feel and what they've seen goes in with every question.
+##
+## It is only ever asked to choose. The answer has to fit a form, and whoever asked still checks it.
+## When there is no model (still coming, or this copy doesn't have the addon) they go by instinct.
+
+const MODELS := {
+	"small": "hf://NobodyWho/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_K_M-vendor-sampling.gguf",
+	"medium": "hf://NobodyWho/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-Q4_K_M-vendor-sampling.gguf",
+}
+const PATIENCE := 40.0
+const ROOM := 4096       # how much it can keep in mind for one question
+
+## Automatic checks answer for it: func(who, asked) -> Dictionary.
+static var pretend: Callable
+
+var on := true
+var size := "medium"
+var state := "asleep"    # asleep, waking, awake, none
+var last_took := 0.0
+
+var _model: Object
+var _chat: Object
+var _waiting: Array = []
+var _busy := false
+var _turn := 0
+
+
+static func exists() -> bool:
+	return ClassDB.class_exists("NobodyWhoModel") and DisplayServer.get_name() != "headless"
+
+
+func is_there() -> bool:
+	return on and (pretend.is_valid() or state == "awake")
+
+
+## In words, for the menu.
+func how_it_is() -> String:
+	match state:
+		"waking": return "waking up (the first time it downloads its model, over 1 GB)"
+		"awake": return "awake, last thought took %.1f s" % last_took if last_took > 0.0 else "awake"
+		"none": return "didn't wake up, they go by instinct"
+	return "asleep" if exists() else "not in this copy, they go by instinct"
+
+
+func wake() -> void:
+	if not on or state != "asleep" or not exists():
+		return
+	state = "waking"
+	_model = await ClassDB.class_call_static("NobodyWhoModel", "create", MODELS[size], {"use_gpu": true})
+	if _model:
+		_chat = await ClassDB.class_call_static("NobodyWhoChat", "create", _model, {"n_ctx": ROOM, "template_variables": {"enable_thinking": false}})
+	state = "awake" if _chat else "none"
+
+
+func sleep() -> void:
+	_chat = null
+	_model = null
+	if state == "awake" or state == "none":
+		state = "asleep"
+
+
+## who: a system prompt. asked: the question. form: a JSON schema for the answer.
+## done gets a Dictionary, empty if no answer came.
+func ask(who: String, asked: String, form: Dictionary, done: Callable) -> void:
+	if pretend.is_valid():
+		done.call(pretend.call(who, asked))
+		return
+	if state != "awake" or not on or _waiting.size() > 3:
+		done.call({})
+		return
+	_waiting.append([who, asked, form, done])
+
+
+func _process(_delta: float) -> void:
+	if _busy or _waiting.is_empty():
+		return
+	_busy = true
+	var row: Array = _waiting.pop_front()
+	_think(row)
+
+
+func _think(row: Array) -> void:
+	_turn += 1
+	var turn := _turn
+	var started := Time.get_ticks_msec()
+	get_tree().create_timer(PATIENCE).timeout.connect(func() -> void:
+		if _busy and _turn == turn and _chat:
+			_chat.call("stop_generation"))
+	var stream: Object = _chat.call("complete", [{"role": "system", "content": row[0]}, {"role": "user", "content": row[1]}],
+		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2]))})
+	var said: Variant = await stream.call("completed") if stream else null
+	last_took = (Time.get_ticks_msec() - started) * 0.001
+	_busy = false
+	var answer: Variant = JSON.parse_string(said) if said is String else null
+	if row[3].is_valid():
+		row[3].call(answer if answer is Dictionary else {})

@@ -18,7 +18,7 @@ func _run() -> void:
 	var number := int(args[1]) if args.size() > 1 else 1
 	var part := args[2] if args.size() > 2 else ""
 	World.folder = FOLDER + part + str(number)
-	Switchboard.pretend = true
+	Web.stand_in = func() -> Control: return StandInBrowser.new()
 	_clear_folder()
 	if part in ["", "quick"]:
 		_check_designs(number)
@@ -30,8 +30,10 @@ func _run() -> void:
 		_check_cards(number)
 		_check_gate()
 		_check_days(number)
-		_check_puzzle(number)
-		await _check_browsing(number)
+		_check_guessing(number)
+		_check_pixels(number)
+		_check_pages()
+		await _check_surfing(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "order"]:
@@ -91,12 +93,21 @@ func _check_cards(number: int) -> void:
 	Cards.from_data(null)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
-	_check(Cards.count() > 50, "%d subjects in its head" % Cards.count())
-	var names := Array(Cards.all_names())
-	names.shuffle()
+	var names := []
+	for name: String in StandInBrowser.THINGS: # it only knows what it read
+		var read := Surfing.learn_from(_page_about(name), StandInBrowser.THINGS[name][1])
+		_check(read.to_lower() == name, "understands %s (%s)" % [name, read], true)
+		if read != "":
+			names.append(read)
+	for plan: String in Reader._kinds: # and one of every shape it can picture
+		var made := Reader.card("Test " + plan, plan, ["odd"], "Type of thing", "It is a thing. It moves slowly and can swim.")
+		if Cards.is_sound(made):
+			Cards.learn(made)
+			names.append(made.name)
+	print("      %d subjects tried" % names.size())
 	var moving := {}
 	var bad := []
-	for name: String in names.slice(0, 220):
+	for name: String in names:
 		var c := Cards.of(name)
 		_check(Cards.is_sound(c), "the card for %s makes sense" % name, true)
 		var d := Design.from_recipe(Cards.recipe(name, rng))
@@ -111,7 +122,7 @@ func _check_cards(number: int) -> void:
 		for lead: String in c.leads:
 			_check(Cards.can_make(lead), "%s leads to something it knows (%s)" % [name, lead], true)
 	_check(bad.is_empty(), "everything it knows can be built %s" % str(bad.slice(0, 5)))
-	_check(moving.size() > 8, "they move in %d different ways" % moving.size())
+	_check(moving.size() > 3, "they move in %d different ways" % moving.size())
 	# An article nobody prepared for.
 	var c := Reader.card("Glass frog", "frog", ["woods"], "Family of frogs", "Glass frogs are frogs belonging to the family Centrolenidae. The general background coloration of most glass frogs is primarily lime green. They are arboreal, living mainly in trees, and can jump more than three metres. Its heart can be seen through the skin.")
 	_check(c.name == "glass frog" and "hop" in c.doing and Color(c.colors[0]).g > Color(c.colors[0]).r, "reads an article: %s" % str(c))
@@ -126,12 +137,6 @@ func _check_gate() -> void:
 		_check(Gate.lets_in(t[0], t[1], "") == t[2], "the gate %s %s" % ["opens for" if t[2] else "stays shut for", t[0]], true)
 	_check(not Gate.kind_words("It was used to kill rats.") and Gate.kind_words("It skilfully builds a nest."), "looks at whole words")
 	_check(Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7") == "Cafe - Sao 5 percent and 6 or 7", "plain text: " + Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7"))
-	for junk: Variant in [{}, {"query": 5}, {"query": {"pages": [5, {}, {"title": 9}]}}, {"objectIDs": "x"}, {"features": [{"properties": {"mag": "big"}}, 4]}, {"tags": [1]}]:
-		for need: String in Switchboard.LINES:
-			_check(Switchboard._read(need, junk) is Dictionary, "nonsense answers are turned down", true)
-	_check(Switchboard.picture_from("not a picture at all, but long enough".to_utf8_buffer()) == null, "nonsense pictures are turned down")
-	for need: String in Switchboard.LINES:
-		_check(Switchboard.LINES[need][0] in ["en.wikipedia.org", "collectionapi.metmuseum.org", "earthquake.usgs.gov"], "only asks known places", true)
 
 
 func _check_days(number: int) -> void:
@@ -142,17 +147,17 @@ func _check_days(number: int) -> void:
 	var d := Days.new()
 	d.turn(f)
 	for i in 8:
-		d.enjoyed("puzzle", 0.8, f)
+		d.enjoyed("site:Wordle", 0.8, f)
 		Days.ahead += 1
 		_check(d.turn(f), "every day is a new day", true)
-	_check(d.hobbies() == ["puzzle"] and d.streak("puzzle") == 8 and d.due() == ["puzzle"], "it grew a hobby, %d days in a row" % d.streak("puzzle"))
+	_check(d.hobbies() == ["site:Wordle"] and d.streak("site:Wordle") == 8 and d.due() == ["site:Wordle"], "it grew a hobby, %d days in a row" % d.streak("site:Wordle"))
 	var copy := Days.new()
 	copy.from_data(JSON.parse_string(JSON.stringify(d.to_data())))
-	_check(copy.streak("puzzle") == 8 and copy.hobbies() == ["puzzle"], "and still has it tomorrow")
+	_check(copy.streak("site:Wordle") == 8 and copy.hobbies() == ["site:Wordle"], "and still has it tomorrow")
 	Days.ahead += 2
 	var calm: float = f.now.calm
 	d.turn(f)
-	_check(d.streak("puzzle") == 0 and f.now.calm < calm, "a missed day hurts a little")
+	_check(d.streak("site:Wordle") == 0 and f.now.calm < calm, "a missed day hurts a little")
 	for i in 30:
 		Days.ahead += 1
 		d.turn(f)
@@ -160,75 +165,171 @@ func _check_days(number: int) -> void:
 	Days.ahead = 0
 
 
-func _check_puzzle(number: int) -> void:
-	_check(Array(WordPuzzle.marks("geese", "eager")) == [1, 1, 1, 0, 0] and Array(WordPuzzle.marks("eager", "eager")) == [2, 2, 2, 2, 2], "counts letters properly")
+func _check_guessing(number: int) -> void:
+	_check(Array(Guesser.marks("geese", "eager")) == [1, 1, 1, 0, 0] and Array(Guesser.marks("eager", "eager")) == [2, 2, 2, 2, 2], "counts letters properly")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
+	Guesser._open()
 	var won := [0, 0]
 	for i in 160:
-		var p := WordPuzzle.new()
-		p.turn(20000 + i)
-		_check(WordPuzzle.is_word(p.word) and Gate.kind_words(p.word), "the word of the day is a kind word", true)
-		while not p.is_done(p.its):
-			p.its.append(p.think(float(i % 2), ["whale"], rng))
-		won[i % 2] += int(p.is_won(p.its))
-	_check(won[1] > won[0] + 10 and won[0] > 10, "it gets better at the puzzle: %d of 80, later %d" % won)
+		var word := Guesser._common[rng.randi() % 950]
+		var rows := []
+		while rows.size() < 6 and (rows.is_empty() or rows[-1][0] != word):
+			var guess := Guesser.think(5, rows, [], float(i % 2), {}, ["whale"], rng)
+			rows.append([guess, Guesser.marks(guess, word)])
+		won[i % 2] += int(rows[-1][0] == word)
+	_check(won[1] > won[0] + 8 and won[0] > 8, "it gets better at guessing: %d of 80, later %d" % won)
 
 
-func _check_browsing(number: int) -> void:
+func _check_pixels(number: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var good := 0
+	for i in 30: # blobs, stripes and noise of all proportions
+		var p := Image.create(rng.randi_range(40, 700), rng.randi_range(40, 500), false, Image.FORMAT_RGBA8)
+		p.fill(Color.from_hsv(rng.randf(), 0.5, 0.8))
+		for k in 12:
+			p.fill_rect(Rect2i(rng.randi() % p.get_width(), rng.randi() % p.get_height(), rng.randi_range(5, 200), rng.randi_range(5, 200)), Color.from_hsv(rng.randf(), rng.randf(), rng.randf()))
+		if i % 3 == 0:
+			for k in 20000:
+				p.set_pixel(rng.randi() % p.get_width(), rng.randi() % p.get_height(), Color.from_hsv(rng.randf(), 1, 1))
+		var r := Pixels.recipe_from(p, "a thing")
+		var d := Design.from_recipe(r) if not r.is_empty() else null
+		good += int(d != null and d.problem == "" and r.parts.size() <= 80)
+	_check(good >= 27, "%d of 30 pictures became its own" % good)
+	var plain := Image.create(200, 200, false, Image.FORMAT_RGBA8)
+	plain.fill(Color.WHITE)
+	_check(Pixels.recipe_from(plain, "nothing").is_empty(), "nothing on it is nothing to keep")
+	var d := Design.from_recipe(Surfing.puzzle_picture([["whale", PackedByteArray([0, 1, 2, 0, 0])], ["smile", PackedByteArray([2, 2, 2, 2, 2])]], "Wordle"))
+	_check(d.problem == "", "a solved puzzle can hang on the wall " + d.problem)
+
+
+func _page_about(name: String) -> Page:
+	var p := Page.new()
+	p.title = name.capitalize() + " - Wikipedia"
+	p.address = "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")
+	p.about = StandInBrowser.THINGS[name][0]
+	p.text.append({"words": StandInBrowser.THINGS[name][1], "at": Rect2(0, 0, 100, 20), "big": false})
+	return p
+
+
+## Addresses and pages that try something.
+func _check_pages() -> void:
+	for row: Array in [["https://www.Example.com/a?b", "example.com"], ["https://nice.org@bad.org/x", "bad.org"], ["https://bad.org\\@nice.org", "bad.org"], ["https://bad.org#@nice.org", "bad.org"], ["https://a.b:8080/", "a.b"], ["javascript:alert(1)", ""], ["nothing", ""]]:
+		_check(Page.host_of(row[0]) == row[1], "%s is at \"%s\", not \"%s\"" % [row[0], row[1], Page.host_of(row[0])], true)
+	var web := Web.new()
+	web.yours["example.net"] = true
+	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
+			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false]]:
+		_check(web.may_go(row[0]) == row[1], "an animal %s to %s" % ["may go" if row[1] else "never goes", row[0]], true)
+	_check(Web.site_of("accounts.google.com") == "google.com" and Web.site_of("a.b.co.uk") == "b.co.uk", "knows which site belongs to which")
+	_check(Web.address_for("nasa.gov") == "https://nasa.gov" and Web.address_for("what is an owl?").begins_with(Web.HOME), "an address is an address, words are a question")
+	web.free()
+	for junk: String in ["", "[]", "{\"eyes\":1}", "{\"eyes\":1,\"size\":[1,2],\"things\":[5,{\"kind\":\"bomb\"}],\"tiles\":\"x\",\"title\":7}", "{\"eyes\":1,\"size\":[\"a\",null],\"text\":{},\"pictures\":[[]]}"]:
+		var p := Page.from_message(junk)
+		_check(p == null or (p.things.is_empty() and p.text.is_empty()), "nonsense from a page is turned down", true)
+	print("ok    pages and addresses")
+
+
+func _check_surfing(number: int) -> void:
+	seed(number)
 	var main := _open_world()
 	await process_frame
+	var world: World = main.world
 	var mind: CatMind = main.mind
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
-	var f: Feelings = main.world.feelings
-	# A hundred pages, one after the other, with only what it has in its head.
-	var hops := PackedStringArray()
-	var linked := 0
-	var last := ""
-	while hops.size() < 100:
-		var b := Browsing.new(mind)
-		var guard := 0
-		while not b.tick(0.1) and guard < 9000:
-			guard += 1
-		_check(guard < 9000 and b.pages > 0, "comes to an end", true)
-		for name: String in b.path:
-			if last != "" and Cards.related(last, name) > 0.0:
-				linked += 1
-			last = name
-			hops.append(name)
-		b.leave()
-	print("      ", " > ".join(hops.slice(0, 30)))
-	_check(linked > 45 and linked < 97, "%d of 100 steps follow from the last one, the rest are leaps" % linked)
-	var different := {}
-	for h in hops:
-		different[h] = true
-	_check(different.size() > mini(60, Cards.count() / 4), "%d different things" % different.size())
-	# With an answer from outside, for something that isn't in its head.
-	Switchboard.pretended = {"article": func(_about: String) -> Dictionary: return {"title": "Zorblatt fish", "description": "Species of fish", "text": "The zorblatt fish is a small purple fish. It can glow for three days without sleeping. It swims in circles.", "picture": ""}}
-	var b := Browsing.new(mind, "Zorblatt fish")
-	for i in 9000:
-		if b.pages > 0 or b.tick(0.1):
-			break
-	var c := Cards.of("zorblatt fish")
-	_check(c.get("plan") == "fish" and c.fact.contains("glow") and Cards.act_of("zorblatt fish").has("weave"), "understands something it has never heard of: %s" % str(c))
-	b.leave()
-	Switchboard.pretended = {"article": func(_about: String) -> Dictionary: return {"title": "Some battle", "description": "Battle of a war", "text": "Many were killed.", "picture": ""}}
-	b = Browsing.new(mind, "Some battle")
-	for i in 9000:
-		if b.pages > 0 or b.tick(0.1):
-			break
-	_check(not b.path.has("Some battle") and Cards.of("some battle").is_empty(), "and doesn't look at what the gate stops")
-	b.leave()
-	Switchboard.pretended = {}
-	main.world.save()
+	var f: Feelings = world.feelings
+	var way := PackedStringArray()
+	var longest := 0.0
+	var bests := 0
+	for i in 40:
+		var s := Surfing.new(mind)
+		var t := _surf(world, s)
+		longest = maxf(longest, t)
+		way.append_array(PackedStringArray(s.path))
+		bests += int(not s.best.is_empty())
+		_check(t < 1500.0, "every visit comes to an end", true)
+		s.leave()
+		f.live(60.0, 0.0)
+	print("      ", " > ".join(way.slice(0, 30)))
+	_check(way.size() > 100, "%d pages in 40 visits, the longest visit %.0f minutes" % [way.size(), longest / 60.0])
+	_check(bests > 12, "it brought something back %d times, learned %s" % [bests, str(Cards.mine.keys().slice(0, 6))])
+	_check(StandInBrowser.clicks > 60, "by clicking with a mouse, %d times" % StandInBrowser.clicks)
+	_check(world.words_read.size() > 40 and world.places_online.size() > 8, "remembers %d words and %d places" % [world.words_read.size(), world.places_online.size()])
+	var bad := StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("guns") or u.contains("login"))
+	_check(bad.is_empty(), "never went where it shouldn't %s" % str(bad))
+	# One puzzle after another.
+	var won := 0
+	world.web._idle = 999.0
+	world.web._process(0.1)
+	world.web._process(0.1)
+	for i in 12:
+		StandInBrowser.answer = Guesser._common[(number * 31 + i * 77) % 950]
+		var s := Surfing.new(mind, "https://www.nytimes.com/games/wordle/index.html")
+		_surf(world, s)
+		_check(s.solved != 0, "it plays until it's over: %s %s %s refused %s, %s" % [StandInBrowser.answer, s._last_guess, world.web._browser._guesses, s._refused, s._done], true)
+		won += int(s.solved == 1)
+		s.leave()
+		world.web._idle = 999.0
+		world.web._process(0.1)
+		world.web._process(0.1)
+		await process_frame
+	_check(won > 1, "solved %d of 12 on the page itself, key by key" % won)
+	_check(world.days.things.has("site:Wordle"), "and could grow to love it")
+	# Pages it leaves again.
+	for row: Array in [["https://nasty.example.com/", "an unkind page"], ["https://robots.example.com/", "a page asking for a human"], ["https://club.example.org/", "a page with a password"], ["https://gone.example.com/", "a page that's gone"]]:
+		var s := Surfing.new(mind, row[0])
+		_surf(world, s)
+		_check(not s.path.has(row[1]) and not world.loved_places(99).any(func(p: Dictionary) -> bool: return p.address == row[0]), "walks away from " + row[1])
+		s.leave()
+	# The model may say anything. Only what makes sense is done.
+	world.brain.on = true
+	var odd := [{"do": "click", "n": 999.0}, {"do": "explode"}, {}, {"do": "type", "n": 0.0, "words": "<script>"}, {"do": "search", "words": "buy a gun"}, {"do": "click", "n": "x"}, {"do": "scroll"}, {"do": "search", "words": "tawny owl", "liking": 9.0, "idea": "build an owl", "why": "owls"}, {"do": "click", "n": 1.0, "liking": 8.0}]
+	var asked := [0]
+	Brain.pretend = func(_who: String, what: String) -> Dictionary:
+		_check(what.length() < 6000, "asks short questions", true)
+		asked[0] += 1
+		return odd[asked[0] % odd.size()]
+	var ideas := 0
+	for i in 12:
+		var s := Surfing.new(mind, "https://bossy.example.com/" if i == 0 else "")
+		_check(_surf(world, s) < 1500.0, "comes to an end with a model too", true)
+		ideas += int(s.thought_up != "")
+		mind._came_away_with(s)
+		s.leave()
+	Brain.pretend = Callable()
+	_check(asked[0] > 20 and ideas > 0, "the model chose %d times and had %d ideas" % [asked[0], ideas])
+	bad = StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("gun") or u.contains("login") or u.contains("%3C"))
+	_check(bad.is_empty(), "and nobody can talk it into anything %s" % str(bad))
+	# No internet.
+	StandInBrowser.offline = true
+	var s := Surfing.new(mind)
+	_check(_surf(world, s) < 60.0, "without internet it soon does something else")
+	s.leave()
+	StandInBrowser.offline = false
+	var places := world.places_online.size()
+	var id := world.keep_find(Surfing.puzzle_picture([["whale", PackedByteArray([2, 2, 2, 2, 2])]], "a thing"), "I saw it.", 0.9)
+	world.save()
 	await _close_world(main)
 	main = _open_world()
 	await process_frame
-	_check(Cards.can_make("zorblatt fish") and main.world.trail.size() > 90, "still knows it after coming back")
-	_check(f != main.world.feelings, "a fresh world was opened", true)
+	_check(main.world.places_online.size() == places and main.world.finds.has(id) and Cards.can_make("tawny owl"), "still knows it all after coming back")
+	mind = main.mind
+	mind._found = id
+	mind._ponder("drawing")
+	_check(mind._idea.get("why") == "I saw it.", "and can draw what it saw")
 	await _close_world(main)
 	_clear_folder()
+
+
+## Returns how long it took, in seconds.
+func _surf(world: World, s: Surfing) -> float:
+	var t := 0.0
+	while t < 1500.0 and not s.tick(0.1):
+		world.web._process(0.1)
+		t += 0.1
+	return t
 
 
 # --- The player ----------------------------------------------------------------------------
@@ -276,20 +377,33 @@ func _check_controls() -> void:
 	_key(KEY_E, true)
 	_key(KEY_E, false)
 	await _frames(25)
-	_check(player.seated and player.position.distance_to(computer.seat(1, 2.75).origin) < 0.05, "E sits you down at the word of the day")
-	var puzzle: WordPuzzle = main.world.puzzle
-	for word: String in ["zzzzz", "whale" if puzzle.word != "whale" else "tiger", puzzle.word]:
-		for letter in word:
-			_key(OS.find_keycode_from_string(letter.to_upper()), true, letter)
-			_key(OS.find_keycode_from_string(letter.to_upper()), false)
-		_key(KEY_ENTER, true)
-		_key(KEY_ENTER, false)
-		await _frames(2)
-		if word == "zzzzz":
-			_check(puzzle.yours.is_empty() and computer.screen.your_word != "", "nonsense is not a word")
-			for i in 5:
-				_key(KEY_BACKSPACE, true)
-	_check(puzzle.yours.size() == 2 and puzzle.is_won(puzzle.yours) and player.position.distance_to(computer.seat(1, 2.75).origin) < 0.05, "you can solve it, and letters don't walk you away %s" % str(puzzle.yours))
+	_check(player.seated and main.world.web.in_use == "you", "E lets you use the computer")
+	await _frames(20)
+	var where := player.position
+	var camera := player.camera
+	var web: Web = main.world.web
+	var browser: StandInBrowser = web._browser
+	for i in 30:
+		web._process(0.1)
+	var field: Array = browser._box(0)
+	var spot := Vector2(field[0] + 50, field[1] + 20 + Web.BAR) / Vector2(Web.VIEW)
+	var screen := computer.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5)) * Computer._small_screen()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = camera.unproject_position(screen * Vector3((spot.x - 0.5) * Computer.SMALL.x, (0.5 - spot.y) * Computer.SMALL.y, 0))
+	for down: bool in [true, false]:
+		click = click.duplicate()
+		click.pressed = down
+		main.get_node("Journal")._input(click)
+	_check(browser._in_field, "your mouse reaches what you point at")
+	for letter in "owl was":
+		_key(OS.find_keycode_from_string(letter.to_upper()) if letter != " " else KEY_SPACE, true, letter)
+		_key(OS.find_keycode_from_string(letter.to_upper()) if letter != " " else KEY_SPACE, false)
+	_key(KEY_ENTER, true)
+	_key(KEY_ENTER, false)
+	await _frames(3)
+	_check(browser.url.ends_with("?q=owl%20was") and player.position == where, "you can type there, and letters don't walk you away (%s)" % browser.url)
+	_check(not Surfing.new(main.mind).tick(0.1) == false, "the cat waits while you're there")
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
 	await _frames(2)
@@ -524,6 +638,8 @@ func _check_long_life(goal: int, number: int) -> void:
 	var i := 0
 	while world.items.size() < goal and seconds < goal * 1500.0:
 		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
 		seconds += CatMind.STEP
 		since_new += CatMind.STEP
 		if mind.job.get("type") == "piece" and mind.job.placed > 30:
@@ -584,7 +700,7 @@ func _check_long_life(goal: int, number: int) -> void:
 		if world.ground.path(Vector2(cat.position.x, cat.position.z), spot).is_empty():
 			cut_off += 1
 	_check(cut_off == 0, "everything can still be walked up to")
-	_check(world.feelings.habits.has("tap") and not world.cat.typing > 1.0, "taps at the computer now and then")
+	_check(mind.pages_read > 20, "looked at %d pages on the web, and played %d puzzles there" % [mind.pages_read, mind.puzzles])
 	var in_the_way := 0
 	for item in world.items:
 		for open: Rect2 in world.computer.open_ground():

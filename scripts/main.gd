@@ -29,6 +29,7 @@ var _shift_time := 0.0
 var _quick := 1.0
 var _jitter := 1.0
 var _mood := Color(1, 1, 1, 0)
+var _fringe := 1.0
 
 @onready var filter: BlockFilter = $BlockFilter
 @onready var player: Player = $Player
@@ -85,9 +86,11 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if player.seated:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		show_menu(false)
-	elif event is InputEventKey and event.pressed and not event.echo and not player.seated:
+	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_F: set_filter(not filter.enabled)
 			KEY_H, KEY_ESCAPE: show_menu(not panel.visible)
@@ -105,6 +108,9 @@ func _process(delta: float) -> void:
 	_mood = _mood.lerp(look.tint, 1.0 - exp(-0.3 * delta))
 	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
 	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
+	# Someone who is reading wants a calm picture.
+	_fringe = lerpf(_fringe, 0.3 if player.seated else 1.0, 1.0 - exp(-4.0 * delta))
+	finish.material.set_shader_parameter("fringe", settings.fringe * _fringe)
 	finish.material.set_shader_parameter("mood", _mood)
 	world.computer.mood = Color(_mood.r, _mood.g, _mood.b, minf(_mood.a * 1.6, 0.75))
 	RenderingServer.global_shader_parameter_set("fx_time", _time)
