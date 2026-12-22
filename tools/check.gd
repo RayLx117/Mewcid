@@ -1121,7 +1121,7 @@ func _check_pages() -> void:
 		_check(Page.host_of(row[0]) == row[1], "%s is at \"%s\", not \"%s\"" % [row[0], row[1], Page.host_of(row[0])], true)
 	var web := Web.new()
 	web.yours["example.net"] = true
-	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
+	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://safe.duckduckgo.com/about", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", false], ["https://duckduckgo.com/pro?origin=x", false], ["https://safe.duckduckgo.com/", true], ["https://safe.duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
 			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false],
 			["https://127.1/", false], ["https://0x7f.0.0.1/", false], ["https://localhost./", false], ["https://127.0.0.1.:80/", false], ["https://box.localhost/", false], ["https://nas.home.arpa/", false], ["https://site.org:8443/", false], ["https://site.org/a b", false],
 			["https://site.org/a\r\nX: y", false], ["https://[::1]/", false], ["https://\uff11\uff12\uff17.0.0.1/", false], ["https://xn--bcher-kva.example.com/", true], ["https://xn--e1afmkfd.xn--p1ai/", true], ["https://co.uk.site.org/", true]]:
@@ -1273,7 +1273,29 @@ func _check_surfing(number: int) -> void:
 		ideas += int(s.thought_up != "")
 		mind._came_away_with(s)
 		s.leave()
+	# One that only ever wants to go back or look up something else. It gets to see what it found all the same, and doesn't go round in circles.
+	var chose: int = asked[0]
+	var went := 0
+	var places_seen := 0
+	var opened := 0
+	for i in 8:
+		StandInBrowser.visits.clear()
+		Brain.pretend = func(_who: String, _what: String) -> Dictionary:
+			return {"do": ["back", "search", "click"][randi() % (2 if i % 2 else 3)], "n": float(randi() % 4), "words": "tawny owl", "liking": 5.0}
+		var s := Surfing.new(mind, "tawny owl" if i % 2 else "https://www.nytimes.com/games/connections")
+		_surf(world, s)
+		s.leave()
+		opened += int(i % 2 == 0 or StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("/wiki/")))
+		var different := {}
+		went += StandInBrowser.visits.size()
+		for u: String in StandInBrowser.visits:
+			different[u] = true
+			_check(not u.contains("subscription") and not u.contains("about"), "never goes to a page that sells, or one about the search engine: %s" % u, true)
+			_check(not u.contains("owltawny"), "types over what stands there already: %s" % u, true)
+		places_seen += different.size()
+	_check(opened == 8 and places_seen > went * 0.45, "opens what it found (%d of 8) and doesn't go round in circles (%d different ones of %d)" % [opened, places_seen, went])
 	Brain.pretend = Callable()
+	asked[0] = chose
 	_check(asked[0] > 20 and ideas > 0, "the model chose %d times and had %d ideas" % [asked[0], ideas])
 	bad = StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("gun") or u.contains("login") or u.contains("%3C"))
 	_check(bad.is_empty(), "and nobody can talk it into anything %s" % str(bad))

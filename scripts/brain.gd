@@ -12,6 +12,8 @@ const MODELS := {
 	"medium": "hf://NobodyWho/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-Q4_K_M-vendor-sampling.gguf",
 }
 const PATIENCE := 40.0
+## Nothing it wasn't asked, and no blanks in between: it can fall into writing only those, until there is no room left.
+const TIGHT := {"additionalProperties": false, "x-guidance": {"whitespace_flexible": false}}
 const ROOM := 4096       # how much it can keep in mind for one question
 
 ## Automatic checks answer for it: func(who, asked) -> Dictionary.
@@ -124,7 +126,7 @@ func _think(row: Array) -> void:
 			_chat.call("stop_generation"))
 	# Everything the add-on does takes a moment, this too. Whoever doesn't wait for it gets nothing.
 	var stream: Object = await _chat.call("complete", [{"role": "system", "content": row[0]}, {"role": "user", "content": row[1]}],
-		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2].merged({"additionalProperties": false})))}) # and nothing it wasn't asked
+		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2].merged(TIGHT)))})
 	var said: Variant = await stream.call("completed") if stream else null
 	asked += 1
 	answered += int(said is String and JSON.parse_string(said) is Dictionary)

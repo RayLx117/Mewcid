@@ -18,7 +18,7 @@ const HOME := "https://safe.duckduckgo.com/"    # a search engine that keeps no 
 const MOST := 3                                  # pages at once: you, the cat and the raccoon
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
-const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|account)(/|\\?|$|\\.)"
+const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|subscriptions?|pricing|billing|purchase|donate|giftcards?|gift-cards?|account)(/|\\?|$|\\.)"
 ## A name out there in the world. Not a number in any of the ways one can write it, and not this computer or what's around it.
 const OUT_THERE := "^(?!.*(?:^|\\.)(?:local|localhost|localdomain|internal|intranet|private|corp|home|lan|arpa|test|invalid|onion)$)(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$"
 
@@ -412,7 +412,11 @@ func may_go(url: String) -> bool:
 	var host := Page.host_of(url)
 	if _name.search(host) == null or yours.has(site_of(host)) or not _is_plain(url):
 		return false
+	if site_of(host) == site_of(Page.host_of(HOME)) and (host != Page.host_of(HOME) or not url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/") == host):
+		return false # of the search engine only the searching, in its strict mode. Nothing about itself
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
+		return false
+	if url.contains("action=edit") or url.contains("Special:"): # it reads, it doesn't write into other people's books
 		return false
 	var file := url.get_slice("?", 0).get_extension().to_lower()
 	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:
@@ -561,12 +565,13 @@ func type(letter: String) -> void:
 		_send(e)
 
 
-func key(code: Key) -> void:
+func key(code: Key, ctrl := false) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventKey.new()
 		e.keycode = code
 		e.physical_keycode = code
 		e.key_label = code
+		e.ctrl_pressed = ctrl
 		e.pressed = down
 		_send(e)
 

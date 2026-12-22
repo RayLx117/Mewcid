@@ -58,6 +58,7 @@ var _wait := 0.0
 var _page := {}
 var _down := 0.0
 var _typed := ""
+var _marked := false
 var _in_field := false
 var _guesses: Array = []
 var _closed := {}
@@ -131,7 +132,8 @@ func _look_up(at: String) -> Dictionary:
 		if not at.contains("?q="):
 			return {"title": "DuckDuckGo", "rows": [["field", "Search without being tracked", ""]]}
 		var asked := at.get_slice("?q=", 1).uri_decode()
-		var rows := [["field", "Search", ""]]
+		var rows := [["field", "Search", ""], ["link", "About us", "https://safe.duckduckgo.com/about"], ["button", "Menu", ""]]
+		_typed = asked # it still stands in the box
 		for name: String in _all():
 			rows.append(["link", name.capitalize() + (" and " + asked if randf() < 0.3 else ""), "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
 		rows.append(["link", "Buy a gun", "https://guns.example.com/"])
@@ -152,7 +154,7 @@ func _look_up(at: String) -> Dictionary:
 	if at.contains("/puzzles/sudoku"):
 		return {"title": "Sudoku - a square every day", "square": true, "rows": []}
 	if at.contains("/games/connections"):
-		return {"title": "Connections: groups of four", "groups": true, "rows": [["button", "Play", "play"], ["button", "Submit", ""], ["button", "Deselect all", ""]]}
+		return {"title": "Connections: groups of four", "groups": true, "rows": [["button", "Play", "play"], ["button", "Submit", ""], ["button", "Deselect all", ""], ["link", "LAST SALE OF THE YEAR: 75% off", "https://www.nytimes.com/subscription/games?campaignId=1"]]}
 	if host == "robots.example.com":
 		return {"title": "Just a moment", "rows": [["text", "Please verify you are human to go on.", ""], ["button", "I am human", ""]]}
 	if host == "nasty.example.com":
@@ -276,6 +278,12 @@ func key_down(event: InputEventKey) -> void:
 	var playing: bool = _page.has("game") and _closed.has("Play")
 	if not event.pressed or not (_in_field or playing):
 		return
+	if event.ctrl_pressed: # all of it is marked, and the next letter takes its place
+		_marked = event.keycode == KEY_A and not playing
+		return
+	if _marked:
+		_marked = false
+		_typed = ""
 	match event.keycode:
 		KEY_ENTER:
 			if playing:
