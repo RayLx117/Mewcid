@@ -127,7 +127,7 @@ func hear(text: String) -> void:
 	if _m._world.brain.is_there():
 		_asking = true
 		_m._think_of([_m._sign("?")])
-		_m._world.brain.ask(_self(), _question(text, meant), FORM, _thought.bind(meant))
+		_m._world.brain.ask(_self(), _question(text, meant), FORM, _thought.bind(meant), true)
 		return
 	_by_instinct(meant)
 

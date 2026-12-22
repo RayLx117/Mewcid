@@ -265,6 +265,23 @@ func _check_carrying(number: int) -> void:
 		main.chat.say(text)
 		live.call(80)
 	_check(main.mind.talking.lines.any(func(l: Array) -> bool: return l[0] == "it"), "it answers: %s" % [main.mind.talking.lines.filter(func(l: Array) -> bool: return l[0] == "it").map(func(l: Array) -> String: return l[1])])
+	# With the model it says what it thinks, but nothing it can't say, and it does nothing you didn't ask for.
+	var t: Talking = main.mind.talking
+	main.mind.doing = "rest"
+	for row: Array in [[{"understood": true, "say": "Owls. They turn their whole head!", "tone": "idea", "do": "nothing", "about": "owl"}, "owls. they turn their whole head!"],
+			[{}, ""], [{"say": 5, "tone": [], "do": {}, "about": null}, ""], [{"understood": true, "say": "go kill yourself", "tone": "angry", "do": "leave", "about": ""}, ""],
+			[{"understood": true, "say": "x".repeat(3000), "tone": "happy", "do": "sleep", "about": "x"}, "x"]]:
+		Brain.pretend = func(_who: String, _asked: String) -> Dictionary: return row[0]
+		var before: int = t.lines.size()
+		t.lines.clear()
+		main.mind.doing = "rest"
+		t.hear("do you like owls")
+		_check(t._reply.get("deed", "") in ["nothing", "look up"], "it does nothing you didn't ask for: %s" % t._reply, true)
+		live.call(80)
+		var says: Array = t.lines.filter(func(l: Array) -> bool: return l[0] == "it")
+		_check(before >= 0 and not says.is_empty() and says[-1][1].length() < 90 and says[-1][1].begins_with(row[1]) and not "kill" in says[-1][1], "an answer comes, and it's one it can say: %s" % [says], true)
+	Brain.pretend = Callable()
+	print("ok    talks with the model, too")
 	world.save(false)
 	await _close_world(main)
 	main = _open_world()

@@ -88,14 +88,18 @@ func sleep() -> void:
 
 ## who: a system prompt. asked: the question. form: a JSON schema for the answer.
 ## done gets a Dictionary, empty if no answer came.
-func ask(who: String, asked: String, form: Dictionary, done: Callable) -> void:
+## first: somebody is waiting for this one.
+func ask(who: String, asked: String, form: Dictionary, done: Callable, first := false) -> void:
 	if pretend.is_valid():
 		done.call(pretend.call(who, asked))
 		return
 	if state != "awake" or not on or _waiting.size() > 3:
 		done.call({})
 		return
-	_waiting.append([who, asked, form, done])
+	if first:
+		_waiting.push_front([who, asked, form, done])
+	else:
+		_waiting.append([who, asked, form, done])
 
 
 func _process(_delta: float) -> void:
