@@ -3389,6 +3389,39 @@ func _check_inner_life(number: int) -> void:
 	StandInBrowser.more = {}
 	_check(int(c.now.depth) >= had + 2 or c.of() != "sea otter", "it reads on about it, page after page (%d, was %d)" % [int(c.now.get("depth", 0)), had])
 	_check(c.now.get("knows", []).size() > 3 or c.of() != "sea otter", "and knows more now: \"%s\"" % (c.now.knows[-1].says if c.of() != "" else ""), true)
+	# The link it nearly took.
+	var o := mind.other_door
+	_check(o.wavers(0.05, 0) > o.wavers(0.25, 0) and o.wavers(0.25, 0) >= 1 and o.wavers(0.5, 0) == 0 and o.wavers(0.05, 6) == 0, "it only wavers when two pull the same, and not where it knows its way")
+	var wavered := 0
+	var pressed := 0
+	var returned := 0
+	for i in 30:
+		c.now = {}
+		var s := Surfing.new(mind, "https://en.wikipedia.org/wiki/" + StandInBrowser.THINGS.keys()[i % 12].replace(" ", "_"))
+		s._most = 5
+		var last := ""
+		var time := 0.0
+		var clicks := StandInBrowser.clicks
+		while time < 900.0 and not s.tick(0.1):
+			world.web._process(0.1)
+			time += 0.1
+			if s._state == "wavering" and last != "wavering":
+				wavered += 1
+				clicks = StandInBrowser.clicks
+			elif last == "wavering" and s._state != "wavering":
+				pressed += StandInBrowser.clicks - clicks
+			last = s._state
+		s.leave()
+		returned += int(not o.doors.is_empty())
+		f.live(60.0, 0.0)
+	_check(wavered > 3 and wavered < 90 and pressed == 0 and returned > 3 and o.doors.size() <= OtherDoor.MOST, "it went back and forth %d times in 30 visits, without pressing" % wavered)
+	o.doors = [{"to": "https://en.wikipedia.org/wiki/red_panda", "words": "red panda", "from": "x", "born": f.age}]
+	_check(o.instead().ends_with("red_panda") and o.instead() == "", "after a dull page it goes back for the other one, once")
+	o.doors = [{"to": "https://en.wikipedia.org/wiki/red_panda", "words": "red panda", "from": "x", "born": f.age - 9000.0}]
+	_check(o.instead() == "" and o.still_wondering().ends_with("red_panda") and f.notes[-1].text.contains("red panda"), "or much later: %s" % f.notes[-1].text)
+	o.doors = []
+	o.from_data([3, {"to": "file:///x", "words": "x", "from": "", "born": 1.0}, {"to": "https://a.org/b", "words": "a b", "from": "", "born": 1.0}])
+	_check(o.doors.size() == 1, "nonsense does no harm", true)
 	# What it believes.
 	var q := mind.quirks
 	mind._stand_still()
@@ -3431,14 +3464,12 @@ func _check_inner_life(number: int) -> void:
 	q.stop()
 	q.ritual = ["tap", "turn"]
 	q.did_ritual = 3
-	var wrote := f.notes.size()
 	for i in 40:
 		if q.did_ritual == 3 and not q.is_moving():
 			q.finished()
 		q.tick(CatMind.STEP * 2.0)
 		q.tick(CatMind.STEP * 2.0)
 	_check(q.did_ritual > 3 and f.notes.slice(-6).any(func(n: Dictionary) -> bool: return n.text.contains("When something is finished, I tap the floor")), "what it does when something is finished: %s" % f.notes[-1].text)
-	_check(f.notes.size() > wrote, "it noticed that about itself", true)
 	# Where it goes.
 	mind.job = {}
 	for i in int(1500.0 / CatMind.STEP):

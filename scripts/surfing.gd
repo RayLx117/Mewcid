@@ -91,6 +91,8 @@ var _stare := 0
 var _door := ""                   # the one it came in by
 var _kept_by := ""                # whose page that is, if it is one somebody kept
 var _shown := {}                  # what somebody wanted it to see: {"address", "title", "by"}
+var _hops: Array = []             # where the pointer still goes before it decides
+var _wavered := -9                # at which page it did that last
 var _peeked := false              # at someone else's guesses
 
 
@@ -116,6 +118,8 @@ func _init(mind: CatMind, goal := "") -> void:
 
 
 func leave() -> void:
+	if _state == "wavering":
+		_mind.cat.wonder = 0.0
 	_state = "over"
 	_puzzling = null
 	if _web.arrived.is_connected(_on_arrived):
@@ -166,6 +170,8 @@ func tick(delta: float) -> bool:
 				_puzzling.thought(_page)
 		"moving":
 			_move(delta)
+		"wavering":
+			_waver(delta)
 		"pressing":
 			if _timer <= 0.0:
 				_web.press(false)
@@ -205,6 +211,11 @@ func _begin() -> void:
 		if on != "":
 			_goal = _mind.craze.of()
 			_search(on)
+			return
+	if _rng.randf() < 0.3:
+		var other := _mind.other_door.still_wondering()
+		if other != "":
+			_go(other)
 			return
 	if _world.wonder_about != "": # where that small visitor came from
 		var words := _world.wonder_about
@@ -317,8 +328,11 @@ func _search(words: String) -> void:
 func _go_back_or_on(why: String) -> void:
 	_did(why)
 	_steps += 1
+	var other := _mind.other_door.instead() if _liking < 0.35 and not _enough() and _steps <= 60 else ""
 	if _enough() or _steps > 60:
 		_state = "over"
+	elif other != "": # the one it nearly took
+		_go(other)
 	elif _web.back():
 		_new_page = false
 		_state = "loading"
@@ -430,6 +444,7 @@ static func is_kind(page: Page) -> bool:
 func _first_look() -> void:
 	pages += 1
 	_seen[page_key(_page.address)] = true
+	_mind.other_door.was_at(_page.address)
 	var words := _page.title + " " + _page.about
 	if _page.host() != Page.host_of(Web.HOME):
 		path.append(short_title(_page.title))
@@ -646,14 +661,15 @@ func what_i_see(can: Array[Dictionary]) -> String:
 		w.append("YOU CAME HERE TO FIND OUT: what \"%s\" is" % _goal)
 	if not _done.is_empty():
 		w.append("LATELY YOU: " + "; ".join(PackedStringArray(_done.slice(-5))))
-	w.append("You've seen %d pages, there is %s below. What do you do? \"liking\" is how much this page pulls you, 0 to 10. \"n\" is the number to click or type in, \"words\" is what you type or search for. \"idea\" is something you'd now like to make or do yourself, a few words, or empty." % [pages, "more" if not _page.at_the_end() else "nothing more"])
+	w.append("You've seen %d pages, there is %s below. What do you do? \"liking\" is how much this page pulls you, 0 to 10. \"n\" is the number to click or type in, \"almost\" the one you nearly took instead, \"words\" is what you type or search for. \"idea\" is something you'd now like to make or do yourself, a few words, or empty." % [pages, "more" if not _page.at_the_end() else "nothing more"])
 	return "\n".join(w)
 
 
 static func form(count: int) -> Dictionary:
-	return {"type": "object", "additionalProperties": false, "required": ["why", "liking", "do", "n", "words", "idea"], "properties": {
+	return {"type": "object", "additionalProperties": false, "required": ["why", "liking", "do", "n", "almost", "words", "idea"], "properties": {
 		"why": {"type": "string", "maxLength": 90}, "liking": {"type": "integer", "minimum": 0, "maximum": 10},
 		"do": {"type": "string", "enum": DOES}, "n": {"type": "integer", "minimum": 0, "maximum": maxi(mini(count, 34) - 1, 0)},
+		"almost": {"type": "integer", "minimum": 0, "maximum": maxi(mini(count, 34) - 1, 0)},
 		"words": {"type": "string", "maxLength": 40}, "idea": {"type": "string", "maxLength": 60}}}
 
 
@@ -680,6 +696,10 @@ func checked(answer: Dictionary, can: Array[Dictionary]) -> Dictionary:
 				if words == "":
 					return instinct()
 				out.do = "type"
+			var other: int = int(answer.almost) if answer.get("almost") is float else -1
+			if other >= 0 and other < can.size() and other != n:
+				out.other = can[other]
+				out.gap = 0.15
 			out.words = words
 		"search":
 			if words == "":
@@ -719,6 +739,8 @@ func instinct() -> Dictionary:
 			return {"do": "search", "words": words}
 	var top := -INF
 	var pick := {}
+	var next := -INF
+	var other := {}
 	for t in can:
 		if t.kind == "field" or (t.kind == "button" and _rng.randf() < 0.75) or t.kind == "canvas":
 			continue
@@ -735,11 +757,16 @@ func instinct() -> Dictionary:
 		pull += 0.25 * float(_page.pictures.any(func(p: Dictionary) -> bool: return p.to == t.to and t.to != ""))
 		pull -= 0.3 * float(_word_in("(?i)^(about|help|contact|terms|privacy|policy|cookie|menu|home|main page|edit|talk|tools|settings|language|references?|jump|skip|citation|history|see all|more|next|previous|isbn|doi|archived)\\b|\\bretrieved\\b", t.words))
 		if pull > top:
+			next = top
+			other = pick
 			top = pull
 			pick = t
+		elif pull > next:
+			next = pull
+			other = t
 	if pick.is_empty():
 		return {"do": "back"} if _page.at_the_end() or _scrolls >= 4 else {"do": "scroll"}
-	return {"do": "click", "thing": pick}
+	return {"do": "click", "thing": pick, "other": other, "gap": top - next}
 
 
 static var _patterns := {}
@@ -771,7 +798,8 @@ func _do(choice: Dictionary) -> void:
 			_tried[key_of(choice.thing)] = true
 			if choice.thing.kind == "link":
 				_take_in()
-			_aim(choice.thing.at, "press")
+			if not _hesitate(choice):
+				_aim(choice.thing.at, "press")
 		"type":
 			_did("typed \"%s\"" % choice.words)
 			_words = choice.words
@@ -799,6 +827,44 @@ func _did(what: String) -> void:
 	_done.append(what)
 	if _done.size() > 8:
 		_done.pop_front()
+
+
+## Two of them pull about the same. Back and forth, then it knows.
+func _hesitate(choice: Dictionary) -> bool:
+	var other: Dictionary = choice.get("other", {})
+	if other.is_empty() or other.kind != "link" or choice.thing.kind != "link" or page_key(other.to) == page_key(choice.thing.to) or other.words.length() < 3 or not Gate.kind_words(other.words) or _seen.has(page_key(other.to)):
+		return false
+	var times := _mind.other_door.wavers(choice.gap, _world.places_online.get(page_key(_page.address), {}).get("visits", 0))
+	if times == 0 or _page.host() == Page.host_of(Web.HOME) or pages - _wavered < 2 or not _web.may_go(other.to):
+		return false
+	_wavered = pages
+	_mind.other_door.left_one(other.to, other.words, _page.address)
+	_hops = []
+	for i in times:
+		_hops.append_array([other.at, choice.thing.at])
+	_hops.pop_back() # the last way to it is the real one
+	_next_hop()
+	_mind.cat.wonder = 1.0
+	return true
+
+
+func _next_hop() -> void:
+	_aim(_hops.pop_front(), "press")
+	_long *= 0.8
+	_state = "wavering"
+	_timer = _long + _rng.randf_range(0.4, 0.9)
+
+
+func _waver(delta: float) -> void:
+	_glide = minf(_glide + delta / _long, 1.0)
+	_web.point(_from.lerp(_to, smoothstep(0.0, 1.0, _glide)))
+	if _timer > 0.0:
+		return
+	if not _hops.is_empty():
+		_next_hop()
+		return
+	_mind.cat.wonder = 0.0
+	_aim(_choice.thing.at, "press")
 
 
 func _aim(at: Rect2, then: String) -> void:

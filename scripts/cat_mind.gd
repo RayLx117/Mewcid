@@ -127,6 +127,7 @@ var _day_timer := 1.0
 var sharing := Sharing.new(self)  # your hands on its things
 var talking := Talking.new(self)
 var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
+var other_door := OtherDoor.new(self)  # the link it nearly took
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
