@@ -684,5 +684,8 @@ and hiding things, racing, a drawing half each, being awake at night)
 - The game looks for a new version every few minutes, waits for a quiet moment, saves, and comes back as the new one (`scripts/updates.gd`).
   Every build that passes its checks is put up as `newest` on GitHub, so pushing here is all it takes
 - The folder `update` next to the game shows how it's going: `state.json` (version, speed, memory, who does what, what went wrong), written every two seconds
-- `do.json` in there asks for something once: `{"look": true}` puts a picture into `look.png`, `{"surf": "cat"}`, `{"pace": 4.0}`, `{"stand": [0.0, 8.0, 0.0]}`.
+- `do.json` in there asks for something once: `{"try": true}` asks every service one harmless question and the model one thing (answers in `tried.json`), `{"look": true}` puts a picture into `look.png`, `{"surf": "cat"}`, `{"pace": 4.0}`, `{"stand": [0.0, 8.0, 0.0]}`.
   Nothing you look at yourself is written down or pictured
+
+What to look at, in this order: does it start and how fast is it; does an update come in while it runs; a real page on one side; both animals and you
+at the computer at once; does the model wake up, and how long is a thought; can you hear them; which services answer; one wish through Claude Code.
