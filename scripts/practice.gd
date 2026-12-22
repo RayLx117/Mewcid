@@ -120,7 +120,8 @@ func wish(w: Dictionary) -> void:
 		w.pastime = 7.0 * (0.8 + 0.3 * f.who.tidy + 0.2 * f.now.interest) * clampf(1.1 + f.now.energy * 0.6, 0.3, 1.2)
 	elif _to_begin() != "":
 		var new: bool = record[_to_begin()].runs == 0 # it has only read about it, and wants to know
-		w.pastime = (7.0 if new else 4.0) * record[_to_begin()].love * (1.0 + 0.6 * f.now.interest) * (1.0 - 0.7 * f.habits.get("pastime", 0.0)) * clampf(1.0 + f.now.energy * 0.7, 0.15, 1.2)
+		w.pastime = (10.0 if new else 4.0) * record[_to_begin()].love * (1.0 + 0.6 * f.now.interest) * (1.0 - 0.7 * f.habits.get("pastime", 0.0)) * clampf(1.0 + f.now.energy * 0.7, 0.15, 1.2)
+		w.pastime *= 1.0 + clampf((f.age - f._last_did.get("pastime", 0.0)) / Feelings.LONG_AGO, 0.0, 2.0)
 
 
 ## The dearest one that has room for another go.
@@ -134,6 +135,8 @@ func _to_begin() -> String:
 			continue
 		# After one go it wants to see how that turns out first.
 		var pull: float = record[name].love * clampf((_f().age - record[name].last) / 600.0, 0.1, 1.0)
+		if record[name].runs == 0 and under_way(name).is_empty(): # what it only knows from reading pulls more
+			pull *= 1.4
 		if pull > top:
 			top = pull
 			best = name

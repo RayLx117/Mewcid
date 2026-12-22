@@ -48,6 +48,7 @@ static var pretended := {}
 static var folder := "user://found"
 
 var web: Web                    # its switch is the switch for all of the internet
+var _code := 0                  # how the last answer began
 var trouble := ""               # why the last question got no answer
 
 var _waiting: Array = []        # [need or "file" or "feed", about or address, callback]
@@ -124,8 +125,8 @@ func _process(_delta: float) -> void:
 
 static func address_of(need: String, about: String) -> String:
 	var out: String = LINES[need][0] if LINES.has(need) else ""
-	if need == "news":
-		return about
+	if need in ["news", "page"]:
+		return about.get_slice("\n", 0)
 	if out.contains("{1}"):
 		var parts := about.split(",")
 		if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
@@ -138,8 +139,11 @@ func _fetch(need: String, about: String, done: Callable) -> void:
 	var address := address_of(need, about)
 	var days: float = LINES[need][1] if LINES.has(need) else 0.0
 	# News comes from wherever an animal liked to read, so it has to be somewhere it may go.
-	if address == "" or (need == "news" and (web == null or not web.may_go(address))):
+	if address == "" or (need in ["news", "page"] and (web == null or not web.may_go(address))):
 		_give(done, {})
+		return
+	if need == "page":
+		_give(done, await _read_number(address, about.get_slice("\n", 1)))
 		return
 	var kept := _kept(address, days)
 	if not kept.is_empty():
@@ -156,6 +160,34 @@ func _fetch(need: String, about: String, done: Callable) -> void:
 	if days > 0.0 and not found.is_empty():
 		_keep(address, JSON.stringify(found).to_utf8_buffer())
 	_give(done, found)
+
+
+## The numbers next to some words in the plain text of a page, if the site doesn't mind programs reading it.
+func _read_number(address: String, label: String) -> Dictionary:
+	var home := "https://" + address.get_slice("://", 1).get_slice("/", 0) + "/robots.txt"
+	var robots := _kept(home, 7.0)
+	if robots.is_empty():
+		robots = await _bring(home, "text/plain")
+		if robots.is_empty():
+			if _code < 400 or _code >= 500 or _code == 429: # nobody said anything, so better not
+				return {}
+			robots = "User-agent: *\nAllow: /".to_utf8_buffer() # there is no such page, so nobody minds
+		_keep(home, robots.slice(0, 200000))
+	if not Threads.allowed(robots.get_string_from_utf8(), address):
+		trouble = "they'd rather not be read by programs"
+		return {}
+	while _now() < _next_at:
+		await get_tree().process_frame
+	var body := await _bring(address, "text/html")
+	if body.is_empty() or body.size() > 3 * 1024 * 1024:
+		return {}
+	var out := {}
+	var text := body.get_string_from_utf8()
+	var task := WorkerThreadPool.add_task(func() -> void: out.merge(Threads.find_in(text, label)))
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return out
 
 
 func _fetch_file(address: String, done: Callable) -> void:
@@ -183,6 +215,7 @@ func _bring(address: String, kinds: String) -> PackedByteArray:
 		trouble = "that's enough for one day"
 		return PackedByteArray()
 	_asked[host] = _asked.get(host, 0) + 1
+	_code = 0
 	_next_at = _now() + APART
 	if _http.request(address, ["User-Agent: " + WHO, "Accept: " + kinds]) != OK:
 		trouble = "couldn't ask"
@@ -190,6 +223,7 @@ func _bring(address: String, kinds: String) -> PackedByteArray:
 	var r: Array = await _http.request_completed
 	_next_at = _now() + APART
 	var code: int = r[1]
+	_code = code
 	if r[0] == HTTPRequest.RESULT_SUCCESS and code == 200:
 		trouble = ""
 		_rest.erase(host)

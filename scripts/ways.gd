@@ -33,7 +33,7 @@ const LIST := {
 
 ## What an event out there could do to a thing here. Nobody says it has to be these.
 const LIKELY := {"quake": ["shake", "scatter"], "wind": ["sway", "turn", "sing"], "rain": ["sing", "bounce"], "heat": ["warm", "glow"], "waves": ["float", "sway"], "tide": ["float", "pulse"], "sunstorm": ["glow", "warm"],
-	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing"], "news": ["scatter", "sing"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"]}
+	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing"], "news": ["scatter", "sing"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"], "page": ["pulse", "bounce", "turn", "glow", "sing"]}
 
 var record := {}               # way -> {"tried", "worked"}
 var heard := []                # ways the other one showed it, that it hasn't tried itself yet
@@ -91,6 +91,8 @@ func could(way: String, about: String) -> bool:
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
 	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
+	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
+		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
 
 
@@ -211,6 +213,12 @@ func _others_life(about: String) -> Dictionary:
 func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: Callable) -> void:
 	var s := Cards.scraps_of(about)
 	var keys: Array[String] = []
+	var threads := _world.live.threads
+	if threads.fresh != "" and threads.all.has(threads.fresh): # it found that one itself
+		keys.append("page@" + threads.fresh)
+		_hang_on(keys[0], rng, back)
+		threads.fresh = ""
+		return
 	var tags := Cards.tags_of(about)
 	if tags.any(func(t: String) -> bool: return t in ["animal", "plant", "sea", "bird", "insect", "fish", "alive", "garden", "forest"]):
 		keys.append_array(["seen@" + title.replace("@", ""), "seen@" + title.replace("@", "")])
@@ -224,12 +232,17 @@ func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: 
 		keys = []
 		keys.append_array(["quake", "sunstorm", "edit", "hour"])
 		keys.append_array(["wind", "rain", "station", "heat"])
+		for id: String in threads.about(about).slice(0, 6):
+			keys.append("page@" + id)
 		for n: String in _world.live.all_near() + _world.live.from_mailbox():
 			keys.append(n)
-	var of := keys[rng.randi() % keys.size()]
+	_hang_on(keys[rng.randi() % keys.size()], rng, back)
+
+
+func _hang_on(of: String, rng: RandomNumberGenerator, back: Callable) -> void:
 	var deeds: Array = LIKELY.get(LiveNumbers.base(of), ["pulse"])
 	var deed: String = deeds[rng.randi() % deeds.size()] if rng.randf() < 0.7 else ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "fold", "sing"][rng.randi() % 9]
-	var rule := {"when": "event" if LiveNumbers.EVENTS.has(LiveNumbers.base(of)) else "live", "of": of, "do": deed}
+	var rule := {"when": "event" if LiveNumbers.EVENTS.has(LiveNumbers.base(of)) or (of.begins_with("page@") and rng.randf() < 0.6) else "live", "of": of, "do": deed}
 	_world.live.want(of)
 	back.call({"life": [rule]})
 

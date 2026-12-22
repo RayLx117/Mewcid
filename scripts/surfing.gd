@@ -76,6 +76,8 @@ var _last_guess := ""
 var _puzzle_rows := 0
 var _goal := ""
 var _asked := 0
+var _twice := false               # it looked at this page a second time, to see whether a number moved
+var _again := false
 var _watched: Array = []          # the same spot on the page, a moment apart each
 var _watching := Rect2()
 var _door := ""                   # the one it came in by
@@ -132,7 +134,10 @@ func tick(delta: float) -> bool:
 			elif _wait > 14.0: # some pages are never done. What's there is there.
 				_look()
 		"looking":
-			if _timer <= 0.0: # there was nothing to see
+			if _timer <= 0.0 and _again: # then not
+				_again = false
+				_decide()
+			elif _timer <= 0.0: # there was nothing to see
 				_go_back_or_on("it couldn't see anything there")
 		"reading":
 			_read(delta)
@@ -175,6 +180,9 @@ func _begin() -> void:
 	var today := _world.visited_today(_name)
 	for d: Dictionary in _world.loved_places(12, _name):
 		doors.append([d.address, 1.4 * World.liking_of(d, _name) ** 2])
+	for address: String in _world.live.to_visit(): # something here hangs on a number there
+		if _web.may_go(address):
+			doors.append([address, 2.0])
 	for d: Array in DOORS:
 		var known: Dictionary = _world.places_online.get(page_key(d[0]), {})
 		if known.is_empty() or World.liking_of(known, _name) > 0.3 or _rng.randf() < 0.05: # now and then even a boring one gets a second look
@@ -290,6 +298,13 @@ func _look() -> void:
 func _on_arrived(page: Page) -> void:
 	if _state != "looking":
 		return
+	if _again:
+		_again = false
+		if _page and page.address == _page.address and not page.secret:
+			_page = page
+			_see_numbers()
+			_decide()
+			return
 	var other := _page == null or _page.address != page.address
 	_page = page
 	_new_page = _new_page or other
@@ -321,7 +336,9 @@ func _on_arrived(page: Page) -> void:
 		return
 	if _new_page:
 		_lines = {}
+		_twice = false
 		_first_look()
+		_see_numbers()
 	_new_page = false
 	for t in page.text:
 		if not Gate.is_notice(t.words):
@@ -440,7 +457,31 @@ func _wave_off() -> bool:
 	return false
 
 
+## A number that isn't what it was the last time it looked.
+func _see_numbers() -> void:
+	for n in _page.numbers:
+		var id := Threads.id_of(_page.address, n.label)
+		var was: float = _world.live.threads.all[id].value if _world.live.threads.all.has(id) else NAN
+		if is_finite(was) and not is_equal_approx(was, n.value):
+			_world.live.moved(id, was, true)
+	for id in _world.live.threads.look_at(_page, _name):
+		var t: Dictionary = _world.live.threads.all[id]
+		_liking = minf(_liking + 0.12, 1.0)
+		if t.moved == 1:
+			_f.feel("a number moved while nobody touched it", {"interest": 0.35, "joy": 0.1}, "\"%s\" is %s now. It was %s. Somewhere something happened, and the number knew." % [t.label, LiveNumbers._short(t.value), LiveNumbers._short(t.low if t.value == t.high else t.high)])
+			_f.say("it moved.|the number. it moved.", "surprise", 0.8)
+		elif _mind.senses.ready_for("number " + id, 1800.0):
+			_f.feel("it looked how a number is doing", {"interest": 0.08, "calm": 0.06}, "I went to look. \"%s\" is %s now." % [t.label, LiveNumbers._short(t.value)])
+
+
 func _decide() -> void:
+	if not _twice and not _page.numbers.is_empty() and _page.letter_rows().is_empty() and _liking > 0.35:
+		_twice = true
+		_again = true
+		_state = "looking"
+		_timer = 3.0
+		_web.look()
+		return
 	_steps += 1
 	if _steps > 60:
 		_state = "over"

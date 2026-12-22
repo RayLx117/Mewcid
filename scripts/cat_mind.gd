@@ -215,7 +215,8 @@ func _process(delta: float) -> void:
 	while _extra >= STEP:
 		_extra -= STEP
 		tick(STEP)
-	_show(minf(delta, 0.1))
+	if with_pictures:
+		_show(minf(delta, 0.1))
 
 
 func tick(delta: float) -> void:

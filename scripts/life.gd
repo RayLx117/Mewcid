@@ -210,7 +210,7 @@ static func describe(r: Dictionary, name := "it", live: LiveNumbers = null) -> S
 		"loud": deed += " when it hears something"
 		"alone": deed += " when nobody is there"
 		"live": deed += " with " + (live.name_of(r.of) if live else r.of)
-		"event": deed += " each time " + (live.name_of(r.of) if live else r.of)
+		"event": deed += " each time " + (live.name_of(r.of) if live else r.of) + (" changes" if r.of.begins_with("page@") else "")
 	return "%s %s" % [name, deed]
 
 
@@ -500,7 +500,7 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 			"glow":
 				var c := Color(r.get("color", "ffe9a8"))
 				var flick := 1.0 if hz <= 0.0 else 0.5 + 0.5 * sin(t * TAU * hz)
-				glow = Color(c.r * 1.9, c.g * 1.9, c.b * 1.9, maxf(glow.a, 0.62 * s * flick))
+				glow = Color(c.r * 1.3, c.g * 1.3, c.b * 1.3, maxf(glow.a, 0.5 * s * flick)) # bright, but what it is can still be seen
 			"warm":
 				var c := Color(r.color) if r.has("color") else Color.from_ok_hsl(fposmod(t * 0.03, 1.0), 0.8, 0.65)
 				glow = Color(c.r, c.g, c.b, maxf(glow.a, 0.55 * s))

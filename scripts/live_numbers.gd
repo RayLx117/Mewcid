@@ -38,6 +38,7 @@ var place := ["my spot on the map", 0.0, 0.0]
 var numbers := {}             # full key -> {"value", "at" (unix), "place"}
 var counts := {}              # full key -> how many times it has happened
 var latest := {}              # full key -> what the last one was, in words
+var threads := Threads.new()  # numbers on pages, that nobody offers a service for
 var heard_of := {}            # full key -> the things already counted
 
 var _world: World
@@ -67,7 +68,7 @@ static func about(key: String) -> String:
 
 static func exists(key: String) -> bool:
 	var b := base(key)
-	return FAR.has(b) or EVENTS.has(b) or NEAR.has(b) or b == "note"
+	return FAR.has(b) or EVENTS.has(b) or NEAR.has(b) or b in ["note", "page"]
 
 
 func name_of(key: String) -> String:
@@ -76,6 +77,8 @@ func name_of(key: String) -> String:
 		return "somebody sees %s" % Feelings.a(about(key))
 	if b == "news":
 		return "there is something new on %s" % Page.host_of(about(key))
+	if b == "page":
+		return threads.name_of(about(key))
 	if b == "note":
 		return "the number \"%s\" from the mailbox" % about(key)
 	if EVENTS.has(b):
@@ -104,6 +107,9 @@ func level(key: String) -> float:
 		"busy": return clampf(_world.strain.now, 0.0, 1.0)
 		"joy", "calm", "interest", "energy", "company": return _world.feelings.now[b] * 0.5 + 0.5
 		"you": return clampf(_world.player.velocity.length() / 5.5, 0.0, 1.0) if _world.player is CharacterBody3D else 0.0
+	if b == "page":
+		want(key)
+		return threads.level(about(key))
 	if b == "note":
 		return _world.mailbox.numbers.get(about(key), 0.0)
 	if not FAR.has(b):
@@ -126,6 +132,8 @@ func count_of(key: String) -> int:
 func want(key: String) -> void:
 	if not _due.has(key):
 		_due[key] = 0.0
+		if base(key) == "page":
+			threads.used[about(key)] = true
 
 
 ## The real sun where you are, going by the clock: 0 by day, 1 at night.
@@ -158,6 +166,9 @@ func _process(delta: float) -> void:
 
 func _ask(key: String, now: float) -> void:
 	var b := base(key)
+	if b == "page":
+		_ask_page(key, now)
+		return
 	var from := ""
 	var every := 10.0
 	if FAR.has(b):
@@ -176,6 +187,49 @@ func _ask(key: String, now: float) -> void:
 		var p := _place_of(key)
 		asked = "%.2f,%.2f" % [p[1], p[2]]
 	_world.services.ask(from, asked, func(found: Dictionary) -> void: _heard_back(key, b, found))
+
+
+## The same number again, if it can be read without going there. If not, someone has to go and look.
+func _ask_page(key: String, now: float) -> void:
+	var id := about(key)
+	var t: Dictionary = threads.all.get(id, {})
+	_due[key] = now + Threads.EVERY * 60.0
+	if t.is_empty() or t.get("failed", 0) > 2:
+		_due[key] = INF
+		return
+	_asking[key] = true
+	_world.services.ask("page", t.address + "\n" + t.label, func(found: Dictionary) -> void:
+		_asking.erase(key)
+		if t.where == "":
+			t.where = Threads.place_of(found, t.value)
+		if not found.get(t.where) is float: # not in there, or not anymore
+			t.failed = t.get("failed", 0) + 1
+			t.where = ""
+			return
+		t.failed = 0
+		var was: float = t.value
+		moved(id, was, threads.note(id, found[t.where])))
+
+
+## Somebody or something saw what it is now.
+func moved(id: String, was: float, is_new: bool) -> void:
+	if is_new:
+		happened("page@" + id, "%s: %s, before it was %s" % [threads.all[id].label, _short(threads.all[id].value), _short(was)])
+
+
+static func _short(v: float) -> String:
+	return str(int(v)) if v == floorf(v) and absf(v) < 1e15 else str(snappedf(v, 0.01))
+
+
+## Threads with something hanging on them that only a visit can bring up to date.
+func to_visit(hours := 3.0) -> Array:
+	var now := Time.get_unix_time_from_system()
+	var out := []
+	for id: String in threads.all:
+		var t: Dictionary = threads.all[id]
+		if _due.has("page@" + id) and t.where == "" and now - t.at > hours * 3600.0 and not out.has(t.address):
+			out.append(t.address)
+	return out
 
 
 func _heard_back(key: String, b: String, found: Dictionary) -> void:
@@ -216,12 +270,13 @@ func from_mailbox() -> Array:
 
 
 func to_data() -> Dictionary:
-	return {"place": place, "numbers": numbers.duplicate(true), "latest": latest.duplicate()}
+	return {"threads": threads.to_data(), "place": place, "numbers": numbers.duplicate(true), "latest": latest.duplicate()}
 
 
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
+	threads.from_data(d.get("threads"))
 	if d.get("place") is Array and d.place.size() == 3 and d.place[0] is String and d.place[1] is float and d.place[2] is float:
 		place = d.place
 	if d.get("numbers") is Dictionary:

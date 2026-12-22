@@ -97,6 +97,28 @@
     if (name >= 0 && much >= 0) tables.push({ of: clean(head[much], 60), rows: body.slice(0, 12).map(r => [r[name], r[much]]) });
   }
 
+  // Numbers that stand for something: the number, and the words that say of what.
+  const numbers = [], named = new Set();
+  const ONE = /^[^\d\s:]{0,3}\s?[-+\u2212]?\d[\d.,'\u00a0\u202f ]{0,16}\s?[^\d\s:\/]{0,10}$/;
+  const says = s => clean((s || '').replace(/[\d.,:]+/g, ' '), 60);
+  for (const el of all) {
+    if (numbers.length >= 24) break;
+    if (el.childElementCount || /^(SUP|SUB|TIME|OPTION|SCRIPT|STYLE|INPUT|TEXTAREA|BUTTON)$/.test(el.tagName)) continue;
+    const words = clean(el.textContent, 30);
+    if (!ONE.test(words) || /^(1[5-9]|20)\d\d$/.test(words)) continue;
+    const b = box(el);
+    if (!onScreen(b) || !shown(el) || el.closest('sup,time,nav,pre,code,[contenteditable]')) continue;
+    const cell = el.closest('td,dd'), around = el.parentElement;
+    let label = says(el.getAttribute('aria-label') || el.title);
+    if (label.length < 3 && cell) label = says(cell.tagName === 'DD' ? cell.previousElementSibling?.innerText : cell.parentElement.cells?.[0] !== cell && cell.parentElement.cells?.[0]?.innerText);
+    if (label.length < 3 && around && around.innerText.length < 90) label = says(around.innerText.replace(words, ' '));
+    if (label.length < 3) label = says(el.previousElementSibling?.innerText || el.nextElementSibling?.innerText);
+    if (label.length < 3) label = says(around?.previousElementSibling?.innerText || '');
+    if (label.length < 3 || named.has(label)) continue;
+    named.add(label);
+    numbers.push([label, words]);
+  }
+
   // Things on it that could be more than something to look at: where it is on Earth, where it tells its
   // news, shapes and sounds it offers, and text laid out letter by letter.
   const meta = n => document.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content;
@@ -117,6 +139,6 @@
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles, tables, place, feeds, files, code
+    things, pictures, text, tiles, tables, numbers, place, feeds, files, code
   }));
 })();

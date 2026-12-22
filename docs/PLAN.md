@@ -139,6 +139,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A tune in writing | Played by things in the world | Folk tune collections, pages with notes |
 | A number with a unit | Physics in one corner of the world: pull, wind, thick air, bounce (built), size (built) | Any page: "gravity on the moon is 1.62 m/s2" |
 | A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |
+| Any number on any page, that nobody offers a service for | **A thread** (built): the animal notices that a number isn't what it was, and ties something here to it. Read again at most every 40 minutes, and only where the site has nothing against it; otherwise the animal goes and looks itself | Any page: ships in a harbor, birds counted, visitors today |
 | Something happening right now | A tremble, a visitor, a flicker | Live streams of events |
 | A pattern with rules | Cubes that live by these rules | Collections of such patterns |
 | How people do something | A pastime with steps, needs and results (built) | Any page |
@@ -147,7 +148,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, voices, tunes, real shapes, blown-up
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
@@ -441,7 +442,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **7. It is an artist** (built) | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** (built) | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** (built) | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
-| **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
+| **10. Polish** (built) | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
 Steps 3 and 4 come before the internet because everything later leans on them: feelings decide *what* it does,
 and order decides *where*. Both work with no connection and no key.
@@ -590,6 +591,7 @@ and hiding things, racing, a drawing half each, being awake at night)
   work; every animal has a little tune of its own; a floor that is a tune plays when you walk along it
 - *Built:* petting. Each has places it loves and hates, likes a moving hand or a still one, and has a limit it only shows with its body
 - *Built:* a real menu, your own settings kept for every world, a lighter picture for slower computers
+- *Built:* long unattended tests: three worlds lived a whole day alone, 24 hours each, without getting stuck, slower or fuller than they may
 - *Still open:* the two of them teaching each other their tunes; a tune changing a little every time it's hummed
 
 **For later**

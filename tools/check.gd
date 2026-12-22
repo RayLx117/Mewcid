@@ -37,6 +37,7 @@ func _run() -> void:
 		_check_pixels(number)
 		_check_pages()
 		await _check_surfing(number)
+		await _check_threads(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -344,6 +345,62 @@ func _check_surfing(number: int) -> void:
 	_check(mind._idea.get("why") == "I saw it.", "and can draw what it saw")
 	await _close_world(main)
 	_clear_folder()
+
+
+## A number on a page that isn't what it was.
+func _check_threads(number: int) -> void:
+	_check([["1,234.5", 1234.5], ["1.234,5", 1234.5], ["1 234", 1234.0], ["98.6%", 98.6], ["1.234.567", 1234567.0], ["-3", -3.0]].all(func(n: Array) -> bool: return is_equal_approx(Threads.number_in(n[0]), n[1])), "numbers are read however they're written", true)
+	const ROBOTS := "User-agent: *\nDisallow: /private\nAllow: /private/ok\nDisallow: /*.pdf$\nDisallow: /q?\n\nUser-agent: badbot\nDisallow: /\n"
+	for row: Array in [["", true], ["/", true], ["/private/x", false], ["/private/ok/1", true], ["/a.pdf", false], ["/q?a=1", false], ["/quiet", true]]:
+		_check(Threads.allowed(ROBOTS, "https://a.example.com" + row[0]) == row[1], "asks nicely before reading %s" % row[0], true)
+	_check(not Threads.allowed("User-agent: *\nDisallow: /", "https://a.example.com/a"), "and stays out where programs aren't wanted", true)
+	const HTML := "<p>Ships in the harbor: <b>1,207</b><script>var ships = 'Ships in the harbor 5'</script></p><td>Seagulls seen</td><td>77</td><p><i>12</i> people waiting</p>"
+	var found := Threads.find_in(HTML, "Ships in the harbor")
+	_check(found.get(Threads.place_of(found, 1204.0)) == 1207.0, "finds the same number in the plain text of a page %s" % str(found))
+	seed(number)
+	StandInBrowser.counted = 0
+	var asked := []
+	var says := [1210.0]
+	Services.pretended = {"page": func(about: String) -> Dictionary:
+		asked.append(about)
+		return {"0a": says[0], "0b": 12.0}}
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	for i in 5: # it comes by now and then
+		world.web._idle = 999.0
+		world.web._process(0.1)
+		world.web._process(0.1)
+		var s := Surfing.new(mind, "https://harbor.example.com/")
+		s._most = 1
+		_surf(world, s)
+		s.leave()
+		StandInBrowser.counted += 3
+	var threads := world.live.threads
+	_check(threads.all.size() == 1 and threads.seen.size() >= 1, "notices the number that moved, and only that one: %s" % str(threads.all.values().map(func(t: Dictionary) -> Array: return [t.label, t.low, t.high, t.moved])))
+	if threads.all.is_empty():
+		await _close_world(main)
+		return
+	var id: String = threads.all.keys()[0]
+	_check(world.ways.pull("wire") > world.ways.pull("behave"), "and wants to tie something to it", true)
+	var rules := []
+	world.ways.fetch("wire", "lighthouse", mind._rng, func(got: Dictionary) -> void: rules.append_array(got.life))
+	_check(rules.size() == 1 and rules[0].of == "page@" + id and Life.is_sound(rules), "the thread can hold something: %s" % Life.describe(rules[0], "it", world.live))
+	var before := world.live.count_of("page@" + id)
+	world.live._ask("page@" + id, Time.get_unix_time_from_system())
+	_check(asked.size() == 1 and asked[0].contains("harbor.example.com") and world.live.count_of("page@" + id) == before + 1 and threads.all[id].value == 1210.0, "and then it is felt here when it moves there: %s" % world.live.latest.get("page@" + id, ""))
+	_check(world.live.to_visit().is_empty() and world.live.level("page@" + id) >= 0.0 and world.live.level("page@" + id) <= 1.0, "without going there", true)
+	threads.all[id].where = ""
+	threads.all[id].at -= 5.0 * 3600.0
+	_check(world.live.to_visit() == ["https://harbor.example.com/"], "or it knows that it has to go and look", true)
+	var again := Threads.new()
+	again.from_data(JSON.parse_string(JSON.stringify(threads.to_data())))
+	_check(again.all.keys() == threads.all.keys() and again.seen.size() == threads.seen.size(), "threads are kept", true)
+	Services.pretended = {}
+	await _close_world(main)
 
 
 ## Returns how long it took, in seconds.
@@ -1125,7 +1182,7 @@ func _check_lived(number: int) -> void:
 		for b in range(a + 1, world.items.size()):
 			var one := world.items[a]
 			var two := world.items[b]
-			if one.get("kind") != "rug" and two.get("kind") != "rug" and World.area_of(one).grow(-0.12).intersects(World.area_of(two).grow(-0.12)):
+			if one.get("kind") != "rug" and two.get("kind") != "rug" and World.area_of(one).grow(-minf(0.12, 0.45 * minf(World.area_of(one).size.x, World.area_of(one).size.y))).intersects(World.area_of(two).grow(-minf(0.12, 0.45 * minf(World.area_of(two).size.x, World.area_of(two).size.y)))):
 				inside += 1
 	_check(inside == 0, "%d things stand in each other" % inside)
 	var before := world.items.size()

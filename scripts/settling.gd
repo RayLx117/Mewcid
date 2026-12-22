@@ -35,7 +35,7 @@ func wish(w: Dictionary) -> void:
 	var f := _f()
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
-		w.floor = (5.0 if _begun(_bare_place()) else 2.4) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
+		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
 	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
 		w.finish = 1.7 * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
 	if _ago("extend") > 1300.0 and not _loved().is_empty():
