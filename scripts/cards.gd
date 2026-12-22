@@ -11,7 +11,7 @@ const KEPT := 1200
 static var mine := {}
 
 ## What it could do with some of them: name -> what pages said about it that can become part of
-## this world, see ways.gd. {"life", "needs", "at", "long", "law", "cells", "file", "news", "solid", "flip"}, each only if it's known.
+## this world, see ways.gd. {"life", "needs", "at", "long", "law", "air", "cells", "file", "news", "solid", "flip"}, each only if it's known.
 static var scraps := {}
 const SCRAPS_KEPT := 300
 
@@ -152,6 +152,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var law := LawField.in_text(text)
 	if not law.is_empty():
 		s.law = s.get("law", {}).merged(law, true)
+	var air := Air.in_text(page.title, text)
+	if not air.is_empty():
+		s.air = air
 	var cells := Automaton.from_text("\n".join(PackedStringArray(page.code)) + "\n" + text)
 	if not cells.is_empty():
 		s.cells = cells
@@ -178,6 +181,8 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if s.has("at") and not (s.at is Array and s.at.size() == 2 and s.at.all(func(v: Variant) -> bool: return v is float) and absf(s.at[0]) <= 90.0 and absf(s.at[1]) <= 180.0):
 		return false
 	if (s.has("long") and not (s.long is float and s.long > 0.0 and s.long < 1e6)) or (s.has("law") and not LawField.is_sound(s.law)):
+		return false
+	if s.has("air") and not Air.is_sound(s.air):
 		return false
 	for key: String in ["file", "news"]:
 		if s.has(key) and not (s[key] is String and s[key].begins_with("https://") and s[key].length() < 500):

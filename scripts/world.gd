@@ -736,6 +736,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("voice")
 	if item.has("making") and not Pastime.making_is_sound(item.making):
 		item.erase("making")
+	if item.has("air") and not Air.is_sound(item.air):
+		item.erase("air")
 	if item.has("law") and not LawField.is_sound(item.law):
 		item.erase("law")
 	match item.get("type"):

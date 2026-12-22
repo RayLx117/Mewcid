@@ -125,6 +125,7 @@ func question() -> String:
 		"tune": return "Is there a tune about %s?" % a
 		"shape", "swell": return "What shape is %s really?" % a
 		"land": return "What does the ground look like, where %s is?" % a
+		"air": return "Could %s be in the air here, too?" % {"snow": "snow", "rain": "rain", "lights": "those lights"}.get(Cards.scraps_of(about).get("air", {}).get("stuff", ""), "that")
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
@@ -162,7 +163,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "present"]:
+	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "air", "present"]:
 		return true
 	if seen > 0.3:
 		return true
@@ -207,6 +208,7 @@ func finish() -> void:
 		"swell": note = "I made %s round. It was only a picture before." % Feelings.the(about)
 		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
+		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
 		"flip": note = "%s moves. I drew it more than once." % Feelings.The(about)
 		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]
 		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about

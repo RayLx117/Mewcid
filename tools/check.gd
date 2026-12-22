@@ -821,8 +821,16 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "cells": Automaton.from_text("B36/S23"),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."), "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
+	for page: Array in [["Firework", "Fireworks burst high in the air. A firework is launched from a tube. Fireworks explode in many colors.", "fireworks", "burst", "always"],
+			["Firefly", "Fireflies are beetles. At night, fireflies glow and hover over the grass. Fireflies flash to find each other.", "fireflies", "drift", "dark"],
+			["Aurora", "An aurora is a light in the sky. Auroras hang like curtains of light. The aurora is often green.", "lights", "band", "always"],
+			["Campfire", "A campfire gives light. Sparks rise from the fire. A fire needs air. Flames rise when wood is added.", "sparks", "rise", "always"]]:
+		var a := Air.in_text(page[0], page[1])
+		_check(Air.is_sound(a) and a.stuff == page[2] and a.way == page[3] and a.when == page[4], "%s: %s" % [page[0], Air.told(a) if not a.is_empty() else "nothing"], true)
+	_check(Air.in_text("Teapot", "A teapot is used for making tea. Steam rises from it. It was made in a fire.").is_empty(), "what is only mentioned isn't in the air", true)
+	_check(not Air.is_sound({"way": "fall", "stuff": "knives", "colors": ["ffffff", "ffffff", "ffffff"], "when": "always", "because": ""}), "nothing else can fall", true)
 	Cards.keep_scraps("teapot", {"life": Life.from_text("It sings every 5 seconds.")})
 	_check(Cards.scraps.size() == 2, "what could be done is kept")
 	for i in 3000: # let it finish what it began with

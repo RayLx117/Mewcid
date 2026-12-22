@@ -238,6 +238,8 @@ class Living extends RefCounted:
 	var spin := 0.0
 	var deaf := 0.0
 	var area := Rect2()
+	var air: Air                         # what's in the air over it
+	var air_much := 0.0
 	var field: LawField                  # where its own law holds
 	var cells: Automaton                 # what lives on it
 	var board: MultiMeshInstance3D
@@ -260,6 +262,8 @@ class Living extends RefCounted:
 		return shown and not is_instance_valid(node)
 
 	func let_go() -> void:
+		if is_instance_valid(air):
+			air.queue_free()
 		if is_instance_valid(field):
 			field.queue_free()
 		if is_instance_valid(board):
@@ -293,7 +297,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -307,6 +311,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 	if item.has("law"):
 		var rule := LawField.told(item.law)
 		out.append("Next to it, %s." % rule)
+	if item.has("air"):
+		out.append(Senses._first(Air.told(item.air)) + ".")
 	if item.has("cells"):
 		out.append("The little squares follow their own rules.")
 	if item.has("tune_name"):
@@ -514,6 +520,8 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 			"pull", "push": _wind(l, s if r["do"] == "push" else -s)
 	if l.item.has("law"):
 		_keep_field(l)
+	if l.item.has("air"):
+		_keep_air(l, delta, closest)
 	if l.item.has("cells"):
 		_live_cells(l, delta, closest)
 	if l.item.has("flip"):
@@ -550,6 +558,27 @@ func _keep_field(l: Living) -> void:
 	l.field = LawField.new(l.item.law, int(l.item.get("seed", 0)))
 	l.field.position = Vector3(l.area.get_center().x, 0, l.area.get_center().y)
 	add_child(l.field)
+
+
+func _keep_air(l: Living, delta: float, closest: float) -> void:
+	var want := 1.0
+	match l.item.air.when:
+		"near": want = smoothstep(5.0, 3.0, closest)
+		"alone": want = smoothstep(3.0, 6.0, closest)
+		"dark": want = maxf(LiveNumbers.darkness(), 0.15)
+		"light": want = 1.0 - LiveNumbers.darkness()
+		"windy": want = maxf(world.live.level("wind"), 0.15)
+		"rainy": want = maxf(world.live.level("rain"), 0.1)
+		"touch": want = smoothstep(0.0, 0.3, l.touched)
+	l.air_much = move_toward(l.air_much, want, delta * 0.4)
+	if VoxelPiece.skip_meshes:
+		return
+	if not is_instance_valid(l.air):
+		var tall: float = l.item.get("tall", 1.0)
+		l.air = Air.new(l.item.air, Vector3(l.area.size.x, tall, l.area.size.y), int(l.item.get("seed", 0)))
+		l.air.position = Vector3(l.area.get_center().x, 0, l.area.get_center().y)
+		add_child(l.air)
+	l.air.much(l.air_much)
 
 
 func _turn_page(l: Living, delta: float) -> void:
