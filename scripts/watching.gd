@@ -33,6 +33,7 @@ var _goal := Vector2(0.0, -0.3) # yaw and pitch it wants to have
 var _closer := 1.0              # your wheel
 var _hand := 0.0                # seconds until it takes over again
 var _look := 0.0
+var _stays := 0.0               # how long it has stood where it is: the longer, the sooner it moves
 var _hidden := 0.0              # seconds in which something was in the way
 var _pulled := 1.0              # closer than it would like to be, because of a wall
 var _turned := Vector2.ZERO     # through its eyes, you can look around a little
@@ -298,6 +299,8 @@ func subject(m: CatMind) -> Dictionary:
 		points.append(here + side * 0.45 * s + ahead * 0.9)
 		points.append(here + side * 0.45 * s - ahead * 0.9)
 		points.append(here + side * 0.4 * s + ahead * 0.5 + Vector3(0, top, 0))
+	if top > 1.5: # its tail, straight up
+		points.append(here - ahead * 0.8 + Vector3(0, 2.95, 0))
 	if over:
 		var high := 3.5
 		if m.words and not m.words.lines.is_empty(): # and for every line of it
@@ -403,7 +406,9 @@ func how_good(m: CatMind, seen: Dictionary, yaw: float, pitch: float) -> float:
 		if to_it.length() > 0.2:
 			# From the side you see both. What is flat, you see over its shoulder.
 			var angle := absf(to_eye.angle_to(to_it.normalized()))
-			good += 0.3 * (1.0 - absf(angle - (2.45 if seen.flat else 1.25)) / PI)
+			good += 0.5 * (1.0 - absf(angle - (2.45 if seen.flat else 1.25)) / PI)
+		if stands_before(m, middle, eye):
+			good -= 0.35
 	else:
 		good += 0.3
 		if m._walking: # beside it, a little behind
@@ -412,6 +417,16 @@ func how_good(m: CatMind, seen: Dictionary, yaw: float, pitch: float) -> float:
 			good += 0.3 * (1.0 - absf(absf(to_eye.angle_to(faces)) - 0.6) / PI)
 	good -= 0.1 * absf(pitch + 0.3)
 	return good
+
+
+## Is its own back between you and what it does?
+static func stands_before(m: CatMind, thing: Vector3, eye: Vector3) -> bool:
+	for along: float in [-0.5, 0.0, 0.5]:
+		var at := m.cat.global_position - m.cat.global_basis.z * along + Vector3(0, 1.0 + 0.3 * maxf(along, 0.0), 0)
+		var on := Geometry3D.get_closest_point_to_segment(at, eye, thing)
+		if on.distance_to(at) < 0.62 and on.distance_to(thing) > 0.3:
+			return true
+	return false
 
 
 ## Is there nothing in between? The thing itself doesn't count.
@@ -437,7 +452,8 @@ func _find_a_place(m: CatMind, seen: Dictionary, fresh := false) -> void:
 			if good > best:
 				best = good
 				to = Vector2(yaw, pitch)
-	if fresh or best > now + BETTER:
+	if fresh or best > now + 0.07 + BETTER * exp(-_stays / 5.0):
+		_stays = 0.0
 		_goal = Vector2(_yaw + angle_difference(_yaw, to.x), to.y)
 
 
@@ -492,6 +508,7 @@ func _follow(m: CatMind, delta: float) -> Transform3D:
 		_pitch_speed = 0.0
 	else:
 		_closer = lerpf(_closer, maxf(_closer, 1.0), 1.0 - exp(-1.2 * delta)) # further away it may stay
+		_stays += delta
 		if _look <= 0.0:
 			_look = LOOK_EVERY
 			_find_a_place(m, seen)

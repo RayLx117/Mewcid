@@ -903,6 +903,7 @@ func _check_watching(number: int) -> void:
 	var both := 0
 	var both_framed := 0
 	var clear := 0
+	var covered := 0
 	var worst := 0.0
 	for i in 900:
 		for k in 30:
@@ -925,6 +926,7 @@ func _check_watching(number: int) -> void:
 		if seen.thing.has_volume():
 			both += 1
 			both_framed += int(whole)
+			covered += int(Watching.stands_before(m, seen.thing.get_center(), c._cam.global_position))
 		if c._is_clear(m.cat.global_position + Vector3(0, 1.4, 0), c._cam.global_position, seen.thing):
 			clear += 1
 		var began := Time.get_ticks_usec()
@@ -934,6 +936,7 @@ func _check_watching(number: int) -> void:
 	_check(not saw, "nobody sees you")
 	_check(framed > looks * 0.93, "all of it is in the picture %d of %d times" % [framed, looks])
 	_check(both > looks * 0.2 and both_framed > both * 0.9, "%d times that was it and something else, %d of them whole" % [both, both_framed])
+	_check(covered < both * 0.08, "it stands in front of it itself %d times" % covered)
 	_check(clear > looks * 0.9, "nothing is in front of it %d times" % clear)
 	_check(worst < 25.0, "looking for a place takes %.1f ms at most" % worst, true)
 	# Your hand.
