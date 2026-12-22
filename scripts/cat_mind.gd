@@ -340,7 +340,7 @@ func _next() -> void:
 		"act_go":
 			_be("act", _rng.randf_range(11.0, 20.0) if _play_on.is_empty() else Show.SCENE * _play_on.scenes.size())
 			if not _play_on.is_empty():
-				feelings.say("\"%s\"." % _play_on.title.to_lower(), "idea", 0.4)
+				feelings.say(_play_on.title.to_lower() + ".", "idea", 0.4)
 		"act": _stop_acting()
 		_:
 			if Company.STATES.has(doing) or Company.GOING.has(doing):
