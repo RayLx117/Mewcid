@@ -9,6 +9,7 @@ const SPEED := 1.3
 const STEP := 0.05            # seconds of thinking per step
 const PATIENCE := 3           # times it tries to reach a place before giving up
 ## What he does more or less than the cat.
+const WAITS := 25.0
 const HIS_WAY := {"play": 1.5, "act": 1.2, "arrange": 0.5, "furniture": 0.7, "drawing": 0.7, "try": 1.2, "wander": 1.3}
 const FURNITURE_COLORS: Array[String] = ["8a7c92", "7d6a86", "5f7a78", "a89a84", "6f8a84", "94795f", "7c6a58", "8a6a66", "6a7690"]
 
@@ -35,6 +36,7 @@ var _changes := 0             # of the ground, when it last looked where to walk
 var _company: Company         # how it is with the other one
 var _imagining: Imagining     # its own ideas
 var _practice: Practice       # what it does again and again, because it read about it
+var _with_you: WithYou        # how it is with you
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
 var _timer := 2.0
@@ -45,7 +47,10 @@ var _goal := Vector2.ZERO
 var _walking := false
 var _arrived := false
 var _tries := 0
+var _rounds := 0              # how often it has waited for the way to be free
 var _waited := 0.0
+var _patience := WAITS        # seconds it still stands there while something is where its work goes
+var _put_off := 0              # how often it has gone to do something else because of that
 var _blocked := 0.0
 var _check_timer := 0.0
 var _check_from := Vector2.ZERO
@@ -133,6 +138,8 @@ func begin(saved_job: Dictionary) -> void:
 	_company = Company.new(self)
 	if _imagining == null:
 		_imagining = Imagining.new(self)
+	if _with_you == null:
+		_with_you = WithYou.new(self)
 	if _practice == null:
 		_practice = Practice.new(self)
 	thought = Thought.new()
@@ -214,11 +221,13 @@ func tick(delta: float) -> void:
 		if _days.turn(feelings):
 			_new_day()
 		_company.look_around()
+		_with_you.notice_the_hour(Time.get_time_dict_from_system().hour)
 		if whose == "cat" and _world.friend == null and not World.alone and feelings.age > 420.0 and mine().size() >= 3 and doing != "sleep":
 			_world.arrive()
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
+		senses.clicks = _with_you.you_are_busy()
 		senses.notice(0.25, cat, _player, _world.items_in(Rect2(_flat(_player.position), Vector2.ZERO).grow(5.0)).filter(func(i: Dictionary) -> bool: return World.maker_of(i) == whose), doing in ["work", "draw"], with_pictures)
 		_step_aside()
 		_look = feelings.look()
@@ -237,6 +246,7 @@ func tick(delta: float) -> void:
 		if doing == "pave":
 			_lay_stones(1.3)
 	_company.tick(delta)
+	_with_you.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
 	if _flight > 0.0:
@@ -345,6 +355,8 @@ func _next() -> void:
 		_:
 			if Company.STATES.has(doing) or Company.GOING.has(doing):
 				_company.next(doing)
+			elif WithYou.STATES.has(doing) or WithYou.GOING.has(doing):
+				_with_you.next(doing)
 
 
 func _be(what: String, seconds := 0.0) -> void:
@@ -385,6 +397,10 @@ func _decide() -> void:
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
+		elif _with_you.tempted():
+			pass # it comes back to its work after that
+		elif _in_the_way() or _other_in_the_way():
+			_put_it_off()
 		else:
 			_go_to_work()
 		return
@@ -395,6 +411,10 @@ func _decide() -> void:
 	feelings.did(what)
 	if Company.KINDS.has(what):
 		if not _company.start(what):
+			_rest()
+		return
+	if WithYou.KINDS.has(what):
+		if not _with_you.start(what):
 			_rest()
 		return
 	match what:
@@ -446,6 +466,10 @@ func _choose() -> String:
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
+	if _with_you.errand != "" and _can_surf() and _rng.randf() < 0.6: # a word you gave it
+		_errand = _with_you.errand
+		_with_you.errand = ""
+		return "browse"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
 	if not _imagining.next.is_empty() and _rng.randf() < 0.4 and (not _world.strain.is_full or _imagining.next.what == "act"):
@@ -467,7 +491,7 @@ func _choose() -> String:
 		if _can_surf():
 			_errand = _world.address_of(about) if hobby.begins_with("site:") else Days.name_of(hobby).trim_prefix("reading about ")
 			return what
-	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true, _order.untidy())
+	var wishes := feelings.wishes(senses.unheard < 20.0 and senses.distance < 14.0, true, _order.untidy())
 	wishes.furniture *= 1.0 + minf(_order.bare(), 5) * 0.35
 	if not _world.strain.is_full:
 		_made_room = 0
@@ -490,6 +514,7 @@ func _choose() -> String:
 	_company.wish(wishes)
 	_practice.wish(wishes)
 	_imagining.wish(wishes)
+	_with_you.wish(wishes)
 	if Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -525,6 +550,7 @@ func _what_to_do_about(name: String) -> String:
 ## It stops, tilts its head, and a blurry shape forms above it.
 func _ponder(what: String) -> void:
 	_imagining.wonder()
+	_with_you.wonder()
 	_idea = {"what": what}
 	var shapes := []
 	match what:
@@ -1011,6 +1037,7 @@ func _add_subject(item: Dictionary) -> void:
 			var c := colors[i]
 			colors[i] = SoftThing.harmonize(Color.from_ok_hsl(fposmod(c.ok_hsl_h + 0.5, 1.0), c.ok_hsl_s, clampf(1.1 - c.ok_hsl_l, 0.0, 1.0)))
 	item.colors = colors.map(func(c: Color) -> String: return c.to_html(false))
+	_with_you.dress(item)
 
 
 func _plan_piece() -> void:
@@ -1219,6 +1246,14 @@ func _total() -> int:
 
 ## One go: send a cube (or a few, for big things) or a part to its place.
 func _work() -> void:
+	if _in_the_way() or _other_in_the_way():
+		_patience -= 0.5
+		if _patience <= 0.0: # they aren't going to move. It has other things to do
+			_patience = WAITS
+			_rest()
+			return
+	else:
+		_patience = WAITS
 	if _in_the_way():
 		_timer = 0.5 # someone is standing where it goes; wait for them to move
 		if senses.ready_for("in the way", 60.0):
@@ -1236,7 +1271,7 @@ func _work() -> void:
 		if feelings.now.energy < -0.8:
 			_go_to_bed() # it will go on after a sleep
 			return
-		if _loses_hope():
+		if _loses_hope() or _with_you.tempted():
 			return
 		doing = "move"
 		_go(_side(_rng.randi_range(0, 3)))
@@ -1259,6 +1294,7 @@ func _land() -> void:
 	if job.type == "piece":
 		batch = clampi(ceili(_total() / 170.0), 1, 12)
 	job.placed = mini(int(job.placed) + batch, _total())
+	_put_off = 0
 	_world.sounds.cube(_to)
 	if job.type == "piece":
 		_node.place(job.placed)
@@ -1317,6 +1353,38 @@ func _loses_hope() -> bool:
 	else:
 		_drop_job()
 	return true
+
+
+## Somebody has settled where its work goes. It does something else and looks again later. After a long while it
+## gives that place up, so nothing that stands somewhere can ever stop its life.
+func _put_it_off() -> void:
+	_put_off += 1
+	if _put_off > 8:
+		_put_off = 0
+		if job.type == "drawing":
+			_drop_job()
+			return
+		if _site:
+			_site.finish()
+			_site = null
+		if job.type == "piece" and job.placed >= Design.MIN_CUBES:
+			feelings.feel("it gave up a place", {"calm": -0.1, "joy": -0.05}, "I waited a long time for %s to be free. It stays like this. I'll start again somewhere else." % Feelings.the(World.name_of(job)))
+			_leave_ruin()
+		else:
+			feelings.write("Somebody is always standing there. I'll do it somewhere else.")
+			_world.ground.remove(World.area_of(job))
+			_drop_job()
+		return
+	if _can_surf() and _rng.randf() < 0.4:
+		_seat = _free_side()
+		doing = "tap_go"
+		_go(_flat(_world.computer.seat(_seat, 3.5).origin))
+	elif _around_player(12.0) and feelings.you.hurt < 0.2 and _rng.randf() < 0.5:
+		doing = "visit_go"
+		_go(_beside_you())
+	else:
+		doing = "wander"
+		_go(_world.ground.random_place(_here(), 5.0, _rng))
 
 
 func _in_the_way() -> bool:
@@ -1382,7 +1450,8 @@ func _finish() -> void:
 	if _try and item.has("tried"):
 		_watch(item)
 		return
-	_rest()
+	if not _with_you.comes_to_tell():
+		_rest()
 
 
 ## The canvas floats along beside the cat to where it will stand.
@@ -1433,7 +1502,13 @@ func _give_up() -> void:
 		_let_go_of_it()
 		_rest()
 		return
-	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing):
+	if doing == "bed_go": # the way to its bed is taken. It's tired, so it sleeps right here
+		_has_bed = false
+		_fall_asleep()
+		return
+	if doing == "bring_go":
+		_with_you._bring_soon = true
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -1592,6 +1667,7 @@ func _measured() -> void:
 
 ## Somebody gave it something. It looks, and then it's quiet for a moment.
 func _got_present(p: Dictionary) -> void:
+	_with_you.got(p)
 	var who := feelings.your_name()
 	cat.hop = 1.0
 	feelings.feel("you gave it something", {"joy": 0.3, "company": 0.25, "interest": 0.3, "you.warmth": 0.06, "you.trust": 0.03, "you.gratitude": 0.5}, "%s gave me \"%s\". For me. I'm keeping it." % [Senses._first(who), p.name])
@@ -1898,6 +1974,7 @@ func _update_name(p: Dictionary) -> void:
 
 func _after_adding(item: Dictionary) -> void:
 	_imagining.finished(item)
+	_with_you.finished(item)
 	_made_room = maxi(_made_room - 1, 0)
 	var order := _order
 	var p := order.part(int(item.get("part", -1)))
@@ -2223,6 +2300,7 @@ static func _flat(p: Vector3) -> Vector2:
 func _go(to: Vector2) -> void:
 	_goal = to
 	_tries = 0
+	_rounds = 0
 	_start_walk()
 
 
@@ -2286,6 +2364,7 @@ func _walk(delta: float) -> void:
 		_velocity = _velocity.lerp(dir * SPEED * _look.walk * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
 	cat.position += _velocity * delta
 	_squeeze_past(delta)
+	_shoulder_past(delta)
 	cat.speed = _velocity.length()
 	_check_timer += delta
 	if _check_timer > 4.0:
@@ -2304,6 +2383,21 @@ func _step_aside() -> void:
 	if off.length() < 0.85:
 		doing = "wander"
 		_go(_world.ground.nearest_free(o._here() + (off.normalized() if off.length() > 0.05 else Vector2.RIGHT) * 1.5))
+
+
+## It has waited twice. Now it does what cats do: it walks on and pushes you aside with its shoulder, softly.
+func _shoulder_past(delta: float) -> void:
+	if _tries < 2 or _player.seated:
+		return
+	var off := _flat(_player.position) - _here()
+	if off.length() > 1.0 or off.length() < 0.01:
+		return
+	var step := off.normalized() * minf(1.6 * delta, 1.0 - off.length())
+	for turned: float in [0.0, 1.0, -1.0]:
+		var to := _flat(_player.position) + step.rotated(turned)
+		if _world.ground.is_walkable(to):
+			_player.position += Vector3(to.x - _player.position.x, 0, to.y - _player.position.z)
+			return
 
 
 ## Two that pass each other lean aside a little. They never walk through one another.
@@ -2336,7 +2430,7 @@ func _free_side() -> int:
 ## Who stands where it wants to walk, if anyone.
 func _in_front(way: Vector2) -> Vector2:
 	var to := _flat(_player.position) - _here()
-	if to.length() < 1.5 and to.normalized().dot(way.normalized()) > 0.3:
+	if (_tries < 2 or _player.seated) and to.length() < 1.5 and to.normalized().dot(way.normalized()) > 0.3:
 		return _flat(_player.position)
 	var o := _world.other_of(whose)
 	# When both are walking, the cat goes first. It doesn't notice such things.
@@ -2362,6 +2456,15 @@ func _try_again(around := Vector2.INF) -> void:
 	if doing == "wander" or doing == "rest" or doing == "avoid":
 		_rest()
 	elif _others().any(func(p: Vector2) -> bool: return _here().distance_to(p) < 2.0):
+		_rounds += 1
+		if _rounds > 6 and not job.is_empty() and doing in ["go", "move", "pace"]:
+			_put_it_off() # whoever it is has settled there
+			return
+		if _rounds > 6:
+			_give_up()
+			return
+		if doing in ["go", "move"] and job.type != "drawing": # from another side, then
+			_goal = _side(_rounds % 4)
 		_walking = true # you're standing in the only way; it waits, then looks for a path again
 		_blocked = 2.0
 	else:
@@ -2451,6 +2554,8 @@ func _show(delta: float) -> void:
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
 	elif Company.STATES.has(doing):
 		look = _company.look_at()
+	elif WithYou.STATES.has(doing):
+		look = _with_you.look_at()
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
 		look = _player.position + Vector3(0, 1.5, 0) # one quick look: did you see that?
 	elif doing == "act" and _act.get("stare", false):
@@ -2467,6 +2572,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

@@ -26,12 +26,14 @@ const TOGETHER := {
 	"scene": "standing together on a piece of ground",
 	"strip": "one after the other, in little pictures",
 }
+## Or one that looks the way you built it: {"how", "base": its name, "form": cubes, "colors"}.
+const YOURS := "yours"
 const WHENS := ["never", "always", "touch", "near", "alone", "dark", "light", "windy", "rainy", "loud"]
 const DEEDS := ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "grow", "sing", "scatter", "look", "warm"]
 
 
 static func name_of(v: Dictionary) -> String:
-	if TOGETHER.has(v.how):
+	if TOGETHER.has(v.how) or v.how == YOURS:
 		return v.base
 	return HOWS[v.how].name.replace("%ws", several(v.get("with", ""))).replace("%w", v.get("with", "")).replace("%bs", several(v.base)).replace("%b", v.base)
 
@@ -48,6 +50,8 @@ static func question(v: Dictionary) -> String:
 
 
 static func is_sound(v: Variant) -> bool:
+	if v is Dictionary and v.get("how") == YOURS:
+		return v.get("base") is String and v.base != "" and v.get("form") is String and v.form.length() < 20000 and v.get("colors") is Array and v.colors.size() == 6 and v.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))
 	if v is Dictionary and TOGETHER.has(v.get("how")):
 		return v.get("base") is String and v.base != "" and v.get("cast") is Array and v.cast.size() >= 2 and v.cast.size() <= 4 and v.cast.all(func(n: Variant) -> bool: return n is String and n != "")
 	if not v is Dictionary or not v.get("base") is String or v.base == "" or not HOWS.has(v.get("how")) or not v.get("with", "") is String:
@@ -59,7 +63,16 @@ static func is_sound(v: Variant) -> bool:
 
 ## Only what isn't imagined itself, or names would never end.
 static func can_be_used(name: String) -> bool:
-	return Cards.can_make(name) and not Cards.of(name).has("vision")
+	return Cards.can_make(name) and Cards.of(name).get("vision", {"how": YOURS}).how == YOURS
+
+
+## Something nobody here had heard of until you built it and said what it is.
+static func learn_form(name: String, recipe: Dictionary) -> bool:
+	var v := {"how": YOURS, "base": name, "form": recipe.get("cubes", ""), "colors": recipe.colors.duplicate()}
+	if not is_sound(v) or not Gate.kind_words(name) or Design.from_recipe(recipe).problem != "":
+		return false
+	Cards.learn({"name": name, "grammar": "", "title": name.capitalize(), "plan": "idea", "tags": [], "doing": [], "colors": v.colors, "stretch": [1.0, 1.0, 1.0], "fact": "", "leads": [], "vision": v})
+	return Cards.can_make(name)
 
 
 ## Several things as one: a scene to build, or a story in little pictures to draw. Returns its name, or "".
@@ -188,6 +201,8 @@ static func learn(v: Dictionary) -> String:
 
 ## A recipe for it, or {} if nothing comes of it.
 static func build(v: Dictionary, name: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	if v.how == YOURS:
+		return {"name": name, "cubes": v.form, "colors": v.colors.duplicate()}
 	if TOGETHER.has(v.how):
 		return _build_together(v, name, rng)
 	if not Cards.can_make(v.base):

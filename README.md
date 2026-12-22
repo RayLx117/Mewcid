@@ -62,14 +62,21 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Shift | Run |
 | Space | Jump. In some corners you jump much higher |
 | Mouse | Look around |
-| E | Read the notebook (again for the raccoon's pages), or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
+| E | Read the notebook. Again: what the cat has worked out about you, then the raccoon's pages. Or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
 | T | Touch a thing that reacts to it, or give it what it needs |
+| B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |
+| C | Draw on a canvas. Hold to draw, right button rubs out, C again when it's finished |
+| X | Take away something you made yourself |
+| Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |
 
 A sculpture takes the cat a few minutes. **Cat's pace** in the menu speeds it up if you want to see more, and
 **Start a new world** begins again (the old world is kept as a file). **Copy settings** puts the current slider values on the clipboard.
+
+What they believe about you comes only from what you do and answer in the game. It stays in the world file on your computer, you can read
+it in the notebook, and the number keys rub it out again.
 
 Drop a picture, a sound, some words or a 3D model on the window and it's a **present** for the cat. In the menu you can also open a
 **mailbox**, so your own programs can tell the cat things. Where everything comes from is in [data/CREDITS.md](data/CREDITS.md).
@@ -114,6 +121,9 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/pastime.gd`, `practice.gd` | Reads out of a page how people do something; how an animal takes that up |
 | `scripts/imagining.gd`, `vision.gd`, `show.gd` | Its own ideas, things nobody has ever seen, and plays |
 | `scripts/company.gd` | What the cat and the raccoon do with each other |
+| `scripts/your_hands.gd` | What you do yourself: building, drawing, answering |
+| `scripts/with_you.gd` | How they take you: watching, guessing, asking, what they believe about you, presents |
+| `scripts/guess.gd` | Compares what you make with the outlines of things it knows |
 | `scripts/days.gd` | Days, habits and hobbies |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |

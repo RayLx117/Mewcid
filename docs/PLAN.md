@@ -439,7 +439,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **5c. Anything can sprout** (built) | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** (built, the model itself still untested on a real PC) | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** (built) | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
-| **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
+| **8. It knows you** (built) | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
 | **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
@@ -563,6 +563,17 @@ and hiding things, racing, a drawing half each, being awake at night)
 - A painting so big it becomes a wall; drawings that move a little
 - Portraits of you, based on what it believes about you
 - Its own lettering, its own signature on everything it's proud of
+
+**For step 8, it knows you**
+- *Built:* you build and draw with your own hands; it hears you, comes to watch, guesses from the outline, sometimes adds the block that
+  belongs on the other side; it judges what you made, learns its form and makes its own; it asks small questions of its own and takes the answers
+  home (a name, a color, a word to look up, a picture you could give it); it believes things about you, some of them wrong, that you
+  can read and rub out; it makes you presents, tells you when it isn't happy with one, and starts again when one comes out badly
+- *Built:* nobody standing in the way can stop its life: it waits, asks, goes round, pushes past you with its shoulder, does something else
+- *Still open:* you acting something out and it guessing; moving furniture yourself; asking before it changes your things
+- A game only the two of you know, that grew out of something you both did by accident
+- It keeps a place for the things you made, or carries one to its bed
+- It notices when you come at another hour than usual
 
 **For later**
 - Weather and seasons that come from its feelings; day and night

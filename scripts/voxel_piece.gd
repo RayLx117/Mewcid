@@ -173,7 +173,7 @@ static func choose_colors(design: Design, colors: Array[Color], paint_seed: int)
 		var chunk := Vector3(c - design.low).snappedf(3.0) # patches are rectangles, not camouflage
 		var n := noise.get_noise_3d(chunk.x, chunk.y, chunk.z)
 		var pick := number
-		if number < 4 and absf(n) > 0.34: # patches of a neighbouring colour
+		if number < 4 and absf(n) > 0.34 and not design.exact: # patches of a neighbouring colour
 			pick = posmod(number + (1 if n > 0.0 else -1), 4)
 		var color := colors[pick]
 		paint[c] = color.lightened(n * 0.12) if n > 0.0 else color.darkened(-n * 0.16)

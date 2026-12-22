@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -47,6 +47,8 @@ func _run() -> void:
 		await _check_pastimes(number)
 	if part in ["", "visions"]:
 		await _check_visions(number)
+	if part in ["", "you"]:
+		await _check_you(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "two"]:
@@ -1071,6 +1073,161 @@ func _check_pastimes(number: int) -> void:
 	_check(main.mind._practice.record.size() == had and main.mind._practice.under_way().size() == under and Pastime.known.size() >= 2, "it goes on after coming back")
 	Pastime.ahead = 0.0
 	await _close_world(main)
+
+
+## A calm visitor: walks after the cat, stops a few steps away.
+func _stay_near(main: Node3D) -> void:
+	var to: Vector3 = main.cat.position - main.player.position
+	to.y = 0.0
+	if to.length() > 3.4:
+		main.player.position += to.normalized() * minf(1.7 * CatMind.STEP, to.length() - 3.4)
+
+
+## You build, draw and answer. Do they notice, and does it change anything?
+func _check_you(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	# Guessing, on its own first: what is built like a thing should look like that thing.
+	var names := ["lighthouse", "owl", "whale", "teapot", "tulip", "snail", "arch", "boat"].filter(func(n: String) -> bool: return Cards.can_make(n))
+	_check(Guess.learn(names, 99) and names.size() > 4, "knows %d outlines" % names.size(), true)
+	var right := 0
+	for name: String in names:
+		var d := World.design_of(Cards.recipe(name))
+		var blocks := {} # the same thing in blocks as big as yours
+		for c: Vector3i in d.cells:
+			blocks[Vector3i(floori(c.x / 3.0), floori(c.y / 3.0), floori(c.z / 3.0))] = 0
+		var guess := Guess.best(Guess.form(YourHands.cells_of(blocks)[0]), names)
+		right += int(guess[0] == name)
+	_check(right >= names.size() - 2, "recognizes %d of %d things built from big blocks" % [right, names.size()])
+	_check(YourHands.clean_word("  Moon-Jelly!! ") == "moon-jelly" and YourHands.clean_word("gun") == "" and YourHands.clean_word("<b>") != "<b>", "takes only words it can use")
+	_check(YourHands.picture_from("iVBORw0KGgoAAAAA") == null and YourHands.picture_from(3) == null, "a broken drawing is no drawing", true)
+	_check(not Vision.is_sound({"how": "yours", "base": "x", "form": 3, "colors": []}), "nor is a broken form", true)
+
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.rng.seed = number
+	var hands: YourHands = main.hands
+	var live := func(steps: int, done: Callable) -> int:
+		for i in steps:
+			if done.call():
+				return i
+			mind.tick(CatMind.STEP)
+			hands._process(CatMind.STEP)
+			if world.web.in_use != "":
+				world.web._process(CatMind.STEP)
+		return steps
+	live.call(4000, func() -> bool: return world.items.size() >= 1)
+
+	# Somebody who stands exactly where it is building, and stays there, must not stop its life.
+	live.call(20000, func() -> bool: return mind.job.get("type") == "piece" and mind.doing == "work")
+	if mind.job.get("type") == "piece":
+		var stuck: Dictionary = mind.job
+		main.player.position = Vector3(stuck.at[0], 0, stuck.at[1])
+		var waited: int = live.call(60000, func() -> bool: return not is_same(mind.job, stuck))
+		_check(not is_same(mind.job, stuck), "goes on with its life after %.0f min when someone stands in its way" % (waited / 1200.0))
+	# A lighthouse, a block at a time, in front of its eyes.
+	for turn in 8:
+		var spot := world.ground.nearest_free(mind._here() + Vector2(4.5, 0).rotated(turn * TAU / 8.0))
+		main.player.position = Vector3(spot.x, 0, spot.y)
+		hands.start_building()
+		var where := hands.spot()
+		if turn == 7 or world.ground.is_free(Rect2(where, Vector2.ZERO).grow(0.8)):
+			break
+		hands.finish()
+	_check(hands.is_busy() and not hands.put(Vector3i(0, 3, 0)), "a block can't hang in the air")
+	var start := hands.spot()
+	for y in 9:
+		for x in [-1, 0]:
+			for z in [-1, 0]:
+				hands.put(Vector3i(x, y, z), 0 if y % 2 == 0 else 5)
+	_check(hands.bricks.size() >= 30, "you put %d blocks" % hands.bricks.size())
+	mind.feelings.you.trust = 0.6
+	mind.feelings.you.warmth = 0.5
+	mind.feelings.who.kind = 0.5
+	var took: int = live.call(40000, func() -> bool: return mind._with_you._since.has("beside") and not mind.doing in ["beside", "beside_go"])
+	_check(mind._with_you._since.has("beside"), "it came to watch after %.0f min" % (took / 1200.0))
+	_check(start.is_finite() and mind.feelings.reasons.any(func(r: Dictionary) -> bool: return r.cause == "it watched you make something"), "and felt something about it", true)
+	var item := hands.finish()
+	_check(not item.is_empty() and World.is_sound(item) and World.maker_of(item) == "you" and not mind.mine().has(item), "what you built stands in the world, and is yours")
+	took = live.call(40000, func() -> bool: return item.has("seen"))
+	_check(item.has("seen"), "it looked at it after %.0f min: %s" % [took / 1200.0, item.get("seen", {}).get("cat", {}).get("says", "")])
+	# It asks; you answer.
+	main.player.position = Vector3(mind._here().x + 2.0, 0, mind._here().y)
+	var about := []
+	var said := 0
+	var i := 0
+	while i < 300000 and (said < 7 or not item.has("called")):
+		mind.tick(CatMind.STEP)
+		hands._process(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		_stay_near(main)
+		if not hands.question.is_empty() and mind._timer < 20.0:
+			var q := hands.question
+			about.append(q.about)
+			said += 1
+			match q.kind:
+				"yes": hands._answer_key(KEY_N if q.about == "guess" else KEY_Y)
+				"pick": hands._answer_key(KEY_2)
+				"word": hands.answer("zorbly" if q.about == "name" else "volcano")
+				"file": hands.answer(false)
+			_check(hands.question.is_empty(), "an answer ends the question", true)
+		i += 1
+	_check(said >= 3, "asked %d things in %.1f hours: %s" % [said, i / 72000.0, ", ".join(PackedStringArray(about))])
+	_check(item.get("called", false) and World.name_of(item) == "zorbly" and Cards.can_make("zorbly") and Vision.can_be_used("zorbly"), "what you named is a thing it can make now: %s" % World.name_of(item))
+	_check(Vision.learn({"base": "zorbly", "how": "with wings", "with": ""}) != "", "and change", true)
+	var w := mind._with_you
+	var lines := w.told()
+	_check(lines.size() >= 2, "it made up its mind about you: %s" % " ".join(lines))
+	# A question of its own has to be a small and harmless one.
+	for bad: String in ["What is your name", "How old are you", "Do you live alone at home", "Where do you work", "Is this a game"]:
+		w._own = {}
+		w.take_question({"question": bad, "answer": "yes or no", "first": "", "second": ""})
+		_check(w._own.is_empty(), "won't ask \"%s\"" % bad, true)
+	w.take_question({"question": "Do you ever finish things?", "answer": "yes or no", "first": "", "second": ""})
+	_check(w._own.get("says", "") == "do you ever finish things?", "asks its own question: %s" % w._own.get("says", ""))
+	# It gives something back.
+	mind.feelings.you.gratitude = 1.0
+	mind.feelings.you.warmth = 0.8
+	w.believe("likes:owl", 1.0, 0.9)
+	w._since.bring = -1e6
+	i = 0
+	while i < 260000 and w.gave == 0:
+		mind.feelings.you.gratitude = 1.0
+		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		if not hands.question.is_empty():
+			hands.answer(false if hands.question.kind != "pick" else 0)
+		_stay_near(main)
+		i += 1
+	var gift := world.items.filter(func(g: Dictionary) -> bool: return g.has("for_you"))
+	_check(w.gave > 0 and not gift.is_empty(), "it made you something after %.1f hours: %s" % [i / 72000.0, gift[0].why if not gift.is_empty() else ""])
+	# A drawing, as you'd do it with the mouse.
+	hands.start_drawing()
+	if hands.doing == "draw":
+		for k in 60:
+			hands.draw_to(Vector2(48, 40) + Vector2.from_angle(k * TAU / 58.0) * 25.0)
+		var drawing := hands.finish()
+		_check(not drawing.is_empty() and World.is_sound(drawing) and YourHands.picture_from(drawing.picture) != null, "you can draw, and it stays as you drew it")
+	# It all survives.
+	world.save()
+	var beliefs := w.beliefs.size()
+	main.queue_free()
+	await process_frame
+	main = _open_world(false)
+	await process_frame
+	world = main.world
+	_check(world.made_by("you").size() >= 1 and world.made_by("you").all(func(m: Dictionary) -> bool: return World.is_sound(m)), "your things are there after coming back")
+	_check(main.mind._with_you.beliefs.size() == beliefs and Cards.can_make("zorbly"), "and what it knows about you")
+	main.mind._with_you.forget_you()
+	_check(main.mind._with_you.told().is_empty(), "until you rub it out")
+	_check(main.hands.take_away(world.made_by("you")[0]) and not main.hands.take_away(main.mind.mine()[0]), "you can take away only what is yours")
+	main.queue_free()
+	await process_frame
 
 
 ## Things nobody has ever seen, put together from what it knows. With the small model, and without.

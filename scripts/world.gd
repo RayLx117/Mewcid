@@ -182,6 +182,8 @@ func arrive(saved := {}) -> void:
 	his._practice.from_data(saved.get("pastimes"))
 	his._imagining = Imagining.new(his)
 	his._imagining.from_data(saved.get("repertoire"))
+	his._with_you = WithYou.new(his)
+	his._with_you.from_data(saved.get("you_are"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
 	his_style = saved.style if saved.get("style") is Dictionary else Sketch.random_style(rng)
 	body.add_child(his)
@@ -284,7 +286,7 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 			node = piece
 		"drawing":
 			height = 1.225
-			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else CanvasBoard.ink_of(make_sketch(item, design_of(item.recipe))))
+			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else _ink_for(item, design_of(item.recipe)))
 		"furniture":
 			var f := Furniture.new()
 			f.kind = item.kind
@@ -308,7 +310,7 @@ func preparation(item: Dictionary) -> Callable:
 		if design.problem != "":
 			return {"problem": design.problem}
 		if copy.type == "drawing":
-			return {"ink": CanvasBoard.ink_of(make_sketch(copy, design))}
+			return {"ink": _ink_for(copy, design)}
 		var out := VoxelPiece.prepare(design, colors_of(copy), int(copy.seed), clampi(int(copy.placed), 0, design.order.size()))
 		out.design = design
 		return out
@@ -319,6 +321,12 @@ func make_sketch(item: Dictionary, design: Design) -> Sketch:
 	var colors := colors_of(item)
 	var picture := Sketch.picture_of(design, colors, CanvasBoard.PIXELS.x, CanvasBoard.PIXELS.y)
 	return Sketch.from_image(picture, colors, CanvasBoard.ink_for(int(item.paper)), item.hand.style if item.has("hand") else own_style(maker_of(item)), int(item.seed))
+
+
+## Yours stays exactly as you drew it.
+func _ink_for(item: Dictionary, design: Design) -> Image:
+	var yours := YourHands.picture_from(item.get("picture"))
+	return yours if yours else CanvasBoard.ink_of(make_sketch(item, design))
 
 
 func own_style(who: String) -> Dictionary:
@@ -551,7 +559,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
@@ -561,7 +569,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -638,6 +646,8 @@ func _load() -> bool:
 		mind._practice.from_data(data.get("does"))
 		mind._imagining = Imagining.new(mind)
 		mind._imagining.from_data(data.get("repertoire"))
+		mind._with_you = WithYou.new(mind)
+		mind._with_you.from_data(data.get("you_are"))
 		Cards.scraps_from_data(data.get("scraps"))
 		ways.from_data(data.get("ways"))
 		if data.get("sound") is float:
@@ -740,6 +750,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("voice")
 	if item.has("making") and not Pastime.making_is_sound(item.making):
 		item.erase("making")
+	if item.has("picture") and YourHands.picture_from(item.picture) == null:
+		item.erase("picture")
 	if item.has("hand") and not Hand.is_sound(item.hand):
 		item.erase("hand")
 	if item.has("chart") and not Chart.is_sound(item.chart):
@@ -748,6 +760,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("air")
 	if item.has("law") and not LawField.is_sound(item.law):
 		item.erase("law")
+	if item.has("seen") and not (item.seen is Dictionary and item.seen.values().all(func(s: Variant) -> bool: return s is Dictionary and s.get("says") is String and s.get("guess") is String)):
+		item.erase("seen")
 	match item.get("type"):
 		"piece", "drawing":
 			if not item.get("recipe") is Dictionary or not item.get("colors") is Array or item.colors.size() < 6 or not item.has("seed"):

@@ -24,6 +24,8 @@ const LINE_SPEED := 0.5
 
 var settings := DEFAULTS.duplicate()
 
+var hands: YourHands
+
 var _time := 0.0
 var _shift_time := 0.0
 var _quick := 1.0
@@ -48,6 +50,9 @@ func _ready() -> void:
 	floor_mat.set_shader_parameter("mirror_mask", filter.mirrored_picture())
 	cat.set_mask(filter.painted_picture())
 	world.setup(player, cat, mind)
+	hands = YourHands.new()
+	hands.name = "Hands"
+	add_child(hands)
 	apply_settings()
 	set_filter(true)
 	show_menu(false)

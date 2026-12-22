@@ -14,7 +14,8 @@ var _meters: Label
 var _whys: Label
 var _target := {}       # what E would read now
 var _open := false
-var _his_pages := false       # turned to the raccoon's side of the notebook
+var _leaf := 0                # of the notebook: the cat's, what it thinks of you, then the same from the back
+var _lines := []              # what the lines about you are about
 var _shown := 0               # whose insides F3 shows: 0 nobody, 1 the cat, 2 the raccoon
 var _side := 0          # of the computer, when you sit there
 var _eyes_were := Transform3D.IDENTITY
@@ -93,7 +94,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if main.player.seated and not main.panel.visible:
+	if main.player.seated and not main.panel.visible and not main.hands.is_busy() and not main.hands._field.visible:
 		_at_the_keys(event)
 
 
@@ -102,6 +103,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.physical_keycode:
 			KEY_E: turn_the_page() if _open else open()
 			KEY_T: touch()
+			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: rub_out(event.physical_keycode - KEY_0)
 			KEY_F3: # the cat, then the raccoon, then nothing
 				_shown = (_shown + 1) % (3 if main.world.friend else 2)
 				_meters.visible = _shown > 0
@@ -174,19 +176,61 @@ func _at_the_keys(event: InputEvent) -> void:
 
 func close() -> void:
 	_open = false
-	_his_pages = false
+	_leaf = 0
+	_lines = []
 	_page.visible = false
 
 
-## The raccoon writes in the same notebook, from the back.
+## The raccoon writes in the same notebook, from the back. After each one's notes comes what it thinks of you.
 func turn_the_page() -> void:
-	if not _target.has("notebook") or main.world.friend == null or _his_pages:
+	if not _target.has("notebook") or _leaf >= (3 if main.world.friend else 1):
 		close()
 		return
-	_his_pages = true
-	_title.text = "The back of the notebook. It smells like raccoon."
-	_text.text = notebook_page(main.world.friend.feelings, 9)
+	_leaf += 1
+	_write_page()
+
+
+func _write_page() -> void:
+	var who: CatMind = main.mind if _leaf < 2 else main.world.friend
+	_lines = []
+	if _leaf % 2 == 1:
+		_title.text = "%s: about %s" % [Senses._first(who.whose), who.feelings.your_name()]
+		_text.text = about_you_page(who._with_you)
+	else:
+		_title.text = "Notebook" if _leaf == 0 else "The back of the notebook. It smells like raccoon."
+		_text.text = notebook_page(who.feelings, 9)
 	_page.reset_size()
+
+
+## Whose pages about you are open, or null.
+func about_you() -> WithYou:
+	return (main.mind if _leaf == 1 else main.world.friend)._with_you if _open and _leaf % 2 == 1 else null
+
+
+func about_you_page(w: WithYou) -> String:
+	var out := PackedStringArray()
+	for line in w.told(_lines):
+		out.append("%d   %s" % [out.size() + 1, line])
+	if out.is_empty():
+		out.append("I don't know much about you yet.")
+	if not w.answers.is_empty():
+		out.append("")
+		for a: Array in w.answers.slice(-4):
+			out.append("I asked: \"%s\"  You said: %s." % a)
+	out.append("\n1 to 9   rub out a line        0   rub out everything about you")
+	return "\n".join(out)
+
+
+## It's about you, so you decide what stays.
+func rub_out(number: int) -> void:
+	var w := about_you()
+	if w == null:
+		return
+	if number == 0:
+		w.forget_you()
+	elif number <= _lines.size():
+		w.forget_belief(_lines[number - 1])
+	_write_page()
 
 
 func open() -> void:
@@ -197,8 +241,8 @@ func open() -> void:
 		return
 	_open = true
 	if _target.has("notebook"):
-		_title.text = "Notebook"
-		_text.text = notebook_page(main.world.feelings, 9)
+		_leaf = 0
+		_write_page()
 	else:
 		_title.text = _target.name
 		_text.text = story(_target.item)
@@ -236,6 +280,8 @@ func notebook_page(f: Feelings, count: int) -> String:
 func story(item: Dictionary) -> String:
 	if item.type == "furniture":
 		return "So this feels more like home."
+	if World.maker_of(item) == "you":
+		return your_story(item)
 	var lines := PackedStringArray([item.get("why", "I don't remember why I made this.")])
 	if item.has("verdict"):
 		lines.append(item.verdict)
@@ -257,6 +303,18 @@ func story(item: Dictionary) -> String:
 		lines.append("The %s has it now." % item.held)
 	if main.world.friend: # otherwise there's only one it could be
 		lines.append("\n(the %s)" % who)
+	return "\n".join(lines)
+
+
+## Something you made, and what they wrote about it.
+func your_story(item: Dictionary) -> String:
+	var lines := PackedStringArray(["You made this."])
+	var seen: Dictionary = item.get("seen", {})
+	for who: String in seen:
+		lines.append("\n%s\n(the %s)" % [seen[who].says, who])
+	if seen.is_empty():
+		lines.append("Nobody has seen it yet.")
+	lines.append("\nX   take it away")
 	return "\n".join(lines)
 
 

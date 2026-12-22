@@ -1,0 +1,718 @@
+class_name WithYou
+extends RefCounted
+## How one animal is with you: it watches you make things and guesses what they are, looks at them afterwards, asks
+## for something now and then, makes up its mind about who you are, and gives something back.
+##
+## It never has to. How easily it asks grows with what you are to it, and it may be wrong about you. Everything it
+## believes stands in the back of the notebook, where you can take it out. The walking is in cat_mind.gd.
+
+const KINDS := ["beside", "see", "ask", "bring"]
+const STATES := ["beside", "see", "ask", "bring"]
+const GOING := ["beside_go", "see_go", "ask_go", "bring_go"]
+const SURE := 0.4               # how much something has to look like a thing to say its name
+const PATIENCE := 24.0          # seconds it waits for an answer
+const MOST_BELIEFS := 40
+
+var beliefs := {}               # "likes:owl", "color:tide", "hour:night", "makes:tall" -> {"v": -1 to 1, "sure": 0 to 1}
+var answers := []               # [what it asked, what you said], the last few
+var asked := 0
+var answered_times := 0
+var ignored := 0
+var guessed := 0
+var gave := 0
+var lent := 0
+var for_you := ""               # it's making this for you
+var errand := ""                # a word from you it wants to look up
+var hoped := {}                 # {"name", "until"}: it asked for a picture of this
+var colors_next := ""           # the family you chose for its next thing
+
+var _m: CatMind
+var _since := {}
+var _thing := {}                # what you made, that it is looking at
+var _q := {}
+var _q_next := {}
+var _own := {}                  # a question of its own, from the model
+var _own_at := -1e6
+var _known: Array = []          # names it compares with
+var _guess := ["", 0.0]
+var _said_guess := ""
+var _hour_at := -1e6
+var _bring_soon := false
+var _botched := 0              # presents that didn't come out right. The second one it gives you anyway
+
+
+func _init(mind: CatMind) -> void:
+	_m = mind
+
+
+func _f() -> Feelings:
+	return _m.feelings
+
+
+func _hands() -> YourHands:
+	var main := _m._world.get_parent()
+	return main.hands if main and "hands" in main else null
+
+
+func _ago(kind: String) -> float:
+	return _f().age - _since.get(kind, -1e6)
+
+
+func you_are_busy() -> bool:
+	var hands := _hands()
+	return hands != null and hands.is_busy()
+
+
+## How easily it comes to you with something, below 0 to about 1.
+func comfort() -> float:
+	var y: Dictionary = _f().you
+	return 0.55 * y.trust + 0.5 * y.warmth + 0.15 * _f().who.open - 0.9 * y.hurt
+
+
+# --- Wanting to ----------------------------------------------------------------------------
+
+func wish(w: Dictionary) -> void:
+	var f := _f()
+	var up := func(v: float) -> float: return maxf(v, 0.0)
+	if for_you != "" and _ago("bring") > 1200.0 and (not _m.job.has("recipe") or World.name_of(_m.job) != for_you): # that came to nothing
+		for_you = ""
+	var near: bool = _m.senses.unheard < 20.0 and _m.senses.distance < 14.0
+	if _bring_soon and near: # it still has to tell you
+		w.bring = 30.0
+		return
+	var hands := _hands()
+	if hands and hands.is_busy() and _m.senses.distance < 32.0 and _ago("beside") > 120.0: # it can hear that from far away
+		w.beside = 16.0 * up.call(0.35 + 0.6 * f.you.curiosity + 0.6 * f.you.warmth + 0.3 * f.who.open + 0.3 * f.now.interest - f.you.hurt)
+	var new := unseen()
+	if not new.is_empty():
+		w.see = 12.0 / maxf(World.spot_of(new).distance_to(_m._here()) / 26.0, 1.0) * up.call(0.5 + f.you.curiosity + 0.4 * f.you.warmth + 0.3 * f.now.interest)
+	_q_next = something_to_ask() if near and _ago("ask") > 420.0 * (1.0 + minf(ignored, 4)) else {}
+	if not _q_next.is_empty():
+		w.ask = (12.0 if _q_next.has("item") else 4.5 * clampf(_ago("ask") / 1500.0, 1.0, 3.0)) * up.call(0.12 + comfort()) * (1.0 + 0.4 * f.now.interest)
+	if near and _ago("bring") > 1800.0 and for_you == "" and not _m._world.strain.is_full and gift_idea() != "":
+		# Never a reward for a number of presents. A kind one gives sooner, a selfish one takes its time.
+		w.bring = 3.4 * clampf(_ago("bring") / 4000.0, 1.0, 3.0) * up.call(0.9 * f.you.gratitude + 0.5 * f.you.warmth + 0.35 * f.who.kind - 0.45 - f.you.hurt)
+
+
+## Even in the middle of its work, what you are doing over there can be too interesting. Not always.
+func tempted() -> bool:
+	var w := {}
+	wish(w)
+	for what: String in ["beside", "see", "ask"] if _q_next.has("item") else ["beside", "see"]:
+		if w.has(what) and _m._rng.randf() < clampf(w[what] / 22.0, 0.0, 0.75) and start(what):
+			return true
+	return false
+
+
+func start(what: String) -> bool:
+	_since[what] = _f().age
+	match what:
+		"beside":
+			_guess = ["", 0.0]
+			_said_guess = ""
+			_go("beside_go", _next_to(_hands().spot(), 1.9) if _hands() and _hands().is_busy() else Vector2.INF)
+		"see":
+			_thing = unseen()
+			if _thing.is_empty():
+				return false
+			_go("see_go", _m._in_front_of(_thing))
+		"ask":
+			_q = _q_next
+			if _q.is_empty():
+				return false
+			_go("ask_go", _m._beside_you())
+		"bring":
+			if comes_to_tell():
+				return true
+			for_you = gift_idea()
+			if for_you == "":
+				return false
+			_m._about = for_you
+			_m._ponder("piece")
+	return true
+
+
+func _go(state: String, to: Vector2) -> void:
+	if not to.is_finite():
+		_m._rest()
+		return
+	_m.doing = state
+	_m._go(_m._world.ground.nearest_free(to))
+
+
+## Next to where you're working, not in your way: more to your side than across from you.
+func _next_to(p: Vector2, far: float) -> Vector2:
+	var you := CatMind._flat(_m._player.position)
+	var side := (p - you).normalized().orthogonal()
+	if side.dot(_m._here() - p) < 0.0:
+		side = -side
+	return p + side * far
+
+
+func next(doing: String) -> void:
+	match doing:
+		"beside_go":
+			_m._be("beside", _m._rng.randf_range(18.0, 40.0))
+			_m._show_on_its_mind()
+		"beside": _watched_you()
+		"see_go": _m._be("see", _m._rng.randf_range(6.0, 11.0))
+		"see": _what_is_it()
+		"ask_go": _ask()
+		"ask": _no_answer()
+		"bring_go": _give()
+		"bring":
+			_m.cat.pose = Vector4.ZERO
+			_m._rest()
+		_: _m._rest()
+
+
+func tick(delta: float) -> void:
+	var hands := _hands()
+	if _m.senses.looked_at != "":
+		believe("likes:" + _m.senses.looked_at, 1.0, 0.25)
+		_m.senses.looked_at = ""
+	# It gets to know the outlines of things a few at a time.
+	if _m.doing in ["see_go", "see", "beside_go", "beside"]:
+		if _known.is_empty():
+			_known = names_it_knows()
+		Guess.learn(_known, 2)
+	elif not _known.is_empty():
+		_known = []
+	if _m.doing == "beside":
+		if hands == null or not hands.is_busy():
+			_m._timer = 0.0
+		elif fposmod(_m._timer, 6.0) < delta:
+			_wonder_what(hands)
+	if _m.doing == "ask" and not _m._around_player(6.0):
+		_m._timer = 0.0 # you walked off
+
+
+func look_at() -> Vector3:
+	if _m.doing == "beside" and _hands() and _hands().is_busy():
+		var p := _hands().spot()
+		return Vector3(p.x, 0.8, p.y)
+	if _m.doing == "see" and not _thing.is_empty():
+		return Vector3(_thing.at[0], 1.0, _thing.at[1])
+	return _m._player.position + Vector3(0, 1.5, 0)
+
+
+# --- What you make --------------------------------------------------------------------------
+
+## Something of yours it hasn't looked at. Only what is near enough to come across.
+func unseen() -> Dictionary:
+	for item: Dictionary in _m._world.made_by("you"):
+		if not item.get("seen", {}).has(_m.whose) and World.spot_of(item).distance_to(_m._here()) < 70.0:
+			return item
+	return {}
+
+
+## The newest first, since those are what it has in its head.
+func names_it_knows() -> Array:
+	var out: Array = _m._imagining.on_its_mind(24)
+	for name: String in StarterDesigns.TAGS.keys() + Cards.mine.keys().slice(-90):
+		if not out.has(name) and Vision.can_be_used(name):
+			out.append(name)
+	return out
+
+
+func _wonder_what(hands: YourHands) -> void:
+	var f := _f()
+	if hands.doing == "build" and hands.bricks.size() >= 4:
+		_guess = Guess.best(Guess.form(YourHands.cells_of(hands.bricks)[0]), _known, _m._imagining.on_its_mind(4))
+		# A friend may add a block. Only one it's sure you'd have put there: the same, on the other side.
+		if _m._timer > 3.0 and lent < 100 and _ago("lend") > 25.0 and f.you.trust + 0.4 * f.who.playful + 0.3 * f.who.kind > 0.5 and _m._rng.randf() < 0.5 and hands.lend_a_paw():
+			_since.lend = f.age
+			lent += 1
+			_m.cat.tap()
+			f.feel("it put a block on what you're building", {"company": 0.2, "joy": 0.12, "you.warmth": 0.03}, "I put one on, too. On the other side, so it matches.")
+	elif hands.doing == "draw":
+		_guess = Guess.best(Guess.form_of_drawing(hands._ink), _known, _m._imagining.on_its_mind(4))
+	if _guess[1] > SURE + 0.08 and _guess[0] != _said_guess:
+		_said_guess = _guess[0]
+		_m._think_of([_m._shape(Cards.recipe(_guess[0]))])
+		f.say("%s?|is it %s?" % [_guess[0], Cards.a(_guess[0])], "idea", 0.78)
+
+
+func _watched_you() -> void:
+	_m.thought.forget()
+	var f := _f()
+	var who := f.your_name()
+	f.feel("it watched you make something", {"interest": 0.15, "company": 0.15, "you.curiosity": 0.1, "you.warmth": 0.02},
+			"%s is making something. I think it's %s." % [Senses._first(who), Cards.a(_said_guess)] if _said_guess != "" else "%s puts things together, too. I didn't know that.|I watched %s make something. I don't know what it will be." % [Senses._first(who), who])
+	_m._rest()
+
+
+## It stands in front of what you made.
+func _what_is_it() -> void:
+	if _thing.is_empty() or not _m._world.items.any(func(i: Dictionary) -> bool: return is_same(i, _thing)):
+		_m._rest()
+		return
+	var f := _f()
+	var who := f.your_name()
+	var design := World.design_of(_thing.recipe)
+	Guess.learn(_known, 400) # whatever is left
+	var ink := YourHands.picture_from(_thing.get("picture"))
+	var row := Guess.best(Guess.form_of_drawing(ink) if ink else Guess.form(design.cells), _known, _m._imagining.on_its_mind(4))
+	guessed += 1
+	var seen: Dictionary = _thing.get("seen", {}).duplicate()
+	var named: bool = _thing.has("called")
+	var name: String = World.name_of(_thing) if named else (row[0] if row[1] > SURE else "")
+	# Its own taste decides, a little kinder for someone it likes.
+	var kind := "drawing" if _thing.type == "drawing" else "piece"
+	var liking := clampf(f.judge(kind, name if name != "" else World.name_of(_thing), design, _thing.colors, _m._rng).score + 0.12 * f.you.warmth - 0.1 * f.you.hurt, 0.0, 1.0)
+	if name == "":
+		f.subjects.erase(World.name_of(_thing)) # "your thing" is not a subject
+	var words := ""
+	if liking > 0.62:
+		words = "%s made this. I looked at it for a long time." % Senses._first(who) if name == "" else "%s made %s. I'd like to make one, too." % [Senses._first(who), Cards.a(name)]
+		f.feel("it likes what you made", {"joy": 0.2, "interest": 0.25, "you.curiosity": 0.15, "you.warmth": 0.04}, words)
+		_m.cat.hop = 0.6
+	elif liking > 0.38:
+		words = "%s made this. I don't know yet what I think." % Senses._first(who)
+		f.feel("it looked at what you made", {"interest": 0.12, "you.curiosity": 0.12}, words)
+	else:
+		words = "%s made this. I would have done it differently." % Senses._first(who)
+		f.feel("what you made isn't its kind of thing", {"interest": 0.03, "you.curiosity": 0.05}, words)
+	seen[_m.whose] = {"says": words, "liking": snappedf(liking, 0.01), "guess": name}
+	_thing.seen = seen
+	_thing.fondness = clampf(lerpf(_thing.fondness, liking, 0.5), 0.0, 1.0)
+	learn_your_ways(_thing, design)
+	if name != "" and Cards.can_make(name):
+		believe("likes:" + name, 1.0, 0.2)
+		var s := f._meet(name)
+		# How much sway you have grows with what you are to it.
+		s.interest = clampf(s.interest + liking * (0.2 + 0.3 * f.you.trust + 0.2 * f.you.warmth), 0.0, 1.0)
+		if liking > 0.6 and _m._about == "" and _m._rng.randf() < 0.45:
+			_m._about = name # its own version
+	if not named and _m._around_player(9.0):
+		_since.ask = f.age - 1e5 # this one it wants to know now
+	_m._rest()
+
+
+## What your own things say about you.
+func learn_your_ways(item: Dictionary, design: Design) -> void:
+	var used := {}
+	for c: Vector3i in design.cells:
+		used[design.cells[c]] = used.get(design.cells[c], 0) + 1
+	var most := -1
+	for n: int in used:
+		if most < 0 or used[n] > used[most]:
+			most = n
+	if item.type == "piece" and most >= 0:
+		believe("color:" + family_near(Color(str(item.colors[most]))), 1.0, 0.25)
+		var tall := float(design.size.y) / maxf(design.size.x, design.size.z)
+		believe("makes:tall", clampf(tall - 1.0, -1.0, 1.0), 0.3)
+	believe("does:draw" if item.type == "drawing" else "does:build", 1.0, 0.3)
+
+
+static func family_near(c: Color) -> String:
+	var best := ""
+	var far := INF
+	for family: String in SoftThing.FAMILIES:
+		for hex: String in SoftThing.FAMILIES[family]:
+			var o := Color(hex)
+			var d := (c.r - o.r) ** 2 + (c.g - o.g) ** 2 + (c.b - o.b) ** 2
+			if d < far:
+				far = d
+				best = family
+	return best
+
+
+## You said what it is. From now on that's its name, and the way you made it is one way this thing can look.
+func name_it(item: Dictionary, name: String) -> void:
+	name = Cards.named(name) if Cards.named(name) != "" else name
+	item.recipe = item.recipe.duplicate()
+	item.recipe.name = name
+	item.called = true
+	if item.type == "piece" and not Cards.can_make(name):
+		Vision.learn_form(name, item.recipe)
+	if Cards.can_make(name):
+		believe("likes:" + name, 1.0, 0.3)
+		var s := _f()._meet(name)
+		s.interest = clampf(s.interest + 0.25, 0.0, 1.0)
+	errand = name # and what does everybody else say it is?
+
+
+# --- Asking --------------------------------------------------------------------------------
+
+## A question that comes from what is going on in it right now, or {}. A stranger is asked small things only.
+func something_to_ask() -> Dictionary:
+	var f := _f()
+	var easy := comfort()
+	var rng := _m._rng
+	for item: Dictionary in _m._world.made_by("you"):
+		var seen: Dictionary = item.get("seen", {}).get(_m.whose, {})
+		if not seen.is_empty() and not item.has("called") and not seen.get("asked", false) and World.spot_of(item).distance_to(_m._here()) < 30.0:
+			if seen.guess != "":
+				return {"kind": "yes", "about": "guess", "item": int(item.id), "name": seen.guess, "says": "is that %s?" % Cards.a(seen.guess)}
+			return {"kind": "word", "about": "name", "item": int(item.id), "says": "what is it? the thing you made."}
+	var could := []
+	var names: Array = _m._imagining.on_its_mind(5)
+	if names.size() >= 2:
+		could.append({"kind": "pick", "about": "either", "options": [names[0], names[1 + rng.randi() % mini(names.size() - 1, 3)]], "says": "%s or %s?"})
+	if easy > 0.08:
+		var families: Array = SoftThing.FAMILIES.keys()
+		families.erase(families[rng.randi() % families.size()])
+		families.erase(families[rng.randi() % families.size()])
+		could.append({"kind": "pick", "about": "color", "options": families, "says": "which color? it's for something."})
+	if easy > 0.15 and not names.is_empty() and hoped.is_empty():
+		var want: String = names[rng.randi() % names.size()]
+		could.append({"kind": "file", "about": "picture", "name": want, "says": "i want to see %s. do you have a picture?" % Cards.a(want)})
+	if easy > 0.22:
+		could.append({"kind": "word", "about": "word", "says": "say a word. any word.|i need a new word."})
+	if easy > 0.3:
+		for key: String in beliefs:
+			if key.begins_with("likes:") and beliefs[key].sure < 0.75 and beliefs[key].v > 0.2 and Cards.can_make(key.get_slice(":", 1)):
+				could.append({"kind": "yes", "about": "belief", "key": key, "says": "you like %s. right?" % Cards.plural(key.get_slice(":", 1))})
+				break
+		if not _own.is_empty():
+			could.append(_own)
+			could.append(_own) # its own are better
+	if could.is_empty():
+		return {}
+	# Not the same kind twice in a row.
+	var fresh := could.filter(func(q: Dictionary) -> bool: return q.about != _q.get("about", ""))
+	if fresh.is_empty():
+		fresh = could
+	return fresh[rng.randi() % fresh.size()]
+
+
+## Whenever it stops to think, the model may come up with something it wants to know from you.
+func wonder() -> void:
+	var brain: Brain = _m._world.brain
+	var f := _f()
+	if not _own.is_empty() or not brain.is_there() or comfort() < 0.25 or f.age - _own_at < 700.0:
+		return
+	_own_at = f.age
+	var known := PackedStringArray()
+	for line in told():
+		known.append(line)
+	brain.ask(Brain.who(f, _m.whose, "Somebody visits you. You want to know one small thing from them that you really wonder about right now. Never ask for names, places, age, family, money, health or anything private. Answer only with the form."),
+		"ON YOUR MIND: %s\nYOU WROTE LATELY: %s\nWHAT YOU KNOW ABOUT THEM: %s\n\nAsk a very short question of at most 9 simple words. Either it can be answered with yes or no, or give two things to choose from." % [", ".join(PackedStringArray(_m._imagining.on_its_mind(5))), " ".join(PackedStringArray(f.notes.slice(-3).map(func(n: Dictionary) -> String: return n.text))), " ".join(known)],
+		{"type": "object", "additionalProperties": false, "required": ["question", "answer", "first", "second"], "properties": {
+			"question": {"type": "string", "maxLength": 70}, "answer": {"type": "string", "enum": ["yes or no", "one of two"]},
+			"first": {"type": "string", "maxLength": 18}, "second": {"type": "string", "maxLength": 18}}},
+		take_question)
+
+
+const PRIVATE := "(?i)\\b(?:name|old are|age|live|address|city|country|street|school|work|job|boss|phone|e?mail|password|money|pay|rich|poor|family|mother|father|mom|dad|parents?|brother|sister|wife|husband|girlfriend|boyfriend|married|alone at home|sick|ill|doctor|medicine|weight|body|god|vote|believe in)\\b"
+
+
+func take_question(answer: Dictionary) -> void:
+	var says := Imagining.own_words(answer.get("question")).to_lower().trim_suffix(".").trim_suffix("?") + "?"
+	if says.length() < 8 or says.length() > 72 or Reader._match(PRIVATE, says) != null or not can_be_said(says):
+		return
+	if answer.get("answer") == "one of two":
+		var two := [YourHands.clean_word(str(answer.get("first", ""))), YourHands.clean_word(str(answer.get("second", "")))]
+		if two.has("") or two[0] == two[1]:
+			return
+		_own = {"kind": "pick", "about": "own", "options": two, "says": says}
+	else:
+		_own = {"kind": "yes", "about": "own", "says": says}
+
+
+static func can_be_said(text: String) -> bool:
+	for letter in text.to_upper():
+		if letter != " " and not Words.FONT.has(letter):
+			return false
+	return true
+
+
+func _ask() -> void:
+	var hands := _hands()
+	if hands == null or not _m._around_player(5.0) or not hands.ask(self, _q):
+		_m._rest()
+		return
+	asked += 1
+	if _q.about == "own":
+		_own = {}
+	if _q.has("item"):
+		var item := _m._world.by_id(_q.item)
+		if not item.is_empty() and item.get("seen", {}).has(_m.whose):
+			item.seen[_m.whose].asked = true
+	var says: String = _q.says % _q.options if _q.about == "either" else _q.says
+	_f().say(says, "idea", 1.0)
+	var shape: String = _q.get("name", "")
+	_m._think_of([_m._shape(Cards.recipe(shape)) if Cards.can_make(shape) else _m._sign("?")])
+	_m._be("ask", PATIENCE)
+	if _q.about == "picture": # that takes longer, so it doesn't stand there for it
+		hoped = {"name": _q.name, "until": _f().age + 900.0}
+
+
+## Nothing. That's all right now and then.
+func _no_answer() -> void:
+	_m.thought.forget()
+	if _hands():
+		_hands().stop_asking(self)
+	if _q.get("about", "") != "picture":
+		ignored += 1
+		_f().feel("you didn't answer", {"company": -0.05, "you.curiosity": 0.05}, "I asked %s something. Maybe it was a hard question.|No answer. I'll think about it by myself." % _f().your_name())
+	_m._rest()
+
+
+## a: true or false, a number of the choice, or a word.
+func answered(q: Dictionary, a: Variant) -> void:
+	var f := _f()
+	var who := Senses._first(f.your_name())
+	var note := ""
+	var said := "no"
+	answered_times += 1
+	ignored = 0
+	if a is bool and not a and q.kind != "yes": # you'd rather not
+		hoped = {}
+		f.feel("you said no", {"company": -0.03}, "%s said no. That's fine. I'll find another way." % who)
+		f.say("okay.", "plain", 0.75)
+		_after_answer()
+		return
+	match q.about:
+		"guess":
+			var item := _m._world.by_id(q.item)
+			if a:
+				said = "yes"
+				note = "It is %s! I knew it." % Cards.a(q.name)
+				if not item.is_empty():
+					name_it(item, q.name)
+			else:
+				believe("likes:" + str(q.name), -0.2, 0.3)
+				note = "It isn't %s. Then what is it?" % Cards.a(q.name)
+				if not item.is_empty() and item.get("seen", {}).has(_m.whose):
+					item.seen[_m.whose].guess = ""
+					item.seen[_m.whose].asked = false # so it asks for the word next
+					_since.ask = f.age - 1e5
+		"name":
+			said = str(a)
+			var item := _m._world.by_id(q.item)
+			note = "%s says it's %s. I'll look up what that is." % [who, Cards.a(said)]
+			if not item.is_empty():
+				name_it(item, said)
+		"either":
+			said = q.options[a]
+			_m._about = said
+			believe("likes:" + said, 1.0, 0.35)
+			note = "%s said %s. Then I'll do that." % [who, said]
+		"color":
+			said = q.options[a]
+			colors_next = said
+			believe("color:" + said, 1.0, 0.4)
+			note = "%s chose the colors. I wouldn't have." % who
+		"word":
+			said = str(a)
+			errand = said
+			note = "%s gave me a word: \"%s\". I'm going to find out where it leads." % [who, said]
+		"belief":
+			said = "yes" if a else "no"
+			believe(q.key, 1.0 if a else -1.0, 0.8)
+			note = "I was right about that." if a else "I was wrong about %s. I thought I knew." % f.your_name()
+		"own":
+			said = ("yes" if a else "no") if a is bool else str(q.options[a])
+			note = "I asked: \"%s\" %s said %s." % [q.says, who, said]
+			if Cards.can_make(said):
+				believe("likes:" + said, 1.0, 0.35)
+	if q.about in ["own", "belief", "word", "either"]:
+		answers.append([q.says % q.options if q.about == "either" else q.says, said])
+		answers = answers.slice(-12)
+	f.feel("you answered it", {"company": 0.18, "joy": 0.12, "interest": 0.12, "you.trust": 0.03, "you.warmth": 0.035, "you.gratitude": 0.15}, note)
+	f.say("okay.|good.|thank you.", "happy", 0.8)
+	_after_answer()
+
+
+func _after_answer() -> void:
+	if _m.doing == "ask":
+		_m.thought.forget()
+		_m._rest()
+
+
+## A present came. Was it what it asked for?
+func got(present: Dictionary) -> void:
+	if hoped.is_empty() or present.kind != "picture":
+		return
+	if _f().age < hoped.until:
+		present.name = hoped.name
+		if present.got.has("recipe"):
+			present.got.recipe.name = hoped.name
+		_f().feel("you brought what it asked for", {"joy": 0.25, "you.trust": 0.06, "you.warmth": 0.06, "you.gratitude": 0.3}, "I asked for %s, and %s had one." % [Cards.a(hoped.name), _f().your_name()])
+	hoped = {}
+
+
+# --- Who you are ----------------------------------------------------------------------------
+
+## toward: what this seems to say, -1 to 1. weight: how much that counts.
+func believe(key: String, toward: float, weight: float) -> void:
+	var b: Dictionary = beliefs.get(key, {"v": 0.0, "sure": 0.0})
+	var agrees := 1.0 - absf(toward - b.v) * 0.5 if b.sure > 0.0 else 1.0
+	b.v = clampf(lerpf(b.v, toward, maxf(weight, 1.0 - b.sure) if b.sure < 0.05 else weight), -1.0, 1.0)
+	b.sure = clampf(b.sure + weight * (agrees - 0.45), 0.02, 0.97)
+	beliefs[key] = b
+	if beliefs.size() > MOST_BELIEFS:
+		var least := key
+		for k: String in beliefs:
+			if beliefs[k].sure < beliefs[least].sure:
+				least = k
+		beliefs.erase(least)
+
+
+## Called every now and then: when are you here?
+func notice_the_hour(hour: int) -> void:
+	if not _m.senses.sees or _f().age - _hour_at < 7200.0:
+		return
+	_hour_at = _f().age
+	believe("hour:night", 1.0 if hour >= 22 or hour < 5 else -1.0, 0.18)
+	believe("hour:morning", 1.0 if hour >= 5 and hour < 10 else -1.0, 0.18)
+
+
+## What it thinks you like best and could make for you, or "".
+## What to make for you: what you seem to like. If it doesn't know, then whatever fills its own head, because that is
+## the best thing it has.
+func gift_idea() -> String:
+	var name := liked()
+	if name != "" or _f().you.warmth < 0.35:
+		return name
+	var top := 0.35
+	for key: String in _f().subjects:
+		var s: Dictionary = _f().subjects[key]
+		var love: float = s.interest + 0.5 * s.fondness
+		if love > top and s.fondness > -0.1 and Cards.can_make(key):
+			top = love
+			name = key
+	return name
+
+
+func liked() -> String:
+	var best := ""
+	var top := 0.3
+	for key: String in beliefs:
+		var name := key.trim_prefix("likes:")
+		if key.begins_with("likes:") and Cards.can_make(name):
+			var pull: float = beliefs[key].v * beliefs[key].sure
+			if pull > top:
+				top = pull
+				best = name
+	return best
+
+
+## In its own words, the surest first. keys: filled with what each line is about.
+func told(keys := []) -> PackedStringArray:
+	var order: Array = beliefs.keys().filter(func(k: String) -> bool: return beliefs[k].sure > 0.15 and absf(beliefs[k].v) > 0.25)
+	order.sort_custom(func(a: String, b: String) -> bool: return beliefs[a].sure > beliefs[b].sure)
+	var out := PackedStringArray()
+	for key: String in order.slice(0, 9):
+		var b: Dictionary = beliefs[key]
+		var yes: bool = b.v > 0.0
+		var what := key.get_slice(":", 1)
+		var line := ""
+		match key.get_slice(":", 0):
+			"likes": line = "you like %s" % Cards.plural(what) if yes else "you don't care for %s" % Cards.plural(what)
+			"color": line = "%s is your color" % what
+			"hour": line = ("you come at %s" % what if what == "night" else "you come in the morning") if yes else ""
+			"makes": line = "you like things that are tall" if yes else "you like things that are low"
+			"does": line = "you like to %s" % what
+		if line == "":
+			continue
+		keys.append(key)
+		out.append(("I'm sure %s." if b.sure > 0.7 else ("I think %s." if b.sure > 0.35 else "Maybe %s.")) % line)
+	return out
+
+
+func forget_belief(key: String) -> void:
+	beliefs.erase(key)
+
+
+func forget_you() -> void:
+	beliefs = {}
+	answers = []
+	hoped = {}
+
+
+# --- Giving back ----------------------------------------------------------------------------
+
+## Called when it plans something: the colors you chose, or the ones it thinks are yours.
+func dress(item: Dictionary) -> void:
+	var family := ""
+	if for_you != "" and item.has("recipe") and World.name_of(item) == for_you:
+		item.for_you = true
+		var who := _f().your_name()
+		if liked() == for_you:
+			item.why = "I made it for %s, who seems to like %s." % [who, Cards.plural(for_you)]
+		else:
+			item.why = "I don't know what %s likes. I think about %s all the time. So I made this." % [who, Cards.plural(for_you)]
+		var top := 0.2
+		for key: String in beliefs:
+			if key.begins_with("color:") and beliefs[key].v * beliefs[key].sure > top:
+				top = beliefs[key].v * beliefs[key].sure
+				family = key.get_slice(":", 1)
+	elif colors_next != "":
+		family = colors_next
+		item.why = "%s %s chose the colors." % [item.get("why", ""), Senses._first(_f().your_name())]
+		colors_next = ""
+	if family != "" and SoftThing.FAMILIES.has(family):
+		var names: Array = SoftThing.FAMILIES.keys()
+		item.colors = SoftThing.family_colors(family, names[_m._rng.randi() % names.size()]).map(func(c: Color) -> String: return c.to_html(false))
+
+
+## It finished something. If that was for you, it comes to get you.
+func finished(item: Dictionary) -> void:
+	if not item.has("for_you"):
+		return
+	for_you = ""
+	if item.get("score", 0.5) < 0.3 and _botched < 1:
+		_botched += 1
+		_since.bring = _f().age - 1200.0 # it tries again before long
+		_f().write("It was for %s, but it didn't come out right. I'm not saying anything." % _f().your_name())
+		return
+	_thing = item
+	_since.bring = _f().age
+	_m._about = ""
+	_bring_soon = true
+
+
+## True if it goes to tell you now.
+func comes_to_tell() -> bool:
+	if not _bring_soon:
+		return false
+	_bring_soon = false
+	if _m.senses.distance > 40.0:
+		return false
+	_go("bring_go", _m._beside_you())
+	return true
+
+
+func _give() -> void:
+	if not _m._around_player(5.0):
+		_bring_soon = true # you walked off. Another time, then
+		_m._rest()
+		return
+	gave += 1
+	var f := _f()
+	var name := World.name_of(_thing)
+	_m._think_of([_m._shape_of(_thing)])
+	if _thing.get("score", 0.5) < 0.3:
+		f.say("it isn't right. it's for you anyway.|it's for you. don't look too closely.", "plain", 1.0)
+	else:
+		f.say("i made %s. it's for you.|for you. it's over there." % Cards.a(name), "happy", 1.0)
+	_botched = 0
+	f.feel("it gave you something", {"joy": 0.25, "pride": 0.2, "company": 0.2, "you.gratitude": -0.4, "you.warmth": 0.04}, "I made %s for %s. I said it out loud, too." % [Cards.a(name), f.your_name()])
+	_m._be("bring", 7.0)
+
+
+# --- Saving --------------------------------------------------------------------------------
+
+func to_data() -> Dictionary:
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored}
+
+
+func from_data(d: Variant) -> void:
+	if not d is Dictionary:
+		return
+	if d.get("beliefs") is Dictionary:
+		for key: Variant in d.beliefs:
+			var b: Variant = d.beliefs[key]
+			if key is String and key.length() < 60 and key.contains(":") and b is Dictionary and b.get("v") is float and b.get("sure") is float and is_finite(b.v + b.sure):
+				beliefs[key] = {"v": clampf(b.v, -1.0, 1.0), "sure": clampf(b.sure, 0.0, 1.0)}
+	if d.get("answers") is Array:
+		answers = d.answers.filter(func(a: Variant) -> bool: return a is Array and a.size() == 2 and a[0] is String and a[1] is String).slice(-12)
+	if d.get("errand") is String:
+		errand = YourHands.clean_word(d.errand)
+	if d.get("colors") is String and SoftThing.FAMILIES.has(d.colors):
+		colors_next = d.colors
+	if d.get("ignored") is float:
+		ignored = clampi(int(d.ignored), 0, 10)

@@ -7,7 +7,10 @@ const REACH := 10.0
 var sees := false
 var distance := 99.0
 var unseen := 0.0      # seconds since it last saw you
+var unheard := 0.0     # seconds since it last saw or heard you: steps close behind it, blocks being put down
+var clicks := false    # you are making something, and that makes a noise
 var startled := false   # just now
+var looked_at := ""     # one of its things you just looked at for a long time
 var approach := 0.0    # how fast you are coming closer, metres per second
 
 var _feelings: Feelings
@@ -43,6 +46,9 @@ func notice(delta: float, cat: Node3D, player: Node3D, items: Array[Dictionary],
 	_last = there
 	approach = clampf((was - distance) / delta, -8.0, 8.0) if speed < 9.0 else 0.0
 	var before := unseen
+	unheard += delta
+	if not _feelings.asleep and speed < 9.0 and (distance < 2.5 or (distance < 7.0 and speed > 0.4) or (clicks and distance < 15.0)):
+		unheard = 0.0
 	sees = not _feelings.asleep and _can_see(cat, player, with_physics)
 	if not sees:
 		unseen += delta
@@ -52,6 +58,7 @@ func notice(delta: float, cat: Node3D, player: Node3D, items: Array[Dictionary],
 			_feelings.you.missing = clampf(_feelings.you.missing + delta * 0.0004 * _feelings.you.warmth, 0.0, 1.0)
 		return
 	unseen = 0.0
+	unheard = 0.0
 	var who := _feelings.your_name()
 	if before > 240.0 and ready_for("back", 200.0):
 		var glad: float = 0.1 + 0.4 * _feelings.you.warmth + 0.3 * _feelings.you.missing
@@ -107,6 +114,7 @@ func _notice_looking(delta: float, there: Vector2, facing: Vector2, items: Array
 			_feelings.say(Cards.fact_of(name), "idea", 0.55 + 0.35 * item.fondness)
 		item.fondness = minf(item.fondness + 0.12, 1.0)
 		item.care = minf(item.care + 0.25, 1.0)
+		looked_at = name if item.has("recipe") else ""
 		_feelings.feel("you looked at %s for a long time" % Feelings.the(name), {"pride": 0.2, "you.warmth": 0.03, "you.curiosity": 0.25, "you.gratitude": 0.2},
 				"%s looked at %s for a long time." % [_first(who), Feelings.the(name)])
 		if item.has("recipe"):

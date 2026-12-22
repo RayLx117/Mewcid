@@ -25,11 +25,13 @@ var order: Array[Vector3i] = [] # visible cubes, in the order to place them
 var low := Vector3i.ZERO
 var size := Vector3i.ZERO
 var problem := ""               # empty if it can be built
+var exact := false              # its colors are meant just so
 
 
 static func from_recipe(recipe: Dictionary) -> Design:
 	var d := Design.new()
 	d.title = str(recipe.get("name", "thing")).left(40)
+	d.exact = _yes(recipe.get("exact"))
 	if recipe.get("cubes") is String: # something from outside, cube by cube
 		d.cells = unpacked(recipe.cubes)
 		d._finish()

@@ -37,7 +37,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "WASD  walk      Shift  run      Space  jump      Mouse  look\nE  read, or use the computer      F  filter on/off\nDrop a picture, sound or 3D model on the window: a present\nClick the world, or press H or Esc, to go back")
+	_label(box, "WASD  walk      Shift  run      Space  jump      Mouse  look\nE  read, or use the computer      F  filter on/off\nB  build      C  draw      T  touch\nDrop a picture, sound or 3D model on the window: a present\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3
