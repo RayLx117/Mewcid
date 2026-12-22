@@ -22,7 +22,7 @@ void fragment() {
 	float x = abs(UV.x - 0.5) * 2.0;
 	float glow = pow(max(1.0 - x, 0.0), 3.0) * 0.30 + smoothstep(0.16, 0.06, x) * 0.42;
 	// Steps instead of a smooth fade, like everything here.
-	vec3 color = 0.74 + 0.26 * cos(TAU * (floor(height * 0.8) * 0.05 - fx_time * 0.05) + vec3(0.0, 2.1, 4.2));
+	vec3 color = 0.74 + 0.26 * cos(TAU * (floor(height * 0.8) * 0.035 - fx_time * 0.11) + vec3(0.0, 2.1, 4.2));
 	vec2 g = vec2((UV.x - 0.5) * wide / 0.16, (height - fx_time * 3.0) / 0.16);
 	vec2 id = floor(g);
 	float square = step(0.965, hash12(id)) * smoothstep(0.75, 0.2, x);

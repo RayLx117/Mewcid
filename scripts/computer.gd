@@ -8,18 +8,20 @@ extends StaticBody3D
 const SIDES: Array[Color] = [Color("ff8fc4"), Color("ffd36b"), Color("7fe3c4"), Color("8fb4ff")]
 const BIG := Vector2(4.0, 2.4)     # metres
 const SMALL := Vector2(1.12, 0.7)
+const HEAD_LOW := 2.12
+const HEAD_HIGH := 2.5
 const REACH := 2.4                 # from the middle to the edge of a keyboard
 const TOP := 9.2                   # where the beam starts
 const PLAZA := 3.6                 # kept open around it, and lanes in four directions
 const LANE := 0.5
 
 ## What a face shows, see shaders/computer.gdshader.
-enum {PLAIN, VENTS, STRIP, KEYS, LIGHTS}
+enum {PLAIN, KEYS, LIGHTS, NONE}
 
 var screen := ComputerScreen.new()
 
 var _view := SubViewport.new()
-var _halo: MeshInstance3D
+var _halo: ComputerLights
 var _st: SurfaceTool
 var _side := 0
 
@@ -35,10 +37,10 @@ func _ready() -> void:
 	screen.changed.connect(func() -> void: _view.render_target_update_mode = SubViewport.UPDATE_ONCE)
 	_build_body()
 	_build_screens()
-	_build_halo()
+	_build_lights()
 	_build_beam()
-	# Its legs and consoles make a plus, and the middle is round.
-	for size: Vector3 in [Vector3(1.6, 2.1, REACH * 2.0), Vector3(REACH * 2.0, 2.1, 1.6), Vector3(3.1, 2.1, 3.1)]:
+	# Its legs and consoles make a plus, around a square middle.
+	for size: Vector3 in [Vector3(1.6, 2.1, REACH * 2.0), Vector3(REACH * 2.0, 2.1, 1.6), Vector3(3.5, 2.1, 3.5)]:
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
 		shape.shape.size = size
@@ -48,11 +50,22 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_halo.rotation.y += delta * 0.12
-	_halo.position.y = TOP + 0.35 + 0.08 * sin(Time.get_ticks_msec() * 0.0006)
+	_halo.position.y = TOP + 0.5 + 0.08 * sin(Time.get_ticks_msec() * 0.0006)
 
 
 func ground_area() -> Rect2:
 	return Rect2(position.x - REACH, position.z - REACH, REACH * 2.0, REACH * 2.0)
+
+
+## Where to stand to use a side: right at the keyboard, facing it.
+func seat(side: int, away := 3.2) -> Transform3D:
+	var turn := Basis(Vector3.UP, side * PI * 0.5)
+	return Transform3D(turn, position + turn.z * away)
+
+
+## Where to look when sitting there.
+func face_of(side: int) -> Vector3:
+	return position + Basis(Vector3.UP, side * PI * 0.5) * Vector3(0, 1.6, 1.5)
 
 
 ## Ground that stays open, though anyone can walk on it.
@@ -66,89 +79,51 @@ func open_ground() -> Array[Rect2]:
 
 
 # --- The body -----------------------------------------------------------------------------
+# A few big, plain blocks. The bars of light are soft blocks like the cat, see computer_lights.gd.
 
 func _build_body() -> void:
 	_begin()
-	# A round step, then a core full of little lights.
-	_prism(2.12, 2.05, 0.0, 0.14, 0.42)
-	_prism(1.86, 1.8, 0.14, 0.3, 0.55)
-	_prism(1.82, 1.82, 0.075, 0.1, 1.0, STRIP)
-	_prism(1.2, 0.92, 0.3, 3.1, 0.16, LIGHTS)
-	for y: float in [0.3, 1.5, 2.7]:
-		_prism(1.34 - y * 0.09, 1.31 - y * 0.09, y, y + 0.16, 0.5)
-	# It widens under the big screens.
-	_prism(1.02, 1.55, 3.1, 3.5, 0.4)
-	_prism(1.6, 1.6, 3.5, 3.6, 1.0, STRIP)
-	_prism(1.55, 2.2, 3.6, 3.86, 0.3, VENTS)
-	_prism(2.0, 2.0, 3.86, 6.3, 0.12)
-	# The roof, and the mast that carries the light.
-	_prism(2.75, 1.5, 6.38, 6.85, 0.34)
-	_prism(1.2, 0.8, 6.85, 7.35, 0.5)
-	_prism(0.86, 0.86, 7.35, 7.42, 1.0, STRIP)
-	_prism(0.5, 0.36, 7.42, 8.7, 0.22, LIGHTS)
-	for y: float in [7.75, 8.15, 8.55]:
-		_prism(0.62, 0.58, y, y + 0.1, 0.55)
-	_prism(0.3, 0.2, 8.7, TOP, 1.0, STRIP)
+	_prism(4, 1.75, 1.75, 0.0, 0.3, 0.42)
+	_prism(4, 0.95, 0.95, 0.3, 3.3, 0.16, LIGHTS)
+	# The head: one big block, wider at the top so the screens lean over you.
+	_prism(4, 0.95, 1.9, 3.3, 3.75, 0.3)
+	_prism(4, HEAD_LOW, HEAD_HIGH, 3.75, 6.75, 0.34)
+	_prism(4, HEAD_HIGH + 0.14, HEAD_HIGH + 0.14, 6.75, 7.0, 0.5)
+	# Three steps up to the light.
+	_prism(4, 1.3, 1.3, 7.0, 7.5, 0.4)
+	_prism(4, 0.75, 0.75, 7.5, 8.1, 0.46)
+	_prism(4, 0.36, 0.36, 8.1, 8.7, 0.52)
 	for side in 4:
 		_side = side
-		_build_console(Transform3D(Basis(Vector3.UP, side * PI * 0.5)))
-	# Antennas, on one corner only. Someone added these later.
-	_side = 1
-	_beam(Vector3(1.0, 6.7, -1.1), Vector3(1.05, 8.9, -1.15), 0.05, 0.02, 0.6)
-	_beam(Vector3(1.05, 8.9, -1.15), Vector3(1.05, 9.0, -1.15), 0.07, 0.07, 1.0, STRIP)
-	_beam(Vector3(1.3, 6.7, -0.8), Vector3(1.36, 8.0, -0.84), 0.05, 0.02, 0.6)
-	_beam(Vector3(1.36, 8.0, -0.84), Vector3(1.36, 8.08, -0.84), 0.06, 0.06, 1.0, STRIP)
+		var turn := Transform3D(Basis(Vector3.UP, side * PI * 0.5))
+		_block(turn * _at(Vector3(0, 0.45, 1.6)), Vector3(1.3, 0.9, 1.0), 0.3)
+		_block(turn * _at(Vector3(0, 0.93, 1.92), 0.16), Vector3(1.6, 0.14, 0.9), 0.55, PLAIN, KEYS)
+		_block(turn * _at(Vector3(0, 1.6, 1.2), -0.14), Vector3(1.5, 1.08, 0.7), 0.44)
+		# A leg on each corner, thick and straight.
+		var corner := turn * Transform3D(Basis(Vector3.UP, PI * 0.25))
+		_beam(corner * Vector3(0, 0, 2.75), corner * Vector3(0, 3.6, 1.75), 0.55, 0.4, 0.4)
 	_finish("Body")
 
 
-## One side: the desk with its screen, the big screen above, and the leg on the corner to its right.
-func _build_console(turn: Transform3D) -> void:
-	# The desk.
-	_block(turn * _at(Vector3(0, 0.44, 1.68)), Vector3(1.16, 0.88, 0.86), 0.34, VENTS)
-	_block(turn * _at(Vector3(0, 0.84, 1.8)), Vector3(1.5, 0.12, 1.06), 0.5)
-	_block(turn * _at(Vector3(0, 0.76, 2.2)), Vector3(1.3, 0.035, 0.12), 1.0, STRIP)
-	_block(turn * _at(Vector3(0, 0.94, 2.0), 0.2), Vector3(1.34, 0.07, 0.66), 0.62, PLAIN, KEYS)
-	for x: float in [-0.71, 0.71]: # armrests
-		_block(turn * _at(Vector3(x, 0.97, 1.92), 0.2), Vector3(0.09, 0.16, 0.84), 0.5)
-	# The small screen, in a deep hood.
-	var tilt := -0.16
-	_block(turn * _at(Vector3(0, 1.55, 1.2), tilt), Vector3(1.3, 0.94, 0.62), 0.42)
-	_block(turn * _at(Vector3(0, 2.0, 1.35), tilt + 0.1), Vector3(1.46, 0.09, 0.86), 0.58)
-	for x: float in [-0.69, 0.69]:
-		_block(turn * _at(Vector3(x, 1.55, 1.3), tilt), Vector3(0.09, 1.0, 0.72), 0.5)
-	_block(turn * _at(Vector3(0, 1.1, 1.52), tilt), Vector3(1.26, 0.09, 0.14), 0.55, LIGHTS)
-	_block(turn * _at(Vector3(0, 2.07, 1.5), tilt + 0.1), Vector3(0.9, 0.03, 0.04), 1.0, STRIP)
-	# Cables from the hood up to the big screen.
-	for x: float in [-0.42, -0.3, 0.38]:
-		_beam(turn * Vector3(x, 1.98, 1.0), turn * Vector3(x * 1.2, 2.7, 1.22), 0.05, 0.05, 0.3)
-		_beam(turn * Vector3(x * 1.2, 2.7, 1.22), turn * Vector3(x * 1.5, 3.7, 1.7), 0.05, 0.05, 0.3)
-	# The big screen's case.
-	var big := turn * _big_screen()
-	_block(big * _at(Vector3(0, 0, -0.17)), Vector3(BIG.x + 0.24, BIG.y + 0.24, 0.26), 0.2)
-	for y: float in [-1.0, 1.0]:
-		_block(big * _at(Vector3(0, y * (BIG.y * 0.5 + 0.1), 0)), Vector3(BIG.x + 0.4, 0.18, 0.2), 0.48)
-		_block(big * _at(Vector3(y * (BIG.x * 0.5 + 0.1), 0, 0)), Vector3(0.18, BIG.y + 0.1, 0.2), 0.48)
-	_block(big * _at(Vector3(0, -BIG.y * 0.5 - 0.23, 0.02)), Vector3(2.6, 0.05, 0.08), 1.0, STRIP)
-	_block(big * _at(Vector3(0, BIG.y * 0.5 + 0.28, -0.05)), Vector3(1.5, 0.2, 0.22), 0.4, LIGHTS)
-	# The leg on the corner: out of the ground, in toward the core, out again to hold the screens.
-	var corner := turn * Transform3D(Basis(Vector3.UP, PI * 0.25))
-	_beam(corner * Vector3(0, 0, 2.42), corner * Vector3(0, 0.32, 2.3), 0.62, 0.5, 0.5)
-	_beam(corner * Vector3(0, 0.2, 2.3), corner * Vector3(0, 2.9, 1.42), 0.36, 0.28, 0.4)
-	_beam(corner * Vector3(0, 0.5, 2.42), corner * Vector3(0, 2.6, 1.72), 0.07, 0.07, 1.0, STRIP)
-	_beam(corner * Vector3(0, 2.8, 1.38), corner * Vector3(0, 3.9, 2.75), 0.3, 0.26, 0.45)
-	_beam(corner * Vector3(0, 3.6, 2.72), corner * Vector3(0, 6.5, 3.2), 0.3, 0.3, 0.42)
-	_beam(corner * Vector3(0, 6.5, 3.2), corner * Vector3(0, 7.1, 3.0), 0.3, 0.06, 0.55)
-	# Fins around the light.
-	_beam(corner * Vector3(0, 6.9, 0.95), corner * Vector3(0, 8.5, 0.72), 0.16, 0.12, 0.45)
-	_beam(corner * Vector3(0, 8.45, 0.72), corner * Vector3(0, TOP + 0.1, 0.4), 0.12, 0.04, 0.6)
+## The bars of light: [from, to, how thick].
+static func bars() -> Array:
+	var out := []
+	for side in 4:
+		var turn := Basis(Vector3.UP, side * PI * 0.5)
+		var corner := Basis(Vector3.UP, (side + 0.5) * PI * 0.5)
+		out.append([corner * Vector3(0, 0.75, 2.8), corner * Vector3(0, 3.0, 2.17), 0.2])
+		out.append([turn * Vector3(-1.6, 3.72, 2.02), turn * Vector3(1.6, 3.72, 2.02), 0.2])
+	out.append([Vector3(0, 8.7, 0), Vector3(0, TOP, 0), 0.36])
+	return out
 
 
 static func _big_screen() -> Transform3D:
-	return _at(Vector3(0, 5.1, 2.25), 0.13) # leans over you
+	var lean := atan2(HEAD_HIGH - HEAD_LOW, 3.0)
+	return _at(Vector3(0, 5.3, lerpf(HEAD_LOW, HEAD_HIGH, 1.55 / 3.0) + 0.02), lean)
 
 
 static func _small_screen() -> Transform3D:
-	return _at(Vector3(0, 1.55, 1.2), -0.16) * _at(Vector3(0, 0.02, 0.315))
+	return _at(Vector3(0, 1.6, 1.2), -0.14) * _at(Vector3(0, 0.0, 0.36))
 
 
 static func _at(where: Vector3, lean := 0.0) -> Transform3D:
@@ -174,16 +149,17 @@ func _build_screens() -> void:
 			add_child(mi, false, Node.INTERNAL_MODE_BACK)
 
 
-func _build_halo() -> void:
-	_begin()
-	for i in 8:
-		if i % 4 == 3: # not quite closed, so you can see it turn
-			continue
-		var a := Vector3(0, 0, 1.15).rotated(Vector3.UP, i * TAU / 8.0 + 0.06)
-		var b := Vector3(0, 0, 1.15).rotated(Vector3.UP, (i + 1) * TAU / 8.0 - 0.06)
-		_side = i / 2
-		_beam(a, b, 0.09, 0.09, 1.0, STRIP)
-	_halo = _finish("Halo")
+func _build_lights() -> void:
+	var lights := ComputerLights.new()
+	for bar: Array in bars():
+		lights.bar(bar[0], bar[1], bar[2])
+	add_child(lights, false, Node.INTERNAL_MODE_BACK)
+	_halo = ComputerLights.new()
+	for i in 6:
+		var a := Vector3(0, 0, 1.3).rotated(Vector3.UP, i * TAU / 6.0 + 0.12)
+		var b := Vector3(0, 0, 1.3).rotated(Vector3.UP, (i + 1) * TAU / 6.0 - 0.12)
+		_halo.bar(a, b, 0.17)
+	add_child(_halo, false, Node.INTERNAL_MODE_BACK)
 
 
 func _build_beam() -> void:
@@ -231,23 +207,23 @@ func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, shade: float, kind :=
 	var half: Array[Vector2] = [Vector2(low, tall), Vector2(low, tall), Vector2(high, tall), Vector2(high, tall)]
 	for i: int in [0, 2, 1, 0, 3, 2]:
 		_st.set_normal(normal)
-		_st.set_color(Color(shade, kind / 8.0, _side / 4.0))
+		_st.set_color(Color(shade, kind / 4.0, _side / 4.0))
 		_st.set_uv(uv[i])
 		_st.set_uv2(half[i])
 		_st.add_vertex(points[i])
 
 
-## Eight sides, narrower or wider at the top. Glowing ones take the color of the side they face.
-func _prism(low: float, high: float, from: float, to: float, shade: float, kind := PLAIN) -> void:
-	for i in 8:
-		var a := Vector3(0, 0, 1).rotated(Vector3.UP, (i - 0.5) * TAU / 8.0) / cos(PI / 8.0)
-		var b := Vector3(0, 0, 1).rotated(Vector3.UP, (i + 0.5) * TAU / 8.0) / cos(PI / 8.0)
+## A block with this many sides, narrower or wider at the top. Sizes are from the middle to a side.
+func _prism(sides: int, low: float, high: float, from: float, to: float, shade: float, kind := PLAIN) -> void:
+	for i in sides:
+		var a := Vector3(0, 0, 1).rotated(Vector3.UP, (i - 0.5) * TAU / sides) / cos(PI / sides)
+		var b := Vector3(0, 0, 1).rotated(Vector3.UP, (i + 0.5) * TAU / sides) / cos(PI / sides)
 		var up := Vector3(0, to, 0)
 		var down := Vector3(0, from, 0)
-		_side = (i / 2) % 4
+		_side = i * 4 / sides
 		_face(a * low + down, b * low + down, b * high + up, a * high + up, shade, kind)
-		_face(a * high + up, b * high + up, up, up, shade, PLAIN if kind != STRIP else STRIP)
-		_face(b * low + down, a * low + down, down, down, shade * 0.6)
+		_face(a * high + up, b * high + up, up, up, shade, NONE)
+		_face(b * low + down, a * low + down, down, down, shade * 0.6, NONE)
 
 
 ## A box. "front" is what the side facing out shows, "above" the top.
@@ -256,13 +232,12 @@ func _block(at: Transform3D, size: Vector3, shade: float, front := PLAIN, above 
 	var p: Array[Vector3] = []
 	for i in 8:
 		p.append(at * Vector3(h.x if i & 1 else -h.x, h.y if i & 2 else -h.y, h.z if i & 4 else -h.z))
-	var rest := STRIP if front == STRIP else PLAIN
 	_face(p[4], p[5], p[7], p[6], shade, front)
-	_face(p[1], p[0], p[2], p[3], shade, rest)
-	_face(p[5], p[1], p[3], p[7], shade, rest)
-	_face(p[0], p[4], p[6], p[2], shade, rest)
-	_face(p[6], p[7], p[3], p[2], shade, above if above != PLAIN else rest)
-	_face(p[0], p[1], p[5], p[4], shade, rest)
+	_face(p[1], p[0], p[2], p[3], shade)
+	_face(p[5], p[1], p[3], p[7], shade)
+	_face(p[0], p[4], p[6], p[2], shade)
+	_face(p[6], p[7], p[3], p[2], shade, above)
+	_face(p[0], p[1], p[5], p[4], shade)
 
 
 ## A square bar from one point to another.

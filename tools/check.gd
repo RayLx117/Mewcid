@@ -404,6 +404,7 @@ func _check_long_life(goal: int, number: int) -> void:
 		if world.ground.path(Vector2(cat.position.x, cat.position.z), spot).is_empty():
 			cut_off += 1
 	_check(cut_off == 0, "everything can still be walked up to")
+	_check(world.feelings.habits.has("tap") and not world.cat.typing > 1.0, "taps at the computer now and then")
 	var in_the_way := 0
 	for item in world.items:
 		for open: Rect2 in world.computer.open_ground():

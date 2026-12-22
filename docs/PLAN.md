@@ -137,6 +137,10 @@ cat is looking at. Every side has its own color, so you know where you are. A fi
 - **The screen shows the real thing in the game's own look.** The cat reads through the services below, and we draw the page
   ourselves. That is light, safe and fits the style. A true web browser on a surface in the world also exists as free add-ons
   for Godot 4, on computers only. It would make the game bigger and open the door to anything on the web, so it's a later extra, for approved sites.
+- **A light touch on the screens.** Web pages get a very subtle version of the game's look: slightly bigger pixels, a hint of the
+  colors, faint lines, soft edges. Never so much that text or pictures get harder to see, and it can be turned off.
+- **When nobody uses it, it's a clock** (built): the real time and date, so the cat gets a sense of the days.
+- **It already likes pressing the keys** (built): it gets up on its hind legs and taps, and the screen shows the nonsense it typed.
 - **It knows what day it is**, from the real calendar. A new day is an event it can feel something about.
 - **Hobbies grow by themselves.** Anything it enjoys several times, online or not, can become one. It then looks forward to it,
   does it daily, keeps a streak, is upset when it misses or fails, and may one day lose interest and drop it.

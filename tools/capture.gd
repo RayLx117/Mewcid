@@ -15,6 +15,7 @@ const SHOTS := {
 	"computer_close": {"at": Vector3(-1.1, 0, 4.5), "to": Vector3(0.1, 1.35, 1.6)},
 	"computer_up": {"at": Vector3(3.3, 0, 4.6), "to": Vector3(0, 6.4, 0)},
 	"computer_far": {"things": 14, "at": Vector3(-23, 0, 21), "to": Vector3(0, 7.5, 0)},
+	"computer_tap": {"things": 3, "tap": 2, "after": 34},
 	"computer_page": {"things": 8, "at": Vector3(-2.6, 0, 8.4), "to": Vector3(0, 3.7, 0), "page": "owl"},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
@@ -161,6 +162,15 @@ func _run() -> void:
 					var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5) * 2.4
 					main.player.position = Vector3(item.at[0] + front.x + front.y * 0.2, 0, item.at[1] + front.y - front.x * 0.2)
 					_look(main.player, Vector3(item.at[0], 1.2, item.at[1]))
+		if o.has("tap"):
+			main.mind._walking = false
+			main.mind._seat = o.tap
+			main.cat.position = main.world.computer.seat(o.tap, 3.5).origin
+			main.mind._get_up_on_it()
+			_pass(main, 60 + o.after)
+			var seat: Transform3D = main.world.computer.seat(o.tap)
+			main.player.position = seat * Vector3(-3.4, 0, 1.5)
+			_look(main.player, seat * Vector3(0, 1.7, -0.9))
 		if o.has("to"):
 			_look(main.player, o.to)
 		if o.has("page"): # as it will look in step 5

@@ -22,6 +22,10 @@ var things: Callable
 ## What is being looked at: {"title", "text", "picture"}, or nothing.
 var page := {}
 
+## What the cat has typed, and whether it has been told that this is nothing.
+var typed := ""
+var answered := false
+
 var _since := 1.0
 var _clock := 0.0
 var _opened := 0.0
@@ -42,6 +46,23 @@ func close_page() -> void:
 	page = {}
 
 
+func type(letter: String) -> void:
+	if answered:
+		typed = ""
+		answered = false
+	typed += letter
+	_since = EVERY # show it right away
+
+
+func answer() -> void:
+	answered = true
+
+
+func leave() -> void:
+	typed = ""
+	answered = false
+
+
 func _ready() -> void:
 	size = SIZE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -58,7 +79,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), DARK)
-	if page.is_empty():
+	if typed != "":
+		_draw_typing()
+	elif page.is_empty():
 		_standby()
 	else:
 		_draw_page()
@@ -97,6 +120,18 @@ func _standby() -> void:
 	_middle("NOBODY IS LOOKING AT ANYTHING", BIG.x * 0.5, 206, DIM, 1)
 
 
+## The cat is pressing keys.
+func _draw_typing() -> void:
+	var wide := typed.length() * 36.0
+	var x := BIG.x * 0.5 - wide * 0.5
+	for i in typed.length():
+		_write(typed[i], Vector2(x + i * 36.0, 84), Computer.SIDES[typed.unicode_at(i) % 4], 6)
+	if not answered and fmod(_clock, 0.8) < 0.4:
+		draw_rect(Rect2(x + wide, 120, 26, 6), INK)
+	if answered:
+		_middle("THERE IS NO SUCH THING.", BIG.x * 0.5, 158, INK.darkened(0.2), 2)
+
+
 ## What the cat is looking at, typed out as it reads.
 func _draw_page() -> void:
 	var t := _clock - _opened
@@ -104,8 +139,8 @@ func _draw_page() -> void:
 	for i in 3:
 		draw_rect(Rect2(10 + i * 14, 9, 8, 8), Computer.SIDES[i])
 	draw_rect(Rect2(60, 5, 280, 16), DARK)
-	var typed: String = page.title.to_upper().left(int(t * 9.0))
-	_write(typed + ("-" if fmod(t, 0.8) < 0.4 else ""), Vector2(68, 9), INK)
+	var asked: String = page.title.to_upper().left(int(t * 9.0))
+	_write(asked + ("-" if fmod(t, 0.8) < 0.4 else ""), Vector2(68, 9), INK)
 	# The picture comes in from the top, strip by strip.
 	var frame := Rect2(12, 44, 150, 150)
 	draw_rect(frame, PANEL)
@@ -133,9 +168,9 @@ func _draw_page() -> void:
 func _look_side(tint: Color) -> void:
 	draw_rect(Rect2(14, 38, 132, 18), PANEL)
 	draw_rect(Rect2(14, 55, 132, 1), tint)
-	var typed: String = "" if page.is_empty() else page.title.to_upper()
-	_write(typed + ("-" if fmod(_clock, 1.0) < 0.5 else ""), Vector2(20, 43), INK)
-	_middle("WHAT IS..." if typed == "" else "FOUND IT.", 80, 72, DIM)
+	var asked: String = typed if page.is_empty() else page.title.to_upper()
+	_write(asked + ("-" if fmod(_clock, 1.0) < 0.5 else ""), Vector2(20, 43), INK)
+	_middle("WHAT IS..." if page.is_empty() else "FOUND IT.", 80, 72, DIM)
 
 
 ## Its daily puzzles.

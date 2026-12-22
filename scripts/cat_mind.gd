@@ -75,6 +75,10 @@ var _bedside := Vector2.ZERO
 var _climb := 0.0
 var _notice_timer := 0.0
 var _dream_timer := 0.0
+var _seat := 0           # of the computer
+var _tap_timer := 0.0
+var _typed := ""
+var _from_seat := Transform3D.IDENTITY
 var _dream := []
 var _look := Feelings.new().look()
 
@@ -137,7 +141,7 @@ func _process(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
-	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit"] else 1.0))
+	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit", "tap"] else 1.0))
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
@@ -147,7 +151,7 @@ func tick(delta: float) -> void:
 			cat.hop = 1.0 # even a bold cat jumps
 		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":
 			_get_away()
-		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go"]:
+		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go", "tap", "tap_go"]:
 			_get_away()
 	if _flight > 0.0:
 		_flight -= delta / 0.9
@@ -173,6 +177,8 @@ func tick(delta: float) -> void:
 		cat.position = Vector3(at.x, cat.position.y, at.y)
 		cat.pose = Vector4(0.4 * minf(t * 2.0, 1.0) + sin(t * PI) * 0.15, 0, 0, 0.0)
 		cat.rotation.y = lerp_angle(cat.rotation.y, _bed.global_rotation.y + PI * 0.5, 0.05)
+	if doing in ["tap_up", "tap", "tap_down"]:
+		_at_the_keys(delta)
 	if doing == "sleep":
 		_dream_timer -= delta
 		if _dream_timer <= 0.0:
@@ -197,6 +203,10 @@ func _next() -> void:
 		"visit": _leave_you()
 		"revisit_go": _be("revisit", _rng.randf_range(7.0, 14.0))
 		"revisit": _remember()
+		"tap_go": _get_up_on_it()
+		"tap_up": _be("tap", _rng.randf_range(9.0, 20.0))
+		"tap": _get_down()
+		"tap_down": _rest()
 		"bed_go": _climb_in()
 		"climb_in": _fall_asleep()
 		"sleep": _wake_up()
@@ -277,6 +287,10 @@ func _decide() -> void:
 			doing = "visit_go"
 			_go(_beside_you())
 		"avoid": _get_away()
+		"tap":
+			_seat = _rng.randi() % 4
+			doing = "tap_go"
+			_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 		"revisit":
 			_old = _pick_old()
 			_think_of([_shape_of(_old)])
@@ -403,6 +417,52 @@ func _pick_experiment() -> Array:
 	return Play.most_curious(_world.known, _rng, _last_kind)
 
 
+# --- The computer --------------------------------------------------------------------------
+# It can't really use it yet (that's step 5). It just likes pressing the keys.
+
+func _get_up_on_it() -> void:
+	_typed = ""
+	_climb = 0.0
+	_from_seat = Transform3D(Basis(Vector3.UP, cat.rotation.y), cat.position)
+	_be("tap_up", 1.3)
+
+
+func _at_the_keys(delta: float) -> void:
+	if doing == "tap_up":
+		_climb = minf(_climb + delta / 0.6, 1.0)
+		var seat := _world.computer.seat(_seat)
+		var at := _from_seat.origin.lerp(seat.origin, smoothstep(0.0, 1.0, _climb))
+		cat.rotation.y = lerp_angle(_from_seat.basis.get_euler().y, _seat * PI * 0.5, _climb)
+		if _climb < 1.0:
+			cat.position = Vector3(at.x, cat.position.y, at.z)
+		else:
+			cat.typing = 1.0
+	elif doing == "tap":
+		_tap_timer -= delta
+		if _tap_timer > 0.0 or _timer < 1.0:
+			return
+		var screen := _world.computer.screen
+		if _typed.length() >= 9 or (_typed.length() > 3 and _rng.randf() < 0.12):
+			# It waits to see what that did.
+			screen.answer()
+			_typed = ""
+			_tap_timer = _rng.randf_range(2.2, 3.6)
+			return
+		# Paws press what is near, so letters come in bunches.
+		var letter: String = _typed[-1] if _typed != "" and _rng.randf() < 0.35 else "ASDFJKLGHBNM"[_rng.randi() % 12]
+		_typed += letter
+		screen.type(letter)
+		cat.tap()
+		_tap_timer = _rng.randf_range(0.16, 0.34) if _rng.randf() < 0.8 else _rng.randf_range(0.5, 1.0)
+
+
+func _get_down() -> void:
+	cat.typing = 0.0
+	_world.computer.screen.leave()
+	feelings.feel("it pressed all the buttons", {"interest": 0.16, "joy": 0.08}, "I pressed the buttons on the tower for a while. I like the sound they make in my paws.|The tower never knows what I mean. I'll keep asking.|I typed something. The tower said there is no such thing. There is now.")
+	_be("tap_down", 1.2)
+
+
 # --- You, and old work ---------------------------------------------------------------------
 
 func _beside_you() -> Vector2:
@@ -439,6 +499,9 @@ func _leave_you() -> void:
 
 
 func _get_away() -> void:
+	if cat.typing > 0.0:
+		cat.typing = 0.0
+		_world.computer.screen.leave()
 	cat.wonder = 0.0
 	cat.pose = Vector4.ZERO
 	thought.forget()
@@ -929,7 +992,7 @@ func _drop_job() -> void:
 func _give_up() -> void:
 	given_up += 1
 	thought.forget()
-	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go"]:
+	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "tap_go"]:
 		_rest()
 		return
 	feelings.feel("it couldn't get where it wanted to go", {"calm": -0.3})
@@ -1277,6 +1340,8 @@ func _show(delta: float) -> void:
 	elif doing == "visit":
 		# It came to sit near you, not to look at you. One good look, then its own thoughts.
 		look = _player.position + Vector3(0, 1.5, 0) if thought.showing and thought.clarity < 0.6 else cat.position + Vector3(_side_look.x, 1.2, _side_look.y)
+	elif doing in ["tap", "tap_up"]:
+		look = _world.computer.face_of(_seat)
 	elif doing == "revisit" and not _old.is_empty():
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:

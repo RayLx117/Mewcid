@@ -116,6 +116,12 @@ var spring := 0.0
 var eyes := 1.0 # how wide open
 var _wide := 1.0
 var asleep := false
+## 0 to 1: up on its hind legs with its front paws on a keyboard.
+var typing := 0.0
+var _typing := 0.0
+var _slid := 0.0
+var _taps := Vector2.ZERO # left and right paw, 1 at the moment of a tap
+var _left := false
 var tint := Color(0, 0, 0, 0)
 var _tint := Color(0, 0, 0, 0)
 var _droop := 0.0
@@ -140,6 +146,15 @@ func set_mask(mask: Texture2D) -> void:
 	_eye_material.set_shader_parameter("mask_tex", mask)
 
 
+## One paw comes down on the keys, then the other next time.
+func tap() -> void:
+	_left = not _left
+	if _left:
+		_taps.x = 1.0
+	else:
+		_taps.y = 1.0
+
+
 func _process(delta: float) -> void:
 	delta *= pace
 	hop = maxf(hop - delta * 1.6, 0.0)
@@ -149,6 +164,15 @@ func _process(delta: float) -> void:
 	position.y = absf(sin(hop * TAU)) * 0.14 + _pose.x
 	rotation.z = _pose.y
 	rotation.x = _pose.z
+	# Getting up: the body tips back over the hind legs, which stay straight.
+	_typing = lerpf(_typing, typing, 1.0 - exp(-4.5 * delta))
+	_taps = (_taps - Vector2.ONE * delta * 5.0).max(Vector2.ZERO)
+	var up := 0.75 * _typing
+	rotation.x += up
+	position.y += 0.72 - (0.72 * cos(up) - 0.53 * sin(up))
+	var slid := 0.72 * sin(up) + 0.53 * cos(up) - 0.53
+	position -= Vector3(sin(rotation.y), 0, cos(rotation.y)) * (slid - _slid) # so the hind paws stay put
+	_slid = slid
 	_curl = lerpf(_curl, 1.0 if asleep else 0.0, 1.0 - exp(-1.8 * delta))
 	_wide = lerpf(_wide, eyes, 1.0 - exp(-2.0 * delta))
 	_droop = lerpf(_droop, droop, 1.0 - exp(-1.2 * delta))
@@ -171,13 +195,18 @@ func _process(delta: float) -> void:
 		_hips[i].position.y -= _curl * 0.59
 		_hips[i].position.x = (1.0 if i % 2 == 1 else -1.0) * (0.17 if front else lerpf(0.17, 0.27, _curl))
 	_hips[1].rotation.x += _paw * 1.25
+	for i in 2:
+		var hit := sin(_taps[i] * PI) * _typing # lifts, then comes down
+		_hips[i].rotation.x += 0.1 * _typing + 0.42 * hit
+		_knees[i].rotation.x -= 0.25 * hit
+		_hips[i + 2].rotation.x -= up
 	var bob := absf(cos(_walk)) * stride
 	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * (0.05 + spring * 0.05) - _pose.w - 0.5 * _curl
 	_body.scale.y = 1.0 + sin(_time * 1.3) * 0.02 * _curl # slow breathing
 	_head.position = Vector3(0, 1.2 - bob * 0.02 - 0.5 * _curl, -0.5 - 0.3 * _curl)
 	_look = _look.lerp(_look_angles(), 1.0 - exp(-3.5 * delta))
 	_head.rotation = Vector3(
-		sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y - 0.32 * _droop * (1.0 - _curl),
+		-up * 0.92 + sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y - 0.32 * _droop * (1.0 - _curl),
 		sin(_time * 0.5) * 0.06 * (1.0 - stride * 0.7) + _look.x,
 		sin(_time * 0.9) * 0.3 * _wonder)
 	for i in _tail.size():
@@ -186,7 +215,7 @@ func _process(delta: float) -> void:
 		_tail[i].rotation.z = lerpf(idle, walking, stride)
 		_tail[i].rotation.x = 0.035 * stride + 0.33 * _droop * (1.0 - _curl)
 		if i == 0:
-			_tail[i].rotation.x += 2.25 * _curl
+			_tail[i].rotation.x += 2.25 * _curl - up * 0.55
 		elif i == 1:
 			_tail[i].rotation.x -= 0.68 * _curl
 		else:

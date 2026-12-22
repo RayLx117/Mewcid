@@ -25,7 +25,7 @@ decide what it does next:
 - It keeps a **notebook** on a stand near the easel
 
 In the middle stands a **big computer** with a terminal and a giant screen on every side, and a beam of light you can find it by.
-It only shows the time, the date and a map for now; the cat learns to use it in step 5.
+It shows the time, the date and a map. The cat likes to get up on the keyboard and tap nonsense; it learns to really use it in step 5.
 
 Nothing uses the internet yet. Everything is saved when you quit.
 
@@ -78,7 +78,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/feelings.gd` | Everything it feels, why, and how that shows and decides |
 | `scripts/senses.gd` | What it notices about you |
 | `scripts/thought.gd` | The thought above its head |
-| `scripts/computer.gd`, `scripts/computer_screen.gd` | The big computer in the middle, and what its screens show |
+| `scripts/computer.gd`, `scripts/computer_screen.gd`, `scripts/computer_lights.gd` | The big computer in the middle, and what its screens show |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |
 | `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |

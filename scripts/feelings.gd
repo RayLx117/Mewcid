@@ -209,6 +209,7 @@ func wishes(near: bool, has_work: bool) -> Dictionary:
 		"act": 1.7 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,
 		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
+		"tap": 0.8 * (1.0 + 0.5 * who.playful + 0.7 * up.call(-now.interest)),
 		"sleep": 14.0 * up.call(-now.energy - 0.45),
 		"visit": 0.0,
 		"avoid": 0.0,
