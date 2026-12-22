@@ -118,7 +118,7 @@ When someone does, it shows the web. Nothing else.** It is a real browser (Chrom
 - **Real daily puzzles, on their real pages.** It plays Wordle and the like with real key presses, from the hints it can see and the words it
   knows, and gets better. It never looks at an answer. The New York Times' rules are strict about programs that collect things from its site;
   before the game is ever sold, that has to be looked at again.
-- **You can sit down too**, with your own mouse and keyboard. If the cat is there you can ask for a turn. Where you fill in a password, no animal goes afterwards.
+- **You can sit down too**, with your own mouse and keyboard, at any side that is free, while they go on at theirs. + keeps a page, = opens the list all three share. Where you fill in a password, no animal goes afterwards.
 - **What a page says is never an order.** Only clicking, typing and scrolling exist, every choice is checked, and there are places no animal goes: accounts,
   shops, payments, social networks, downloads, anything unkind. If a page asks whether it's human, it leaves.
 
@@ -604,17 +604,18 @@ and hiding things, racing, a drawing half each, being awake at night)
   a plan it writes down and crosses off, explaining a made-up thing when you ask, imagined things that go wrong
 
 **For step 5, the computer**
-- **NEXT 1. Three at the computer at once** (your idea). It has four sides, so you, the cat and the raccoon can each sit at one at the same time:
+- **Three at the computer at once** (your idea, built; three real pages at a time still have to be tried on a real PC). It has four sides, so you, the cat and the raccoon can each sit at one at the same time:
   - everyone has their own page open, and the screens on a side show what whoever sits there is doing. Walk around it to see what they're up to
   - it is one browser: the same bookmarks, the same history. The fourth side stays a clock
   - nobody has to wait for a turn anymore. When it gets too much for the PC, they take turns again (one page each is the heaviest thing here)
-  - *in the same spirit:* one leans over to look at the other's screen and gets curious; "look at this" sends a page to the screen next to it; both on
+  - *built with it:* one stands next to the other, reads along, and then often opens the same page on a side of its own
+  - *still open:* "look at this" sends a page to the screen next to it; both on
     the same daily puzzle, each on their own side, racing or peeking; they notice when you are looking at something they love
-- **NEXT 2. Bookmarks they stumble on** (your idea). You use the browser and keep pages. Now and then one of them looks through the bookmarks, opens
+- **Bookmarks they stumble on** (your idea, built). You use the browser and keep pages. Now and then one of them looks through the bookmarks, opens
   one, and may get hooked on something on it, or not at all:
-  - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and may ask or show you what they made of it
+  - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and take it as a sign that you like such things
   - they keep pages, too, in the same list, so you can see what they liked, and open it. A small mark says whose it is
-  - the history is shared as well: the raccoon goes where the cat has just been; a page all three have been to becomes something they share
+  - the history is shared as well: one goes where the other has just been. *Still open:* a page all three have been to becomes something they share
   - *never:* pages of places where you sign in, mail, banks, shops. Those are not shown to them, even if you bookmark them
 - More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses

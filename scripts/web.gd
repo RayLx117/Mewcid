@@ -34,6 +34,7 @@ var side := -1                  # of the computer, where this page is
 var strain: Strain
 var in_use := ""                # who has it: "", "you", or an animal's name
 var yours := {}                 # hosts where you filled in something private; animals stay away
+var shelf := Shelf.new()         # pages somebody kept, and where everyone has been. The same for all
 var pointer := Vector2(SIZE) * Vector2(0.5, 0.8)
 var ready_at := 0.0             # when the page that's there now had loaded, 0 while it's loading
 
@@ -50,6 +51,10 @@ var _buttons := 0
 var _peek := 0.0
 var _address: LineEdit
 var _bar: Control
+var _star: Button
+var _list: ShelfList
+var _title := ""                # of the page you're on, as far as it's known
+var _noted := ""                # the last address of yours that was written down
 
 
 ## Is there a browser in this copy of the game at all?
@@ -110,6 +115,7 @@ func sit(who: String, which := -1) -> Web:
 		pick = Web.new()
 		pick.first = self
 		pick.yours = yours
+		pick.shelf = shelf
 		pick._left = _left
 		pick.set_process(false) # this one does that
 		_others.append(pick)
@@ -153,6 +159,8 @@ func give_back(who: String) -> void:
 			press(false)
 		if who == "you" and _browser and str(_browser.get("url")).begins_with("http"):
 			_left[who] = str(_browser.get("url")) # you come back to where you were
+		if _list:
+			show_list()
 		in_use = ""
 		_idle = 0.0
 
@@ -176,6 +184,8 @@ func _wake() -> void:
 		_browser.set("size", Vector2(SIZE))
 		_connect("load_started", func(_url: String) -> void: ready_at = 0.0)
 		_connect("url_changed", func(url: String) -> void:
+			_title = ""
+			_show_star()
 			if not _address.has_focus():
 				_address.text = url)
 		_connect("load_finished", _on_loaded)
@@ -216,7 +226,7 @@ func _build_bar() -> void:
 		x += 38.0
 	_address = LineEdit.new()
 	_address.position = Vector2(x + 4, 5)
-	_address.size = Vector2(VIEW.x - x - 14, BAR - 10)
+	_address.size = Vector2(VIEW.x - x - 14 - 84, BAR - 10)
 	_address.select_all_on_focus = true
 	_address.context_menu_enabled = false
 	_address.placeholder_text = "search, or type an address"
@@ -230,6 +240,53 @@ func _build_bar() -> void:
 		_browser.grab_focus()
 		open(address_for(words)))
 	_bar.add_child(_address)
+	var right := VIEW.x - 84.0
+	for b: Array in [["+", keep_or_not], ["=", show_list]]:
+		var button := Button.new()
+		button.text = b[0]
+		button.flat = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.position = Vector2(right, 4)
+		button.size = Vector2(38, BAR - 8)
+		button.pressed.connect(b[1])
+		_bar.add_child(button)
+		right += 40.0
+		_star = button if b[0] == "+" else _star
+
+
+func address() -> String:
+	return str(_browser.get("url")) if _browser else ""
+
+
+## You keep this page, or let it go again.
+func keep_or_not() -> void:
+	if shelf.find(address()).is_empty():
+		shelf.keep(address(), _title, "you")
+	else:
+		shelf.drop(address())
+	_show_star()
+
+
+func _show_star() -> void:
+	if _star:
+		var is_kept := not shelf.find(address()).is_empty()
+		_star.text = "*" if is_kept else "+"
+		_star.add_theme_color_override("font_color", Color("ffd36b") if is_kept else Color("e9f1ff"))
+
+
+func show_list() -> void:
+	if _list:
+		_list.queue_free()
+		_list = null
+		return
+	_list = ShelfList.new(shelf)
+	_list.position = Vector2(VIEW.x - 520, BAR)
+	_list.size = Vector2(520, VIEW.y - BAR)
+	_list.picked.connect(func(where: String) -> void:
+		show_list()
+		_browser.grab_focus()
+		open(where))
+	_view.add_child(_list)
 
 
 ## What someone typed: an address, or words to search for.
@@ -265,6 +322,9 @@ func _process(delta: float) -> void:
 
 
 func _drop() -> void:
+	_list = null
+	_star = null
+	_title = ""
 	if _view:
 		_view.queue_free()
 	_view = null
@@ -349,8 +409,14 @@ func _on_message(message: String) -> void:
 	var page := Page.from_message(message)
 	if page:
 		_looking = false
-		if in_use == "you" and page.secret:
-			yours[site_of(page.host())] = true
+		if in_use == "you":
+			_title = page.title
+			if page.secret and not yours.has(site_of(page.host())): # from now on nobody is told about this place
+				yours[site_of(page.host())] = true
+				shelf.lately = shelf.lately.filter(func(v: Dictionary) -> bool: return site_of(Page.host_of(v.address)) != site_of(page.host()))
+			if page.address != _noted and may_go(page.address):
+				_noted = page.address
+				shelf.was_at(page.address, page.title, "you")
 		arrived.emit(page)
 
 
@@ -431,6 +497,10 @@ func key(code: Key) -> void:
 
 ## Your own mouse and keyboard, passed on as they are. at: where on the whole view, for the mouse.
 func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
+	if event is InputEventKey and event.keycode == KEY_D and event.ctrl_pressed:
+		if event.pressed and not event.echo:
+			keep_or_not()
+		return
 	if event is InputEventMouse:
 		event = event.duplicate()
 		event.position = at

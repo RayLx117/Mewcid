@@ -84,6 +84,7 @@ var _watching := Rect2()
 var _stared: Array = []           # the same, but quickly one after the other, because something moved there
 var _stare := 0
 var _door := ""                   # the one it came in by
+var _kept_by := ""                # whose page that is, if it is one somebody kept
 
 
 func _init(mind: CatMind, goal := "") -> void:
@@ -204,6 +205,11 @@ func _begin() -> void:
 		if known.is_empty() or World.liking_of(known, _name) > 0.3 or _rng.randf() < 0.05: # now and then even a boring one gets a second look
 			doors.append([d[0], 0.5 + (World.liking_of(known, _name) if not known.is_empty() else 0.3)])
 	doors = doors.filter(func(d: Array) -> bool: return not today.has(page_key(d[0])) or _rng.randf() < 0.1)
+	var whose := {}
+	for row: Array in _web.shelf.for_someone(_name, _web, _f.you.warmth):
+		if not today.has(page_key(row[0])):
+			doors.append([row[0], row[1]])
+			whose[row[0]] = row[2] if row[3] else ""
 	var on_mind := something_on_its_mind()
 	if on_mind == "":
 		on_mind = _word_it_read()
@@ -219,6 +225,7 @@ func _begin() -> void:
 		r -= d[1]
 		if r <= 0.0 or d == doors[-1]:
 			_door = d[0]
+			_kept_by = whose.get(d[0], "")
 			_go(d[0])
 			return
 
@@ -383,6 +390,7 @@ func _first_look() -> void:
 	var words := _page.title + " " + _page.about
 	if _page.host() != Page.host_of(Web.HOME):
 		path.append(short_title(_page.title))
+		_web.shelf.was_at(_page.address, _page.title, _name)
 	# What it's into, what there is to see, and luck.
 	var near := 0.0
 	for name: String in _f.subjects:
@@ -392,6 +400,8 @@ func _first_look() -> void:
 	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * (World.liking_of(known, _name) if not known.is_empty() else 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
 	var all := _page.all_text()
 	_liking = minf(_liking + _use_of(all), 1.0)
+	if _kept_by != "" and pages == 1: # somebody thought this was worth keeping
+		_liking = clampf(_liking + 0.12 + 0.15 * (_f.you.warmth if _kept_by == "you" else _f.them.liking), 0.03, 1.0)
 	_world.read_words(all)
 
 
@@ -689,7 +699,7 @@ static func short_title(title: String) -> String:
 	for between: String in [" - ", " | ", " – ", " — ", ": "]:
 		if title.contains(between) and title.get_slice(between, 0).length() > 2:
 			title = title.get_slice(between, 0)
-	return Gate.cut(Gate.plain(title), 40)
+	return Gate.cut(Gate.plain(title.replace("|", " ")), 40)
 
 
 # --- Doing it ------------------------------------------------------------------------------
@@ -894,6 +904,7 @@ func _take_in() -> void:
 		return
 	var title := short_title(_page.title)
 	_world.remember_page(title, _page.address, _liking, _name)
+	_about_the_shelf(title)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):
 		_mind._days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
 	var moving := Flipbook.from_samples(_watched if _stared.size() < 6 else _some_of(_stared, Flipbook.MOST)) if _liking > 0.5 else {}
@@ -1038,6 +1049,33 @@ static func meaning(clean: String, title: String) -> String:
 	if hit == null or not clean.left(hit.get_start()).containsn(title.get_slice(" ", 0).left(5)):
 		return ""
 	return hit.get_string(1)
+
+
+## A page somebody kept says something about them. And what it loves, it keeps too.
+func _about_the_shelf(title: String) -> void:
+	var shelf := _web.shelf
+	shelf.liked(_page.address, _name, _liking)
+	if _kept_by != "":
+		var by := _kept_by
+		_kept_by = ""
+		shelf.liked(_door, _name, _liking)
+		var name := title.to_lower()
+		if by == "you":
+			if _liking > 0.5:
+				_mind._with_you.believe("likes:" + name, 1.0, 0.3)
+				_f.feel("it read something you kept", {"interest": 0.15, "company": 0.14, "you.warmth": 0.02, "you.curiosity": 0.08}, "You kept a page about \"%s\". I read it. I see why.|I found \"%s\" in what you kept. I would have kept it, too.|\"%s\". You kept that. I didn't know you like such things.".replace("%s", title))
+				if Cards.can_make(name):
+					_f._meet(name).interest = minf(_f._meet(name).interest + 0.25, 1.0)
+				if WithYou.can_be_said(name):
+					_f.say("you kept this. %s." % name, "curious", 0.6)
+			else:
+				_f.feel("it read something you kept", {"interest": 0.03, "you.curiosity": 0.05}, "You kept a page about \"%s\". I don't see why. Maybe there's something under it.|\"%s\". Why did you keep that? I looked twice.".replace("%s", title))
+		else:
+			var note := "%s kept \"%s\". It's good." if _liking > 0.5 else "%s kept \"%s\". I don't know what for."
+			var warmer := 0.015 if _liking > 0.5 else 0.0
+			_f.feel("it read something %s kept" % _f.their_name(), {"interest": 0.08, "them.liking": warmer}, note % [Senses._first(_f.their_name()), title])
+	elif _liking > 0.84 and _rng.randf() < 0.35 and shelf.keep(_page.address, _page.title, _name):
+		_f.feel("it kept a page", {"interest": 0.05, "calm": 0.04}, "I kept \"%s\". So I can find it again." % title)
 
 
 func _forget_door(address: String) -> void:

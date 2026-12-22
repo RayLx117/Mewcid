@@ -291,6 +291,36 @@ func _check_surfing(number: int) -> void:
 	_check(world.words_read.size() > 40 and world.places_online.size() > 8, "remembers %d words and %d places" % [world.words_read.size(), world.places_online.size()])
 	var bad := StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("guns") or u.contains("login"))
 	_check(bad.is_empty(), "never went where it shouldn't %s" % str(bad))
+	# What was kept, by you and by them.
+	var shelf := world.web.shelf
+	_check(shelf.lately.size() > 5 and shelf.lately.all(func(v: Dictionary) -> bool: return v.by == "cat"), "the browser remembers where it was: %d pages, it kept %d of them itself" % [shelf.lately.size(), shelf.kept.size()])
+	shelf.kept.clear()
+	var there: String = shelf.lately[0].address
+	_check(shelf.keep(there, "A | page", "you") and not shelf.keep(there + "#x", "again", "cat"), "a page is kept once", true)
+	shelf.keep("https://accounts.example.com/me", "Mine", "you")
+	world.web.yours["secret.org"] = true
+	shelf.keep("https://www.secret.org/letters", "Letters", "you")
+	var shown := shelf.for_someone("cat", world.web, 0.5)
+	_check(shown.size() == 1 and shown[0][0] == there and shelf.for_someone("raccoon", world.web, 0.5).size() > 1, "what is private is never shown to them", true)
+	var stumbled := 0
+	f.you.warmth = 0.5
+	for i in 60:
+		world.places_online.clear() # every day is a new day
+		shelf.kept[-1].seen.clear()
+		var s := Surfing.new(mind)
+		_surf(world, s)
+		s.leave()
+		stumbled += int(shelf.kept[-1].seen.has("cat"))
+		f.live(60.0, 0.0)
+		if stumbled > 2:
+			break
+	_check(stumbled > 2 and ShelfList.told(shelf.kept[-1]).begins_with("you, the cat"), "it stumbles on what you kept: %s" % ShelfList.told(shelf.kept[-1]))
+	_check(f.notes.any(func(n: Dictionary) -> bool: return n.text.contains("kept")), "and wonders about it: %s" % [f.notes.filter(func(n: Dictionary) -> bool: return n.text.contains("kept")).slice(-1).map(func(n: Dictionary) -> String: return n.text)])
+	var copy := Shelf.new()
+	copy.from_data(JSON.parse_string(JSON.stringify(shelf.to_data())))
+	_check(copy.kept.size() == shelf.kept.size() and copy.lately.size() == shelf.lately.size() and copy.kept[-1].seen.size() == shelf.kept[-1].seen.size(), "the list is saved", true)
+	copy.from_data({"kept": [1.0, {"address": "file:///etc/x", "title": "x", "by": "you", "at": 1.0}, {"address": 3.0}], "lately": "x"})
+	_check(copy.kept.is_empty() and copy.lately.is_empty(), "nonsense isn't", true)
 	# One puzzle after another.
 	var won := 0
 	world.web._idle = 999.0
@@ -675,6 +705,18 @@ func _check_controls() -> void:
 	_key(KEY_ENTER, true)
 	_key(KEY_ENTER, false)
 	await _frames(3)
+	var ctrl_d := InputEventKey.new()
+	ctrl_d.keycode = KEY_D
+	ctrl_d.ctrl_pressed = true
+	ctrl_d.pressed = true
+	main.get_node("Journal")._input(ctrl_d)
+	_check(web.shelf.kept.size() == 1 and web.shelf.kept[0].by == "you" and web._star.text == "*", "Ctrl+D keeps a page")
+	web.show_list()
+	await _frames(2)
+	_check(web._list != null and web._list._rows.get_child_count() > 2, "and the list shows it")
+	web._list.picked.emit("https://en.wikipedia.org/wiki/Owl")
+	_check(web._list == null and browser.url.ends_with("Owl"), "a click there opens it", true)
+	browser.url = "https://safe.duckduckgo.com/?q=owl%20was"
 	_check(browser.url.ends_with("?q=owl%20was") and player.position == where, "you can type there, and letters don't walk you away (%s)" % browser.url)
 	main.mind._seat = 1
 	_check(Surfing.new(main.mind).tick(0.1), "the cat can't sit where you are")
