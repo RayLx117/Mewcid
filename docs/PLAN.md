@@ -144,6 +144,50 @@ subjects, so everything that comes in is first turned into one **understanding c
 - Cards are kept, so it knows that subject for good, and can mix two of them: a snail that spins.
 - The text is only ever read for information. Nothing from the internet is run as code.
 
+### Online senses: many services, one switchboard
+The cat never asks for a service by name. It has a **need**, and a switchboard finds who can fill it:
+
+| Need | Who could answer | Then in the world |
+|---|---|---|
+| A subject | Built-in list, Wikipedia, a museum object, a book title, a living creature | A new interest |
+| Facts for the card | Wikipedia, Wikidata | Movement, size, weight |
+| Something to look at | Met Museum, Openverse, Wikimedia Commons, NASA | A drawing, colors, a painting |
+| A shape | Poly Haven, Poly Pizza | Rebuilt in cubes |
+| A sound | Freesound, Openverse audio | A noise, a mood |
+| Something happening right now | Weather, earthquakes, where the space station is, the moon | Rain, a tremble, a light crossing the sky |
+| A link between two ideas | Wikipedia links, a word-association service | The next idea, a strange mix |
+| "What would I do?" | The AI, or its own feelings and memories | An event |
+
+- **It picks** among those that can fill the need, by mood, by what worked before, and by whim. If one fails or
+  is slow, the next one is tried, and in the end it uses what it already knows. Nothing ever waits on the internet.
+- **They work together.** Earthquake far away, so what is an earthquake, so a picture of one, so a shaking tower
+  experiment, so a drawing of the fallen tower.
+- **Adding a service is small**: one short file that says what it can answer, its limits, its license, and whether it needs a key.
+- **Only a fixed list of services.** Never random addresses. Answers have a size limit, are checked, and are only
+  ever data. Nothing about you or your files is sent. Every service can be turned off in the menu.
+- **Polite.** Each has its own daily limit well under what is allowed, and answers are kept so nothing is asked twice.
+
+Looked up in December 2026, to be checked again when each is added:
+
+| Service | Key | Limit | If the game is sold |
+|---|---|---|---|
+| Met Museum (art) | None | 80 a second | Fine for its public domain pictures |
+| Openverse (free pictures, audio) | None | Limited, amount not confirmed | Depends on each picture's license; filter for it, give credit |
+| Wikipedia, Wikidata | None | About 200 a minute | Fine with credit |
+| Open-Meteo (weather) | None | 10,000 a day | Needs a paid plan |
+| NASA | Free key | 1,000 an hour; 50 a day without one | To check |
+| Freesound | Free key | To check | Needs permission |
+| Datamuse (word links) | Needed from January 1, 2027 | 100,000 a day | Reportedly needs an agreement |
+| iNaturalist (living things), USGS (earthquakes), space station position | To check | To check | To check |
+
+**Asking "if you were this cat, what would you do?"** Google's search page can't be used for this: Google forbids programs
+from sending it searches, and there is no official way to get its AI answers. The same idea works through the Gemini API, which can
+also look things up with Google Search. We send who the cat is, how it feels, what it just saw, and the list
+of things it can do. It answers with an **event built only from those things**: "startled by the tower; circle it twice; build a smaller one
+beside it; feel protective". The game checks it, then plays it out. So the answer can be anything, and still can't break the world.
+The search part has its own limits (listed as 5,000 free a month on newer models, but developers report free keys being
+refused), so the cat uses it rarely, and plain thinking most of the time.
+
 ## 4. How it makes things
 
 | Method | How it works | Cost | Use |
@@ -349,8 +393,8 @@ still be deepened later; section 11 holds what comes next for each.
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
 | **3. It feels and wonders** | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** | Relations between things, sections, walls and paths, rearranging, taste that learns | You can tell the sections apart without being told, and two worlds are laid out differently |
-| **5. It gets curious** | The internet dice roll, filter, understanding cards, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
-| **6. It imagines** | The AI brain: choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
+| **5. It gets curious** | The internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
+| **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
