@@ -8,6 +8,7 @@ render_mode unshaded, fog_disabled;
 uniform sampler2D mirror_mask : filter_nearest, repeat_disable;
 uniform float filter_on = 1.0;
 uniform float reflection = 0.6;
+uniform float floor_light = 0.8;
 uniform float tile_size = 1.7;
 
 varying vec3 world_pos;
@@ -42,7 +43,7 @@ void fragment() {
 	vec3 tile = tile_color(h + fx_time * 0.012 + (f.x * 0.10 + f.y * 0.07));
 	// A slanted sheen, like light sweeping over glass.
 	float sheen = smoothstep(0.35, 0.65, fract(f.x * 0.6 + f.y * 0.5 + h * 3.0));
-	tile *= mix(0.55, 1.0, sheen) * mix(0.75, 1.0, hash12(id + 31.0));
+	tile *= floor_light * mix(0.55, 1.0, sheen) * mix(0.75, 1.0, hash12(id + 31.0));
 	vec3 col = mix(vec3(0.008, 0.012, 0.024), tile, light_tile);
 
 	float d = length(world_pos - CAMERA_POSITION_WORLD);

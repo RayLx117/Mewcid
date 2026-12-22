@@ -11,6 +11,8 @@ const DEFAULTS := {
 	"brightness": 1.06,
 	"dull_color": 0.32,
 	"dull_light": 0.55,
+	"quiet_squares": 1.0,
+	"floor_light": 0.8,
 	"rim": 0.3,
 	"glow": 0.35,
 	"reflection": 0.6,
@@ -56,13 +58,14 @@ func show_menu(on: bool) -> void:
 
 
 func apply_settings() -> void:
-	for key: String in ["block_soft", "color_drift", "patch_wander", "brightness", "dull_color", "dull_light"]:
+	for key: String in ["block_soft", "color_drift", "patch_wander", "brightness", "dull_color", "dull_light", "quiet_squares"]:
 		RenderingServer.global_shader_parameter_set(key, settings[key])
 	env.glow_intensity = settings.glow
 	env.glow_enabled = settings.glow > 0.01
 	filter.block_size = settings.block_size
 	filter.set_look(settings.rim, settings.glitch, settings.reflection)
 	floor_mat.set_shader_parameter("reflection", settings.reflection)
+	floor_mat.set_shader_parameter("floor_light", settings.floor_light)
 	backdrop.material_override.set_shader_parameter("glitch", settings.glitch)
 	finish.material.set_shader_parameter("glitch", settings.glitch)
 	finish.material.set_shader_parameter("fringe", settings.fringe)

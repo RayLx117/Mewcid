@@ -11,6 +11,8 @@ const SLIDERS := [
 	["brightness", "Brightness", 0.4, 1.6],
 	["dull_color", "Dull things: color", 0.0, 1.0],
 	["dull_light", "Dull things: brightness", 0.1, 1.0],
+	["quiet_squares", "Furniture squares", 0.0, 3.0],
+	["floor_light", "Floor brightness", 0.0, 1.5],
 	["rim", "Edge light", 0.0, 1.0],
 	["glow", "Glow", 0.0, 2.0],
 	["reflection", "Floor reflection", 0.0, 1.0],

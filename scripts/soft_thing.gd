@@ -7,11 +7,15 @@ const PAINT_SHADER := preload("res://shaders/soft_paint.gdshader")
 const BODY_LAYERS := 2 | 4 # painted for the filter, and plain for when it is off
 const REFLECTION_LAYER := 16
 
-# Colours sampled from the reference picture, ordered so neighbours go well together.
-const PALETTE: Array[String] = [
-	"5b83c9", "6fcbd8", "9be1d2", "b4da84", "e4dab0", "e2c868",
-	"de8660", "e08cb0", "dea2df", "cb60c6", "9560be", "b78fd4",
-]
+## Only the cat wears every colour. Everything else belongs to one small family,
+## so things look different from each other and the cat stands out.
+const FAMILIES := {
+	"ember": ["c4523f", "e08a58", "ecc07c", "8e3c4c"],
+	"moss": ["5f9160", "98ba6c", "d6d694", "3f6e66"],
+	"tide": ["3f70b4", "62b2ca", "b0e0da", "35508e"],
+	"dusk": ["7a5aac", "b27ec4", "e4aecb", "4d468c"],
+	"bone": ["cfc4a8", "ab9c86", "efe8d6", "857c74"],
+}
 
 ## 1 is full glowing colour, 0 is faded and gray with just a hint of colour.
 @export_range(0.0, 1.0) var vivid := 1.0:
@@ -48,20 +52,23 @@ func anchor() -> Vector3:
 	return global_transform * bounds.get_center()
 
 
-## A random paint job of overlapping patches, mostly around one part of the palette.
-static func auto_paint(rng: RandomNumberGenerator, home: int, patches := 9) -> Array:
+## A random paint job: one main colour, with a few large patches from the same family
+## and now and then a small one from somewhere else.
+static func auto_paint(rng: RandomNumberGenerator, family: String, main: int, patches := 5) -> Array:
+	var colors: Array = FAMILIES[family]
 	var list := []
 	for i in patches:
-		var hue := home + rng.randi_range(-2, 2)
-		if rng.randf() < 0.18:
-			hue = rng.randi()
+		var color: String = colors[posmod(main + rng.randi_range(-1, 1), colors.size())]
+		var big := lerpf(0.7, 0.3, float(i) / patches)
+		if i == patches - 1 and rng.randf() < 0.35:
+			var other: Array = FAMILIES.values()[rng.randi() % FAMILIES.size()]
+			color = other[rng.randi() % other.size()]
+			big = 0.25
 		var center := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-		# Big ones first, reaching across the shape in one or two directions.
-		var big := lerpf(0.75, 0.3, float(i) / patches)
 		var half := Vector3(big, big, big) * rng.randf_range(0.7, 1.3)
-		half[rng.randi_range(0, 2)] = 1.4
-		list.append([center, half, PALETTE[posmod(hue, PALETTE.size())]])
-	return [PALETTE[posmod(home, PALETTE.size())], list]
+		half[rng.randi_range(0, 2)] *= 1.8
+		list.append([center, half, color])
+	return [colors[posmod(main, colors.size())], list]
 
 
 func _set_on_meshes(key: StringName, value: Variant) -> void:

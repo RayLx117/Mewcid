@@ -14,6 +14,9 @@ const SHOTS := {
 	"behind_podium": {"at": Vector3(-3.4, 0, -7.3), "yaw": 200.0, "look": -8.0},
 	"far": {"at": Vector3(-6, 0, 6), "yaw": -65.0},
 	"down": {"at": Vector3(0.4, 0, 5), "look": -62.0},
+	"nap_corner": {"at": Vector3(-2.6, 0, -1.6), "yaw": 62.0, "look": -8.0},
+	"paint_corner": {"at": Vector3(-2.2, 0, 3.4), "yaw": 62.0, "look": -6.0},
+	"work_corner": {"at": Vector3(2.2, 0, 3.6), "yaw": -72.0, "look": -8.0},
 	"later": {"frames": 150},
 }
 

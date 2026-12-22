@@ -13,6 +13,9 @@ Every *thing* has the soft color squares, on a scale from dull to bright:
 - The cat, what it is working on, and what it loves are bright and glowing.
 - Things it has lost interest in fade: grayer, darker, softer colors, but never fully plain.
 - If it returns to an old piece, the brightness comes back.
+- Only the cat wears every color. Each thing it makes has its own small color family, so pieces
+  look different from each other and the cat always stands out.
+- **Furniture** has a quieter look: clean edges, one muted color, faint squares, no glow.
 - The **environment** (ground, walls, podiums) has no squares. It is the place, not a thing in it.
 
 Nobody has to explain this to the player. You can look across the world and see what
@@ -161,6 +164,9 @@ piece at a time, with at most two others left waiting.
 - When several pieces belong together, the cat founds a room for them. When it wants a
   change, it walks somewhere empty and starts over.
 - A tidy cat sorts and labels. A messy cat leaves piles. Both come from its personality.
+- It furnishes. It picks a spot for each thing it likes to do (a nap corner, a painting corner, a
+  workbench) and brings in rugs, lamps, shelves and seats that suit its mood and taste. It uses
+  them too: it sleeps in the bed, paints at the easel, and puts small pieces on the shelf.
 - It revisits, repairs, extends, moves or knocks down old work.
 - Everything is saved. When you come back, it has done a sensible amount while you were gone.
 
@@ -249,7 +255,7 @@ Each step ends with something you can open and judge. The riskiest things come f
 | Step | What gets built | It's done when |
 |---|---|---|
 | **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
-| **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
+| **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves, and first furnishing of its own work spot | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
 | **3. It feels** | Thinking pose and the blurry idea shape, all the feeling scales with causes, moods, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
 | **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |

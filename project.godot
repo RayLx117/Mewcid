@@ -52,3 +52,7 @@ dull_light={
 "type": "float",
 "value": 0.5
 }
+quiet_squares={
+"type": "float",
+"value": 1.0
+}

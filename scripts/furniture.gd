@@ -1,0 +1,107 @@
+@tool
+class_name Furniture
+extends StaticBody3D
+## Furnishings in the quiet look: clean edges, one muted colour, faint squares, no glow.
+## See shaders/solid.gdshader.
+
+@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks") var kind := "bench":
+	set(value):
+		kind = value
+		_rebuild()
+@export var color := Color("8a7a68"):
+	set(value):
+		color = value
+		_rebuild()
+## How visible the faint squares are.
+@export_range(0.0, 1.0) var squares := 0.6:
+	set(value):
+		squares = value
+		_rebuild()
+
+# Boxes as [centre, size, shade], in metres. y = 0 is the ground. A shade of 2 is lit up.
+const PARTS := {
+	"rug": [
+		[Vector3(0, 0.012, 0), Vector3(3.4, 0.024, 2.6), 0.55],
+		[Vector3(0, 0.02, 0), Vector3(3.0, 0.028, 2.2), 0.85],
+	],
+	"bed": [
+		[Vector3(0, 0.14, 0), Vector3(1.9, 0.28, 1.5), 0.45],
+		[Vector3(0, 0.32, 0.05), Vector3(1.6, 0.14, 1.2), 1.0],
+		[Vector3(0, 0.46, -0.66), Vector3(1.9, 0.4, 0.18), 0.6],
+		[Vector3(-0.86, 0.38, 0), Vector3(0.18, 0.26, 1.5), 0.6],
+		[Vector3(0.86, 0.38, 0), Vector3(0.18, 0.26, 1.5), 0.6],
+	],
+	"lamp": [
+		[Vector3(0, 0.03, 0), Vector3(0.44, 0.06, 0.44), 0.4],
+		[Vector3(0, 0.8, 0), Vector3(0.06, 1.5, 0.06), 0.4],
+		[Vector3(0, 1.72, 0), Vector3(0.42, 0.42, 0.42), 2.0],
+	],
+	"bench": [
+		[Vector3(0, 0.78, 0), Vector3(2.4, 0.12, 0.9), 0.9],
+		[Vector3(-1.05, 0.36, 0), Vector3(0.14, 0.72, 0.8), 0.55],
+		[Vector3(1.05, 0.36, 0), Vector3(0.14, 0.72, 0.8), 0.55],
+		[Vector3(0, 0.24, 0), Vector3(2.0, 0.08, 0.6), 0.65],
+	],
+	"shelf": [
+		[Vector3(-0.8, 1.1, 0), Vector3(0.1, 2.2, 0.42), 0.55],
+		[Vector3(0.8, 1.1, 0), Vector3(0.1, 2.2, 0.42), 0.55],
+		[Vector3(0, 0.16, 0), Vector3(1.5, 0.08, 0.4), 0.85],
+		[Vector3(0, 0.84, 0), Vector3(1.5, 0.08, 0.4), 0.85],
+		[Vector3(0, 1.52, 0), Vector3(1.5, 0.08, 0.4), 0.85],
+		[Vector3(0, 2.16, 0), Vector3(1.5, 0.08, 0.4), 0.85],
+	],
+	"stool": [
+		[Vector3(0, 0.44, 0), Vector3(0.56, 0.12, 0.56), 1.0],
+		[Vector3(0, 0.19, 0), Vector3(0.3, 0.38, 0.3), 0.5],
+	],
+	"easel": [
+		[Vector3(-0.42, 0.75, 0.05), Vector3(0.08, 1.5, 0.08), 0.5],
+		[Vector3(0.42, 0.75, 0.05), Vector3(0.08, 1.5, 0.08), 0.5],
+		[Vector3(0, 0.62, -0.02), Vector3(1.2, 0.07, 0.2), 0.6],
+		[Vector3(0, 1.22, -0.03), Vector3(1.3, 1.1, 0.06), 1.15],
+	],
+	"blocks": [
+		[Vector3(0, 0.12, 0), Vector3(0.24, 0.24, 0.24), 1.0],
+		[Vector3(0.3, 0.12, 0.06), Vector3(0.24, 0.24, 0.24), 0.7],
+		[Vector3(-0.27, 0.12, 0.1), Vector3(0.24, 0.24, 0.24), 0.85],
+		[Vector3(0.12, 0.36, 0.03), Vector3(0.24, 0.24, 0.24), 0.9],
+		[Vector3(0.05, 0.12, 0.34), Vector3(0.24, 0.24, 0.24), 0.6],
+	],
+}
+
+
+func _ready() -> void:
+	_rebuild()
+
+
+func _rebuild() -> void:
+	if not is_node_ready():
+		return
+	for child in get_children(true):
+		child.free()
+	var number := 0.0
+	for part: Array in PARTS[kind]:
+		number += 1.0
+		var size: Vector3 = part[1]
+		var mi := MeshInstance3D.new()
+		mi.mesh = BoxMesh.new()
+		mi.mesh.size = size
+		mi.position = part[0]
+		mi.material_override = preload("res://scenes/solid.tres")
+		mi.layers = 1 | 16 # seen directly and in the floor, see scripts/block_filter.gd
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lit: bool = part[2] > 1.5
+		var c := Color("ffd9a0") if lit else color
+		mi.set_instance_shader_parameter("half_size", size * 0.5)
+		mi.set_instance_shader_parameter("shade", minf(part[2], 1.2))
+		mi.set_instance_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+		mi.set_instance_shader_parameter("squares", squares)
+		mi.set_instance_shader_parameter("seed", number + float(get_index()) * 7.0)
+		mi.set_instance_shader_parameter("lamp", 1.0 if lit else 0.0)
+		add_child(mi, false, Node.INTERNAL_MODE_BACK)
+		if size.y > 0.05: # you can walk over rugs
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = size
+			shape.position = part[0]
+			add_child(shape, false, Node.INTERNAL_MODE_BACK)

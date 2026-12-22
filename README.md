@@ -37,7 +37,10 @@ looks at you, and every thing can be anywhere from dull to bright.
    right, and glow. The floor gets a mirrored copy.
 
 Each thing has a `vivid` value: 1 is full glowing color, 0 is faded and grayish.
-The **environment** (floor, walls, podiums) has no blocks.
+Only the cat uses every color; other things each use one color family.
+
+**Furniture** has a quieter look: clean edges, one muted color, faint squares, no glow.
+The **environment** (floor, walls, podiums) has no squares at all.
 
 | File | What it does |
 |---|---|
@@ -46,6 +49,8 @@ The **environment** (floor, walls, podiums) has no blocks.
 | `scripts/cat.gd` | The cat's model, walk, and **patch colors for each body part** |
 | `scripts/cat_stroll.gd` | Placeholder behavior until the cat gets its mind |
 | `scripts/sculpture.gd` | A few test sculptures |
+| `scripts/furniture.gd` | Rug, bed, lamp, bench, shelf, stool, easel, blocks |
+| `shaders/solid.gdshader` | The quiet look of furniture and environment |
 | `scripts/solid.gd` | A plain environment box with collision |
 | `scripts/player.gd`, `player_body.gd` | You, and your reflection |
 | `scripts/block_filter.gd` | Runs the filter for all things |
