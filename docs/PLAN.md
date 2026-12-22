@@ -359,7 +359,9 @@ It has a system, it is its own, and it gets better at it.
   - *Still a mind of its own:* a tidy animal follows this more than an untidy one, every place has its own numbers (size, which side stays
     open, how wide the way in is, a middle or not), and about one thing in nine stands wherever it likes
   - *Galleries (built):* now and then a drawing is hung along a way that is walked a lot. A hall that has begun with pictures gets more
-  - *Still open:* second doors, rooms that open into each other, corners to read in, roundabouts
+  - *More ways in (built):* when a way would lead around half a place, it gets an opening on another side. A place that is full gets its next room
+    right beside it, and the two open into each other. What is opened stays free (`halls.gd`)
+  - *Still open:* corners to read in, roundabouts
 - **It rearranges.** Now and then it steps back, looks, and moves something because it would sit better elsewhere.
   Outgrown sections get split, and thin ones get merged.
 - **It learns its own taste.** Every layout is scored on a handful of qualities: closeness to related things, lined up or loose,

@@ -200,7 +200,12 @@ func _hall_is_done() -> void:
 	for id: int in [_hall.a, _hall.b]:
 		var p := _m._order.part(id)
 		names.append("the tower" if p.is_empty() else "\"%s\"" % p.name)
-	f.feel("it rolled out a long carpet", {"pride": 0.2, "calm": 0.22, "joy": 0.08}, "I always walk from %s to %s. Now there's a carpet for that.|My feet knew the way from %s to %s already. The carpet only makes it true." % [names[0], names[1], names[0], names[1]])
+	if _hall.get("open", false):
+		f.feel("it opened one place into the next", {"pride": 0.18, "calm": 0.2, "joy": 0.1}, "%s and %s were neighbors with their backs to each other. Now I can walk straight through.|There's an opening between %s and %s now. It feels bigger on both sides." % [names[0], names[1], names[0], names[1]])
+	elif not _hall.get("ins", []).is_empty():
+		f.feel("it opened another side", {"pride": 0.18, "calm": 0.2, "joy": 0.06}, "I always had to go around. So \"%s\" has a second way in now." % _m._order.part(int(_hall.ins[0][0])).get("name", "it"))
+	else:
+		f.feel("it rolled out a long carpet", {"pride": 0.2, "calm": 0.22, "joy": 0.08}, "I always walk from %s to %s. Now there's a carpet for that.|My feet knew the way from %s to %s already. The carpet only makes it true." % [names[0], names[1], names[0], names[1]])
 	if f.now.joy > 0.25:
 		f.say("this way.|soft all the way.", "happy", 0.4)
 	_hall = {}

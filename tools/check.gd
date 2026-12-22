@@ -2273,6 +2273,25 @@ func _check_halls(number: int) -> void:
 		if not h.runs.is_empty() and h.wide > 5.0 and mind._settling._hall.is_empty():
 			mind._settling._hall = h
 	_check((wide > 0 or world.halls.list.size() < 3) and world.halls.list.size() > 1, "carpets three tiles wide (%d of %d)" % [wide, world.halls.list.size()])
+	# Neighbors that are walked between a lot.
+	var tried := 0
+	for p: Dictionary in things:
+		for q: Dictionary in things:
+			if p.id < q.id and world.halls.between(p.id, q.id).is_empty() and Order.area(p).grow(6.0).intersects(Order.area(q)):
+				var h := world.halls.plan(p.id, q.id, order, mind._rng)
+				tried += 1
+				if not h.is_empty():
+					world.halls.add(h)
+	var opened := 0
+	var across := 0
+	for h in world.halls.list:
+		across += int(h.get("open", false))
+		opened += h.ins.size()
+		for r in world.halls._ways_in(h):
+			_check(not ground.overlaps_a_wall(r), "another way in is free", true)
+			_check(not ground.path(ground.nearest_free(Vector2(0, 5)), ground.nearest_free(r.get_center())).is_empty(), "and leads somewhere", true)
+	print("      %d more openings, %d places open into each other, %d neighbors tried" % [opened, across, tried])
+	_check(opened > 0, "places get more than one way in")
 	var hall: Dictionary = ready._hall
 	if not hall.is_empty():
 		mind.cat.position = Vector3(Halls.at_length(hall, 0.0)[0].x, 0, Halls.at_length(hall, 0.0)[0].y)
@@ -2395,9 +2414,12 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 	var placed := 0
 	var made := world.items.filter(func(i: Dictionary) -> bool: return i.type != "furniture")
 	for a: Dictionary in made:
+		if world.halls.has_its_place(a): # a picture along a hall
+			placed += 1
+			continue
 		placed += int(not order.part(int(a.get("part", -1))).is_empty())
 		for b: Dictionary in made:
-			if is_same(a, b):
+			if is_same(a, b) or world.halls.has_its_place(b):
 				continue
 			if int(a.part) == int(b.part):
 				inside += order.closeness(a, b)

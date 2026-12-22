@@ -14,11 +14,14 @@ const LANE := Rect2(-2.295, -2.04, 5.1, 5.1) # where the four ways out of the mi
 const WALKS := 5.0             # how often a way has to be walked before it's worth a carpet
 const SHORTEST := 5.0
 const LONGEST := 42.0
+const INSIDE := 2.4            # metres that stay open behind an opening that isn't the door
+const APART := 3.2             # tiles between two places that can still open into each other
 const MOST := 60
 const BESIDE := [["lamp"], ["pillar"], ["wall", "window", "wall"], ["low wall", "lamp"], ["posts"], ["lights"], ["hedge", "lamp"], []]
 const THIN := ["lamp", "pillar", "posts"] # may stand on the edge of the carpet itself
 
 ## {"id", "a", "b": places, "wide": metres, "runs": pieces of carpet, each its corners as [x, y, x, y ..], "doors": places it leads into,
+##  "ins": openings it made itself, [place, x, y] each, "open": it is only the step from one place into the next,
 ##  "colors": three, "pattern", "beside": which of BESIDE, "laid": metres, "by"}
 var list: Array[Dictionary] = []
 var walks := {}                # "a b" -> how often lately
@@ -115,9 +118,18 @@ func plan(a: int, b: int, order: Order, rng: RandomNumberGenerator) -> Dictionar
 	var id := 1
 	for h in list:
 		id = maxi(id, int(h.id) + 1)
-	var out := {"id": id, "a": a, "b": b, "wide": 0.0, "runs": [], "doors": [], "colors": _colors(a, b, order, rng), "pattern": rng.randi() % 5, "beside": _taste(order, rng), "laid": 0.0, "by": order.whose}
+	var out := {"id": id, "a": a, "b": b, "wide": 0.0, "runs": [], "doors": [], "ins": [], "colors": _colors(a, b, order, rng), "pattern": rng.randi() % 5, "beside": _taste(order, rng), "laid": 0.0, "by": order.whose}
+	var step := _step_across(a, b, order)
+	if not step.is_empty():
+		out.merge(step, true)
+		return out
 	for wide: int in WIDE:
 		var points := _way(a, b, wide, order)
+		var other := _shorter(a, b, wide, order, points)
+		if not other.is_empty():
+			points = other.points
+			out.ins = other.ins
+			out.used = [other.of] # it leaves that one by another side
 		if points.is_empty():
 			continue
 		out.wide = wide * TILE
@@ -128,14 +140,144 @@ func plan(a: int, b: int, order: Order, rng: RandomNumberGenerator) -> Dictionar
 	if out.wide == 0.0:
 		return {}
 	for part: int in [a, b]:
-		if part != TOWER and not list.any(func(h: Dictionary) -> bool: return h.doors.has(part)):
+		if part != TOWER and not out.get("used", []).has(part) and not list.any(func(h: Dictionary) -> bool: return h.doors.has(part)):
 			out.doors.append(part)
+	out.erase("used")
 	return out
+
+
+# --- Other ways in ---------------------------------------------------------------------------
+# A place begins with one door. When a way would lead around half of it, whoever lives there opens another side, and
+# two places next to each other can open into each other. Only where nothing stands, and from then on it stays open.
+
+## Everywhere one can walk into a place: the door first.
+func openings_of(p: Dictionary) -> Array[Vector2]:
+	var out: Array[Vector2] = [Order.door(p)]
+	for h in list:
+		for row: Array in h.get("ins", []):
+			if int(row[0]) == int(p.id):
+				out.append(Vector2(row[1], row[2]))
+	return out
+
+
+## Which way is out, at an opening.
+static func _out_of(p: Dictionary, at: Vector2) -> Vector2:
+	var r := Order.area(p)
+	var best := Vector2.UP
+	var top := INF
+	for row: Array in [[Vector2.LEFT, r.position.x - at.x], [Vector2.RIGHT, at.x - r.end.x], [Vector2.UP, r.position.y - at.y], [Vector2.DOWN, at.y - r.end.y]]:
+		if absf(row[1] - 0.5) < top:
+			top = absf(row[1] - 0.5)
+			best = row[0]
+	return best
+
+
+static func _way_in(p: Dictionary, at: Vector2) -> Rect2:
+	return _inward(-_out_of(p, at), at)
+
+
+static func _inward(into: Vector2, at: Vector2) -> Rect2:
+	return Rect2(at, Vector2.ZERO).expand(at + into * (0.5 + INSIDE)).grow(0.85)
+
+
+func _can_open(p: Dictionary, at: Vector2) -> bool:
+	return _is_open(-_out_of(p, at), at)
+
+
+func _is_open(into: Vector2, at: Vector2) -> bool:
+	return not _world.ground.plots_near(_inward(into, at).grow(0.3)).any(func(plot: Array) -> bool: return not plot[1])
+
+
+## Where another opening could be on that side: in the middle or a few tiles from it.
+func _could_open(p: Dictionary, side: Vector2) -> Vector2:
+	var r := Order.area(p)
+	var middle := r.get_center() + side * (r.size * 0.5 + Vector2.ONE * 0.5)
+	for off: int in [0, 1, -1, 2, -2]:
+		var at := middle + side.orthogonal().abs() * off * TILE
+		if absf((at - r.get_center()).dot(side.orthogonal())) < r.size.dot(side.orthogonal().abs()) * 0.5 - TILE * 1.4 and _can_open(p, at):
+			return at
+	return Vector2.INF
+
+
+## Another opening, if that saves a good part of the way: {"points", "ins"}, or nothing.
+func _shorter(a: int, b: int, wide: int, order: Order, usual: PackedVector2Array) -> Dictionary:
+	var best := {}
+	var top := length_of(usual) * 0.65 if not usual.is_empty() else LONGEST
+	for pair: Array in [[a, b], [b, a]]:
+		var p := order.part(pair[0])
+		if p.is_empty():
+			continue
+		var other := order.part(pair[1])
+		var to := (Order.area(other).get_center() if not other.is_empty() else Vector2.ZERO) - Order.area(p).get_center()
+		var known := openings_of(p)
+		var tries := []
+		for at in known.slice(1):
+			if _out_of(p, at).dot(to) > 0.0:
+				tries.append([at, false])
+		for side: Vector2 in [Vector2(signf(to.x), 0), Vector2(0, signf(to.y))]:
+			if side != Vector2.ZERO and absf(to.dot(side)) > to.length() * 0.35 and known.size() < 4 and not known.any(func(k: Vector2) -> bool: return _out_of(p, k) == side):
+				var at := _could_open(p, side)
+				if at.is_finite():
+					tries.append([at, true])
+		for row: Array in tries:
+			var points := _way(a, b, wide, order, {pair[0]: row[0]})
+			if not points.is_empty() and length_of(points) < top:
+				top = length_of(points)
+				best = {"points": points, "of": pair[0], "ins": [[pair[0], snappedf(row[0].x, 0.001), snappedf(row[0].y, 0.001)]] if row[1] else []}
+	return best
+
+
+## Two places right beside each other, with nothing in between: they open into each other.
+func _step_across(a: int, b: int, order: Order) -> Dictionary:
+	var p := order.part(a)
+	var q := order.part(b)
+	if p.is_empty() or q.is_empty():
+		return {}
+	return _step_between(p, Order.area(p), q, Order.area(q), order)
+
+
+## Would a new place there open into this one?
+func could_step(p: Dictionary, spot: Rect2) -> bool:
+	return not _step_between(p, Order.area(p), {}, spot, _world.order).is_empty()
+
+
+func _step_between(p: Dictionary, r: Rect2, q: Dictionary, s: Rect2, order: Order) -> Dictionary:
+	var a := int(p.id)
+	var b := int(q.get("id", -5)) # -5: it isn't there yet
+	var wide: float = WIDE[1] * TILE
+	for i in 2: # beside each other, or one behind the other
+		var first := r if r.position[i] < s.position[i] else s
+		var second := s if r.position[i] < s.position[i] else r
+		var from := first.end[i]
+		var to := second.position[i]
+		var low := maxf(r.position[1 - i], s.position[1 - i])
+		var high := minf(r.end[1 - i], s.end[1 - i])
+		if to - from < 0.5 or to - from > APART * TILE or high - low < wide - 0.05:
+			continue
+		var spots := []
+		for k in roundi((high - low - wide) / TILE) + 1:
+			spots.append(low + wide * 0.5 + k * TILE)
+		spots.sort_custom(func(x: float, y: float) -> bool: return absf(x - (low + high) * 0.5) < absf(y - (low + high) * 0.5))
+		for across: float in spots:
+			var one := Vector2(from, across) if i == 0 else Vector2(across, from)
+			var two := Vector2(to, across) if i == 0 else Vector2(across, to)
+			var way := (two - one).normalized()
+			var gap := Rect2(one, Vector2.ZERO).expand(two).grow_individual(way.y * wide * 0.5, way.x * wide * 0.5, way.y * wide * 0.5, way.x * wide * 0.5).grow(-0.05)
+			if order.parts.any(func(o: Dictionary) -> bool: return Order.area(o).intersects(gap)) or list.any(func(h: Dictionary) -> bool: return _rects(h).any(func(o: Rect2) -> bool: return o.intersects(gap))) \
+					or _world.ground.plots_near(gap).any(func(plot: Array) -> bool: return not plot[1]):
+				continue
+			var left := one + way * 0.5
+			var right := two - way * 0.5
+			if not _is_open(way * -1.0, left) or not _is_open(way, right):
+				continue
+			return {"wide": wide, "open": true, "runs": [[snappedf(one.x, 0.001), snappedf(one.y, 0.001), snappedf(two.x, 0.001), snappedf(two.y, 0.001)]],
+				"ins": [[a if first == r else b, snappedf(left.x, 0.001), snappedf(left.y, 0.001)], [b if first == r else a, snappedf(right.x, 0.001), snappedf(right.y, 0.001)]]}
+	return {}
 
 
 ## The middle line of a way, tile by tile, so that this many tiles are free all along. With few corners, along carpets that
 ## are there already, and never through a place.
-func _way(a: int, b: int, wide: int, order: Order) -> PackedVector2Array:
+func _way(a: int, b: int, wide: int, order: Order, through := {}) -> PackedVector2Array:
 	var grid := AStarGrid2D.new()
 	var far := ceili((_world.order.reach() + 14.0) / TILE)
 	grid.region = Rect2i(-far, -far, far * 2 + 1, far * 2 + 1)
@@ -163,13 +305,13 @@ func _way(a: int, b: int, wide: int, order: Order) -> PackedVector2Array:
 		var p := order.part(pair[0])
 		var tile := Vector2i.MAX
 		if p.is_empty():
-			var door := Order.door(order.part(pair[1]))
+			var door: Vector2 = through.get(pair[1], Order.door(order.part(pair[1])))
 			var side := Vector2(0, signf(door.y)) if absf(door.y) > absf(door.x) else Vector2(signf(door.x), 0)
 			tile = _beside_line(side * Computer.PLAZA, side, wide, grid)
 		else:
-			var c := Order.area(p).get_center()
-			var side := (Order.door(p) - c).normalized().round()
-			tile = _beside_line(Order.door(p) - side * 0.5, side, wide, grid)
+			var at: Vector2 = through.get(pair[0], Order.door(p))
+			var side := _out_of(p, at)
+			tile = _beside_line(at - side * 0.5, side, wide, grid)
 		if tile == Vector2i.MAX:
 			return []
 		ends.append(tile)
@@ -391,6 +533,8 @@ func add(h: Dictionary) -> void:
 	for r in _rects(h):
 		_world.ground.add(r, true, 0.3)
 		_world.ground.carpet(r, true)
+	for r in _ways_in(h):
+		_world.ground.add(r, true, 0.35)
 	_show(h)
 
 
@@ -399,10 +543,21 @@ func take_up(h: Dictionary) -> void:
 	for r in _rects(h):
 		_world.ground.remove(r)
 		_world.ground.carpet(r, false)
+	for r in _ways_in(h):
+		_world.ground.remove(r)
 	for row: Array in _shown.get(int(h.id), []):
 		row[0].queue_free()
 	_shown.erase(int(h.id))
 	list.erase(h)
+
+
+func _ways_in(h: Dictionary) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for row: Array in h.get("ins", []):
+		var p := _world.order.part(int(row[0]))
+		if not p.is_empty():
+			out.append(_way_in(p, Vector2(row[1], row[2])))
+	return out
 
 
 ## A place is gone, and the ways to it with it. Returns what stood along them.
@@ -477,6 +632,13 @@ func _show(h: Dictionary) -> void:
 			continue
 		var side := (Order.door(p) - Order.area(p).get_center()).normalized()
 		rows.append([_strip(h, PackedVector2Array([Order.door(p) - side * 0.45, _world.order.inner(p)]), INLET, 0.018), 0.0 if int(id) == int(h.a) else maxf(s - 0.2, 0.0), s])
+	for row: Array in h.get("ins", []):
+		var p := _world.order.part(int(row[0]))
+		if p.is_empty():
+			continue
+		var at := Vector2(row[1], row[2])
+		var side := _out_of(p, at)
+		rows.append([_strip(h, PackedVector2Array([at - side * 0.45, at - side * (0.5 + INSIDE)]), INLET, 0.018), 0.0 if int(row[0]) == int(h.a) else maxf(s - 0.2, 0.0), s])
 	for row: Array in rows:
 		row[0].material_override.set_shader_parameter("laid", h.laid - row[1] if s > 0.0 else 1000.0)
 	_shown[int(h.id)] = rows
@@ -604,7 +766,7 @@ func spot_beside(item: Dictionary, h: Dictionary, avoid: Array, rng: RandomNumbe
 		var on_it: bool = i >= 14 and item.get("kind", "") in THIN
 		var off: float = h.wide * 0.5 + (0.45 + deep * 0.5 if not on_it else -0.4)
 		var at: Vector2 = (along[0] + side * off).snappedf(0.05)
-		if _world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(0.3).has_point(at) or Order.door(p).distance_to(at) < 2.4):
+		if _world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(0.3).has_point(at) or openings_of(p).any(func(o: Vector2) -> bool: return o.distance_to(at) < 2.4)):
 			continue # that's for the place to say
 		if list.any(func(o: Dictionary) -> bool: return _rects(o).any(func(r: Rect2) -> bool: return r.grow(-0.7).has_point(at))):
 			continue # in a corner or a crossing it would stand in the way
@@ -639,6 +801,8 @@ static func is_sound(h: Variant) -> bool:
 	for run: Variant in h.runs:
 		if not run is Array or run.size() < 4 or run.size() > 100 or run.size() % 2 != 0 or not run.all(func(v: Variant) -> bool: return (v is float or v is int) and absf(v) < 1000.0):
 			return false
+	if not h.get("ins", []) is Array or h.get("ins", []).size() > 2 or not h.get("ins", []).all(func(row: Variant) -> bool: return row is Array and row.size() == 3 and row.all(func(v: Variant) -> bool: return (v is float or v is int) and absf(v) < 1000.0)):
+		return false
 	return h.beside >= 0 and h.beside < BESIDE.size() and h.wide >= 1.0 and h.wide <= 8.0 and h.doors.all(func(v: Variant) -> bool: return v is float or v is int) \
 			and h.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))
 

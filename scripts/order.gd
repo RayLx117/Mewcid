@@ -451,17 +451,47 @@ func _why(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> Stri
 func _start_part(item: Dictionary, full: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var size: int = [6, 6, 7, 7][rng.randi() % 4]
 	var longer: int = [0, 1, 1, 2][rng.randi() % 4] if size < 7 else 0 # hardly any place is quite square
-	var spot := find_plot((Vector2(size + longer, size) if rng.randf() < 0.5 else Vector2(size, size + longer)) * Halls.TILE, item, full, rng)
+	var wanted := (Vector2(size + longer, size) if rng.randf() < 0.5 else Vector2(size, size + longer)) * Halls.TILE
+	var beside := _next_door(full, wanted, rng)
+	var spot: Rect2 = beside[0] if not beside.is_empty() else find_plot(wanted, item, full, rng)
 	if spot.size.x <= 0.0:
 		return {}
 	var why := "I'm starting something new here."
 	if not full.is_empty():
 		why = "There's no room left at %s, so I'm going on here." % full.name
+		if not beside.is_empty():
+			why = "\"%s\" is full, so it gets another room right beside it." % full.name
 	elif spot.get_center().length() < 14.0:
 		why = "It's close to the tower. I like to see it from here."
-	var p := _add_part(spot, "things", tone_of(item), why)
+	var p := _add_part(spot, "things", tone_of(item), why, beside[1] if not beside.is_empty() else Vector2.INF)
+	if not beside.is_empty():
+		var step := _world.halls.plan(int(full.id), int(p.id), self, rng)
+		if step.get("open", false):
+			_world.halls.add(step) # nothing gets in the way there. The carpet is rolled out later
 	rename(p, [item])
 	return p
+
+
+## The next room of a place that is full: right beside it, where the two can open into each other. [area, door], or nothing.
+func _next_door(full: Dictionary, size: Vector2, rng: RandomNumberGenerator) -> Array:
+	if full.is_empty() or full.kind != "things" or keeper_of(full) != whose:
+		return []
+	var r := area(full)
+	var could := []
+	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		if side == Halls._out_of(full, door(full)):
+			continue
+		var along := side.orthogonal().abs()
+		for off in range(-3, 4):
+			var from := r.position + side * (r.size if side.x + side.y > 0.0 else size) + side * Halls.TILE + along * off * Halls.TILE
+			var spot := Rect2(from, size)
+			var c := spot.get_center()
+			for face: Vector2 in [(_door_of(spot) - c).normalized().round(), Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var at := c + face * (size * 0.5 + Vector2.ONE * 0.5)
+				if face != -side and _plot_is_free(spot, at) and _world.halls.could_step(full, spot):
+					could.append([spot, at])
+					break
+	return could[rng.randi() % could.size()] if not could.is_empty() else []
 
 
 func start_yard(rng: RandomNumberGenerator) -> Dictionary:
@@ -510,12 +540,12 @@ func start_far(rng: RandomNumberGenerator) -> Dictionary:
 	return p
 
 
-func _add_part(spot: Rect2, kind: String, color: Color, why: String) -> Dictionary:
+func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := Vector2.INF) -> Dictionary:
 	var id := 1
 	for p in parts:
 		id = maxi(id, int(p.id) + 1)
 	var c := spot.get_center()
-	var at := _door_of(spot)
+	var at := way_in if way_in.is_finite() else _door_of(spot)
 	var p := {"id": id, "name": "", "kind": kind, "area": [spot.position.x, spot.position.y, spot.size.x, spot.size.y], "door": [at.x, at.y],
 			"color": color.to_html(false), "why": why, "born": _f().age, "looked": _f().age, "way": false}
 	if whose != "cat":
@@ -591,11 +621,11 @@ static func _front(spot: Rect2, at: Vector2) -> Rect2:
 	return Rect2(spot.position + side * (spot.size if side.x + side.y > 0.0 else Vector2.ONE * FRONT * Halls.TILE), spot.size * side.orthogonal().abs() + side.abs() * FRONT * Halls.TILE).grow(-0.05)
 
 
-func _plot_is_free(spot: Rect2) -> bool:
+func _plot_is_free(spot: Rect2, way_in := Vector2.INF) -> bool:
 	var lane := Halls.LANE.grow(-0.05)
 	if Rect2(lane.position.x, -1e4, lane.size.x, 2e4).intersects(spot) or Rect2(-1e4, lane.position.y, 2e4, lane.size.y).intersects(spot):
 		return false
-	var before := _front(spot, _door_of(spot))
+	var before := _front(spot, way_in if way_in.is_finite() else _door_of(spot))
 	for p in parts:
 		if area(p).grow(MARGIN).intersects(spot) or area(p).intersects(before) or _front(area(p), door(p)).intersects(spot):
 			return false
