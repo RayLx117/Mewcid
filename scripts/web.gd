@@ -177,6 +177,20 @@ func give_back(who: String) -> void:
 		_idle = 0.0
 
 
+## The browser reads the list of what it must not load as a plain file, and in the finished game there is none: everything
+## is packed into one. So a copy is laid beside the world first.
+static func _lay_out_the_rules() -> void:
+	const RULES := "godot_cef/network/adblock_rules_path"
+	var copy := "user://no_ads.txt"
+	var file := FileAccess.open(copy, FileAccess.WRITE)
+	if file == null:
+		push_warning("The list of ads couldn't be laid out: " + error_string(FileAccess.get_open_error()))
+		return
+	file.store_string(FileAccess.get_file_as_string("res://web/no_ads.txt"))
+	file.close()
+	ProjectSettings.set_setting(RULES, ProjectSettings.globalize_path(copy))
+
+
 func _wake() -> void:
 	if _browser == null:
 		_view = SubViewport.new()
@@ -186,6 +200,7 @@ func _wake() -> void:
 		_view.gui_embed_subwindows = true
 		add_child(_view)
 		_script = FileAccess.get_file_as_string("res://web/eyes.js")
+		_lay_out_the_rules()
 		_browser = stand_in.call() if stand_in.is_valid() else ClassDB.instantiate("CefTexture")
 		_browser.set("url", _left.get(in_use, HOME))
 		_browser.set("background_color", Color("f4f1ea"))

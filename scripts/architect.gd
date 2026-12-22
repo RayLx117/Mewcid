@@ -9,11 +9,11 @@ extends RefCounted
 ## that nobody has built in before.
 ## The cat has one of these, too: it asks for rooms, looks into new ones, goes upstairs and walks in the gardens.
 
-const HIS := ["build", "study", "pedestal", "upstairs", "tend", "model", "stroll"]
+const HIS := ["build", "study", "pedestal", "upstairs", "water", "model", "stroll"]
 const ITS := ["ask_room", "look_in", "upstairs", "stroll"]
-const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "look_in", "tend", "model", "stroll"]
-const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_in", "tend", "model", "stroll"]
-const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_in_go", "tend_go", "model_go", "stroll_go"]
+const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "look_in", "water", "model", "stroll"]
+const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_in", "water", "model", "stroll"]
+const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_in_go", "water_go", "model_go", "stroll_go"]
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
@@ -104,8 +104,8 @@ func wish(w: Dictionary) -> void:
 			w.build = sum * (0.8 if not _all().requests.is_empty() else 0.28) * clampf(_ago("build") / 900.0, 0.2, 1.4)
 		if _m._can_surf() and _ago("study") > 700.0:
 			w.study = 3.0 * (1.0 + 0.5 * f.who.open) * clampf(_ago("study") / 1800.0, 0.5, 1.6)
-		if _ago("tend") > 420.0 and not _thirsty().is_empty():
-			w.tend = 2.6 * up.call(0.7 + 0.5 * f.now.calm)
+		if _ago("water") > 420.0 and not _thirsty().is_empty():
+			w.water = 2.6 * up.call(0.7 + 0.5 * f.now.calm)
 		if _ago("model") > 800.0 and not _all().with_model().is_empty():
 			w.model = 2.2
 		if _ago("pedestal") > 200.0 and not _needs_pedestal().is_empty():
@@ -152,7 +152,7 @@ func start(what: String) -> bool:
 				var c := Blueprint.area_of(_b.plan).get_center()
 				_go("look_in_go", _m._world.ground.nearest_free(c + Vector2(_m._rng.randf_range(-1.5, 1.5), _m._rng.randf_range(-1.5, 1.5))))
 				ok = true
-		"tend":
+		"water":
 			_b = _thirsty()
 			ok = not _b.is_empty()
 			_round = 0
@@ -652,8 +652,8 @@ func next(doing: String) -> void:
 			_waits_there = -1.0
 			_m._be("up", 120.0)
 		"up": _down_again()
-		"tend_go": _m._be("tend", 4.0)
-		"tend": _watered()
+		"water_go": _m._be("water", 4.0)
+		"water": _watered()
 		"model_go": _m._be("model", _m._rng.randf_range(9.0, 14.0))
 		"model": _saw_it_all()
 		"stroll_go":
@@ -1097,9 +1097,9 @@ func _thirsty() -> Dictionary:
 
 
 ## Somewhere in the garden that has something: a tree, a bench, the middle.
-func _to_a_tree(state := "tend_go") -> void:
+func _to_a_tree(state := "water_go") -> void:
 	var l := Garden.layout(_b.plan)
-	var spots: Array = l.trees.map(func(t: Array) -> Vector2: return t[0]) + (l.things.map(func(t: Array) -> Vector2: return t[1]) if state != "tend_go" or l.trees.is_empty() else [])
+	var spots: Array = l.trees.map(func(t: Array) -> Vector2: return t[0]) + (l.things.map(func(t: Array) -> Vector2: return t[1]) if state != "water_go" or l.trees.is_empty() else [])
 	var at: Vector2 = _area().get_center() + (spots[_m._rng.randi() % spots.size()] if not spots.is_empty() else Vector2(_m._rng.randf_range(-2.0, 2.0), _m._rng.randf_range(-2.0, 2.0)))
 	_spot = Vector3(at.x, 1.0, at.y)
 	_go(state, _near(at, 1.3))
@@ -1337,7 +1337,7 @@ func tick(delta: float) -> void:
 				s.show_idea(maxf(part * 1.2 - 0.2, 0.02))
 				if fposmod(_batch * delta, 0.8) < delta:
 					_m.cat.tap()
-		"measure", "knock", "carve", "clear", "tend", "model":
+		"measure", "knock", "carve", "clear", "water", "model":
 			_tapped -= delta
 			if _tapped <= 0.0:
 				_tapped = 0.7

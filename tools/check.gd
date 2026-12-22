@@ -1645,6 +1645,8 @@ func _check_controls() -> void:
 	for i in 12:
 		web._process(0.1)
 		computer._process(0.1)
+	var laid := str(ProjectSettings.get_setting("godot_cef/network/adblock_rules_path"))
+	_check(laid.is_absolute_path() and not laid.begins_with("res://") and FileAccess.get_file_as_string(laid) == FileAccess.get_file_as_string("res://web/no_ads.txt") and FileAccess.get_file_as_string(laid).length() > 500, "the browser finds the list of ads as a plain file")
 	_check(computer._shown[1] == web.picture() and computer._shown[2] == its._web.picture() and computer._shown[0] == null, "every side shows what is done there")
 	main.world.strain.is_full = true
 	_check(not web.has_room("raccoon") and web.has_room("you"), "when it gets too much, they take turns")
@@ -3870,6 +3872,7 @@ func _check_blueprints(number: int) -> void:
 					bad.append("the stairs are at %.2f where the way up is at %.2f" % [Blueprint.floor_at(plan, way[k]), way[k].y])
 					break
 	_check(bad.is_empty(), "240 houses hold together, with a free doorway (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
+	_check_names()
 	_check_gardens(rng)
 	var temple := Manner.read("The temple has a pagoda roof with curved eaves. The timber walls are red.", "A temple")
 	_check(temple.get("roof") == "pagoda" and temple.get("wide", 0.0) > 2.0 and temple.has("colors"), "a text about a temple teaches him its roof, its timber and its color")
@@ -3883,6 +3886,26 @@ func _check_blueprints(number: int) -> void:
 
 
 ## Gardens of every kind, tall ones, and streets.
+## What it can do is spread over several files. If two of them call something the same, one never gets its turn.
+func _check_names() -> void:
+	var own := {}
+	var label := RegEx.create_from_string("(?m)^\\t+((?:\"[a-z_]+\"(?:, )?)+):")
+	var word := RegEx.create_from_string("\"([a-z_]+)\"")
+	for m in label.search_all(FileAccess.get_file_as_string("res://scripts/cat_mind.gd")):
+		for w in word.search_all(m.get_string(1)):
+			own[w.get_string(1)] = "the cat's own"
+	_check(own.has("tend") and own.has("tend_go") and own.size() > 60, "it has %d names of its own" % own.size(), true)
+	var wishes := own.duplicate()
+	var states := own.duplicate()
+	for helper: Array in [["company", Company], ["with you", WithYou], ["counting", Counting], ["architect", Architect], ["settling", Settling], ["wanting", Wanting]]:
+		for name: String in helper[1].KINDS:
+			_check(not wishes.has(name), "\"%s\" is a wish of %s and of %s" % [name, helper[0], wishes.get(name, "nobody else")], true)
+			wishes[name] = helper[0]
+		for name: String in helper[1].STATES + helper[1].GOING:
+			_check(not states.has(name), "\"%s\" is done by %s and by %s" % [name, helper[0], states.get(name, "nobody else")], true)
+			states[name] = helper[0]
+
+
 func _check_gardens(rng: RandomNumberGenerator) -> void:
 	var bad := []
 	var most := 0
