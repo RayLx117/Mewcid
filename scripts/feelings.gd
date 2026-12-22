@@ -4,6 +4,8 @@ extends RefCounted
 ## All changes go through feel(), which bends them by who the cat is and remembers why.
 ## Besides that, feelings only fade, each at its own speed.
 
+signal spoke(text: String, tone: String)
+
 ## Right now, -1 to 1. The number is how many minutes until it has faded halfway.
 const NOW := {
 	"joy": 9.0,       # sad ... joyful
@@ -41,6 +43,8 @@ var reasons: Array = []
 ## Its notebook, oldest first: {"age": seconds, "text": text, "mood": text}
 var notes: Array = []
 var age := 0.0 # seconds lived
+var said: Array = [] # its latest words, not saved
+var _spoke_at := -99.0
 var asleep := false
 
 var _mood := "peaceful"
@@ -128,7 +132,7 @@ func home(key: String) -> float:
 		"joy": return 0.08 + 0.14 * who.playful + 0.1 * you.get("warmth", 0.0)
 		"calm": return 0.25 + 0.25 * who.patient
 		"interest": return 0.0
-		"company": return -0.15 - 0.3 * who.open + 0.2 * you.get("warmth", 0.0)
+		"company": return 0.12 - 0.2 * who.open + 0.1 * you.get("warmth", 0.0)
 		"safety": return 0.4 + 0.3 * who.bold
 	return 0.0
 
@@ -210,7 +214,7 @@ func wishes(near: bool, has_work: bool) -> Dictionary:
 		"avoid": 0.0,
 	}
 	if near:
-		w.visit = 2.6 * up.call(you.warmth + 0.4 * you.curiosity + 0.6 * up.call(-now.company) + 0.5 * you.missing + 0.3 * you.gratitude + 0.3 * who.open - 1.3 * you.hurt - up.call(-now.safety) - 0.15)
+		w.visit = 0.9 * up.call(you.warmth + 0.4 * you.curiosity + 0.6 * up.call(-now.company) + 0.5 * you.missing + 0.3 * you.gratitude + 0.3 * who.open - 1.3 * you.hurt - up.call(-now.safety) - 0.15)
 		w.avoid = 3.0 * up.call(you.hurt - 0.35 + up.call(-now.safety) * 0.8 - 0.3 * who.bold)
 	if not has_work:
 		w.revisit = 0.0
@@ -352,17 +356,35 @@ func settle(about: String, step := -1) -> Dictionary:
 
 # --- Words ---------------------------------------------------------------------------------
 
-## "|" separates ways of saying it; it uses the one it hasn't used for longest.
+## "|" separates ways of saying it; this picks the one it hasn't used for longest.
+static func _freshest(text: String, used: Array) -> String:
+	var ways := text.split("|")
+	var best := ways[0]
+	for way in ways:
+		if used.rfind(way) < used.rfind(best):
+			best = way
+	return best
+
+
+## Says something out loud, if the urge (0 to 1) is strong enough. It is a quiet cat: words are for
+## very strong feelings, for needing something from you, and for what it truly loves. The rest
+## shows in what it does, in the thought above its head, and in the notebook.
+## tone is how it says it, see Words.TONES.
+func say(text: String, tone: String, urge: float) -> void:
+	# After speaking it has had enough of that for a while.
+	var bar: float = 0.68 - 0.1 * who.open + 0.22 * exp(-(age - _spoke_at) / 240.0)
+	if urge < bar:
+		return
+	text = _freshest(text, said)
+	_spoke_at = age
+	said.append(text)
+	if said.size() > 60:
+		said.pop_front()
+	spoke.emit(text, tone)
+
+
 func write(text: String) -> void:
-	if text.contains("|"):
-		var ways := text.split("|")
-		var oldest := INF
-		var used := notes.map(func(n: Dictionary) -> String: return n.text)
-		for way in ways:
-			var last := float(used.rfind(way))
-			if last < oldest:
-				oldest = last
-				text = way
+	text = _freshest(text, notes.map(func(n: Dictionary) -> String: return n.text))
 	if notes.size() > 0 and notes[-1].text == text:
 		return
 	notes.append({"age": age, "text": text, "mood": mood()})

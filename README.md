@@ -15,9 +15,12 @@ And it **feels**. Joy, calm, interest, energy, pride, company and safety move on
 decide what it does next:
 
 - Its **colors and posture** show its mood: blue and drooping when sad, red and glitchy when frustrated, gray when bored
-- A **blurry shape** above its head hints at what it's thinking about
+- A **cloud of pixels** above its head settles into a rough icon when it decides on something
+- It **seldom speaks**: only when a feeling is strong, when it needs something, or about what it loves. The words float up in
+  pixel letters whose color and movement show the emotion
 - It judges its own work, gives up on things, gets tired, sleeps and dreams
-- It **notices you** when it can see you: sit quietly nearby and it slowly trusts you; run at it and it bolts
+- It lives **in its own world**. It notices you when it can see you, briefly: sit quietly nearby and it slowly trusts you;
+  run at it and it bolts
 - Every world's cat has its own personality and taste
 - It keeps a **notebook** on a stand near the easel
 
@@ -71,7 +74,8 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/cat_mind.gd` | What the cat does and when: choosing, walking, working, playing, acting |
 | `scripts/feelings.gd` | Everything it feels, why, and how that shows and decides |
 | `scripts/senses.gd` | What it notices about you |
-| `scripts/thought.gd` | The blurry thought above its head |
+| `scripts/thought.gd` | The thought above its head |
+| `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |
 | `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |
 | `scripts/world.gd` | Everything it has made, and saving |

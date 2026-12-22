@@ -261,6 +261,14 @@ slowly. A small, blurry shape made of the same soft blocks forms above its head.
 - It flickers between shapes when the cat is torn between ideas, and falls apart when it drops one.
 - While the cat walks around, the shape trails behind it faintly and comes and goes.
 
+**When it decides**, the cloud of pixels settles into a rough icon of what it landed on. Usually it then acts on it; now and
+then it lets it go. **It seldom speaks**: only when a
+feeling is almost too much, when it needs something from you, or when it can't help sharing something about what it loves.
+Everything else is for you to guess from what it does. Words appear in pixel letters above its head, line under line, float up
+and crumble away. How they look is how it feels: plain white for simple things, a rolling rainbow for ideas, a bright burst for
+surprise, slow sagging blue when sad, shaking red when angry, small and trembling when scared, bouncing gold when happy, dim
+and slow when sleepy. The words are hand-written for now; from step 6 the AI can find its own.
+
 ### Work sites
 You can tell from a distance that something is being made somewhere:
 
@@ -322,7 +330,10 @@ It gets used to you over time.
 A **notebook** in the world holds its short notes, so you can find out why something exists.
 
 ### You and the cat
-Mostly you observe. But the cat knows you're there, and sometimes it wants something from you.
+Mostly you observe. **The cat lives in its own world and never feels it has to socialize.** It is absorbed in its interests,
+goes deep into them, likes its own routines, and is content alone. You get a brief, honest moment of attention, then it goes
+back to what it was doing. Sitting near you without looking or talking is how it shows it likes you. It says what it means.
+It is never cold or a joke for being this way: it cares a lot, in its own way.
 
 - **You can do what it does.** Place cubes, draw on a canvas, stack toys and knock them over, act things out,
   move furniture. You are another being in the same place, with the same tools, not a menu above it.
@@ -347,6 +358,10 @@ Mostly you observe. But the cat knows you're there, and sometimes it wants somet
   It is never a fixed reward for a fixed number of gifts, and a selfish cat may take its time.
 - **You can see and erase what it knows about you** at any time. It stays on your computer, and the game
   asks before any of it goes to an online AI.
+- **You are a resource, now and then.** Out of nowhere it may walk up and ask for a picture, a color, a word, a choice
+  between two things, or something moved, and then walk off with it. **How comfortable it is with asking grows with your
+  relationship**: a stranger is hardly ever asked, and only small things; later it asks more easily, for more personal things
+  and for your opinion, and it treasures what you give more. Saying no is fine, and it remembers how you said it.
 - **It asks for things.** Only for kinds of things you said you have, and only for a reason: "I'm making an
   owl. Do you have a picture of one?" It asks rarely, through its thought shape and a short note.
 - **It remembers.** Gifts it loved make it trust you. Being ignored now and then is fine; it finds another way.
@@ -453,6 +468,7 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 
 **For step 3 again, feeling and wondering** (built: noticing you, being startled, showing off, dreams, open questions)
 - Wondering out loud: a thought shape showing what it *expects* to happen, then what did
+- Special interests: one subject at a time that it can't stop returning to, knows everything about, and works into everything
 - Superstitions: it links two things that happened together, and may be wrong
 - Little rituals that grow by themselves, such as always circling a finished piece
 - Embarrassed after a fall; sulking with its back to you; making up afterwards

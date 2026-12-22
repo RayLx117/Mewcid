@@ -132,6 +132,25 @@ const LINKS := {
 }
 
 
+## What it can't help telling you about something it loves. "/" starts a new line.
+const FACTS := {
+	"mushroom": "the mushroom is only the fruit./the rest is underground.",
+	"lighthouse": "every lighthouse has its own blink./that's how ships can tell.",
+	"fish": "most fish have no eyelids./they sleep anyway.",
+	"owl": "owls can't roll their eyes./they turn the whole head.",
+	"teapot": "the lid has a tiny hole./without it the tea gets stuck.",
+	"whale": "some whales sleep standing up./all together./very quiet.",
+	"cactus": "the spines are leaves./they just changed.",
+	"moon": "you only ever see one side of it./i think about the other side.",
+	"tree": "trees drink upwards./all the way to the top.",
+	"snail": "snails have thousands of teeth./very small ones.",
+	"boat": "the boat pushes the water./the water pushes back./that's floating.",
+	"arch": "every stone leans on the next./that's why it stays up.",
+	"stairs to nowhere": "they don't go anywhere./that's the good part.",
+	"eye": "the picture in your eye is upside down./nobody told you.",
+}
+
+
 ## The same idea never comes out quite the same: sizes and places shift a little.
 static func varied(rng: RandomNumberGenerator, avoid: Array, only := "") -> Dictionary:
 	var choices := LIST.filter(func(r: Dictionary) -> bool: return r.name == only if only != "" else not avoid.has(r.name))

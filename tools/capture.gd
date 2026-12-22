@@ -36,6 +36,8 @@ const SHOTS := {
 	"thinking": {"things": 3, "ponder": "piece", "clear": 0.75, "portrait": 4.4},
 	"unsure": {"things": 3, "ponder": "drawing", "clear": 0.15, "portrait": 4.4},
 	"thinking_play": {"things": 3, "ponder": "play", "clear": 0.8, "portrait": 4.4},
+	"talking": {"things": 3, "feel": {}, "portrait": 5.0, "say": [["what if it floated?", "idea"], ["it won't fall.", "plain"], ["nothing works.", "angry"], ["wait, what?", "surprise"]]},
+	"talking_soft": {"things": 3, "feel": {}, "portrait": 5.0, "say": [["it's a heavy day.", "sad"], ["too close.", "scared"], ["so tired.", "sleepy"], ["i still like this one.", "happy"]]},
 	"asleep": {"things": 6, "sleep": true},
 	"notebook": {"things": 9, "at": Vector3(-5.3, 0, 4.4), "yaw": 90.0, "look": -20.0, "read": true},
 	"notebook_stand": {"things": 3, "at": Vector3(-4.6, 0, 5.2), "yaw": 72.0, "look": -14.0},
@@ -139,9 +141,12 @@ func _run() -> void:
 					main.mind.set_process(false) # it would run away
 			var side: Vector3 = main.cat.basis * Vector3(-0.75, 0, -0.65).normalized()
 			main.player.position = main.cat.position + side * o.portrait
-			_look(main.player, main.cat.position + Vector3(0, 1.75 if o.has("ponder") else 1.2, 0))
+			_look(main.player, main.cat.position + Vector3(0, 1.75 if o.has("ponder") or o.has("say") else 1.2, 0))
 			_pass(main, 100)
 			main.mind.thought.clarity = o.get("clear", 0.0)
+			for line: Array in o.get("say", []):
+				main.mind.words.say(line[0], line[1])
+				_pass(main, 34)
 			_pass(main, 20)
 		if o.has("near"):
 			for item: Dictionary in main.world.items:

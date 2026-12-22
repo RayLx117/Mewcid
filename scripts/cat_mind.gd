@@ -63,6 +63,10 @@ var abandoned := 0
 var feelings: Feelings
 var senses: Senses
 var thought: Thought
+var words: Words
+var _decided := false
+var _words_up := 2.6
+var _side_look := Vector2(5, 0)
 var in_bed := false
 var _idea := {}               # what it is thinking about doing
 var _old := {}                # the piece it is visiting
@@ -83,6 +87,9 @@ func begin(saved_job: Dictionary) -> void:
 	senses = Senses.new(feelings)
 	thought = Thought.new()
 	_world.add_child(thought)
+	words = Words.new()
+	_world.add_child(words)
+	feelings.spoke.connect(_speak)
 	if not _world.ground.is_walkable(_here()): # it was in bed
 		var free := _world.ground.nearest_free(_here())
 		cat.position = Vector3(free.x, 0, free.y)
@@ -115,6 +122,7 @@ func use_feelings(f: Feelings) -> void:
 	feelings = f
 	_world.feelings = f
 	senses = Senses.new(f)
+	f.spoke.connect(_speak)
 
 
 func _process(delta: float) -> void:
@@ -174,6 +182,8 @@ func tick(delta: float) -> void:
 		_draw(delta)
 		return
 	_timer -= delta
+	if doing == "ponder" and not _decided and _timer < 5.0:
+		_land_on_idea()
 	if _timer <= 0.0:
 		_next()
 
@@ -216,6 +226,27 @@ func _be(what: String, seconds := 0.0) -> void:
 
 func _rest() -> void:
 	_be("rest", _rng.randf_range(4.0, 12.0))
+	_mutter()
+
+
+func _speak(text: String, tone: String) -> void:
+	if with_pictures and words:
+		words.say(text, tone)
+
+
+## When a feeling is almost too much to hold, some of it comes out.
+func _mutter() -> void:
+	var now: Dictionary = feelings.now
+	match feelings.mood():
+		"happy": feelings.say("today is good.|la la la.", "happy", now.joy)
+		"sad": feelings.say("it's a heavy day.|i don't want to.", "sad", -now.joy * 1.2)
+		"frustrated": feelings.say("grr.|nothing works.|why is it like this.", "angry", -now.calm * 1.2)
+		"scared": feelings.say("too loud.|too much.", "scared", -now.safety * 1.2)
+		"bored": feelings.say("again. again. again.|i need something new.", "sleepy", -now.interest * 1.1)
+	# Rarely, a question it has carried for a while slips out.
+	if not feelings.wonders.is_empty():
+		var w: Dictionary = feelings.wonders[0]
+		feelings.say(w.q, "idea", 0.35 + 0.4 * _rng.randf() * clampf((feelings.age - w.born) / 900.0, 0.0, 1.0))
 
 
 # --- Choosing ------------------------------------------------------------------------------
@@ -296,13 +327,28 @@ func _ponder(what: String) -> void:
 		"furniture":
 			shapes = [_sign("home")]
 	_think_of(shapes)
+	_decided = false
 	cat.wonder = 1.0
 	var long: float = _rng.randf_range(12.0, 26.0) * (1.0 + 0.3 * feelings.who.patient)
 	_be("ponder", 7.0 if _world.items.is_empty() else long)
 
 
+## The moment it settles on something. It looks at the idea for a bit before it acts.
+func _land_on_idea() -> void:
+	_decided = true
+	thought.make_up_mind()
+	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings.subjects[_idea.recipe.name].interest if _idea.has("recipe") else 0.0)
+
+
 func _made_up_its_mind() -> void:
+	if not _decided:
+		_land_on_idea()
 	cat.wonder = 0.0
+	# Sometimes it takes another look and lets it go.
+	if not _world.items.is_empty() and _rng.randf() < 0.07 - 0.05 * feelings.now.interest:
+		thought.forget()
+		_rest()
+		return
 	thought.make_up_mind()
 	if _idea.has("recipe"):
 		var name: String = _idea.recipe.name
@@ -370,6 +416,11 @@ func _sit_with_you() -> void:
 		return
 	_think_of([_sign("you")])
 	cat.pose = Vector4(0, 0, 0, 0.16)
+	_side_look = Vector2.from_angle(_rng.randf() * TAU) * 5.0
+	if feelings.you.missing > 0.3:
+		feelings.say("you were gone.", "plain", 0.6 + 0.4 * feelings.you.missing)
+	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
+		feelings.say("what are you, exactly?|you're very tall.", "plain", 0.8)
 	_be("visit", _rng.randf_range(10.0, 22.0))
 
 
@@ -392,6 +443,7 @@ func _get_away() -> void:
 	cat.pose = Vector4.ZERO
 	thought.forget()
 	doing = "avoid"
+	feelings.say("leave me alone." if feelings.you.hurt > 0.4 else "too close.", "angry" if feelings.you.hurt > 0.4 else "scared", maxf(feelings.you.hurt * 1.4, -feelings.now.safety * 1.3))
 	var away := (_here() - _flat(_player.position)).normalized()
 	_go(_world.ground.random_place(_here() + away * 7.0, 2.5, _rng))
 
@@ -689,6 +741,7 @@ func _work() -> void:
 		_timer = 0.5 # someone is standing where it goes; wait for them to move
 		if senses.ready_for("in the way", 60.0):
 			feelings.feel("you stood where it was building", {"calm": -0.22, "you.trust": -0.02}, "%s is standing right where it goes." % Senses._first(feelings.your_name()))
+			feelings.say("could you move?|you're where it goes.", "plain", 0.95)
 		return
 	if job.placed >= _total():
 		_admire()
@@ -758,8 +811,10 @@ func _loses_hope() -> bool:
 	if job.hope > 0.17:
 		if step < -0.19:
 			feelings.feel("%s isn't going well" % Feelings.the(name), {"calm": -0.22, "joy": -0.1})
+			feelings.say("no, no.|that's not it.|come on.", "angry", 0.35 - feelings.now.calm * 0.7)
 		return false
 	abandoned += 1
+	feelings.say("i can't get it right.|forget it.", "sad", 0.9)
 	feelings.feel("it gave up on %s" % Feelings.the(name), {"joy": -0.5, "pride": -0.4, "calm": -0.3},
 			"I can't get %s right. I'm leaving it." % Feelings.the(name) if job.type == "piece" else "The drawing of %s went wrong. I tore it up." % Feelings.the(name))
 	var s: Dictionary = feelings._meet(name)
@@ -804,6 +859,7 @@ func _judge() -> void:
 	job.fondness = clampf(score + _rng.randf_range(-0.15, 0.15), 0.0, 1.0)
 	job.care = 0.5 + 0.5 * score
 	var thing := Feelings.The(name) if job.type == "piece" else "The drawing of " + Feelings.the(name)
+	feelings.say(str(verdict.reason).to_lower(), "happy" if score > 0.5 else "sad", 0.3 + absf(score - 0.5) * 1.3)
 	var be := "are" if job.type == "piece" and Feelings.many(name) else "is"
 	if score > 0.58:
 		cat.hop = 1.0
@@ -955,8 +1011,10 @@ func _poke() -> void:
 		var who := Senses._first(feelings.your_name())
 		if _gone_wrong == 1 and feelings.who.playful + feelings.you.trust + feelings.now.joy > 0.3:
 			feelings.feel("you knocked its toys over, and it was funny", {"joy": 0.3, "interest": 0.2, "you.warmth": 0.05}, who + " knocked it all over! That was my job.")
+			feelings.say("ha! that was my job.|ha! again!", "happy", 0.85)
 		else:
 			feelings.feel("you knocked its toys over", {"calm": -0.4, "you.hurt": 0.14, "you.trust": -0.06}, who + " knocked it over before I could try.")
+			feelings.say("hey. i was using that.|why did you do that?", "angry", 0.95)
 		if _gone_wrong > 2:
 			_end_play()
 			return
@@ -984,6 +1042,7 @@ func _see_what_happened() -> void:
 	var happened := Play.describe(_play.kind, _play.outcome())
 	if _surprise > 0.35:
 		cat.hop = 1.0 # it didn't expect that at all
+		feelings.say("oh!|what?|wait, what?|why did it do that?", "surprise", 0.35 + 0.6 * _surprise)
 		feelings.feel("%s, which it didn't expect" % happened, {"interest": 0.45, "joy": 0.18, "calm": -0.05}, "%s! I didn't expect that.|%s! Why did it do that?|%s. I was so sure it wouldn't." % [Senses._first(happened), Senses._first(happened), Senses._first(happened)])
 		var next := clampi(_play.step + (1 if _rng.randf() < 0.5 else -1), 0, Play.STEPS - 1)
 		if next != _play.step:
@@ -1168,15 +1227,22 @@ func _show(delta: float) -> void:
 	cat.eyes = _look.eyes
 	cat.vivid = move_toward(cat.vivid, _look.vivid, delta * 0.15)
 	if doing == "ponder":
-		thought.clarity = move_toward(thought.clarity, 0.9, delta * pace * 0.05)
-		if _timer < 7.0:
-			thought.make_up_mind()
+		# A loose cloud of pixels while it's looking, which settles into the idea it lands on.
+		if _decided:
+			thought.clarity = move_toward(thought.clarity, 1.0, delta * 1.3)
+		else:
+			thought.clarity = move_toward(thought.clarity, 0.4, delta * pace * 0.05)
 	elif doing != "sleep":
-		thought.clarity = move_toward(thought.clarity, 0.35 if _walking else 0.7, delta * 0.1)
+		thought.clarity = move_toward(thought.clarity, 0.8, delta * 0.1)
 	else:
 		thought.clarity = move_toward(thought.clarity, 0.4, delta * 0.05)
 	thought.vivid = 0.35 if doing == "sleep" else 0.75
 	thought.follow(cat.position + Vector3(0, 2.0 if in_bed or doing == "sleep" else 2.85, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.55, _player.position, delta)
+	# Words start over its head, or over the thought if there is one.
+	var over := 1.95 if in_bed or doing == "sleep" else lerpf(2.65, 3.05, smoothstep(2.5, 5.0, senses.distance))
+	_words_up = lerpf(_words_up, over + (0.6 if thought.showing else 0.0), 1.0 - exp(-3.0 * delta))
+	words.place = cat.position + Vector3(0, _words_up, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.5
+	words.advance(_player.position + Vector3(0, 1.5, 0), delta)
 	if _carried:
 		_carried.visible = _flight > 0.0 or (doing == "draw" and _timer <= 0.0 and _node != null)
 		if _flight > 0.0:
@@ -1209,18 +1275,20 @@ func _show(delta: float) -> void:
 	elif doing == "ponder":
 		look = thought.global_position
 	elif doing == "visit":
-		look = _player.position + Vector3(0, 1.5, 0)
+		# It came to sit near you, not to look at you. One good look, then its own thoughts.
+		look = _player.position + Vector3(0, 1.5, 0) if thought.showing and thought.clarity < 0.6 else cat.position + Vector3(_side_look.x, 1.2, _side_look.y)
 	elif doing == "revisit" and not _old.is_empty():
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
-	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and int(_timer / 1.7) % 2 == 0:
-		look = _player.position + Vector3(0, 1.5, 0) # did you see that?
+	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
+		look = _player.position + Vector3(0, 1.5, 0) # one quick look: did you see that?
 	elif doing == "act" and _act.get("stare", false):
 		look = _player.position + Vector3(0, 1.5, 0)
 	elif doing == "draw" and _node:
 		look = _node.global_transform * _node.pen
 	elif doing in ["imagine", "work", "admire"] and _node:
 		look = _node.global_position + Vector3(0, 1.0 if job.type != "drawing" else 0.2, 0)
-	if (doing == "rest" or _waited > 0.0 or (doing == "work" and _in_the_way())) and _here().distance_to(_flat(_player.position)) < 6.0:
+	var glances := doing == "rest" and fposmod(feelings.age, 23.0) < 2.2 # you exist, briefly
+	if (glances or _waited > 0.0 or (doing == "work" and _in_the_way())) and _here().distance_to(_flat(_player.position)) < 6.0:
 		look = _player.position + Vector3(0, 1.5, 0)
 	cat.look_target = look
 	# While standing at its work it turns to face it.

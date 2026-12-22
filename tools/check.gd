@@ -227,6 +227,24 @@ func _check_feelings(number: int) -> void:
 	for v: float in f.now.values() + f.you.values() + f.who.values():
 		_check(absf(v) <= 1.0, "stays on the scale", true)
 	_check(f.notes.size() <= Feelings.NOTES_KEPT and f.reasons.size() <= Feelings.REASONS_KEPT, "notes don't pile up forever")
+	# Words.
+	var heard := []
+	f.spoke.connect(func(t: String, _tone: String) -> void: heard.append(t))
+	for i in 3:
+		f.say("one|two|three", "plain", 1.0)
+	f.say("not important", "plain", 0.3)
+	for fact: String in StarterDesigns.FACTS.values():
+		for letter in fact.to_upper().replace("/", " "):
+			_check(letter == " " or Words.FONT.has(letter), "the letter %s can be drawn" % letter, true)
+	_check(heard.size() == 3 and heard[0] != heard[1] and heard[1] != heard[2] and heard[0] != heard[2], "doesn't repeat itself when it can say it another way")
+	for line in Words.split("What if things weighed nothing at all and everything floated away?"):
+		_check(line.length() <= Words.WIDEST, "words fit in a line", true)
+	for path: String in ["res://scripts/cat_mind.gd", "res://scripts/senses.gd", "res://scripts/play.gd"]:
+		var said := RegEx.create_from_string("say\\((.*)\\n")
+		for found in said.search_all(FileAccess.get_file_as_string(path)):
+			for quoted in RegEx.create_from_string("\"([^\"]*)\"").search_all(found.get_string(1)):
+				for letter in quoted.get_string(1).to_upper():
+					_check(letter in " |_" or Words.FONT.has(letter), "the letter %s can be drawn" % letter, true)
 	# Coming back from a save, and from a broken one.
 	var back := Feelings.newborn(rng)
 	back.from_data(JSON.parse_string(JSON.stringify(f.to_data())))
@@ -308,6 +326,10 @@ func _check_long_life(goal: int, number: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number + 100
 	mind.use_feelings(Feelings.newborn(rng))
+	var spoken := []
+	world.feelings.spoke.connect(func(t: String, tone: String) -> void:
+		spoken.append(t)
+		_check(Words.TONES.has(tone), "the tone %s exists" % tone, true))
 	var moods := {}
 	var slept := 0
 	var in_range := true
@@ -356,6 +378,8 @@ func _check_long_life(goal: int, number: int) -> void:
 	_check(in_range, "every feeling stays on its scale")
 	var most: float = moods.values().max() / float(moods.values().reduce(func(x: int, y: int) -> int: return x + y))
 	_check(moods.size() >= 5 and most < 0.75, "goes through %d moods, the usual one %.0f%% of the time" % [moods.size(), most * 100.0])
+	var an_hour := spoken.size() / (seconds / 3600.0)
+	_check(an_hour > 1.0 and an_hour < 25.0, "is a quiet cat: speaks %.0f times an hour, like %s" % [an_hour, spoken.slice(-7)])
 	_check(slept > 0, "sleeps (%.0f%% of its life)" % (100.0 * slept * 20 / i))
 	_check(world.feelings.notes.size() > 30 and world.feelings.reasons.size() == Feelings.REASONS_KEPT, "writes in its notebook")
 	var types := {}

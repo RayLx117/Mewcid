@@ -56,9 +56,12 @@ func notice(delta: float, cat: Node3D, player: Node3D, items: Array[Dictionary],
 	if before > 240.0 and ready_for("back", 200.0):
 		var glad: float = 0.1 + 0.4 * _feelings.you.warmth + 0.3 * _feelings.you.missing
 		_feelings.feel("you came back into view", {"company": glad, "joy": glad * 0.6}, "I see %s again.|There's %s.|%s is back." % [who, who, _first(who)])
+		if not working: # when it's absorbed in something, you can wait
+			_feelings.say("oh. you're back.|there you are.", "happy" if glad > 0.35 else "plain", glad)
 		_feelings.you.missing *= 0.3
 	if speed > 4.0 and speed < 9.0 and approach > 3.0 and distance < 3.8 and ready_for("rush", 25.0):
 		startled = true
+		_feelings.say("hey!|whoa!|!!", "surprise", 1.0)
 		_feelings.feel("you ran straight at it", {"safety": -0.95, "calm": -0.2, "you.trust": -0.05}, _first(who) + " came at me so fast.")
 	# Staying close without a fuss is the slow way to its heart.
 	if distance < 5.0 and speed < 1.2:
@@ -74,6 +77,7 @@ func notice(delta: float, cat: Node3D, player: Node3D, items: Array[Dictionary],
 				_feelings.feel("you watched it work", {"pride": 0.22, "company": 0.15, "you.warmth": 0.03}, _first(who) + " is watching me work. I'll make it good.|I like it when " + who + " watches.")
 			else:
 				_feelings.feel("you watched it work", {"calm": -0.18, "you.curiosity": 0.1}, "I can't think when " + who + " stares at me.")
+				_feelings.say("don't look yet.|it's not done.", "plain", 0.8)
 	else:
 		_watch_time = 0.0
 	_notice_looking(delta, there, facing, items, who)
@@ -96,6 +100,11 @@ func _notice_looking(delta: float, there: Vector2, facing: Vector2, items: Array
 	if _look_time > 6.0 and ready_for("look%d" % best, 400.0):
 		var item := items[best]
 		var name := World.name_of(item)
+		if item.fondness < 0.25:
+			_feelings.say("not that one.|please don't look at that.", "scared", 0.8)
+		elif item.fondness > 0.55 and StarterDesigns.FACTS.has(name):
+			# It loves this, so it has to tell you. Then it's done talking.
+			_feelings.say(StarterDesigns.FACTS[name], "idea", 0.55 + 0.35 * item.fondness)
 		item.fondness = minf(item.fondness + 0.12, 1.0)
 		item.care = minf(item.care + 0.25, 1.0)
 		_feelings.feel("you looked at %s for a long time" % Feelings.the(name), {"pride": 0.2, "you.warmth": 0.03, "you.curiosity": 0.25, "you.gratitude": 0.2},
