@@ -615,6 +615,9 @@ static func colors_of(item: Dictionary) -> Array[Color]:
 
 ## Copies what there is and writes it on another thread, so a big world doesn't make anything stop.
 func save(wait := true) -> void:
+	if not wait and _saving >= 0 and not WorkerThreadPool.is_task_completed(_saving): # still writing the last one
+		_since_save = SAVE_EVERY - 2.0
+		return
 	_since_save = 0.0
 	if mind == null:
 		return
@@ -627,17 +630,17 @@ func save(wait := true) -> void:
 	for c in ground.paved():
 		stones.append_array([c.x, c.y])
 	var data := {
-		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
+		"version": VERSION, "items": items.map(_copy), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
-		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
-		"job": mind.job.duplicate(),
+		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
+		"job": _copy(mind.job),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
 	if friend:
-		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
+		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": _copy(friend.job), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
 				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
@@ -646,6 +649,17 @@ func save(wait := true) -> void:
 		_write(data, older)
 	else:
 		_saving = WorkerThreadPool.add_task(_write.bind(data, older))
+
+
+## Writing happens on the side while life goes on, so it gets a copy of everything that may change meanwhile.
+## A recipe never does (whoever changes one makes a new one), and it is the biggest part.
+static func _copy(item: Dictionary) -> Dictionary:
+	var out := item.duplicate()
+	for key: Variant in out:
+		var v: Variant = out[key]
+		if (v is Dictionary or v is Array) and not (key is String and key == "recipe"):
+			out[key] = v.duplicate(true)
+	return out
 
 
 func _wait_for_save() -> void:
