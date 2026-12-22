@@ -821,7 +821,8 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."), "cells": Automaton.from_text("B36/S23"),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
+		"chart": {"of": "Speed", "rows": [["snail", 0.05], ["cat", 48.0], ["horse", 88.0], ["falcon", 389.0]]}, "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
 	for page: Array in [["Firework", "Fireworks burst high in the air. A firework is launched from a tube. Fireworks explode in many colors.", "fireworks", "burst", "always"],
 			["Firefly", "Fireflies are beetles. At night, fireflies glow and hover over the grass. Fireflies flash to find each other.", "fireflies", "drift", "dark"],
@@ -831,6 +832,10 @@ func _check_doors(number: int) -> void:
 		_check(Air.is_sound(a) and a.stuff == page[2] and a.way == page[3] and a.when == page[4], "%s: %s" % [page[0], Air.told(a) if not a.is_empty() else "nothing"], true)
 	_check(Air.in_text("Teapot", "A teapot is used for making tea. Steam rises from it. It was made in a fire.").is_empty(), "what is only mentioned isn't in the air", true)
 	_check(not Air.is_sound({"way": "fall", "stuff": "knives", "colors": ["ffffff", "ffffff", "ffffff"], "when": "always", "because": ""}), "nothing else can fall", true)
+	var listed := Page.from_message('{"eyes":1,"size":[1120,632],"tables":[{"of":"Year","rows":[["a","1"],["b","2"],["c","3"],["d","4"]]},{"of":"Depth","rows":[["Baikal","1,642 m"],["Tanganyika","1,470 m"],["Malawi","706"],["Como","425.5"],["War lake","9"]]}]}')
+	var chart := Chart.in_page(listed)
+	_check(not chart.is_empty() and chart.rows.size() == 4 and chart.rows[0] == ["Baikal", 1642.0] and Chart.told(chart).contains("1,642"), "a list of numbers is understood: %s" % Chart.told(chart))
+	_check(Design.from_recipe(Chart.recipe("lakes", chart, ["ff0000", "00ff00", "0000ff", "ffff00", "00ffff", "ffffff"])).problem == "" and not Chart.is_sound({"of": "x", "rows": [["a", -1.0]]}), "and can stand", true)
 	Cards.keep_scraps("teapot", {"life": Life.from_text("It sings every 5 seconds.")})
 	_check(Cards.scraps.size() == 2, "what could be done is kept")
 	for i in 3000: # let it finish what it began with
@@ -1090,6 +1095,28 @@ func _check_visions(number: int) -> void:
 	for bad: Variant in [5, "", "As an AI I can't", "I like {json}", "I want to kill it", "see http://x.y"]:
 		_check(Imagining.own_words(bad) == "", "it doesn't write down \"%s\"" % bad, true)
 	_check(Imagining.own_words("I like how the light sits on its back") == "I like how the light sits on its back.", "its own sentence is kept")
+
+	# Several things as one, for building and for drawing.
+	for how: String in Vision.TOGETHER:
+		for many in [2, 3, 4]:
+			var r := Vision.build({"base": "Test", "how": how, "cast": ["owl", "lighthouse", "boat", "tree"].slice(0, many)}, "Test")
+			_check(not r.is_empty() and Design.from_recipe(r).problem == "", "%d things as a %s stand" % [many, how], true)
+	_check(Show.things_in("A small boat on a lake, below a snowy mountain").size() >= 2, "sees what a picture shows from its words: %s" % [Show.things_in("A small boat on a lake, below a snowy mountain")])
+	_check(Vision.learn_together("The owl and the boat", ["owl", "boat"], "scene") != "" and Cards.is_sound(Cards.of("The owl and the boat")), "a scene is a thing like any other")
+	# Other people's hands.
+	var art := Image.create_empty(200, 160, false, Image.FORMAT_RGB8)
+	for y in 160:
+		for x in 200:
+			var v := 0.5 + 0.4 * sin(minf(Vector2(x - 60, y - 70).length(), Vector2(x - 150, y - 90).length()) * 0.45)
+			art.set_pixel(x, y, Color(v, v * 0.8, 1.0 - v * 0.7))
+	var hand := Hand.of_picture(art, "Circles")
+	_check(Hand.is_sound(hand) and Hand.told(hand.style) == "everything goes around", "sees how a picture is made: %s" % (Hand.told(hand.style) if not hand.is_empty() else "nothing"))
+	art.fill(Color(0.3, 0.4, 0.5))
+	_check(Hand.of_picture(art, "Blue").is_empty() and not Hand.is_sound({"name": "x", "style": {"gap": 0.0}, "colors": []}), "one flat color has no hand", true)
+	var owl := Cards.recipe("owl")
+	var paint := Design.colors_of(owl)
+	var drawn := Sketch.from_image(Sketch.picture_of(World.design_of(owl), paint, 96, 80), paint, Color.BLACK, hand.style, 3)
+	_check(drawn.strokes.size() > 60 and drawn.total_length() < 9000.0, "and can draw like that: %d strokes" % drawn.strokes.size())
 
 	# Stories from pages.
 	var story := Show.from_text("The Hare and the Tortoise", "Fable", "The Hare and the Tortoise is a fable about a slow animal and a fast one. It has been printed many times. A hare laughed at a tortoise. The tortoise walked on, and the hare ran far ahead. The hare lay down and slept under a tree. The tortoise walked past the sleeping hare. The tortoise won, and the hare ran too late. Many painters have painted it.")

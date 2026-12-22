@@ -243,6 +243,8 @@ func story(item: Dictionary) -> String:
 		lines.append(item.here)
 	if item.has("making"):
 		lines.append_array(Pastime.told(item))
+	if item.has("chart"):
+		lines.append(Chart.told(item.chart))
 	lines.append_array(Life.told(item, main.world.live))
 	var fond: float = item.fondness
 	lines.append("I love it." if fond > 0.8 else ("I like it." if fond > 0.5 else ("It's all right." if fond > 0.25 else "I'd rather not look at it.")))

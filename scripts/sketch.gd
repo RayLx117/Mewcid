@@ -110,21 +110,34 @@ func _hatch(label: int, color: Color) -> void:
 	var across := along.orthogonal()
 	var middle := Vector2(_w, _h) * 0.5
 	var reach := middle.length()
-	var offset := -reach
-	while offset < reach:
-		var start := Vector2.INF
+	var swirl: float = _style.get("swirl", 0.0) * 7.0 # learned from pictures, see hand.gd
+	var dash: float = _style.get("dash", 0.0)
+	var offset := -reach - swirl
+	while offset < reach + swirl:
+		var line: PackedVector2Array = []
+		var from := 0.0
+		var most := INF
 		var t := -reach
 		while t <= reach:
-			var p := middle + across * offset + along * t
+			var p := middle + across * (offset + swirl * sin(t * 0.11 + offset * 0.04 + label * 2.1)) + along * t
 			var inside := _label_at(p) == label
-			if inside and not start.is_finite():
-				start = p
-			elif not inside and start.is_finite():
-				if start.distance_to(p) > 1.2 and _rng.randf() > _style.careless:
+			var ends := not line.is_empty() and (not inside or t - from > most)
+			if ends:
+				line.append(p)
+				if t - from > 1.2 and _rng.randf() > _style.careless:
 					var over: Vector2 = along * _rng.randf_range(-0.4, 0.5 + _style.careless * 9.0)
 					var shade := color.lightened(_rng.randf() * 0.18) if _rng.randf() < 0.5 else color.darkened(_rng.randf() * 0.16)
-					_add_line(PackedVector2Array([start - over * 0.5, start.lerp(p, 0.5), p + over]), _style.gap * 0.72, shade, 0.85, 0.7)
-				start = Vector2.INF
+					if dash > 0.0: # side by side, small ones may differ more
+						shade = shade.lightened(_rng.randf() * 0.14) if _rng.randf() < 0.5 else shade.darkened(_rng.randf() * 0.14)
+					else:
+						line = [line[0] - over * 0.5, line[line.size() / 2] if swirl > 0.5 else line[0].lerp(p, 0.5), p + over]
+					_add_line(line, _style.gap * 0.72, shade, 0.85, 0.7)
+				line = []
+			elif inside and (line.is_empty() or t - from > line.size() * 3.0):
+				if line.is_empty():
+					from = t
+					most = dash * _rng.randf_range(0.7, 1.4) if dash > 0.0 else INF
+				line.append(p)
 			t += 0.6
 		offset += _style.gap * _rng.randf_range(0.8, 1.2)
 

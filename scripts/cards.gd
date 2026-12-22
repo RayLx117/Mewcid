@@ -11,7 +11,7 @@ const KEPT := 1200
 static var mine := {}
 
 ## What it could do with some of them: name -> what pages said about it that can become part of
-## this world, see ways.gd. {"life", "needs", "at", "long", "law", "air", "cells", "file", "news", "solid", "flip"}, each only if it's known.
+## this world, see ways.gd. {"life", "needs", "at", "long", "law", "air", "chart", "cells", "file", "news", "solid", "flip"}, each only if it's known.
 static var scraps := {}
 const SCRAPS_KEPT := 300
 
@@ -155,6 +155,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var air := Air.in_text(page.title, text)
 	if not air.is_empty():
 		s.air = air
+	var chart := Chart.in_page(page)
+	if not chart.is_empty():
+		s.chart = chart
 	var cells := Automaton.from_text("\n".join(PackedStringArray(page.code)) + "\n" + text)
 	if not cells.is_empty():
 		s.cells = cells
@@ -182,7 +185,7 @@ static func scraps_are_sound(s: Variant) -> bool:
 		return false
 	if (s.has("long") and not (s.long is float and s.long > 0.0 and s.long < 1e6)) or (s.has("law") and not LawField.is_sound(s.law)):
 		return false
-	if s.has("air") and not Air.is_sound(s.air):
+	if (s.has("air") and not Air.is_sound(s.air)) or (s.has("chart") and not Chart.is_sound(s.chart)):
 		return false
 	for key: String in ["file", "news"]:
 		if s.has(key) and not (s[key] is String and s[key].begins_with("https://") and s[key].length() < 500):

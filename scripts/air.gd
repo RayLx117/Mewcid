@@ -66,7 +66,7 @@ static func in_text(title: String, text: String) -> Dictionary:
 	var because := ""
 	var when := "always"
 	for line in Reader.sentences(clean):
-		if not _stuff[best].search(line) or not Gate.kind_words(line):
+		if not _stuff[best].search(line) or not Gate.kind_words(line) or Reader._match("\\d.*\\d.*\\d.*\\d", line):
 			continue
 		for way: String in _ways:
 			if _ways[way].search(line):

@@ -823,6 +823,9 @@ func _take_in() -> void:
 		if not pick.is_empty():
 			var piece := _web.piece(pick.at)
 			if piece:
+				_mind._imagining.saw_scene(pick.words, _liking)
+				if Hand.is_art(_page):
+					_mind._imagining.saw_art(piece, title, _liking)
 				if name != "" and not Cards.scraps_of(name).has("solid"):
 					_swell(piece, name)
 				var called := name if name != "" else picture_name(pick.words, title)

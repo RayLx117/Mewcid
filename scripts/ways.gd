@@ -24,6 +24,7 @@ const LIST := {
 	"land": {"what": "build the ground where %s is", "trick": "build the ground of a faraway place", "takes": "how high the ground is there", "far": true, "makes": true},
 	"law": {"what": "make things move around %s like they move there", "trick": "make it feel like another place, around a thing", "takes": "how it is there: the pull, the wind, the air"},
 	"air": {"what": "put in the air over %s what is in the air there", "trick": "make something fall or fly over a thing", "takes": "what a page said moves in the air"},
+	"count": {"what": "build the numbers of %s, each as tall as it is", "trick": "build numbers as towers", "takes": "a list of numbers on a page", "makes": true},
 	"pace": {"what": "walk how long %s really is", "trick": "walk how long something really is", "takes": "how long a page said it is"},
 	"flip": {"what": "draw %s so that it moves", "trick": "draw a thing so that it moves", "takes": "watching it move on a page", "makes": true},
 	"present": {"what": "make something of %s, which you gave me", "trick": "make something out of a present", "takes": "a file from you"},
@@ -78,6 +79,7 @@ func could(way: String, about: String) -> bool:
 		"land": return s.has("at")
 		"law": return s.has("law")
 		"air": return s.has("air")
+		"count": return s.has("chart")
 		"pace": return s.has("long")
 		"grid": return s.has("cells")
 		"flip": return s.has("flip")
@@ -88,7 +90,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
 
 
@@ -163,6 +165,8 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(bytes), tile[1], 150), about)), back))
 		"law":
 			back.call({"law": s.law.duplicate()})
+		"count":
+			back.call({"chart": s.chart.duplicate(true), "recipe": Chart.recipe(about, s.chart, Cards.of(about).get("colors", SoftThing.family_colors("ember", "tide").map(func(c: Color) -> String: return c.to_html(false))))})
 		"air":
 			back.call({"air": s.air.duplicate()})
 		"pace":
@@ -287,6 +291,9 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 	if got.has("law"):
 		item.law = got.law.duplicate()
 		expect = "around it, " + LawField.told(got.law)
+	if got.has("chart"):
+		item.chart = got.chart.duplicate(true)
+		expect = Chart.told(got.chart)
 	if got.has("air"):
 		item.air = got.air.duplicate()
 		expect = Air.told(got.air)

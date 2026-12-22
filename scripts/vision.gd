@@ -21,11 +21,18 @@ const HOWS := {
 	"upside down": {"two": false, "name": "upside-down %b", "asks": "Is %b still %b if it stands on its head?", "told": "it stands on its head"},
 	"half": {"two": false, "name": "half %b", "asks": "What is inside %b?", "told": "cut open, so you see inside"},
 }
+## The same with several things, from a story or from what a picture shows: {"how", "base": its name, "cast": two to four of them}.
+const TOGETHER := {
+	"scene": "standing together on a piece of ground",
+	"strip": "one after the other, in little pictures",
+}
 const WHENS := ["never", "always", "touch", "near", "alone", "dark", "light", "windy", "rainy", "loud"]
 const DEEDS := ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "grow", "sing", "scatter", "look", "warm"]
 
 
 static func name_of(v: Dictionary) -> String:
+	if TOGETHER.has(v.how):
+		return v.base
 	return HOWS[v.how].name.replace("%ws", several(v.get("with", ""))).replace("%w", v.get("with", "")).replace("%bs", several(v.base)).replace("%b", v.base)
 
 
@@ -34,11 +41,15 @@ static func several(name: String) -> String:
 
 
 static func question(v: Dictionary) -> String:
+	if TOGETHER.has(v.how):
+		return "What if all of them were here at once?" if v.how == "scene" else "What came first, and what came after that?"
 	var with: String = v.get("with", "")
 	return Senses._first(HOWS[v.how].asks.replace("%ws", several(with)).replace("%w", Cards.a(with) if with != "" else "").replace("%bs", several(v.base)).replace("%b", Cards.a(v.base)))
 
 
 static func is_sound(v: Variant) -> bool:
+	if v is Dictionary and TOGETHER.has(v.get("how")):
+		return v.get("base") is String and v.base != "" and v.get("cast") is Array and v.cast.size() >= 2 and v.cast.size() <= 4 and v.cast.all(func(n: Variant) -> bool: return n is String and n != "")
 	if not v is Dictionary or not v.get("base") is String or v.base == "" or not HOWS.has(v.get("how")) or not v.get("with", "") is String:
 		return false
 	if HOWS[v.how].two and (v.get("with", "") == "" or v.with == v.base):
@@ -49,6 +60,108 @@ static func is_sound(v: Variant) -> bool:
 ## Only what isn't imagined itself, or names would never end.
 static func can_be_used(name: String) -> bool:
 	return Cards.can_make(name) and not Cards.of(name).has("vision")
+
+
+## Several things as one: a scene to build, or a story in little pictures to draw. Returns its name, or "".
+static func learn_together(name: String, cast: Array, how: String) -> String:
+	cast = cast.filter(can_be_used)
+	var v := {"base": name.left(44), "how": how, "cast": cast.slice(0, 4)}
+	if not is_sound(v) or not Gate.kind_words(name):
+		return ""
+	if Cards.can_make(v.base): # the same story once built and once drawn, or a thing of that name
+		if Cards.of(v.base).get("vision", {}).get("how", "") != how:
+			v.base = (v.base + (", the scene" if how == "scene" else ", in pictures")).left(48)
+		if Cards.can_make(v.base):
+			return v.base
+	var made := _build_together(v, v.base, null)
+	if made.is_empty():
+		return ""
+	var one := Cards.of(cast[0])
+	Cards.learn({"name": v.base, "grammar": "p", "title": v.base, "plan": one.plan, "tags": one.get("tags", []).slice(0, 2), "doing": one.get("doing", []).slice(0, 2),
+		"colors": made.colors, "stretch": [1.0, 1.0, 1.0], "fact": "", "leads": v.cast.slice(0, 4), "vision": v})
+	return v.base
+
+
+static func _build_together(v: Dictionary, name: String, rng: RandomNumberGenerator) -> Dictionary:
+	var out := {}
+	var all: Array[Color] = [Color("7f9a72"), Color("a9b98a"), Color("cfc4a8"), Color("4d5a78"), Color("efe8d6"), Color("d8c08a")]
+	var many: int = v.cast.size()
+	var strip: bool = v.how == "strip"
+	# Where each one stands: what is big at the back, the rest in front of it. Or each in its own little picture.
+	var spots: Array = [[Vector3i(-5, 0, 3), Vector3i(5, 0, -4)], [Vector3i(0, 0, 5), Vector3i(-6, 0, -4), Vector3i(6, 0, -4)], [Vector3i(-6, 0, 5), Vector3i(6, 0, 5), Vector3i(-6, 0, -5), Vector3i(6, 0, -5)]][many - 2]
+	var behind := 2 if many == 4 else 1
+	var tall := {}
+	for name_ in v.cast:
+		if not Cards.can_make(name_):
+			return {}
+		tall[name_] = World.design_of(Cards.recipe(name_)).size.y + (20 if Cards.tags_of(name_).any(func(t: String) -> bool: return t in ["town", "woods", "stone"]) and not Reader.kind_of(Cards.of(name_).plan)[1] in ["fur", "feather"] else 0)
+	var by_size: Array = v.cast.duplicate()
+	by_size.sort_custom(func(a: String, b: String) -> bool: return tall[a] > tall[b])
+	for i in many:
+		var place := by_size.find(v.cast[i])
+		var r := Cards.recipe(v.cast[i], rng)
+		var d := Design.from_recipe(r)
+		var colors := Design.colors_of(r)
+		if d.problem != "" or colors.is_empty():
+			return {}
+		var most := 9.0 if strip else (14.0 if place < behind else 10.0)
+		var small := d.scaled(minf((9.0 if strip else (18.0 if place < behind else 10.0)) / d.size.y, most / maxi(d.size.x, d.size.z)))
+		# Of six colors, the three it has most of.
+		var used := _by_use(small)
+		var from := all.size()
+		for k: int in used.slice(0, 3):
+			all.append(colors[k])
+		var at: Vector3i = spots[place] if not strip else Vector3i(6 - (i % 2) * 12, 2 if many <= 2 or i >= 2 else 14, 1)
+		for c: Vector3i in small:
+			var to := c + at + Vector3i(0, 0 if strip else 2, 0)
+			if to.y < 30:
+				out[to] = from + mini(used.find(small[c]), 2)
+	if strip:
+		var rows := 1 if many <= 2 else 2
+		for x in range(-12, 13):
+			for y in range(0, rows * 12 + 1):
+				if absi(x) == 12 or x == 0 or y % 12 == 0:
+					out[Vector3i(x, y, -5)] = 3
+				out[Vector3i(x, y, 6)] = 4 # paper behind it
+	else:
+		for x in range(-12, 13):
+			for z in range(-11, 12):
+				if x * x / 156.0 + z * z / 132.0 <= 1.0:
+					out[Vector3i(x, 0, z)] = 5
+					out[Vector3i(x, 1, z)] = 1 if (x / 4 + z / 3 + 40) % 3 == 0 else 0
+	var order := _by_use(out)
+	return Design.settled(out, name, _nearest_six(out, all, order))
+
+
+## Six colors for all of it: first the ones there are most of, but nobody may end up without any of their own.
+static func _nearest_six(cells: Dictionary, all: Array[Color], order: Array) -> Array:
+	var kept := []
+	for i: int in order: # one for each of them, and one for the ground
+		if kept.size() < 6 and not kept.any(func(k: int) -> bool: return (k < 6 and i < 6) or (k >= 6 and i >= 6 and (k - 6) / 3 == (i - 6) / 3)):
+			kept.append(i)
+	for i: int in order:
+		if kept.size() < 6 and not kept.has(i) and kept.all(func(k: int) -> bool: return _far(all[k], all[i]) > 0.25):
+			kept.append(i)
+	for i: int in order:
+		if kept.size() < 6 and not kept.has(i):
+			kept.append(i)
+	var to := {}
+	for i: int in order:
+		var best := 0
+		for k in kept.size():
+			if _far(all[i], all[kept[k]]) < _far(all[i], all[kept[best]]):
+				best = k
+		to[i] = best
+	for c: Vector3i in cells:
+		cells[c] = to[cells[c]]
+	var paint := kept.map(func(i: int) -> String: return all[i].to_html(false))
+	while paint.size() < 6:
+		paint.append(paint[paint.size() % kept.size()])
+	return paint
+
+
+static func _far(a: Color, b: Color) -> float:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b)
 
 
 ## Makes it something it knows, and returns its name. "" if it can't be.
@@ -75,6 +188,8 @@ static func learn(v: Dictionary) -> String:
 
 ## A recipe for it, or {} if nothing comes of it.
 static func build(v: Dictionary, name: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	if TOGETHER.has(v.how):
+		return _build_together(v, name, rng)
 	if not Cards.can_make(v.base):
 		return {}
 	var r := Cards.recipe(v.base, rng)
@@ -223,7 +338,7 @@ static func _six(cells: Dictionary, one: Array[Color], two: Array[Color]) -> Arr
 			var a: Color = all[i]
 			var b: Color = all[kept[k]]
 			var c: Color = all[kept[best]]
-			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < absf(a.r - c.r) + absf(a.g - c.g) + absf(a.b - c.b):
+			if _far(a, b) < _far(a, c):
 				best = k
 		to[i] = kept.find(i) if kept.has(i) else best
 	for c: Vector3i in cells:

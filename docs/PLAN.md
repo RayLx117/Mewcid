@@ -129,6 +129,10 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 |---|---|---|
 | Words about a thing | An understanding card: shape, colors, movement (built) | Any page |
 | A picture | A drawing in its own squares (built); a relief, a floor, the colors of a room | Any page |
+| A picture somebody made | A way of drawing: where the strokes go, how long, how dark, the colors (built) | Any page about art |
+| What a picture shows, in words | A small scene to walk around (built) | Any page |
+| A list of numbers | A row of towers, each exactly as tall as its number (built) | Any page with a table |
+| What moves in the air there | Snow, sparks, fireflies, a fountain, fireworks, northern lights over a thing (built) | Any page about it |
 | Something moving on a page | A flip-book on the wall, a movement to copy | Any page, by watching it for a few seconds |
 | A 3D shape | Rebuilt in cubes | Free model collections (Poly Haven, NASA, museums) |
 | A sound | A voice for a thing, notes to play with | Free sound collections |
@@ -144,7 +148,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
 Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, voices, tunes, real shapes, blown-up
-pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, presents and the mailbox.
+pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
   my world? It tries one, looks at what came of it, writes it down, tries another, combines two. Failing is part of it.
@@ -434,7 +438,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **5b. It isn't alone** (built) | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
 | **5c. Anything can sprout** (built) | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** (built, the model itself still untested on a real PC) | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
-| **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
+| **7. It is an artist** (built) | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
 | **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
@@ -553,7 +557,9 @@ and hiding things, racing, a drawing half each, being awake at night)
 - You can join in: bump the tower, roll the ball back
 
 **For step 7, the artist**
-- Several drawings of one thing, each looser; a comic strip of something that happened
+- *Built:* learning how other people draw from pictures it sees, and its own hand slowly changing from that; stories in little pictures;
+  scenes on a piece of ground; number towers; seven ways for sixteen things to move in the air
+- *Still open:* several drawings of one thing, each looser; a strip of something that happened here
 - A painting so big it becomes a wall; drawings that move a little
 - Portraits of you, based on what it believes about you
 - Its own lettering, its own signature on everything it's proud of

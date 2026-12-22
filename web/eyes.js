@@ -77,6 +77,26 @@
     if (tiles.length > 200) break;
   }
 
+  // Lists of numbers: names on one side, how much on the other.
+  const tables = [];
+  for (const el of document.querySelectorAll('table')) {
+    if (tables.length >= 3) break;
+    const b = box(el);
+    if (!onScreen(b) || b[2] < 120 || el.querySelector('table') || !shown(el)) continue;
+    const rows = [...el.rows].slice(0, 30).map(r => [...r.cells].map(c => clean(c.innerText, 60).replace(/\[[^\]]*\]/g, '').trim()));
+    const head = rows.find(r => r.length > 1 && r.every(w => !/^\d/.test(w))) || [];
+    const wide = Math.max(0, ...rows.map(r => r.length));
+    const body = rows.filter(r => r !== head && r.length === wide);
+    if (wide < 2 || body.length < 4) continue;
+    const share = (i, test) => body.filter(r => test(r[i])).length / body.length;
+    let name = -1, much = -1;
+    for (let i = 0; i < wide; i++) {
+      if (name < 0 && share(i, w => /^[^\d]*[A-Za-z]{2}/.test(w)) > 0.8) name = i;
+      else if (much < 0 && name >= 0 && share(i, w => /^[^\dA-Za-z]{0,3}\d[\d,.  ]*/.test(w)) > 0.8 && !/year|date|rank|^#|^no/i.test(head[i] || '')) much = i;
+    }
+    if (name >= 0 && much >= 0) tables.push({ of: clean(head[much], 60), rows: body.slice(0, 12).map(r => [r[name], r[much]]) });
+  }
+
   // Things on it that could be more than something to look at: where it is on Earth, where it tells its
   // news, shapes and sounds it offers, and text laid out letter by letter.
   const meta = n => document.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content;
@@ -97,6 +117,6 @@
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles, place, feeds, files, code
+    things, pictures, text, tiles, tables, place, feeds, files, code
   }));
 })();

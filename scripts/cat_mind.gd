@@ -1096,6 +1096,8 @@ func _plan_drawing() -> void:
 	var item := _new_job("drawing")
 	_add_subject(item)
 	item.paper = _rng.randi() % CanvasBoard.PAPERS.size()
+	if not item.has("map") and not item.recipe.has("flat"):
+		_imagining.draw_like_somebody(item)
 	job = item
 
 

@@ -18,6 +18,7 @@ var tiles: Array[Dictionary] = []      # {"letter", "how": -1 empty, 0 not in it
 
 var place: Array = []                  # [latitude, longitude], if it's about a place on Earth
 var feeds: Array[String] = []          # where it tells what's new
+var tables := []           # lists of numbers: {"of", "rows": [[name, number as written]]}
 var files: Array[Dictionary] = []      # {"kind": shape|sound, "to", "words"}
 var code: Array[String] = []           # text that is laid out letter by letter
 
@@ -58,6 +59,13 @@ static func from_message(message: String) -> Page:
 	var at: Variant = d.get("place")
 	if at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) <= 90.0 and absf(at[1]) <= 180.0:
 		p.place = at
+	for t: Dictionary in _list(d, "tables", 3):
+		var rows := []
+		if t.get("rows") is Array:
+			for r: Variant in t.rows.slice(0, 12):
+				if r is Array and r.size() == 2:
+					rows.append([_words(r[0], 60), _words(r[1], 60)])
+		p.tables.append({"of": _words(t.get("of"), 60), "rows": rows})
 	for t: Dictionary in _list(d, "files", 12):
 		if t.get("kind") in ["shape", "sound"] and _words(t.get("to"), 500).begins_with("https://"):
 			p.files.append({"kind": t.kind, "to": _words(t.to, 500), "words": _words(t.get("words"), 80)})

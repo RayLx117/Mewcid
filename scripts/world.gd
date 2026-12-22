@@ -318,7 +318,11 @@ func preparation(item: Dictionary) -> Callable:
 func make_sketch(item: Dictionary, design: Design) -> Sketch:
 	var colors := colors_of(item)
 	var picture := Sketch.picture_of(design, colors, CanvasBoard.PIXELS.x, CanvasBoard.PIXELS.y)
-	return Sketch.from_image(picture, colors, CanvasBoard.ink_for(int(item.paper)), style if maker_of(item) == "cat" or his_style.is_empty() else his_style, int(item.seed))
+	return Sketch.from_image(picture, colors, CanvasBoard.ink_for(int(item.paper)), item.hand.style if item.has("hand") else own_style(maker_of(item)), int(item.seed))
+
+
+func own_style(who: String) -> Dictionary:
+	return style if who == "cat" or his_style.is_empty() else his_style
 
 
 ## Adds something finished (or given up on) to the world.
@@ -736,6 +740,10 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("voice")
 	if item.has("making") and not Pastime.making_is_sound(item.making):
 		item.erase("making")
+	if item.has("hand") and not Hand.is_sound(item.hand):
+		item.erase("hand")
+	if item.has("chart") and not Chart.is_sound(item.chart):
+		item.erase("chart")
 	if item.has("air") and not Air.is_sound(item.air):
 		item.erase("air")
 	if item.has("law") and not LawField.is_sound(item.law):

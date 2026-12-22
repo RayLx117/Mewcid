@@ -139,19 +139,42 @@ static func learn(p: Dictionary) -> bool:
 	if not is_sound(p):
 		return false
 	for s: Dictionary in p.scenes:
-		if not Cards.can_make(s.as):
-			var body: PackedStringArray = Reader._nouns.get(s.as, PEOPLE.get(s.as, "") + "|odd").split("|")
-			if body.size() < 2 or not BodyPlans.has(body[0]):
-				return false
-			var card := Reader.card(s.as.capitalize(), body[0], [body[1]], "", "")
-			card.name = s.as
-			if not Cards.is_sound(card):
-				return false
-			Cards.learn(card)
+		if not get_to_know(s.as):
+			return false
 	known[p.title] = p
 	if known.size() > KEPT:
 		known.erase(known.keys()[0])
 	return true
+
+
+## Somebody or something it only knows by its word so far. False if it can't picture that at all.
+static func get_to_know(name: String) -> bool:
+	if Cards.can_make(name):
+		return true
+	Reader._begin()
+	var body: PackedStringArray = Reader._nouns.get(name, PEOPLE.get(name, "") + "|odd").split("|")
+	if body.size() < 2 or not BodyPlans.has(body[0]):
+		return false
+	var card := Reader.card(name.capitalize(), body[0], [body[1]], "", "")
+	card.name = name
+	if not Cards.is_sound(card):
+		return false
+	Cards.learn(card)
+	return true
+
+
+## Everything in a sentence it can picture, each once.
+static func things_in(words: String) -> Array:
+	Reader._begin()
+	var out := []
+	for word in words.split(" ", false):
+		var low := word.to_lower().rstrip(".,;:!?\"')").lstrip("\"'(")
+		for one: String in [low, Reader._one(low)]:
+			if one.length() > 2 and not out.has(one) and (PEOPLE.has(one) or Reader._nouns.has(one) or Cards.can_make(one)):
+				if get_to_know(one) and Vision.can_be_used(one):
+					out.append(one)
+				break
+	return out
 
 
 static func is_sound(p: Variant) -> bool:

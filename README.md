@@ -29,6 +29,8 @@ decide what it does next:
 - **It imagines.** It puts together what never was: a snail with a lighthouse on its back, an owl growing out of a teapot, a whale on
   wheels. Dreams become things. It tests small copies of what it made (does it roll? does it land on its feet?), and when it reads a
   story, it plays everyone in it
+- **It is an artist.** It sees *how* a picture is made and tries to draw like that, and its own lines slowly change. Stories become scenes or
+  rows of little pictures, lists of numbers become towers, and what falls, glows or bursts on a page can do so over its own things
 - It keeps a **notebook** on a stand near the easel
 
 And it is **organized**, in its own way. It decides what belongs together (by subject, color, kind or feeling, each cat differently),
@@ -104,6 +106,8 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/surfing.gd` | One visit to the web: reading, deciding, clicking, and what it takes home |
 | `scripts/brain.gd` | The small thinking model |
 | `scripts/guesser.gd` | How it guesses words |
+| `scripts/hand.gd` | How somebody else draws, seen in a picture |
+| `scripts/air.gd`, `chart.gd` | What falls and flies over things; numbers as towers |
 | `scripts/pixels.gd` | Turns a picture it saw into its own squares |
 | `scripts/gate.gd` | What may come in |
 | `scripts/reader.gd`, `cards.gd`, `body_plans.gd` | Understands what a page is about, and what that looks like in cubes |

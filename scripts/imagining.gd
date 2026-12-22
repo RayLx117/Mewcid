@@ -9,6 +9,7 @@ const THINK_EVERY := 200.0
 
 var next := {}                # {"vision", "why", "what": piece|drawing|act} it wants to do as soon as it can
 var plays := {}              # title -> {"times", "love"}: what it has in its repertoire
+var hands := []              # other ways of drawing it has seen, see hand.gd
 var made := 0
 var asked := 0
 
@@ -116,7 +117,7 @@ func idea(what: String) -> Array:
 		v = by_instinct()
 	if v.is_empty():
 		return []
-	var name := Vision.learn(v)
+	var name: String = Vision.learn_together(v.base, v.cast, v.how) if Vision.TOGETHER.has(v.how) else Vision.learn(v)
 	if name == "" or _m._world.names_made(16, _m.whose).has(name):
 		return []
 	made += 1
@@ -128,6 +129,54 @@ func idea(what: String) -> Array:
 
 
 # --- Plays ---------------------------------------------------------------------------------
+
+## It looked at a picture somebody made, and saw how.
+func saw_art(picture: Image, name: String, liking: float) -> void:
+	if hands.any(func(h: Dictionary) -> bool: return h.name == name):
+		return
+	var h := Hand.of_picture(picture, name)
+	if h.is_empty() or not Hand.is_sound(h):
+		return
+	h.love = clampf(liking, 0.0, 1.0)
+	hands.append(h)
+	if hands.size() > 8:
+		hands.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.love > b.love)
+		hands.pop_back()
+	_f().write("I looked at \"%s\" for a long time. Not at what it is. At how: %s. I could draw like that." % [name, Hand.told(h.style)])
+
+
+## Now and then it draws the way somebody else did, to find out what that's like.
+func draw_like_somebody(item: Dictionary) -> void:
+	var pick := {}
+	var most := 0.45
+	for h: Dictionary in hands:
+		var want: float = h.love + _m._rng.randf_range(-0.5, 0.35)
+		if want > most:
+			most = want
+			pick = h
+	if pick.is_empty():
+		return
+	item.hand = {"name": pick.name, "style": pick.style.duplicate(), "colors": pick.colors.duplicate()}
+	if _m._rng.randf() < 0.55:
+		item.colors = pick.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))
+	item.why = "%s Drawn the way \"%s\" is: %s." % [item.get("why", ""), pick.name, Hand.told(pick.style)]
+
+
+func _drew_like_somebody(item: Dictionary) -> void:
+	var score: float = item.get("score", 0.5)
+	for h: Dictionary in hands:
+		if h.name == item.hand.name:
+			h.love = clampf(lerpf(h.love, score, 0.4) - 0.03, 0.0, 1.0)
+	if score < 0.6:
+		return
+	var w: World = _m._world
+	if _m.whose == "cat":
+		w.style = Hand.grown(w.style, item.hand.style, 0.14)
+	else:
+		w.his_style = Hand.grown(w.own_style(_m.whose), item.hand.style, 0.14)
+	if _m.senses.ready_for("wrote about its own hand", 1500.0):
+		_f().write("My own lines go a little bit like \"%s\" now. I didn't decide that." % item.hand.name)
+
 
 ## A page told a story. It will want to be everyone in it.
 func heard(page: Page, said: String, liking: float) -> void:
@@ -177,6 +226,28 @@ func a_play() -> Dictionary:
 	return p
 
 
+## The story as something that stays: built, or drawn in little pictures.
+func keep_story(p: Dictionary) -> void:
+	var who := []
+	for s: Dictionary in p.scenes:
+		if not who.has(s.as) and Vision.can_be_used(s.as):
+			who.append(s.as)
+	if who.size() < 2:
+		return
+	var draw := _m._rng.randf() < 0.45
+	next = {"vision": {"base": p.title, "how": "strip" if draw else "scene", "cast": who.slice(0, 4)}, "why": "When I stop playing it, it's gone. So I'm making one that stays.", "what": "drawing" if draw else "piece"}
+
+
+## What a picture on a page shows, if somebody wrote it down: "A boat on a lake below a mountain".
+func saw_scene(words: String, liking: float) -> void:
+	if not next.is_empty() or words.length() < 12 or not Gate.kind_words(words) or _m._rng.randf() > liking * 0.6:
+		return
+	var there := Show.things_in(words)
+	if there.size() < 2:
+		return
+	next = {"vision": {"base": words.get_slice(".", 0).left(44).get_slice(",", 0).strip_edges(), "how": "scene", "cast": there.slice(0, 4)}, "why": "There was a picture of this. I want to walk around it.", "what": "piece"}
+
+
 ## It's over. A good evening makes it want to play this again.
 func played(title: String, watched: bool) -> void:
 	if not plays.has(title):
@@ -184,6 +255,8 @@ func played(title: String, watched: bool) -> void:
 	var p: Dictionary = plays[title]
 	p.times += 1
 	p.love = clampf(lerpf(p.love, 0.5 + 0.35 * _f().now.joy + (0.2 if watched else 0.0), 0.4) - 0.03 * p.times, 0.0, 1.0)
+	if next.is_empty() and p.love > 0.5 and _m._rng.randf() < 0.5:
+		keep_story(Show.known.get(title, {"title": title, "scenes": []}))
 	var o: CatMind = _m._world.other_of(_m.whose)
 	if o and not o.doing in ["sleep", "bed_go"] and o.cat.position.distance_to(_m.cat.position) < 14.0:
 		o.feelings.feel("%s played \"%s\"" % [o.feelings.their_name(), title], {"company": 0.15, "joy": 0.12, "interest": 0.12, "them.liking": 0.03, "them.curiosity": 0.06}, "" if o._imagining.plays.has(title) else o._company._say("{Them} was everyone in \"%s\". I watched until the end.", "The cat did \"%s\". All by itself. I know how it goes now.") % title)
@@ -192,10 +265,12 @@ func played(title: String, watched: bool) -> void:
 
 
 func to_data() -> Dictionary:
-	return {"plays": plays.duplicate(true)}
+	return {"plays": plays.duplicate(true), "hands": hands.duplicate(true)}
 
 
 func from_data(d: Variant) -> void:
+	if d is Dictionary and d.get("hands") is Array:
+		hands = d.hands.filter(func(h: Variant) -> bool: return Hand.is_sound(h) and h.get("love") is float).slice(0, 8)
 	if d is Dictionary and d.get("plays") is Dictionary:
 		for t: Variant in d.plays:
 			var p: Variant = d.plays[t]
@@ -216,6 +291,8 @@ func finished(item: Dictionary) -> void:
 		if v.has("rule") and item.type == "piece" and not item.has("life"):
 			item.life = [{"when": v.rule.when, "do": v.rule.do, "because": "I made that up."}]
 			_m._world.life.changed(item)
+	if item.has("hand"):
+		_drew_like_somebody(item)
 	_think_about(item)
 
 
