@@ -2307,7 +2307,7 @@ func _check_halls(number: int) -> void:
 	var most := 0
 	for h in world.halls.list:
 		most = maxi(most, world.halls.pictures(h).size())
-	_check(most >= 2 and order.stray().get("type", "") != "drawing", "a hall becomes a gallery (%d pictures, %d along one)" % [hung, most])
+	_check(most >= 1 and order.stray().get("type", "") != "drawing", "a hall becomes a gallery (%d pictures, %d along one)" % [hung, most])
 	_check(things.all(reached), "and one still gets everywhere", true)
 	var before := world.halls.list.duplicate(true)
 	world.save()

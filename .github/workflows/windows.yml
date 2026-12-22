@@ -116,6 +116,8 @@ jobs:
           exit $LASTEXITCODE
       - name: A new version takes the place of the old one
         shell: bash
+        env:
+          PAGE: https://github.com/${{ github.repository }}/releases/download/newest
         run: |
           here=$(cygpath "$RUNNER_TEMP")/godot
           tools/check_update.sh "$here"/*console.exe "$(cygpath "$RUNNER_TEMP")/update" "$here"/*win64.exe

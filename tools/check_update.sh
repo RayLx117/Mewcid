@@ -56,6 +56,20 @@ wait_for "and the one before comes back" 'cmp -s "$here/Mewcid.pck" "$top/two.pc
 announce 3 "$top/three.pck"
 sleep 25
 [ "$(number)" = 2 ] && [ "$(running)" -ge 20 ] && echo "ok    and isn't tried again" || { echo "FAIL  it was tried again"; bad=1; }
+stop() { if [ "$name" = Mewcid.exe ]; then taskkill //F //IM Mewcid.exe > /dev/null 2>&1; else kill $(for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = "$here/$name" ] && basename "$p"; done) 2>/dev/null; fi; }
 grep -A3 '"errors"' "$here/update/state.json" | head -5
-if [ "$name" = Mewcid.exe ]; then taskkill //F //IM Mewcid.exe > /dev/null 2>&1; else kill $(for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = "$here/$name" ] && basename "$p"; done) 2>/dev/null; fi
+stop
+# With PAGE set: an old version finds the real one on the project's page, all by itself.
+if [ -n "${PAGE:-}" ] && curl -fsSL --retry 3 -o "$top/newest.json" "$PAGE/newest.json"; then
+	sleep 3
+	newest=$(grep -o '"number": *[0-9]*' "$top/newest.json" | grep -o '[0-9]*$')
+	echo "{\"number\": 1, \"parts\": \"$(grep -o '"parts": *"[^"]*"' "$top/newest.json" | cut -d'"' -f4)\"}" > data/version.json
+	"$godot" --headless --path . --export-pack Windows "$(native "$top/old.pck")" > "$top/packold.txt" 2>&1
+	if [ -n "$kept" ]; then echo "$kept" > data/version.json; else rm -f data/version.json; fi
+	rm -rf "$here/update"
+	cp "$top/old.pck" "$here/Mewcid.pck"
+	(cd "$here" && "./$name" --headless -- --updates > "$top/old.txt" 2>&1 &)
+	wait_for "it finds version $newest on the page and becomes it" '[ "$(number)" -ge "$newest" ] 2>/dev/null && [ "$(running)" -ge 9 ]'
+	stop
+fi
 exit $bad
