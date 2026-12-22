@@ -239,6 +239,47 @@ static func colors_of(recipe: Dictionary) -> Array[Color]:
 	return out
 
 
+## Its cubes at another size, standing in the middle on the ground.
+func scaled(by: float) -> Dictionary:
+	var out := {}
+	var to := Vector3i(clampi(roundi(size.x * by), 1, 25), clampi(roundi(size.y * by), 1, 30), clampi(roundi(size.z * by), 1, 25)).max(size.min(Vector3i(3, 3, 3)))
+	for x in to.x:
+		for y in to.y:
+			for z in to.z:
+				var from := low + Vector3i(int((x + 0.5) / to.x * size.x), int((y + 0.5) / to.y * size.y), int((z + 0.5) / to.z * size.z))
+				if cells.has(from):
+					out[Vector3i(x - to.x / 2, y, z - to.z / 2)] = cells[from]
+	return out if by > 0.9 else _biggest_piece(out)
+
+
+## Thin parts get lost when something shrinks. What they held up is left out, and the rest stands on the ground.
+static func _biggest_piece(from: Dictionary) -> Dictionary:
+	var seen := {}
+	var best: Array[Vector3i] = []
+	for start: Vector3i in from:
+		if seen.has(start):
+			continue
+		var group: Array[Vector3i] = [start]
+		seen[start] = true
+		var i := 0
+		while i < group.size():
+			for d in DIRECTIONS:
+				var c := group[i] + d
+				if from.has(c) and not seen.has(c):
+					seen[c] = true
+					group.append(c)
+			i += 1
+		if group.size() > best.size():
+			best = group
+	var lowest := 99
+	for c in best:
+		lowest = mini(lowest, c.y)
+	var out := {}
+	for c in best:
+		out[c - Vector3i(0, lowest, 0)] = from[c]
+	return out
+
+
 ## Metres, before turning.
 func footprint() -> Vector2:
 	return Vector2(size.x, size.z) * CUBE

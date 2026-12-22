@@ -23,6 +23,7 @@ const DOORS := [
 	["https://www.instructables.com/", "how to make things"],
 	["https://en.wikipedia.org/wiki/List_of_hobbies", "things people do for no reason"],
 	["https://c.xkcd.com/random/comic/", "a comic nobody chose"],
+	["https://en.wikipedia.org/wiki/Aesop%27s_Fables", "very old stories with animals in them"],
 	["https://www.atlasobscura.com/", "strange places"],
 	["https://neal.fun/", "small odd games"],
 	["https://earth.nullschool.net/", "the wind, right now"],
@@ -797,6 +798,7 @@ func _take_in() -> void:
 	var said := "\n".join(PackedStringArray(_lines.keys()))
 	var name := learn_from(_page, said)
 	_mind._practice.read(_page, said, _liking)
+	_mind._imagining.heard(_page, said, _liking)
 	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
 		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))

@@ -360,7 +360,7 @@ static func form(last: Dictionary, way: String, look: int) -> Dictionary:
 								out[c + to] = 3
 		"lump":
 			if look == 2:
-				out = _smaller(d, 0.85)
+				out = d.scaled(0.85)
 			else:
 				var r := clampf(pow(d.cells.size() * 0.24, 1.0 / 3.0), 2.4, 6.0)
 				var flat := 0.62 if look == 0 else 0.42
@@ -388,7 +388,7 @@ static func _on_a_stalk(d: Design, look: int, green: int) -> Dictionary:
 		for c: Vector3i in [Vector3i.ZERO, Vector3i.UP, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
 			out[c + Vector3i(0, maxi(tall, 2), 0)] = 0 if c != Vector3i.UP else 1
 		return out
-	var small := _smaller(d, [0.0, 0.42, 0.72][look])
+	var small := d.scaled([0.0, 0.42, 0.72][look])
 	# Its lowest cube nearest the middle sits right on the stalk.
 	var foot := Vector3i(99, 99, 99)
 	for c: Vector3i in small:
@@ -410,18 +410,6 @@ static func _greenest(recipe: Dictionary) -> int:
 			top = much
 			best = i
 	return best
-
-
-static func _smaller(d: Design, by: float) -> Dictionary:
-	var out := {}
-	var to := Vector3i(maxi(roundi(d.size.x * by), 3), maxi(roundi(d.size.y * by), 3), maxi(roundi(d.size.z * by), 3))
-	for x in to.x:
-		for y in to.y:
-			for z in to.z:
-				var from := d.low + Vector3i(int((x + 0.5) / to.x * d.size.x), int((y + 0.5) / to.y * d.size.y), int((z + 0.5) / to.z * d.size.z))
-				if d.cells.has(from):
-					out[Vector3i(x - to.x / 2, y, z - to.z / 2)] = d.cells[from]
-	return out
 
 
 ## Young things are paler and more of one color. What stood in the heat for too long is dark.

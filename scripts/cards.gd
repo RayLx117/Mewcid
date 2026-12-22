@@ -76,6 +76,12 @@ static func recipe(name: String, rng: RandomNumberGenerator = null) -> Dictionar
 	var c := of(name)
 	if c.is_empty():
 		return StarterDesigns.varied(rng, []) if rng else StarterDesigns.LIST[0]
+	if c.has("vision"): # it made that up
+		var seen := Vision.build(c.vision, name, rng)
+		if seen.is_empty() and rng:
+			seen = Vision.build(c.vision, name)
+		if not seen.is_empty():
+			return seen
 	var by := Vector3(c.stretch[0], c.stretch[1], c.stretch[2])
 	if rng:
 		by *= Vector3(rng.randf_range(0.93, 1.07), rng.randf_range(0.93, 1.07), rng.randf_range(0.93, 1.07))
@@ -209,6 +215,8 @@ static func is_sound(c: Variant) -> bool:
 			return false
 	if c.name == "" or c.name.length() > 48 or not (BodyPlans.has(c.plan) or StarterDesigns.TAGS.has(c.plan)) or c.colors.size() != 6 or c.stretch.size() != 3:
 		return false
+	if c.has("vision") and not Vision.is_sound(c.vision):
+		return false
 	for v: Variant in c.stretch:
 		if not (v is float or v is int) or v < 0.3 or v > 2.5:
 			return false
@@ -224,6 +232,8 @@ static func _way(name: String) -> String:
 	var c := of(name)
 	if c.is_empty() and name.left(1) != name.left(1).to_lower(): # somewhere or someone with a name
 		return "p"
+	if c.is_empty() and name.ends_with("ing"): # baking, sailing
+		return "m"
 	return c.grammar if not c.is_empty() else ("s" if name == "blocks" else "c")
 
 

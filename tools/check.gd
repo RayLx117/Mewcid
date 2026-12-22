@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -45,6 +45,8 @@ func _run() -> void:
 	if part in ["", "pastimes"]:
 		_check_reading_pastimes()
 		await _check_pastimes(number)
+	if part in ["", "visions"]:
+		await _check_visions(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "two"]:
@@ -488,6 +490,46 @@ func _check_physics(number: int) -> void:
 			Play.learn(known, play.kind, play.step, play.outcome())
 		_check(Play.curiosity(known, play.kind, play.step) < before, "gets bored of what it can predict", true)
 	print("      outcomes at low, middle, high: ", results)
+	# And with things it made itself, whatever they look like.
+	for play: Play in plays:
+		play.queue_free()
+	plays.clear()
+	var tried := ["whale", "lighthouse", "mushroom", "boat"]
+	for i in tried.size():
+		for step in Play.STEPS:
+			var play := Play.new()
+			play.position = Vector3(i * 12.0 - 24.0, 0, 60.0 + step * 8.0)
+			main.add_child(play)
+			play.setup(rng, Play.THING + tried[i], Cards.recipe(tried[i], rng))
+			play.arrange(step)
+			plays.append(play)
+	for f in 600:
+		await physics_frame
+		for play: Play in plays:
+			play.tick(1.0 / 30.0)
+		if plays.all(func(p: Play) -> bool: return p.is_arranged()):
+			break
+	for play: Play in plays:
+		play.let_go()
+	await _physics_frames(60)
+	for play: Play in plays:
+		_check(not play.is_disturbed(), "%s %d waits for the push" % [play.kind, play.step], true)
+		play.poke()
+	for f in 700:
+		await physics_frame
+		if plays.all(func(p: Play) -> bool: return p.has_settled()):
+			break
+	var answers := {}
+	for play: Play in plays:
+		_check(play.has_settled(), "%s ends" % play.kind, true)
+		answers[Play.describe(play.kind, play.step, play.outcome())] = true
+		if not results.has(play.step):
+			results[play.step] = {}
+		results[play.step][play.outcome() > 0.45] = true
+	print("      ", "\n      ".join(PackedStringArray(answers.keys())))
+	_check(range(Play.STEPS).filter(func(s: int) -> bool: return results[s].size() == 2).size() >= 2, "different things of its own behave differently")
+	for s in Play.STEPS:
+		results.erase(s)
 	var varied := 0
 	for kind: String in results:
 		if results[kind].max() - results[kind].min() > 0.1:
@@ -1015,6 +1057,78 @@ func _check_pastimes(number: int) -> void:
 			_check(Life.wellbeing(item, Pastime.now()) > 0.7, "nothing dries up while you are away", true)
 	_check(main.mind._practice.record.size() == had and main.mind._practice.under_way().size() == under and Pastime.known.size() >= 2, "it goes on after coming back")
 	Pastime.ahead = 0.0
+	await _close_world(main)
+
+
+## Things nobody has ever seen, put together from what it knows. With the small model, and without.
+func _check_visions(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	Cards.from_data(null)
+	var names: Array = StarterDesigns.LIST.map(func(r: Dictionary) -> String: return r.name)
+	var good := 0
+	var all := 0
+	for i in names.size():
+		for how: String in Vision.HOWS:
+			var v := {"base": names[i], "how": how, "with": names[(i + 1 + number % 12) % names.size()] if Vision.HOWS[how].two else ""}
+			var r := Vision.build(v, "test")
+			all += 1
+			good += int(not r.is_empty() and Design.from_recipe(r).problem == "")
+	_check(good > all * 0.97, "%d of %d things nobody has seen can stand" % [good, all])
+	var name := Vision.learn({"base": "whale", "with": "lighthouse", "how": "on top"})
+	_check(name == "lighthouse whale" and Cards.is_sound(Cards.of(name)) and Cards.recipe(name).name == name, "a %s is a thing like any other" % name)
+	_check(Vision.learn({"base": name, "with": "", "how": "giant"}) == "", "but nothing is imagined twice over")
+	for nonsense: Variant in [null, {}, {"base": "whale", "how": "eaten"}, {"base": "whale", "with": "whale", "how": "on top"}, {"base": "x", "how": "tiny", "rule": {"when": "now", "do": "quit"}}]:
+		_check(not Vision.is_sound(nonsense), "nonsense isn't an idea", true)
+	for bad: Variant in [5, "", "As an AI I can't", "I like {json}", "I want to kill it", "see http://x.y"]:
+		_check(Imagining.own_words(bad) == "", "it doesn't write down \"%s\"" % bad, true)
+	_check(Imagining.own_words("I like how the light sits on its back") == "I like how the light sits on its back.", "its own sentence is kept")
+
+	# Stories from pages.
+	var story := Show.from_text("The Hare and the Tortoise", "Fable", "The Hare and the Tortoise is a fable about a slow animal and a fast one. It has been printed many times. A hare laughed at a tortoise. The tortoise walked on, and the hare ran far ahead. The hare lay down and slept under a tree. The tortoise walked past the sleeping hare. The tortoise won, and the hare ran too late. Many painters have painted it.")
+	_check(not story.is_empty() and story.scenes.has({"as": "hare", "do": "sing"}) and story.scenes.has({"as": "hare", "do": "rest"}) and story.scenes.has({"as": "tortoise", "do": "walk"}), "understands a story: %s" % [story.get("scenes", [])])
+	_check(Show.learn(story) and Cards.can_make("hare") and Cards.can_make("tortoise"), "and can be everyone in it")
+	_check(Show.from_text("Hare", "Fast mammal", "A hare runs fast. It hides in a field. It sleeps by day. It jumps far.").is_empty(), "what an animal does isn't a story")
+	for nonsense: Variant in [null, {}, {"title": "x", "scenes": []}, {"title": "x", "scenes": [{"as": "owl", "do": "explode"}, {"as": "owl", "do": "walk"}]}]:
+		_check(not Show.is_sound(nonsense), "nonsense isn't a play", true)
+
+	var questions := []
+	Brain.pretend = func(_who: String, asked: String) -> Dictionary:
+		questions.append(asked)
+		if asked.contains("WAYS TO CHANGE"):
+			var can: PackedStringArray = asked.get_slice("THINGS YOU CAN MAKE: ", 1).get_slice("\n", 0).split(", ")
+			return {"first": can[0], "how": ["on top", "with wings", "tower"][questions.size() % 3], "second": can[1], "do": "build it", "when": "near", "it": "glow", "why": "I want to see if it can carry that"}
+		if asked.contains("You just finished"):
+			return {"note": "One side is a little higher and I left it", "reminds_me_of": "moon"}
+		return {}
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.rng.seed = number
+	main.player.position = Vector3(3, 0, 9)
+	mind._imagining.add_play(story.title, 1.0)
+	var steps := 0
+	while steps < 260000 and (not mind._imagining.plays.values().any(func(p: Dictionary) -> bool: return p.times > 0) or world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and Cards.of(World.name_of(i)).has("vision")).size() < 5):
+		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		steps += 1
+	Brain.pretend = Callable()
+	var seen := world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and Cards.of(World.name_of(i)).has("vision"))
+	_check(seen.size() >= 5, "%d of its own ideas in %.1f hours: %s" % [seen.size(), steps / 72000.0, ", ".join(PackedStringArray(seen.map(func(i: Dictionary) -> String: return World.name_of(i))))])
+	_check(seen.any(func(i: Dictionary) -> bool: return i.has("life")), "with a life of their own")
+	_check(mind._imagining.asked > 0 and mind.feelings.notes.any(func(n: Dictionary) -> bool: return n.text.contains("a little higher")), "it asked itself what it would do, and wrote its own words")
+	_check(mind._imagining.plays.values().any(func(p: Dictionary) -> bool: return p.times > 0), "put on a play: %s" % ", ".join(PackedStringArray(mind._imagining.plays.keys().filter(func(t: String) -> bool: return mind._imagining.plays[t].times > 0))))
+	var repertoire := mind._imagining.plays.size()
+	print("      ", "\n      ".join(PackedStringArray(mind.feelings.notes.slice(-30).map(func(n: Dictionary) -> String: return n.text))))
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	_check(Cards.can_make(World.name_of(seen[0])), "it still knows them after coming back")
+	_check(main.mind._imagining.plays.size() == repertoire and Show.known.size() > 0, "and its plays")
 	await _close_world(main)
 
 

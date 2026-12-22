@@ -33,6 +33,7 @@ var _known := {}              # from its experiments, see play.gd
 var _player: Node3D
 var _changes := 0             # of the ground, when it last looked where to walk
 var _company: Company         # how it is with the other one
+var _imagining: Imagining     # its own ideas
 var _practice: Practice       # what it does again and again, because it read about it
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
@@ -60,6 +61,8 @@ var _count := 0
 var _pause_after := 0.0
 
 var acting_as := ""
+var _play_on := {}              # the play it's in, if it is one
+var _scene := -1
 var _sketch: Sketch
 var _sketching := -1
 var _last_kind := ""
@@ -128,6 +131,8 @@ func begin(saved_job: Dictionary) -> void:
 		_known = _world.known
 	senses = Senses.new(feelings)
 	_company = Company.new(self)
+	if _imagining == null:
+		_imagining = Imagining.new(self)
 	if _practice == null:
 		_practice = Practice.new(self)
 	thought = Thought.new()
@@ -332,7 +337,10 @@ func _next() -> void:
 		"tend": _tended_it()
 		"past_go": _practice.arrive()
 		"past": _practice.done()
-		"act_go": _be("act", _rng.randf_range(11.0, 20.0))
+		"act_go":
+			_be("act", _rng.randf_range(11.0, 20.0) if _play_on.is_empty() else Show.SCENE * _play_on.scenes.size())
+			if not _play_on.is_empty():
+				feelings.say("\"%s\"." % _play_on.title.to_lower(), "idea", 0.4)
 		"act": _stop_acting()
 		_:
 			if Company.STATES.has(doing) or Company.GOING.has(doing):
@@ -440,6 +448,9 @@ func _choose() -> String:
 		return "present"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
+	if not _imagining.next.is_empty() and _rng.randf() < 0.4 and (not _world.strain.is_full or _imagining.next.what == "act"):
+		_about = ""
+		return _imagining.next.what
 	if _about != "" and _rng.randf() < (0.35 if _world.strain.is_full and _made_room <= 0 else 0.85):
 		return _what_to_do_about(_about)
 	_about = ""
@@ -512,6 +523,7 @@ func _what_to_do_about(name: String) -> String:
 
 ## It stops, tilts its head, and a blurry shape forms above it.
 func _ponder(what: String) -> void:
+	_imagining.wonder()
 	_idea = {"what": what}
 	var shapes := []
 	match what:
@@ -528,7 +540,8 @@ func _ponder(what: String) -> void:
 			_idea.map = true
 			shapes = [_shape(_idea.recipe)]
 		"piece", "drawing":
-			var pick := feelings.pick_subject(_rng, _world.names_made(4, whose), _about)
+			var own: Array = _imagining.idea(what) if _about == "" and not _against else []
+			var pick := [own[0], "", own[1]] if not own.is_empty() else feelings.pick_subject(_rng, _world.names_made(4, whose), _about)
 			_idea.recipe = Cards.recipe(pick[0], _rng)
 			_idea.why = pick[2]
 			if _against:
@@ -540,13 +553,18 @@ func _ponder(what: String) -> void:
 				shapes.append(_shape(Cards.recipe(pick[1])))
 		"play":
 			_idea.try = _pick_experiment() if not Play.KINDS.has(_about) else Play.most_curious(_known, _rng, "", _about)
-			shapes = [_sign(_idea.try[0])]
+			var with := _one_of_mine(_idea.try[0].trim_prefix(Play.THING)) if Play.is_a_thing(_idea.try[0]) else {}
+			shapes = [_shape(with.recipe) if not with.is_empty() else _sign(_idea.try[0])]
 		"act":
 			var names := _world.names_made(8, whose).filter(func(n: String) -> bool: return Cards.can_make(n))
 			if names.is_empty() and not Cards.can_make(_about):
 				_rest()
 				return
-			_idea.name = names[_rng.randi() % names.size()] if not Cards.can_make(_about) else _about
+			_idea.play = _imagining.a_play() if _about == "" else {}
+			var own: Array = _imagining.idea(what) if _about == "" and _idea.play.is_empty() else []
+			if not _idea.play.is_empty():
+				own = [_idea.play.scenes[0].as]
+			_idea.name = own[0] if not own.is_empty() else (names[_rng.randi() % names.size()] if not Cards.can_make(_about) else _about)
 			shapes = [_shape(Cards.recipe(_idea.name))]
 		"furniture":
 			shapes = [_sign("home")]
@@ -622,10 +640,31 @@ func _shape_of(item: Dictionary) -> Dictionary:
 
 ## An open question comes first; otherwise whatever it can predict least.
 func _pick_experiment() -> Array:
+	var things := _things_to_try()
 	for w: Dictionary in feelings.wonders:
-		if Play.KINDS.has(w.about) and w.about != _last_kind and _rng.randf() < 0.6:
+		if (Play.KINDS.has(w.about) or things.has(w.about)) and w.about != _last_kind and _rng.randf() < 0.6:
 			return [w.about, int(w.step)]
+	if not things.is_empty() and (_about == "thing" or _rng.randf() < 0.45):
+		return Play.most_curious(_known, _rng, "", things[_rng.randi() % things.size()])
 	return Play.most_curious(_known, _rng, _last_kind)
+
+
+## Its own things it could find something out about, as kinds of experiment.
+func _things_to_try() -> Array:
+	var out := []
+	for item: Dictionary in mine():
+		if item.type == "piece" and item.has("recipe") and not item.has("making") and Cards.can_make(World.name_of(item)):
+			var kind := Play.THING + World.name_of(item)
+			if not out.has(kind) and kind != _last_kind:
+				out.append(kind)
+	return out.slice(-12)
+
+
+func _one_of_mine(name: String) -> Dictionary:
+	for item: Dictionary in mine():
+		if item.type == "piece" and item.has("recipe") and not item.has("making") and World.name_of(item) == name:
+			return item
+	return {}
 
 
 # --- The computer --------------------------------------------------------------------------
@@ -904,7 +943,7 @@ func _fall_asleep() -> void:
 
 ## Dreams mix things it has been thinking about.
 func _have_dream() -> void:
-	var names := _world.names_made(12, whose)
+	var names := _world.names_made(12, whose).filter(func(n: String) -> bool: return Cards.can_make(n))
 	if names.size() < 2:
 		return
 	var one: String = names[_rng.randi() % names.size()]
@@ -932,6 +971,8 @@ func _wake_up() -> void:
 	var note := "I slept."
 	if not _dream.is_empty():
 		note = "I dreamed that %s turned into %s." % [Feelings.the(_dream[0]), Feelings.a(_dream[1])]
+		if _rng.randf() < 0.5:
+			_imagining.dreamed(_dream[0], _dream[1])
 		for name: String in _dream:
 			feelings.subjects[name].interest = minf(feelings.subjects[name].interest + 0.25, 1.0)
 	feelings.feel("it slept", {"calm": 0.35, "joy": 0.1, "interest": 0.15, "safety": 0.3}, note)
@@ -1853,6 +1894,7 @@ func _update_name(p: Dictionary) -> void:
 
 
 func _after_adding(item: Dictionary) -> void:
+	_imagining.finished(item)
 	_made_room = maxi(_made_room - 1, 0)
 	var order := _order
 	var p := order.part(int(item.get("part", -1)))
@@ -1970,7 +2012,7 @@ func _plan_play() -> void:
 	_play.position = Vector3(stand.x, 0, stand.y)
 	_play.rotation.y = turn * PI * 0.5
 	_world.add_child(_play)
-	_play.setup(_rng, idea[0])
+	_play.setup(_rng, idea[0], _one_of_mine(idea[0].trim_prefix(Play.THING)).get("recipe", Cards.recipe(idea[0].trim_prefix(Play.THING))) if Play.is_a_thing(idea[0]) else {})
 	_play.step = idea[1]
 	_round = 0
 	_gone_wrong = 0
@@ -2023,11 +2065,11 @@ func _see_what_happened() -> void:
 		_timer = 0.2
 		return
 	experiments += 1
-	_days.enjoyed("play:" + _play.kind, 0.45 + 0.4 * _surprise + 0.2 * feelings.now.joy, feelings)
+	_days.enjoyed("play:" + _play.kind.get_slice(":", 0), 0.45 + 0.4 * _surprise + 0.2 * feelings.now.joy, feelings)
 	_round += 1
 	_surprise = Play.learn(_known, _play.kind, _play.step, _play.outcome())
 	var answer := feelings.settle(_play.kind, _play.step)
-	var happened := Play.describe(_play.kind, _play.outcome())
+	var happened := Play.describe(_play.kind, _play.step, _play.outcome())
 	if _surprise > 0.35:
 		cat.hop = 1.0 # it didn't expect that at all
 		feelings.say("oh!|what?|wait, what?|why did it do that?", "surprise", 0.35 + 0.6 * _surprise)
@@ -2038,8 +2080,22 @@ func _see_what_happened() -> void:
 	else:
 		feelings.feel("%s, as it thought" % happened, {"interest": -0.06, "pride": 0.08})
 		if not answer.is_empty():
-			feelings.write("Now I know: %s." % happened)
+			feelings.write("Now I know: %s." % (happened.left(1).to_lower() + happened.substr(1)))
+	if Play.is_a_thing(_play.kind):
+		_learn_about_mine(_play.kind.trim_prefix(Play.THING), _play.step, _play.outcome() > 0.45, happened)
 	_be("react", _rng.randf_range(1.5, 3.0) + _surprise * 3.0)
+
+
+## What a small copy did, the big one may do from now on, if it isn't doing anything yet.
+func _learn_about_mine(name: String, step: int, yes: bool, happened: String) -> void:
+	var item := _one_of_mine(name)
+	var does: String = (["sway", "turn", "shake", "", "float"] if yes else ["", "", "bounce", "", ""])[step]
+	if item.is_empty() or does == "" or item.has("life") or item.has("law") or item.has("voice"):
+		return
+	item.life = [{"when": "touch", "do": does, "because": "I tried it with a small one. %s." % Senses._first(happened)}]
+	_world.life.changed(item)
+	feelings.feel("it found out what %s does" % Feelings.the(name), {"pride": 0.12, "interest": 0.1})
+	feelings.write("%s. So the big one should do that too, when somebody touches it." % Senses._first(happened))
 
 
 func _what_next() -> void:
@@ -2086,6 +2142,8 @@ func _stage() -> Vector2:
 func _start_act() -> void:
 	acting_as = _idea.name
 	_act = Cards.act_of(acting_as)
+	_play_on = _idea.get("play", {})
+	_scene = -1
 	_act_time = 0.0
 	doing = "act_go"
 	_go(_world.ground.random_place(_stage(), 3.0, _rng))
@@ -2093,6 +2151,12 @@ func _start_act() -> void:
 
 func _act_out(delta: float) -> void:
 	_act_time += delta
+	if not _play_on.is_empty() and mini(int(_act_time / Show.SCENE), _play_on.scenes.size() - 1) != _scene:
+		_scene = mini(int(_act_time / Show.SCENE), _play_on.scenes.size() - 1)
+		acting_as = _play_on.scenes[_scene].as
+		_act = Acting.made_of([_play_on.scenes[_scene].do], acting_as.hash())
+		_think_of([_shape(Cards.recipe(acting_as))]) # so that you know who it is now
+		cat.hop = maxf(cat.hop, 0.4)
 	cat.pose = Acting.pose(_act, _act_time)
 	cat.paw = Acting.paw(_act, _act_time)
 	var turn: float = _act.get("turn", 0.0) + _act.get("weave", 0.0) * cos(_act_time * 1.7)
@@ -2111,12 +2175,31 @@ func _act_out(delta: float) -> void:
 
 func _stop_acting() -> void:
 	performances += 1
+	var play: Dictionary = _play_on
+	_play_on = {}
+	if not play.is_empty():
+		_end_of_the_play(play)
+		return
 	_days.enjoyed("act:" + acting_as, 0.4 + 0.3 * feelings.now.joy + 0.2 * feelings.who.playful + _rng.randfn(0.0, 0.15), feelings)
 	thought.forget()
 	var name := acting_as
 	var watched := senses.sees and senses.distance < 8.0
 	feelings.feel("it pretended to be %s" % Feelings.a(name), {"joy": 0.25, "interest": 0.1, "pride": 0.15 if watched else 0.0},
 			"I was %s for a while.%s" % [Feelings.a(name), " %s saw." % Senses._first(feelings.your_name()) if watched else ""])
+	_take_a_bow()
+
+
+func _end_of_the_play(play: Dictionary) -> void:
+	thought.forget()
+	var watched := senses.sees and senses.distance < 10.0
+	var first: bool = _imagining.plays.get(play.title, {"times": 0}).times == 0
+	feelings.feel("it played \"%s\"" % play.title, {"joy": 0.3, "interest": 0.12, "pride": 0.25 if watched else 0.1},
+			("I did a play: \"%s\". I was %s.%s" % [play.title, Show.cast(play), " %s saw it." % Senses._first(feelings.your_name()) if watched else ""]) if first or watched else "")
+	_imagining.played(play.title, watched)
+	_take_a_bow()
+
+
+func _take_a_bow() -> void:
 	cat.pose = Vector4.ZERO
 	cat.paw = 0.0
 	cat.hop = 1.0

@@ -83,6 +83,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	if not _load():
 		Cards.from_data(null)
 		Pastime.from_data(null)
+		Show.from_data(null)
 		Cards.scraps_from_data(null)
 		rng.randomize()
 		style = Sketch.random_style(rng)
@@ -179,6 +180,8 @@ func arrive(saved := {}) -> void:
 	his._ways.from_data(saved.get("ways"))
 	his._practice = Practice.new(his)
 	his._practice.from_data(saved.get("pastimes"))
+	his._imagining = Imagining.new(his)
+	his._imagining.from_data(saved.get("repertoire"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
 	his_style = saved.style if saved.get("style") is Dictionary else Sketch.random_style(rng)
 	body.add_child(his)
@@ -544,7 +547,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
@@ -554,7 +557,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -626,8 +629,11 @@ func _load() -> bool:
 		style = data.style
 		Cards.from_data(data.get("cards"))
 		Pastime.from_data(data.get("pastimes"))
+		Show.from_data(data.get("shows"))
 		mind._practice = Practice.new(mind)
 		mind._practice.from_data(data.get("does"))
+		mind._imagining = Imagining.new(mind)
+		mind._imagining.from_data(data.get("repertoire"))
 		Cards.scraps_from_data(data.get("scraps"))
 		ways.from_data(data.get("ways"))
 		if data.get("sound") is float:

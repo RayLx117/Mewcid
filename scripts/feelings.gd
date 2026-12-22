@@ -224,7 +224,7 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		"drawing": 1.7 * (1.0 + 0.4 * now.calm + 0.7 * up.call(-now.joy)) * (0.5 + rested * 0.5),
 		"furniture": 0.8 * (1.0 + 0.8 * who.tidy + 0.3 * now.calm) * rested,
 		"play": 2.6 * (1.0 + 0.6 * who.playful + 0.6 * up.call(-now.interest) + 0.4 * now.joy) * rested,
-		"act": 1.7 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,
+		"act": 2.3 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,
 		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
 		"arrange": (1.1 + 2.2 * untidy) * (1.0 + 0.8 * who.tidy + 0.3 * up.call(-now.calm)) * rested,

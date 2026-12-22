@@ -122,7 +122,7 @@ static func name_of(key: String) -> String:
 		"piece": return "building " + Feelings.the(about)
 		"pastime": return about
 		"act": return "being " + Feelings.a(about)
-		"play": return {"tower": "tower building", "dominoes": "dominoes", "roll": "rolling things", "drop": "dropping things", "drift": "floating things"}.get(about, about)
+		"play": return {"tower": "tower building", "dominoes": "dominoes", "roll": "rolling things", "drop": "dropping things", "drift": "floating things", "thing": "testing the things I made"}.get(about, about)
 	return key
 
 

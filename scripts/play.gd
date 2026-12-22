@@ -14,6 +14,16 @@ const KINDS := {
 	"drop": [0.1, 0.6, 2.0, 6.0, 18.0],     # how heavy the ball is, onto a pile
 	"drift": [1.0, 0.45, 0.18, 0.05, -0.03], # how strong gravity is, for a pushed tower
 }
+## The same with something it made itself: small copies of it, as solid as it is. The kind is "thing:" and its name.
+## {"asks", "yes", "no"}: the question, and what happened if it did or didn't.
+const TESTS := [
+	{"asks": "Does %a fall over if I push it?", "yes": "%t falls over", "no": "%t stays standing"},
+	{"asks": "Would %a go down a ramp by itself?", "yes": "%t goes all the way down", "no": "%t stays on the ramp"},
+	{"asks": "If I drop %a, does it land on its feet?", "yes": "%t lands on its side", "no": "%t lands on its feet"},
+	{"asks": "Can %s stand on each other?", "yes": "%s don't stay on each other", "no": "%s can stand on each other"},
+	{"asks": "Where does %a go if nothing weighs anything?", "yes": "%t floats away", "no": "%t stays where it is"},
+]
+const THING := "thing:"
 const STEPS := 5
 const LAYER := 8
 const LONGEST := 9.0 # seconds to watch
@@ -25,7 +35,42 @@ class Toy extends RigidBody3D:
 	var from := Transform3D.IDENTITY
 	var travel := -1.0                # 0 to 1 while the cat is moving it
 
+	var full := 1.0                   # how big it looks
+
+	## A small copy of something that's made of cubes.
+	static func copy_of(recipe: Dictionary, tall: float) -> Toy:
+		var design := World.design_of(recipe)
+		var toy := Toy.new(false, Vector3.ZERO, [], 0.0)
+		var by := tall / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * Design.CUBE)
+		toy.look.free()
+		var piece := VoxelPiece.new(design, Design.colors_of(recipe), recipe.name.hash())
+		piece.placed = design.order.size()
+		piece._body.collision_layer = 0
+		piece._body.collision_mask = 0
+		piece.scale = Vector3.ONE * by
+		var middle := design.size.y * Design.CUBE * 0.5 * by
+		piece.position.y = -middle
+		toy.look = piece
+		toy.full = by
+		toy.add_child(piece)
+		for box: AABB in VoxelPiece.boxes_of(design, design.order.size()):
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = box.size * by
+			shape.position = box.get_center() * by - Vector3(0, middle, 0)
+			toy.add_child(shape)
+		return toy
+
 	func _init(ball: bool, size: Vector3, paint: Array, seed_: float) -> void:
+		collision_layer = LAYER
+		collision_mask = 1 | 2 | 4 | LAYER # the player and the cat can bump into them
+		linear_damp = 0.15
+		angular_damp = 0.8 if ball else 0.3
+		physics_material_override = PhysicsMaterial.new()
+		physics_material_override.friction = 0.7
+		physics_material_override.bounce = 0.12
+		if size == Vector3.ZERO:
+			return
 		var shape := CollisionShape3D.new()
 		shape.shape = SphereShape3D.new() if ball else BoxShape3D.new()
 		if ball:
@@ -36,19 +81,13 @@ class Toy extends RigidBody3D:
 		look._seed = seed_
 		look._box(look, Vector3.ZERO, size, 2.0 if ball else 16.0, paint)
 		add_child(look)
-		collision_layer = LAYER
-		collision_mask = 1 | 2 | 4 | LAYER # the player and the cat can bump into them
-		linear_damp = 0.15
-		angular_damp = 0.8 if ball else 0.3
-		physics_material_override = PhysicsMaterial.new()
-		physics_material_override.friction = 0.7
-		physics_material_override.bounce = 0.12
 
 
 ## No physics or pictures, for fast automatic checks.
 var pretend := false
 var kind := ""
 var step := 0
+var thing := {} # the recipe of what it tries this with, if it made that itself
 var toys: Array[Toy] = []
 
 var _rng: RandomNumberGenerator
@@ -62,9 +101,10 @@ var _pusher: Toy
 var _families: Array = []
 
 
-func setup(rng: RandomNumberGenerator, the_kind: String) -> void:
+func setup(rng: RandomNumberGenerator, the_kind: String, recipe := {}) -> void:
 	_rng = rng
 	kind = the_kind
+	thing = recipe
 	var names := SoftThing.FAMILIES.keys()
 	for i in 2:
 		_families.append(names[rng.randi() % names.size()])
@@ -79,6 +119,14 @@ func setup(rng: RandomNumberGenerator, the_kind: String) -> void:
 
 
 # --- What the cat knows --------------------------------------------------------------------
+
+static func is_kind(which: String) -> bool:
+	return KINDS.has(which) or which.begins_with(THING)
+
+
+static func is_a_thing(which: String) -> bool:
+	return which.begins_with(THING)
+
 
 ## known: {kind: [[expected outcome, times tried, last surprise] for each step]}
 static func expected(known: Dictionary, which: String, at: int) -> float:
@@ -114,10 +162,13 @@ static func curiosity(known: Dictionary, which: String, at: int) -> float:
 
 
 ## The most interesting thing to try, with some whim in it.
-static func most_curious(known: Dictionary, rng: RandomNumberGenerator, not_kind := "", only_kind := "") -> Array:
+static func most_curious(known: Dictionary, rng: RandomNumberGenerator, not_kind := "", only_kind := "", things: Array = []) -> Array:
 	var best := []
 	var most := -1.0
-	for which: String in KINDS:
+	var kinds := KINDS.keys() + things
+	if only_kind != "" and not kinds.has(only_kind):
+		kinds.append(only_kind)
+	for which: String in kinds:
 		if which == not_kind or (only_kind != "" and which != only_kind):
 			continue
 		for i in STEPS:
@@ -128,7 +179,14 @@ static func most_curious(known: Dictionary, rng: RandomNumberGenerator, not_kind
 	return best
 
 
+static func _about(which: String, text: String) -> String:
+	var name := which.trim_prefix(THING)
+	return text.replace("%a", Cards.a(name)).replace("%t", Cards.the(name)).replace("%s", Vision.several(name))
+
+
 static func question(which: String, at: int) -> String:
+	if is_a_thing(which):
+		return Senses._first(_about(which, TESTS[at].asks))
 	var amount: float = KINDS[which][at]
 	match which:
 		"tower": return "Would a tower of %d fall if I pushed it?" % int(amount)
@@ -138,7 +196,9 @@ static func question(which: String, at: int) -> String:
 	return "What if nothing weighed anything?" if at == STEPS - 1 else "What if things were %s?" % ("lighter" if at > 1 else "heavier")
 
 
-static func describe(which: String, result: float) -> String:
+static func describe(which: String, at: int, result: float) -> String:
+	if is_a_thing(which):
+		return _about(which, TESTS[at].yes if result > 0.45 else TESTS[at].no)
 	if which == "drift":
 		return "it floated away" if result > 0.8 else ("it fell slowly" if result > 0.3 else "it fell like always")
 	return "everything came down" if result > 0.8 else ("half of it fell" if result > 0.3 else ("only a little fell" if result > 0.05 else "nothing fell"))
@@ -153,6 +213,11 @@ func arrange(at: int) -> void:
 	if pretend:
 		return
 	var plan := _plan()
+	if is_a_thing(kind):
+		# Every one of these is another setup.
+		for i in range(toys.size() - 1, -1, -1):
+			if i >= plan.size() or plan[i].has("copy") != (toys[i].look is VoxelPiece):
+				toys.pop_at(i).queue_free()
 	while toys.size() > plan.size():
 		var extra: Toy = toys.pop_back()
 		extra.queue_free()
@@ -160,7 +225,7 @@ func arrange(at: int) -> void:
 		var p: Dictionary = plan[i]
 		if i >= toys.size():
 			var paint := SoftThing.auto_paint(_rng, _families[i % 2], i, 3)
-			var toy := Toy.new(p.get("ball", false), p.size, paint, i * 2.0)
+			var toy := Toy.copy_of(thing, p.copy) if p.has("copy") else Toy.new(p.get("ball", false), p.size, paint, i * 2.0)
 			# New toys tumble into a heap beside the cat first.
 			toy.position = Vector3(1.9 + _rng.randf_range(-0.3, 0.3), 0.6 + i * 0.35, -0.6 + _rng.randf_range(-0.3, 0.3))
 			toys.append(toy)
@@ -169,7 +234,7 @@ func arrange(at: int) -> void:
 		toys[i].place = p.at
 		toys[i].target = p.get("target", true)
 		toys[i].mass = p.get("mass", 1.0)
-	_gravity = KINDS.drift[at] if kind == "drift" else 1.0
+	_gravity = KINDS.drift[at] if kind == "drift" else (-0.02 if is_a_thing(kind) and at == 4 else 1.0)
 	for toy in toys:
 		toy.gravity_scale = 1.0
 		_queue.append(toy)
@@ -177,6 +242,8 @@ func arrange(at: int) -> void:
 
 func _plan() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if is_a_thing(kind):
+		return _plan_thing()
 	var amount: float = KINDS[kind][step]
 	match kind:
 		"tower", "drift":
@@ -210,6 +277,26 @@ func _plan() -> Array[Dictionary]:
 	return out
 
 
+## Toys: one, or three on each other. On the ramp and in the air, the last one is held until the cat lets go.
+func _plan_thing() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var size := Vector3(World.design_of(thing).size)
+	var tall := size.y / maxf(size.y, maxf(size.x, size.z))
+	match step:
+		1:
+			var tilt := asin(0.9 / 2.1)
+			var middle := Vector3(0, 0.47, -1.95)
+			out.append({"size": Vector3(0.9, 0.08, 2.1), "at": Transform3D(Basis(Vector3.RIGHT, -tilt), middle), "target": false})
+			var top := middle + Basis(Vector3.RIGHT, -tilt) * Vector3(0, 0.05 + tall * 0.3, 0.7)
+			out.append({"copy": 0.6, "at": Transform3D(Basis(Vector3.RIGHT, -tilt), top)})
+		2: out.append({"copy": 0.75, "at": Transform3D(Basis(Vector3(1, 0, 0.6).normalized(), 0.5), Vector3(0, 2.4, -1.7))})
+		3:
+			for i in 3:
+				out.append({"copy": 0.6, "at": Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.2, 0.2)), Vector3(0, 0.6 * tall * (i + 0.5) + i * 0.01, -1.4))})
+		_: out.append({"copy": 0.85, "at": Transform3D(Basis.IDENTITY, Vector3(0, 0.425 * tall, -1.4))})
+	return out
+
+
 func is_arranged() -> bool:
 	return _queue.is_empty()
 
@@ -233,7 +320,7 @@ func tick(delta: float) -> void:
 	toy.transform = Transform3D(Basis(toy.from.basis.get_rotation_quaternion().slerp(toy.place.basis.get_rotation_quaternion(), t)),
 			toy.from.origin.lerp(toy.place.origin, t) + lift)
 	if _packing:
-		toy.look.scale = Vector3.ONE * maxf(1.0 - t, 0.02)
+		toy.look.scale = Vector3.ONE * maxf(1.0 - t, 0.02) * toy.full
 	if toy.travel >= 1.0:
 		toy.travel = -1.0
 		_queue.pop_front()
@@ -263,10 +350,12 @@ func let_go() -> void:
 	for toy in toys:
 		if not _is_held(toy):
 			toy.freeze = false
-			toy.gravity_scale = _gravity if kind != "drift" else 1.0
+			toy.gravity_scale = 1.0
 
 
 func _is_held(toy: Toy) -> bool:
+	if is_a_thing(kind):
+		return step == 1 or (step in [2, 3] and toy == toys[-1])
 	return (kind == "roll" and toys.find(toy) < 2) or (kind == "drop" and toy == toys[-1])
 
 
@@ -277,7 +366,18 @@ func poke() -> void:
 	if pretend:
 		return
 	var away := -global_basis.z
-	match kind:
+	match "thing" if is_a_thing(kind) else kind:
+		"thing":
+			toys[-1].freeze = false
+			for toy in toys:
+				toy.gravity_scale = _gravity
+				toy.sleeping = false
+			if step == 0 or step == 4:
+				toys[0].apply_impulse(away * _rng.randf_range(1.5, 2.4), Vector3(0, 0.22, 0))
+			elif step == 1:
+				toys[1].apply_impulse(away * 0.4)
+			elif step == 2:
+				toys[0].apply_torque_impulse(Vector3(_rng.randf_range(-0.1, 0.1), 0, _rng.randf_range(-0.1, 0.1)))
 		"tower", "drift":
 			for toy in toys:
 				toy.gravity_scale = _gravity
@@ -313,6 +413,14 @@ func has_settled() -> bool:
 func outcome() -> float:
 	if pretend:
 		return clampf([0.3, 0.5, 0.7, 0.9, 0.2][step] + _rng.randf_range(-0.2, 0.2), 0.0, 1.0)
+	if is_a_thing(kind):
+		var toy := toys[-1]
+		var fell := toy.basis.y.y < 0.6
+		var far := toy.position.distance_to(toy.place.origin)
+		match step:
+			0, 2: return 1.0 if fell else 0.0
+			1, 4: return clampf(far / 1.5, 0.0, 1.0)
+		return 1.0 if fell or far > 0.3 else 0.0
 	var sum := 0.0
 	var count := 0
 	for toy in toys:
@@ -328,6 +436,8 @@ func outcome() -> float:
 
 ## Someone else knocked it over before the cat could try.
 func is_disturbed() -> bool:
+	if is_a_thing(kind) and is_arranged() and _watching < 0.0 and not pretend:
+		return toys.any(func(t: Toy) -> bool: return not _is_held(t) and (t.position.distance_to(t.place.origin) > 0.45 or t.basis.y.dot(t.place.basis.y) < 0.0))
 	return not pretend and is_arranged() and _watching < 0.0 and outcome() > 0.05
 
 

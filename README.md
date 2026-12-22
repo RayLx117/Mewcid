@@ -26,6 +26,9 @@ decide what it does next:
   things, swipe, give presents and make up again
 - **Anything can sprout.** When one of them reads about something people do (gardening, baking, kites, pottery), it takes the
   steps, the waiting times and the things from that page, makes a place for it and does it, again and again. No pastime is built in
+- **It imagines.** It puts together what never was: a snail with a lighthouse on its back, an owl growing out of a teapot, a whale on
+  wheels. Dreams become things. It tests small copies of what it made (does it roll? does it land on its feet?), and when it reads a
+  story, it plays everyone in it
 - It keeps a **notebook** on a stand near the easel
 
 And it is **organized**, in its own way. It decides what belongs together (by subject, color, kind or feeling, each cat differently),
@@ -105,6 +108,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/gate.gd` | What may come in |
 | `scripts/reader.gd`, `cards.gd`, `body_plans.gd` | Understands what a page is about, and what that looks like in cubes |
 | `scripts/pastime.gd`, `practice.gd` | Reads out of a page how people do something; how an animal takes that up |
+| `scripts/imagining.gd`, `vision.gd`, `show.gd` | Its own ideas, things nobody has ever seen, and plays |
 | `scripts/company.gd` | What the cat and the raccoon do with each other |
 | `scripts/days.gd` | Days, habits and hobbies |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |

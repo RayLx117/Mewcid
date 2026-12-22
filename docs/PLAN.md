@@ -137,13 +137,14 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |
 | Something happening right now | A tremble, a visitor, a flicker | Live streams of events |
 | A pattern with rules | Cubes that live by these rules | Collections of such patterns |
-| How people do something | A pastime with steps, needs and results (step 5c) | Any page |
+| How people do something | A pastime with steps, needs and results (built) | Any page |
+| A story, a ballet, a poem | A play: who is in it and what they do, scene by scene, acted out by the animal (built) | Any page that tells one |
 | The shape of a place | A small landscape | Open height maps |
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
 Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, voices, tunes, real shapes, blown-up
-pictures, land, laws, walking out how big something is, living patterns, flip-books, presents and the mailbox.
+pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
   my world? It tries one, looks at what came of it, writes it down, tries another, combines two. Failing is part of it.
@@ -432,7 +433,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **5a. Doorways** (built, except trying the live sources on a real PC) | One format for finds, the small language for behavior, live numbers and wires, numbers with units into physics, shapes, sounds, tunes, patterns, moving pictures; obsessions that become projects | It reads about something, gets obsessed, and over some days brings it into the world in several ways that differ in kind, some of which failed |
 | **5b. It isn't alone** (built) | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
 | **5c. Anything can sprout** (built) | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
-| **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
+| **6. It imagines** (built, the model itself still untested on a real PC) | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
@@ -525,6 +526,14 @@ and hiding things, racing, a drawing half each, being awake at night)
 - Every card is checked before use: only known building blocks, numbers within limits, nothing from the internet run as code
 - With the AI brain (step 6) the cards get stranger and better; without it, they come from the page's own words
 
+**For step 6, it imagines**
+- *Built:* things nobody has seen, by putting any two known things together or changing one (13 ways, with everything that ever comes
+  in from the web), with a rule for what it does; dreams that become things; plays from stories or made up; tests of its own things
+  with small solid copies, and the big one does from then on what the small one did; the model answers "what would I do?", writes its own
+  line about what it made and says what it reminds it of. Without the model all of this happens by instinct
+- *Still open:* long projects in several parts, asking the other one what it thinks, plays with both in them, props and a stage,
+  a plan it writes down and crosses off, explaining a made-up thing when you ask, imagined things that go wrong
+
 **For step 5, the computer**
 - More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
@@ -537,7 +546,6 @@ and hiding things, racing, a drawing half each, being awake at night)
 
 **For step 2 again, doing**
 - Combining toys into its own machines; keeping a favorite setup standing
-- Using a sculpture in an experiment (will the whale roll?), and being upset if it breaks
 - Repairing, extending and remixing old pieces; building on top of an old one
 - Hide and seek, chasing a moving light, napping in a patch of light, watching something for no reason
 - Cooking, gardening, sailing, football and other pretend activities, with props it makes for them

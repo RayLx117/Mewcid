@@ -301,6 +301,8 @@ func meters(who: CatMind) -> String:
 	out += "\non its mind: %s\n" % ", ".join(PackedStringArray(names.slice(0, 4)))
 	if f.obsession != "":
 		out += "can't let go of: %s\n" % f.obsession
+	if not who._imagining.plays.is_empty():
+		out += "plays: %s\n" % ", ".join(PackedStringArray(who._imagining.plays.keys().map(func(n: String) -> String: return "%s (%d times)" % [n, who._imagining.plays[n].times])))
 	if not who._practice.record.is_empty():
 		out += "does: %s\n" % ", ".join(PackedStringArray(who._practice.record.keys().map(func(n: String) -> String: return "%s (%d done)" % [n, who._practice.record[n].runs])))
 	var ways := PackedStringArray()
