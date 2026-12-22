@@ -44,15 +44,19 @@ func _rebuild() -> void:
 			_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
 
 
-func grow() -> void:
+## In one go, however far it has to reach: every rebuild takes a moment.
+func grow(to := 0.0) -> void:
 	extent += GROW
+	while extent < to:
+		extent += GROW
 	_rebuild()
 
 
 ## walk_over: can be walked on. gap: room kept free around it.
 func add(area: Rect2, walk_over := false, gap := GAP) -> void:
-	while not Rect2(-extent, -extent, extent * 2, extent * 2).grow(-1.0).encloses(area) and not walk_over:
-		grow()
+	var far := maxf(maxf(-area.position.x, -area.position.y), maxf(area.end.x, area.end.y)) + 1.0
+	if far > extent and not walk_over:
+		grow(far)
 	var plot := [area, walk_over, gap]
 	changes += 1
 	for t in _tiles_of(area):

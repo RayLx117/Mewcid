@@ -192,6 +192,7 @@ func outcome() -> Variant:
 
 func failed(why: String) -> void:
 	_mind._ways.judged(way, about, false)
+	_mind.quirks.outcome("try", 0.1, Feelings.the(about))
 	_f.settle("try:" + about, 0)
 	_f.feel("it couldn't be done", {"calm": -0.08, "interest": -0.06}, "%s %s|I wanted to %s. %s" % [question(), why, Ways.LIST[way].what % Feelings.a(about), why])
 	var s := _f._meet(about)
@@ -215,6 +216,9 @@ func finish() -> void:
 		_f.feel("it doesn't know yet if it worked", {"interest": 0.15}, "%s %s now, I think. I have to wait and see." % [name, it])
 		return
 	_mind._ways.judged(way, about, worked)
+	_mind.quirks.outcome("try", 0.9 if worked else 0.15, Feelings.the(about))
+	if worked:
+		_mind.craze.strike(about, 0.4, "%s really did it" % Feelings.the(about))
 	if not worked:
 		_f.feel("it didn't work", {"calm": -0.12, "pride": -0.1}, "%s should have moved. It didn't.|Nothing happened with %s." % [name, Feelings.the(World.name_of(item))])
 		return

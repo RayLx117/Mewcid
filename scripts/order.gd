@@ -554,8 +554,8 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := V
 	if kind == "things":
 		p.aisle = snappedf(at.distance_to(c) - rng_of(p).randf_range(2.6, 3.4), 0.05)
 		_world.ground.add(_aisle(p), true, 0.35)
-	while reach() > _world.ground.extent - 4.0:
-		_world.ground.grow()
+	if reach() > _world.ground.extent - 4.0:
+		_world.ground.grow(reach() + 4.0)
 	return p
 
 

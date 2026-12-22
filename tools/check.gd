@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -63,6 +63,8 @@ func _run() -> void:
 	if part in ["", "talk"]:
 		_check_understanding()
 		await _check_talking(number)
+	if part in ["", "inner"]:
+		await _check_inner_life(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -3317,6 +3319,165 @@ func _check_reading_wants() -> void:
 		var found := Wants.in_text(row[0], row[1])
 		_check((found.is_empty() and row[2] == "") or (not found.is_empty() and found[0].doing == row[2] and found[0].on == row[3] and Wants.all_sound(found)), "it reads what people do with %s: %s" % [row[0], found], true)
 	print("ok    it reads what people do with things")
+
+
+## What gets hold of it, what it believes, what it always does, and where it goes when it's too much.
+func _check_inner_life(number: int) -> void:
+	seed(number)
+	_clear_folder()
+	Pastime.ahead = 0.0
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	mind.use_rng_seed(number)
+	var f := mind.feelings
+	var c := mind.craze
+	# One subject.
+	var page := _page_about("sea otter")
+	var said := "The sea otter is a marine mammal native to the coasts of the northern Pacific. Sea otters hold paws while they sleep. You can support sea otters here. A sea otter keeps a favorite stone in a pocket of skin. They eat urchins, crabs and clams all day. Log in to edit."
+	page.things.append({"kind": "link", "words": "sea otter diet", "to": "https://en.wikipedia.org/wiki/Sea_otter_diet", "at": Rect2(0, 40, 80, 20), "ad": false})
+	page.things.append({"kind": "link", "words": "privacy policy", "to": "https://en.wikipedia.org/wiki/Privacy", "at": Rect2(0, 60, 80, 20), "ad": false})
+	page.things.append({"kind": "link", "words": "sea otter guns", "to": "https://en.wikipedia.org/wiki/Guns", "at": Rect2(0, 80, 80, 20), "ad": false})
+	c.read(page, said, 0.5, "sea otter")
+	_check(c.of() == "" and c.next_errand() == "", "one page isn't enough for that")
+	for i in 3:
+		if c.of() == "":
+			c.read(page, said, 0.95, "sea otter")
+	_check(c.of() == "sea otter" and f.into == "sea otter", "something got hold of it: %s" % c.of())
+	_check(c.now.knows.size() >= 3 and c.now.knows.all(func(k: Dictionary) -> bool: return said.contains(k.says)), "it keeps what the page really said (%d sentences)" % c.now.knows.size())
+	_check(not str(c.now.knows).contains("You can") and not str(c.now.knows).contains("Log in"), "and nothing that only talks to visitors")
+	_check(c.now.next.size() == 1 and c.now.next[0][0].ends_with("diet"), "it knows where to read on: %s" % [c.now.next])
+	_check(c.next_errand().ends_with("diet") and c.pull_of(page) >= 0.8, "that's where it goes next")
+	var next: String = c.next_errand()
+	_check(next == "sea otter" or next.begins_with("sea otter "), "then it looks for more by itself: %s" % next)
+	var told := c.tell()
+	_check(told != "" and c.tell() != told, "it tells you something it knows, each thing once: \"%s\"" % told)
+	_check(Brain.who(f, "cat", "").contains("special interest is sea otters"), "the thinking model knows")
+	var own := c.idea_with("mushroom")
+	_check(own.is_empty() or Vision.is_sound(own.vision), "it can put it together with anything", true)
+	var data: Variant = JSON.parse_string(JSON.stringify(c.to_data()))
+	var again := Craze.new(mind)
+	again.from_data(data)
+	_check(again.of() == "sea otter" and again.now.knows.size() == c.now.knows.size() and again.heat() > 0.5, "saved and back")
+	for junk: Variant in [null, 3, [], {"now": 4}, {"now": {"of": "x"}}, {"now": {"of": "sea otter", "heat": "hot"}}, {"old": [1, {}], "struck": {"a": 1, "owl": {"much": "x"}}}, {"now": {"of": "sea otter", "heat": 1.0, "next": [["file:///etc", "x", 1.0], 4], "knows": [3, {"says": 4}], "words": {"a b": 1}}}]:
+		var odd := Craze.new(mind)
+		odd.from_data(junk)
+		_check(odd.of() == "" or (odd.now.next.is_empty() and odd.now.knows.is_empty() and odd.now.words.is_empty()), "nonsense does no harm: %s" % str(junk).left(40), true)
+	var days := 0
+	while c.of() != "" and days < 200000:
+		c.cool(20.0)
+		days += 1
+	_check(days * 20 > 3600 * 4 and days < 200000, "left alone, it lets go of it after %.0f hours" % (days * 20 / 3600.0))
+	c.strike("sea otter", 0.7, "I saw one")
+	_check(c.of() == "sea otter" and int(c.now.times) == 2 and c.now.knows.size() >= 3, "it comes back to an old one more easily, and still knows it all")
+	# On the real way: at the computer, page after page.
+	StandInBrowser.more = {
+		"sea otter diet": ["What sea otters eat", "A sea otter eats a quarter of its weight every day. Sea otters open clams with a stone. Their favorite is the red urchin."],
+		"sea otter pup": ["Young sea otters", "A sea otter pup can't dive. Its fur holds so much air that it floats like a cork. Sea otter mothers wrap their pups in kelp."],
+		"sea otter fur": ["The densest fur there is", "The fur of the sea otter is the densest of all animals. Sea otters roll in the water to keep air in it."],
+	}
+	var had := int(c.now.depth)
+	for i in 14:
+		c.now.heat = 1.0
+		var s := Surfing.new(mind)
+		_surf(world, s)
+		s.leave()
+		f.live(60.0, 0.0)
+	StandInBrowser.more = {}
+	_check(int(c.now.depth) >= had + 2 or c.of() != "sea otter", "it reads on about it, page after page (%d, was %d)" % [int(c.now.get("depth", 0)), had])
+	_check(c.now.get("knows", []).size() > 3 or c.of() != "sea otter", "and knows more now: \"%s\"" % (c.now.knows[-1].says if c.of() != "" else ""), true)
+	# What it believes.
+	var q := mind.quirks
+	mind._stand_still()
+	mind._be("rest", 60.0)
+	mind.job = {}
+	q.stop()
+	q.perform([{"m": "hop"}, {"m": "turn"}, {"m": "nonsense"}])
+	var turned := 0.0
+	for i in 80:
+		var from := mind.cat.rotation.y
+		q.tick(CatMind.STEP)
+		turned += absf(angle_difference(from, mind.cat.rotation.y))
+	_check(not q.is_moving() and mind.cat.pose == Vector4.ZERO and turned > 5.5 and turned < 7.0, "it hops, and turns around once (%.1f, %s, %s)" % [turned, mind.cat.pose, mind.doing])
+	q.expects["make"] = 0.1
+	for i in 60:
+		if q.beliefs.is_empty():
+			q.expects["make"] = 0.1
+			q._last_at = f.age
+			q.outcome("make", 1.0, "the lamp")
+	_check(q.beliefs.size() == 1, "it came out much better than it expected, so it looks for a reason: %s" % (q._clause(q.beliefs[0]) if not q.beliefs.is_empty() else "none"))
+	q.beliefs = [{"kind": "make", "if": "move", "what": "turn", "good": true, "trust": 0.9, "hits": 1, "misses": 0, "why": "the lamp"}]
+	var did := 0
+	for i in 20:
+		q.stop()
+		q.before("make")
+		did += int(q.is_moving())
+	_check(did > 12, "it does that before it makes something (%d of 20 times)" % did)
+	q.before("make")
+	q._tests = [q.beliefs[0]]
+	q.outcome("make", 0.9, "the fish")
+	_check(int(q.beliefs[0].hits) == 2 and q.beliefs[0].trust > 0.9 and q.told().size() == 1, "when it goes well, that proves it: %s" % [q.told()])
+	var tries := 0
+	while q.beliefs.any(func(b: Dictionary) -> bool: return b.what == "turn") and tries < 60:
+		q._tests = [q.beliefs[0]]
+		q.expects["make"] = 0.0
+		q.outcome("make", 0.05, "the owl")
+		tries += 1
+	_check(tries > 6 and tries < 60, "it takes %d misses until it gives up on that" % tries)
+	# What it always does.
+	q.stop()
+	q.ritual = ["tap", "turn"]
+	q.did_ritual = 3
+	var wrote := f.notes.size()
+	for i in 40:
+		if q.did_ritual == 3 and not q.is_moving():
+			q.finished()
+		q.tick(CatMind.STEP * 2.0)
+		q.tick(CatMind.STEP * 2.0)
+	_check(q.did_ritual > 3 and f.notes.slice(-6).any(func(n: Dictionary) -> bool: return n.text.contains("When something is finished, I tap the floor")), "what it does when something is finished: %s" % f.notes[-1].text)
+	_check(f.notes.size() > wrote, "it noticed that about itself", true)
+	# Where it goes.
+	mind.job = {}
+	for i in int(1500.0 / CatMind.STEP):
+		mind.tick(CatMind.STEP)
+	var dear: Dictionary = mind.mine().filter(func(i: Dictionary) -> bool: return i.type != "furniture")[0]
+	q.comfort = int(dear.id)
+	q.soothed[int(dear.id)] = 2.0
+	f.now.calm = 0.3
+	f.now.safety = 0.3
+	f.now.joy = 0.2
+	_check(q.needs_comfort().is_empty(), "it doesn't need it now")
+	f.now.calm = -0.8
+	_check(is_same(q.needs_comfort(), dear), "now it does")
+	mind._stand_still()
+	mind._old = dear
+	var calm: float = f.now.calm
+	mind._spend_time_with(dear)
+	_check(f.now.calm > calm + 0.15, "it helps (%.2f to %.2f)" % [calm, f.now.calm])
+	var kept := Quirks.new(mind)
+	kept.from_data(JSON.parse_string(JSON.stringify(q.to_data())))
+	_check(kept.comfort == q.comfort and kept.ritual == q.ritual and kept.did_ritual == q.did_ritual and kept.beliefs.size() == q.beliefs.size(), "saved and back")
+	for junk: Variant in [null, [], {"beliefs": [{"kind": "make"}, 3], "ritual": ["fly", 3], "did": "x", "comfort": [], "soothed": [[1], "a"], "expects": {"a": "b"}}]:
+		var odd := Quirks.new(mind)
+		odd.from_data(junk)
+		_check(odd.beliefs.is_empty() and odd.ritual.is_empty() and odd.comfort == 0, "nonsense does no harm", true)
+	f.now.calm = -0.8
+	world.remove(dear) if world.has_method("remove") else null
+	if world.by_id(int(dear.id)).is_empty():
+		_check(q.needs_comfort().is_empty() and q.comfort == 0, "when it's gone, it's gone", true)
+	# And all of it by itself, for a while.
+	q.did_ritual = 0
+	q.ritual = []
+	q.beliefs = []
+	var before := q.did_ritual
+	for i in int(9000.0 / CatMind.STEP):
+		mind.tick(CatMind.STEP)
+	_check(q.did_ritual > before and not q.ritual.is_empty(), "over two and a half hours it grew a ritual: %s (%d times)" % [Quirks._list(q.ritual.map(Quirks._will)) if not q.ritual.is_empty() else "none", q.did_ritual])
+	print("      believes: ", q.beliefs.map(func(b: Dictionary) -> String: return "%s, %s if %s (%.2f, %d/%d)" % [b.kind, "well" if b.good else "wrong", q._clause(b), b.trust, b.hits, b.misses]), "  into: ", c.of(), " ", c.now.get("depth", 0), "  comfort: ", World.name_of(world.by_id(q.comfort)) if q.comfort != 0 and not world.by_id(q.comfort).is_empty() else "none")
+	await _close_world(main)
 
 
 ## The whole way: it reads about riding, tries, can't, asks, somebody answers, it notices, and does it. The answer is

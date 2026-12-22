@@ -89,6 +89,18 @@ The strongest feelings blend into a mood:
 
 The mood tints the cat most, and the world around it a little.
 
+### What makes it somebody (built)
+Nobody chooses any of this; it comes out of what happens to happen.
+
+- **A special interest.** When a subject really struck it (a page, a present, something that came out well), it takes hold. From then on it reads
+  on about it, page after page, keeps the true sentences, tells you one now and then without asking whether you want to know, and a bit of it
+  gets into everything it makes. The cat stays with one for a long time and comes home to old ones. The raccoon has a new one every other hour.
+- **Superstition.** Something went much better or worse than it expected, so it looks for a reason: what it had just done, what stood next to it,
+  the color, whether you were there. From then on it does that first. It remembers hits better than misses, and is often wrong.
+- **A ritual.** What it did once when something was finished, it does again, and one day there's a bit more of it.
+- **The one thing that helps.** Where it felt better a few times, it goes when everything is too much. If you carry it off, it wants it back.
+- **Hoping.** It expects something of a page before it opens it, and notices when it isn't that.
+
 ### Memory and taste
 - Everything it saw, made, abandoned and felt is saved.
 - Each world starts with a random personality: favorite shapes, colors, sizes and subjects,

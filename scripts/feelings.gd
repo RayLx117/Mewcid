@@ -46,6 +46,8 @@ var _used := {"joy": 0.0, "interest": 0.0, "pride": 0.0, "calm": 0.0}
 var _lately := {"joy": 0.0, "pride": 0.0, "interest": 0.0, "company": 0.0} # how much of it came in the last minutes
 ## How good it has become at things, 0 to 1.
 var practice := {}
+var into := ""                  # its special interest, see craze.gd
+var into_says := ""             # the last thing it found out about it
 var obsession := ""             # the subject that won't let go of it, if there is one
 ## Questions it carries around: {"q": text, "about": what, "step": n, "born": age}
 var wonders: Array = []

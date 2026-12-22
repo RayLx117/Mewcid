@@ -126,6 +126,8 @@ var _about := ""           # what the next thing it does should be about, if tha
 var _day_timer := 1.0
 var sharing := Sharing.new(self)  # your hands on its things
 var talking := Talking.new(self)
+var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
+var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
 var _goes := 0                # how often in a row it tried its luck
@@ -277,6 +279,7 @@ func tick(delta: float) -> void:
 		if _days.turn(feelings):
 			_new_day()
 		_feasting.look_at_the_calendar()
+		craze.cool(20.0)
 		_company.look_around()
 		_with_you.notice_the_hour(Time.get_time_dict_from_system().hour)
 		if whose == "cat" and _world.friend == null and not World.alone and feelings.age > 420.0 and mine().size() >= 3 and doing != "sleep":
@@ -313,6 +316,7 @@ func tick(delta: float) -> void:
 		_world.playing.tick(delta)
 	petting.tick(delta)
 	talking.tick(delta)
+	quirks.tick(delta)
 	looks_at_you = maxf(looks_at_you - delta, 0.0)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
@@ -371,7 +375,7 @@ func _next() -> void:
 		"visit_go": _sit_with_you()
 		"visit": _leave_you()
 		"revisit_go": _be("revisit", _rng.randf_range(7.0, 14.0))
-		"revisit": _remember()
+		"revisit": _spend_time_with(_old)
 		"tap_go": _get_up_on_it()
 		"tap_up": _start_at_the_keys()
 		"tap": _get_down()
@@ -555,8 +559,11 @@ func _decide() -> void:
 		"avoid": _get_away()
 		"arrange": _plan_arranging()
 		"browse": go_surfing(_errand)
-		"revisit":
-			_old = _pick_old()
+		"revisit", "comfort":
+			_old = quirks.needs_comfort() if what == "comfort" else _pick_old()
+			if _old.is_empty():
+				_rest()
+				return
 			_think_of([_shape_of(_old)])
 			doing = "revisit_go"
 			_go(_in_front_of(_old))
@@ -568,6 +575,8 @@ func _choose() -> String:
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
+	if not quirks.needs_comfort().is_empty() and _rng.randf() < 0.7:
+		return "comfort"
 	if _missing != "" and _with_you.errand != _missing and not _world.strain.is_full and _rng.randf() < 0.5:
 		_about = Cards.named(_missing) if Cards.named(_missing) != "" else (_missing if Show.get_to_know(_missing) else "")
 		_missing = ""
@@ -671,6 +680,10 @@ func _what_to_do_about(name: String) -> String:
 
 ## It stops, tilts its head, and a blurry shape forms above it.
 func _ponder(what: String) -> void:
+	if what == "try":
+		quirks.before("try")
+	elif what in ["piece", "drawing"] and _imagining.next.is_empty() and _about == "" and _rng.randf() < 0.3 * craze.heat():
+		_imagining.next = craze.idea_with(craze.other_thing(), what) # everything ends up being about that
 	_imagining.wonder()
 	_with_you.wonder()
 	_idea = {"what": what}
@@ -990,6 +1003,8 @@ func _sit_with_you() -> void:
 		var may := petting.invitation()
 		if may != "":
 			feelings.say(may, "plain", 1.0)
+	elif feelings.you.warmth > 0.0 and not craze.something_to_tell().is_empty() and senses.ready_for("told you a fact", 420.0):
+		feelings.say(craze.tell(), "idea", 1.0) # it doesn't ask whether you want to know
 	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
 		feelings.say("what are you, exactly?|you're very tall.", "plain", 0.8)
 	_be("visit", _rng.randf_range(10.0, 22.0))
@@ -998,6 +1013,7 @@ func _sit_with_you() -> void:
 func _leave_you() -> void:
 	cat.pose = Vector4.ZERO
 	thought.forget()
+	craze.was_heard(_around_player(5.0))
 	if _around_player(5.0):
 		var who := feelings.your_name()
 		var note := "I sat with %s for a while. It was nice.|%s didn't mind me sitting close.|It was quiet next to %s.|I sat with %s. Neither of us said anything." % [who, Senses._first(who), who, who]
@@ -1037,6 +1053,20 @@ func _in_front_of(item: Dictionary) -> Vector2:
 	var area := World.area_of(item)
 	var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5)
 	return _world.ground.nearest_free(area.get_center() + front * (maxf(area.size.x, area.size.y) * 0.5 + 1.2))
+
+
+## Whatever it feels there, the thing itself gets some of the credit.
+func _spend_time_with(item: Dictionary) -> void:
+	var before := quirks.how_it_feels()
+	var needed := quirks.is_comfort(item) and not quirks.needs_comfort().is_empty()
+	_remember()
+	if needed:
+		feelings.feel("it was with the one thing that helps", {"calm": 0.35, "safety": 0.25, "joy": 0.12}, "I stood next to %s until it was quiet in my head.|%s was still there. So it's all right." % [Feelings.the(World.name_of(item)), Feelings.The(World.name_of(item))] if senses.ready_for("wrote about what helps", 900.0) else "")
+	quirks.was_with(item, quirks.how_it_feels() - before)
+	if doing == "rest" and senses.ready_for("saw it in everything", 700.0) and _rng.randf() < craze.heat():
+		var seen := craze.seen_in(item)
+		if seen != "":
+			feelings.write(seen)
 
 
 ## Standing in front of something it once made.
@@ -1246,6 +1276,7 @@ func _add_subject(item: Dictionary) -> void:
 			colors[i] = SoftThing.harmonize(Color.from_ok_hsl(fposmod(c.ok_hsl_h + 0.5, 1.0), c.ok_hsl_s, clampf(1.1 - c.ok_hsl_l, 0.0, 1.0)))
 	item.colors = colors.map(func(c: Color) -> String: return c.to_html(false))
 	_with_you.dress(item)
+	craze.dress(item)
 
 
 func _plan_piece() -> void:
@@ -1474,6 +1505,8 @@ func _begin_work() -> void:
 			_node.visible = true
 			_site.pile.set_left(1.0)
 	thought.forget() # the idea moves from its head to the ground
+	if job.placed == 0 and job.type != "furniture" and not job.has("map"):
+		quirks.before("make")
 	_be("imagine", _rng.randf_range(5.0, 9.0) if job.placed == 0 else 1.5)
 
 
@@ -1636,7 +1669,8 @@ func _other_in_the_way() -> bool:
 
 func _admire() -> void:
 	_judge()
-	_be("admire", _rng.randf_range(5.0, 9.0))
+	quirks.finished()
+	_be("admire", _rng.randf_range(5.0, 9.0) + quirks.takes())
 	if _site:
 		_site.finish()
 		_site = null
@@ -1672,6 +1706,9 @@ func _judge() -> void:
 	if job.has("map"):
 		return
 	_days.enjoyed(("draw:" if job.type == "drawing" else "piece:") + name, score, feelings)
+	quirks.outcome("make", score, Feelings.the(name) if job.type == "piece" else "the drawing of " + Feelings.the(name))
+	if score > 0.65:
+		craze.strike(name, (score - 0.5) * 0.8, "%s came out so well" % Feelings.the(name))
 	var next := feelings.made(name, score)
 	if next != "" and _rng.randf() < 0.5:
 		feelings.write("It makes me think of %s." % Feelings.a(next))
@@ -1975,6 +2012,7 @@ func _got_present(p: Dictionary) -> void:
 		_world.keep_find(p.flat, "%s gave me this." % Senses._first(who), 0.9)
 	if not p.got.is_empty() and _presents.size() < 5:
 		feelings._meet(p.name).interest = 0.7
+		craze.strike(p.name, 0.45, "%s gave me %s" % [who, Feelings.a(p.name)])
 		_presents.append(p)
 
 
@@ -2958,9 +2996,9 @@ func _show(delta: float) -> void:
 		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
 	cat.look_target = look
 	# While standing at its work it turns to face it.
-	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
+	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node and not quirks.is_moving():
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES + ["want"] and look.is_finite():
+	if not _walking and not quirks.is_moving() and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES + ["want"] and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

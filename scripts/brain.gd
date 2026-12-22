@@ -54,7 +54,9 @@ static func who(f: Feelings, kind: String, doing: String) -> String:
 	likes.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
 	if not likes.is_empty():
 		w.append("On your mind lately: %s." % ", ".join(PackedStringArray(likes.slice(0, 5))))
-	if f.obsession != "":
+	if f.into != "":
+		w.append("Your special interest is %s.%s" % [Feelings.plural(f.into), " You know: \"%s\"" % f.into_says if f.into_says != "" else ""])
+	if f.obsession != "" and f.obsession != f.into:
 		w.append("You can't stop thinking about %s." % Feelings.plural(f.obsession))
 	w.append(doing)
 	return " ".join(w)

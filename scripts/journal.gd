@@ -187,6 +187,9 @@ func _write_page() -> void:
 	else:
 		_title.text = "Notebook" if _leaf == 0 else "The back of the notebook. It smells like raccoon."
 		_text.text = notebook_page(who.feelings, 9)
+		var kept := who.craze.told() + who.quirks.told()
+		if not kept.is_empty():
+			_text.text += "\n\n" + "\n".join(kept)
 	_page.reset_size()
 
 

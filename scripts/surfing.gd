@@ -197,6 +197,15 @@ func _begin() -> void:
 		return
 	if _look_at_this():
 		return
+	if _mind.craze.has_more() and _rng.randf() < 0.15 + 0.6 * _mind.craze.heat(): # on from where it stopped
+		var on := _mind.craze.next_errand()
+		if on.begins_with("https://"):
+			_go(on)
+			return
+		if on != "":
+			_goal = _mind.craze.of()
+			_search(on)
+			return
 	if _world.wonder_about != "": # where that small visitor came from
 		var words := _world.wonder_about
 		_world.wonder_about = ""
@@ -434,7 +443,7 @@ func _first_look() -> void:
 	var known: Dictionary = _world.places_online.get(page_key(_page.address), {})
 	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * (World.liking_of(known, _name) if not known.is_empty() else 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
 	var all := _page.all_text()
-	_liking = minf(_liking + _use_of(all), 1.0)
+	_liking = minf(_liking + _use_of(all) + _mind.craze.likes(_page), 1.0)
 	if _kept_by != "" and pages == 1: # somebody thought this was worth keeping
 		_liking = clampf(_liking + 0.12 + 0.15 * (_f.you.warmth if _kept_by == "you" else _f.them.liking), 0.03, 1.0)
 	_world.read_words(all)
@@ -717,6 +726,7 @@ func instinct() -> Dictionary:
 		for name: String in _f.subjects:
 			if t.words.containsn(name):
 				pull += 0.6 * _f.subjects[name].interest
+		pull += 0.7 * _mind.craze.heat() * float(_mind.craze.is_about_it(t.words))
 		pull += 0.9 * float(_goal != "" and pages < 4 and t.words.containsn(_goal)) # that's what it came for
 		pull -= 0.7 * float(_seen.has(page_key(t.to)))
 		pull -= 0.25 * float(t.words.length() < 4) + 0.2 * float(t.words.length() > 60)
@@ -999,10 +1009,12 @@ func _take_in() -> void:
 	var moves := Moves.from_samples(_stared, STARES) if _liking > 0.5 else {}
 	_watched = []
 	_stared = []
-	if _liking < 0.42:
-		return
 	var said := "\n".join(PackedStringArray(_lines.keys()))
+	if _liking < 0.42:
+		_mind.craze.read(_page, said, _liking, "")
+		return
 	var name := learn_from(_page, said)
+	_mind.craze.read(_page, said, _liking, name)
 	_mind._practice.read(_page, said, _liking)
 	_mind._imagining.heard(_page, said, _liking)
 	var game := Game.from_text(short_title(_page.title), _page.about, said)
