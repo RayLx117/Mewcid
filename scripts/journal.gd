@@ -81,7 +81,7 @@ func _process(_delta: float) -> void:
 	if _hint.visible:
 		var hand := ""
 		if _target.has("item") and Life.answers_to_touch(_target.item):
-			hand = "      T   " + (_target.item.needs.care if _target.item.has("needs") else "touch it")
+			hand = "      T   " + (Pastime.told(_target.item)[-1].trim_prefix("Next: ").trim_suffix(".") + (" it" if not Pastime.told(_target.item)[-1].ends_with("it.") else "") if Pastime.is_due(_target.item) else _target.item.needs.care if _target.item.has("needs") else "touch it")
 		_hint.text = "E   " + ("read its notebook" if _target.has("notebook") else (_computer_hint() if _target.has("computer") else _target.name)) + hand
 	if _open and (_target.is_empty() or _target.has("computer")):
 		close()
@@ -211,9 +211,12 @@ func touch() -> void:
 	if not _target.has("item") or not Life.answers_to_touch(_target.item):
 		return
 	main.world.life.touch(_target.item)
+	if Pastime.is_due(_target.item):
+		(main.world.friend if main.world.friend and World.maker_of(_target.item) != "cat" else main.mind)._practice.you_did(_target.item)
+		return
 	if _target.item.has("needs"):
-		var well := Life.wellbeing(_target.item, Time.get_unix_time_from_system())
-		_target.item.needs.last = Time.get_unix_time_from_system()
+		var well := Life.wellbeing(_target.item, Pastime.now())
+		_target.item.needs.last = Pastime.now()
 		var who: CatMind = main.world.friend if main.world.friend and World.maker_of(_target.item) != "cat" else main.mind
 		who.you_tended(_target.item, well)
 
@@ -238,6 +241,8 @@ func story(item: Dictionary) -> String:
 		lines.append(item.verdict)
 	if item.has("here"):
 		lines.append(item.here)
+	if item.has("making"):
+		lines.append_array(Pastime.told(item))
 	lines.append_array(Life.told(item, main.world.live))
 	var fond: float = item.fondness
 	lines.append("I love it." if fond > 0.8 else ("I like it." if fond > 0.5 else ("It's all right." if fond > 0.25 else "I'd rather not look at it.")))
@@ -296,6 +301,8 @@ func meters(who: CatMind) -> String:
 	out += "\non its mind: %s\n" % ", ".join(PackedStringArray(names.slice(0, 4)))
 	if f.obsession != "":
 		out += "can't let go of: %s\n" % f.obsession
+	if not who._practice.record.is_empty():
+		out += "does: %s\n" % ", ".join(PackedStringArray(who._practice.record.keys().map(func(n: String) -> String: return "%s (%d done)" % [n, who._practice.record[n].runs])))
 	var ways := PackedStringArray()
 	for way: String in who.tried_ways():
 		ways.append("%s %d/%d" % [way, who.tried_ways()[way].worked, who.tried_ways()[way].tried])

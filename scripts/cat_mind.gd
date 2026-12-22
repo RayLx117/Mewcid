@@ -31,7 +31,9 @@ var _days: Days
 var _ways: Ways
 var _known := {}              # from its experiments, see play.gd
 var _player: Node3D
+var _changes := 0             # of the ground, when it last looked where to walk
 var _company: Company         # how it is with the other one
+var _practice: Practice       # what it does again and again, because it read about it
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
 var _timer := 2.0
@@ -126,6 +128,8 @@ func begin(saved_job: Dictionary) -> void:
 		_known = _world.known
 	senses = Senses.new(feelings)
 	_company = Company.new(self)
+	if _practice == null:
+		_practice = Practice.new(self)
 	thought = Thought.new()
 	_world.add_child(thought)
 	words = Words.new()
@@ -211,6 +215,7 @@ func tick(delta: float) -> void:
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
 		senses.notice(0.25, cat, _player, _world.items_in(Rect2(_flat(_player.position), Vector2.ZERO).grow(5.0)).filter(func(i: Dictionary) -> bool: return World.maker_of(i) == whose), doing in ["work", "draw"], with_pictures)
+		_step_aside()
 		_look = feelings.look()
 		if whose == "cat":
 			_player.field = _world.life.field_at(_flat(_player.position))
@@ -248,6 +253,8 @@ func tick(delta: float) -> void:
 		_act_out(delta)
 	if doing == "check" and _try:
 		_try.watch(delta)
+	if doing == "past":
+		_practice.tick(delta)
 	if doing in ["give", "tend"] and fposmod(_timer, 0.7) < delta:
 		cat.tap()
 	if doing == "climb_in" or doing == "climb_out":
@@ -323,6 +330,8 @@ func _next() -> void:
 		"measure_go": _measured()
 		"tend_go": _be("tend", 4.0)
 		"tend": _tended_it()
+		"past_go": _practice.arrive()
+		"past": _practice.done()
 		"act_go": _be("act", _rng.randf_range(11.0, 20.0))
 		"act": _stop_acting()
 		_:
@@ -364,7 +373,7 @@ func _mutter() -> void:
 
 func _decide() -> void:
 	if not job.has("tried"):
-		_try = null # whatever came of it, that's over
+		_let_go_of_it() # whatever came of it, that's over
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
@@ -391,6 +400,9 @@ func _decide() -> void:
 			_try = Trying.with_present(self, _presents.pop_front())
 			_think_of([_shape(_try.got.recipe) if _try.got.has("recipe") else _sign("you")])
 			_wait_for_it()
+		"pastime":
+			if not _practice.start():
+				_rest()
 		"tend":
 			_old = _neediest()
 			doing = "tend_go"
@@ -410,7 +422,7 @@ func _decide() -> void:
 		"avoid": _get_away()
 		"arrange": _plan_arranging()
 		"browse":
-			_seat = _rng.randi() % 4
+			_seat = _free_side()
 			doing = "tap_go"
 			_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 		"revisit":
@@ -436,6 +448,8 @@ func _choose() -> String:
 		var hobby: String = due[0]
 		var about := hobby.get_slice(":", 1) if hobby.contains(":") else ""
 		var what: String = {"read": "browse", "site": "browse", "draw": "drawing"}.get(hobby.get_slice(":", 0), hobby.get_slice(":", 0))
+		if what == "pastime":
+			return what
 		if what != "browse":
 			_about = about
 			return what
@@ -463,6 +477,7 @@ func _choose() -> String:
 	if _easel_is_taken():
 		wishes.drawing = 0.0
 	_company.wish(wishes)
+	_practice.wish(wishes)
 	if Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -950,7 +965,9 @@ func _add_subject(item: Dictionary) -> void:
 		var names := SoftThing.FAMILIES.keys()
 		colors = SoftThing.family_colors(names[_rng.randi() % names.size()], names[_rng.randi() % names.size()])
 	if _idea.has("against"): # the other way around, all of it
-		colors = Array(colors).map(func(c: Color) -> Color: return SoftThing.harmonize(Color.from_ok_hsl(fposmod(c.ok_hsl_h + 0.5, 1.0), c.ok_hsl_s, 1.1 - c.ok_hsl_l)))
+		for i in colors.size():
+			var c := colors[i]
+			colors[i] = SoftThing.harmonize(Color.from_ok_hsl(fposmod(c.ok_hsl_h + 0.5, 1.0), c.ok_hsl_s, clampf(1.1 - c.ok_hsl_l, 0.0, 1.0)))
 	item.colors = colors.map(func(c: Color) -> String: return c.to_html(false))
 
 
@@ -1369,10 +1386,10 @@ func _give_up() -> void:
 	given_up += 1
 	thought.forget()
 	if doing in ["give_go", "tend_go", "measure_go"]:
-		_try = null
+		_let_go_of_it()
 		_rest()
 		return
-	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing):
+	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -1414,7 +1431,7 @@ func _leave_ruin() -> void:
 func _go_and_try() -> void:
 	if _try.is_far() and _can_surf():
 		_errand = _try.search_words()
-		_seat = _rng.randi() % 4
+		_seat = _free_side()
 		doing = "tap_go"
 		_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 	else:
@@ -1453,7 +1470,7 @@ func _wait_for_it() -> void:
 	else:
 		_plan_piece()
 	if job.is_empty(): # no room for it here
-		_try = null
+		_let_go_of_it()
 		thought.forget()
 		_rest()
 		return
@@ -1463,14 +1480,14 @@ func _wait_for_it() -> void:
 
 func _no_luck(why: String) -> void:
 	_try.failed(why)
-	_try = null
+	_let_go_of_it()
 	thought.forget()
 	_rest()
 
 
 func _put_it_on() -> void:
 	if not _try or _world.by_id(int(_old.id)).is_empty():
-		_try = null
+		_let_go_of_it()
 		_rest()
 		return
 	_try.put_on(_old)
@@ -1557,6 +1574,16 @@ func _got_mail(name: String, words: String) -> void:
 			s.interest = minf(s.interest + 0.25, 1.0)
 
 
+## This attempt came to nothing. What you gave it is not thrown away for that: it tries again later.
+func _let_go_of_it() -> void:
+	if _try and _try.way == "present" and not _try.present.is_empty():
+		var p: Dictionary = _try.present
+		p.goes = int(p.get("goes", 0)) + 1
+		if p.goes < 5:
+			_presents.append(p)
+	_try = null
+
+
 ## Something it once tied to the world out there has moved.
 func _something_happened(item: Dictionary, rule: int) -> void:
 	if World.maker_of(item) != whose:
@@ -1582,7 +1609,7 @@ func _something_happened(item: Dictionary, rule: int) -> void:
 func _neediest() -> Dictionary:
 	var best := {}
 	var most := 0.85
-	var now := Time.get_unix_time_from_system()
+	var now := Pastime.now()
 	for item in mine():
 		if item.has("needs"):
 			var late: float = (now - item.needs.last) / item.needs.every
@@ -1593,7 +1620,7 @@ func _neediest() -> Dictionary:
 
 
 func _tended_it() -> void:
-	var now := Time.get_unix_time_from_system()
+	var now := Pastime.now()
 	if not _old.has("needs") or _world.by_id(int(_old.id)).is_empty():
 		_rest()
 		return
@@ -1835,7 +1862,7 @@ func _after_adding(item: Dictionary) -> void:
 	_update_name(p)
 	# A place with nearly everything in it makes it want the rest.
 	var missing := order.missing(p)
-	if missing.size() in [1, 2]:
+	if missing.size() in [1, 2] and missing[0] != "-":
 		var name: String = missing[_rng.randi() % missing.size()]
 		var s: Dictionary = feelings._meet(name)
 		s.interest = minf(s.interest + 0.3, 1.0)
@@ -1856,6 +1883,8 @@ func _least_loved() -> Dictionary:
 	var top := 0.32 if not full else INF
 	for i in range(0, all.size() - 6):
 		var item := all[i]
+		if item.has("making"):
+			continue
 		if item.type == "furniture":
 			continue
 		var worth: float = item.fondness + 0.4 * item.care + (0.3 if item.has("map") else 0.0) - (0.25 if item.has("unfinished") else 0.0) + _rng.randf() * 0.1
@@ -2111,7 +2140,24 @@ func _go(to: Vector2) -> void:
 	_start_walk()
 
 
+## Something was put down since it set out. If that's in its way, it looks for another one.
+func _mind_the_new_things() -> void:
+	if _changes == _world.ground.changes:
+		return
+	_changes = _world.ground.changes
+	if _world.ground.is_walkable(_here()):
+		var free := true
+		for p in _route:
+			free = free and _world.ground.is_walkable(p)
+		if free:
+			return
+	var other := _world.ground.path(_here(), _goal)
+	if not other.is_empty():
+		_route = other
+
+
 func _start_walk(around := Vector2.INF) -> void:
+	_changes = _world.ground.changes
 	_route = _world.ground.path(_here(), _goal, around)
 	_walking = true
 	_waited = 0.0
@@ -2131,6 +2177,7 @@ func _walk(delta: float) -> void:
 			_tries = 0
 			_start_walk()
 		return
+	_mind_the_new_things()
 	while _route.size() > 1 and _here().distance_to(_route[0]) < 0.4:
 		_route.remove_at(0)
 	if _route.is_empty() or (_route.size() == 1 and _here().distance_to(_route[0]) < 0.2):
@@ -2162,6 +2209,17 @@ func _walk(delta: float) -> void:
 		_check_from = _here()
 
 
+## Standing around for no reason, right where the other one is? Then it moves over a bit.
+func _step_aside() -> void:
+	var o := _world.other_of(whose)
+	if o == null or _walking or doing != "rest" or o.in_bed or in_bed:
+		return
+	var off := _here() - o._here()
+	if off.length() < 0.85:
+		doing = "wander"
+		_go(_world.ground.nearest_free(o._here() + (off.normalized() if off.length() > 0.05 else Vector2.RIGHT) * 1.5))
+
+
 ## Two that pass each other lean aside a little. They never walk through one another.
 func _squeeze_past(delta: float) -> void:
 	var o := _world.other_of(whose)
@@ -2178,6 +2236,17 @@ func _squeeze_past(delta: float) -> void:
 			return
 
 
+## A side of the computer where the other one isn't.
+func _free_side() -> int:
+	var side := _rng.randi() % 4
+	var o := _world.other_of(whose)
+	for i in 4:
+		if o == null or o._here().distance_to(_flat(_world.computer.seat(side, 3.5).origin)) > 1.5:
+			break
+		side = (side + 1) % 4
+	return side
+
+
 ## Who stands where it wants to walk, if anyone.
 func _in_front(way: Vector2) -> Vector2:
 	var to := _flat(_player.position) - _here()
@@ -2185,7 +2254,7 @@ func _in_front(way: Vector2) -> Vector2:
 		return _flat(_player.position)
 	var o := _world.other_of(whose)
 	# When both are walking, the cat goes first. It doesn't notice such things.
-	if o and not (whose == "cat" and o._walking):
+	if o and _tries < 2 and not (whose == "cat" and o._walking): # after being polite twice, it squeezes past
 		to = o._here() - _here()
 		if to.length() < 1.3 and to.normalized().dot(way.normalized()) > (0.4 if to.length() > 0.9 else 0.0) and o._here().distance_to(_goal) > 0.9:
 			return o._here()
@@ -2292,7 +2361,7 @@ func _show(delta: float) -> void:
 		look = Vector3(_hold.item.at[0], 0.9, _hold.item.at[1])
 	elif doing in ["consider", "apart"] and not _hold.is_empty():
 		look = Vector3(_hold.item.at[0], 1.0, _hold.item.at[1])
-	elif doing in ["revisit", "give", "check", "tend"] and not _old.is_empty():
+	elif doing in ["revisit", "give", "check", "tend", "past"] and not _old.is_empty():
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
 	elif Company.STATES.has(doing):
 		look = _company.look_at()
@@ -2312,6 +2381,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend"] + Company.STATES and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

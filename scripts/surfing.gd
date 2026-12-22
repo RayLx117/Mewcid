@@ -21,6 +21,7 @@ const DOORS := [
 	["https://artsandculture.google.com/", "art from everywhere"],
 	["https://www.thisiscolossal.com/", "things people made"],
 	["https://www.instructables.com/", "how to make things"],
+	["https://en.wikipedia.org/wiki/List_of_hobbies", "things people do for no reason"],
 	["https://c.xkcd.com/random/comic/", "a comic nobody chose"],
 	["https://www.atlasobscura.com/", "strange places"],
 	["https://neal.fun/", "small odd games"],
@@ -182,7 +183,8 @@ func _begin() -> void:
 	if on_mind == "":
 		on_mind = _word_it_read()
 	if doors.is_empty() or (on_mind != "" and _rng.randf() < 0.4):
-		_search(on_mind)
+		# Sometimes it isn't the thing it wants to know about, but what one does with it.
+		_search(on_mind if on_mind == "" or _rng.randf() < 0.72 else ["how to make %s", "how to grow %s", "%s hobby", "how is %s made"][_rng.randi() % 4] % on_mind)
 		return
 	var sum := 0.0
 	for d: Array in doors:
@@ -197,6 +199,10 @@ func _begin() -> void:
 
 
 func something_on_its_mind() -> String:
+	if _rng.randf() < 0.3:
+		var needed := _mind._practice.to_look_up()
+		if needed != "":
+			return needed
 	var name := ""
 	var pull := 0.25
 	for n: String in _f.subjects:
@@ -784,6 +790,7 @@ func _take_in() -> void:
 		return
 	var said := "\n".join(PackedStringArray(_lines.keys()))
 	var name := learn_from(_page, said)
+	_mind._practice.read(_page, said, _liking)
 	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
 		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))

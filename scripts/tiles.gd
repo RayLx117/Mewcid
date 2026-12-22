@@ -264,7 +264,7 @@ static func simple_shape(item: Dictionary) -> Array:
 			for cube: Array in design.coarse(step):
 				out.append([cube[0] + Vector3(0, item.podium, 0), Vector3.ONE * cube[1], paint[cube[2]]])
 			if item.podium > 0.0:
-				var size := design.footprint() + Vector2(0.3, 0.3)
+				var size := (Vector2(item.size[0], item.size[1]) if item.has("making") and item.has("size") else design.footprint()) + Vector2(0.3, 0.3)
 				out.append([Vector3(0, item.podium * 0.5, 0), Vector3(size.x, item.podium, size.y), Color(0.4, 0.42, 0.48)])
 		"drawing":
 			var paper: Color = CanvasBoard.PAPERS[posmod(int(item.paper), CanvasBoard.PAPERS.size())]

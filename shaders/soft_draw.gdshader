@@ -46,18 +46,22 @@ void fragment() {
 
 	// How far away is this block? Look here first, then just around for its soft edge.
 	int id = int(v_info.z + 0.5);
-	float dist = v_grid.w;
+	// If even that finds nothing, it counts as the far side of the thing, so no edge shines through a wall.
+	float across = max(v_cell.z, v_cell.w) * size / VIEWPORT_SIZE.y * v_grid.w / abs(PROJECTION_MATRIX[1][1]);
+	float dist = v_grid.w + across;
 	float slack = 0.15;
 	vec3 here = textureLod(mask_tex, pixel / VIEWPORT_SIZE, 0.0).rgb;
 	if (mask_id(here) == id) {
 		dist = here.r * MASK_DEPTH_RANGE;
 		slack = 0.04 + dist * 0.004;
 	} else {
-		const vec2 around[4] = {vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0)};
-		for (int i = 0; i < 4; i++) {
-			vec3 m = textureLod(mask_tex, (pixel + around[i] * size * 0.7) / VIEWPORT_SIZE, 0.0).rgb;
+		// The second four reach further, for corners: missing those would let a thin edge show through walls.
+		const vec2 around[8] = {vec2(-0.7, 0.0), vec2(0.7, 0.0), vec2(0.0, -0.7), vec2(0.0, 0.7), vec2(-1.1, -1.1), vec2(1.1, -1.1), vec2(-1.1, 1.1), vec2(1.1, 1.1)};
+		for (int i = 0; i < 8; i++) {
+			vec3 m = textureLod(mask_tex, (pixel + around[i] * size) / VIEWPORT_SIZE, 0.0).rgb;
 			if (mask_id(m) == id) {
 				dist = m.r * MASK_DEPTH_RANGE;
+				slack = 0.04 + dist * 0.006;
 				break;
 			}
 		}

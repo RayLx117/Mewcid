@@ -47,9 +47,18 @@ jobs:
           godot=$(ls ~/godot/Godot*)
           chmod +x "$godot"
           $godot --headless --path . --import > /dev/null 2>&1 || true
-          for part in quick web doors saving; do
-            timeout 600 $godot --headless --path . --fixed-fps 30 --script tools/check.gd -- 30 6 $part
+          # Parts keep their worlds in folders of their own, so they can run side by side.
+          runs=""
+          for part in quick web doors saving two pastimes; do
+            HOME=$(mktemp -d) timeout 600 $godot --headless --path . --fixed-fps 30 --script tools/check.gd -- 30 6 $part > $part.txt 2>&1 &
+            runs="$runs $!:$part"
           done
+          bad=0
+          for run in $runs; do
+            wait ${run%%:*} || { bad=1; echo "^ ${run#*:} went wrong"; }
+            grep -v "^      " ${run#*:}.txt | tail -60
+          done
+          exit $bad
       - name: Put it together
         run: ADDON_CACHE=~/fetched tools/build_windows.sh ~/godot/Godot*
       - uses: actions/upload-artifact@v4

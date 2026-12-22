@@ -430,8 +430,8 @@ still be deepened later; section 11 holds what comes next for each.
 | **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** (built, except trying it on a real PC) | The big computer with a real browser, the small thinking model, days and daily hobbies, understanding cards, wandering from page to page | You can stand at the screen and follow what it does on the real web, next day it comes back to its hobby, and things nobody prepared turn up in its world |
 | **5a. Doorways** (built, except trying the live sources on a real PC) | One format for finds, the small language for behavior, live numbers and wires, numbers with units into physics, shapes, sounds, tunes, patterns, moving pictures; obsessions that become projects | It reads about something, gets obsessed, and over some days brings it into the world in several ways that differ in kind, some of which failed |
-| **5b. It isn't alone** | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
-| **5c. Anything can sprout** | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
+| **5b. It isn't alone** (built) | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
+| **5c. Anything can sprout** (built) | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
@@ -485,7 +485,9 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - Rows by size or color that it has to redo because one thing doesn't fit
 - Bridges and platforms, so the world also grows up
 
-**For step 5b, the raccoon** (his body, walk, sniffing and paw rubbing are built, see `scripts/raccoon.gd`)
+**For step 5b, the raccoon** (built: his own mind, places, tries and browsing; meeting, helping, peeking, gifts, swiping and fetching
+back, comforting, teaching what worked, repainting, making the opposite, reading along; see `scripts/company.gd`. Still open: washing
+and hiding things, racing, a drawing half each, being awake at night)
 - As colorful as the cat where a real one is gray, black where a real one is black. Black eyes with one tiny sparkle.
 - Shows his moods the same way: tint, posture, thoughts, pixel words. Also a little in his own world, but in another way:
   the cat plans and sorts, he rummages, carries things around, washes them, and hides favorites
@@ -500,6 +502,10 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - He's awake at night more. His own corner, his own path, his own idea of tidy
 
 **For step 5c, anything can sprout**
+- *Built:* reading a pastime out of any page (18 kinds of work, in the page's order, with its waiting times), a place for each, four ways
+  things come to be (on a stalk, from below, out of a block, from a lump), waiting that goes on while the game is closed, burning,
+  looking too early, looking up what the page mentions to use it, learning it from each other, helping with T, getting better or bored
+- *Still open:* tools and props from the page, mixing two pastimes, contests, hiding the harvest, letting one go wild
 - The idea: gardening should be possible, but not built in. The game ships only general building blocks. A page about something people
   do is read for its actions, things and order, and that becomes a **pastime card**, in one format for all, as acts and designs already are
 - **The building blocks**

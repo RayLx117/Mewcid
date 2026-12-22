@@ -270,7 +270,7 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 			expect = Life.describe(rules[-1], "it", _world.live)
 	if not got.get("needs", {}).is_empty():
 		item.needs = got.needs.duplicate()
-		item.needs.last = Time.get_unix_time_from_system()
+		item.needs.last = Pastime.now()
 		expect = "it needs me to %s it every %s" % [item.needs.care, Life.span_words(item.needs.every)] if expect == "" else expect
 	if got.has("sound"):
 		item.voice = _world.sounds.keep(got.sound)

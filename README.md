@@ -22,6 +22,10 @@ decide what it does next:
 - It lives **in its own world**. It notices you when it can see you, briefly: sit quietly nearby and it slowly trusts you;
   run at it and it bolts
 - Every world's cat has its own personality and taste
+- After a while a **raccoon** moves in: a second mind with its own likes, places and moods. They meet, help, show each other
+  things, swipe, give presents and make up again
+- **Anything can sprout.** When one of them reads about something people do (gardening, baking, kites, pottery), it takes the
+  steps, the waiting times and the things from that page, makes a place for it and does it, again and again. No pastime is built in
 - It keeps a **notebook** on a stand near the easel
 
 And it is **organized**, in its own way. It decides what belongs together (by subject, color, kind or feeling, each cat differently),
@@ -53,9 +57,9 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Shift | Run |
 | Space | Jump. In some corners you jump much higher |
 | Mouse | Look around |
-| E | Read the notebook, or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
+| E | Read the notebook (again for the raccoon's pages), or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
 | T | Touch a thing that reacts to it, or give it what it needs |
-| F3 | Show every feeling, and why |
+| F3 | Show every feeling of the cat, and why. Again: the raccoon's |
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |
 
@@ -100,6 +104,8 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/pixels.gd` | Turns a picture it saw into its own squares |
 | `scripts/gate.gd` | What may come in |
 | `scripts/reader.gd`, `cards.gd`, `body_plans.gd` | Understands what a page is about, and what that looks like in cubes |
+| `scripts/pastime.gd`, `practice.gd` | Reads out of a page how people do something; how an animal takes that up |
+| `scripts/company.gd` | What the cat and the raccoon do with each other |
 | `scripts/days.gd` | Days, habits and hobbies |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |

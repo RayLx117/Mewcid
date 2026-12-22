@@ -8,6 +8,7 @@ const PATIENCE := 45.0           # seconds it waits for an answer from far away
 var way := ""
 var about := ""
 var got := {}
+var present := {}                # what you gave it, if that is what this is about
 var answered := false
 var asked := false
 var item := {}
@@ -52,14 +53,15 @@ static func pick(mind: CatMind) -> Trying:
 
 
 ## A present from you. What it takes is in it already.
-static func with_present(mind: CatMind, present: Dictionary) -> Trying:
+static func with_present(mind: CatMind, given: Dictionary) -> Trying:
 	var t := Trying.new()
 	t._mind = mind
 	t._f = mind.feelings
 	t._world = mind._world
 	t.way = "present"
-	t.about = present.name
-	t.got = present.got
+	t.present = given
+	t.about = given.name
+	t.got = given.got
 	t.asked = true
 	t.answered = true
 	return t
@@ -70,7 +72,7 @@ static func thing_for(mind: CatMind, name: String) -> Dictionary:
 	var thing := thing_about(mind, name)
 	if thing.is_empty() and not Cards.can_make(name):
 		for it in mind.mine():
-			if it.type == "piece" and not it.has("unfinished") and (thing.is_empty() or it.fondness > thing.fondness):
+			if it.type == "piece" and not it.has("unfinished") and not it.has("making") and (thing.is_empty() or it.fondness > thing.fondness):
 				thing = it
 	return thing
 
@@ -80,7 +82,7 @@ static func thing_about(mind: CatMind, name: String) -> Dictionary:
 	var all := mind.mine()
 	for i in range(all.size() - 1, -1, -1):
 		var it := all[i]
-		if it.type == "piece" and not it.has("unfinished") and World.name_of(it) == name:
+		if it.type == "piece" and not it.has("unfinished") and not it.has("making") and World.name_of(it) == name:
 			return it
 	return {}
 

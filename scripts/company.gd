@@ -81,7 +81,7 @@ func start(what: String) -> bool:
 	_with = false
 	match what:
 		"meet":
-			_go("meet_go", _beside(o, 1.7))
+			_go("meet_go", _beside(o, 1.95))
 		"peek":
 			_thing = _unseen()
 			if _thing.is_empty():
@@ -101,7 +101,7 @@ func start(what: String) -> bool:
 		"gift": return _start_carrying(_worth_giving(), "gift")
 		"fetch": return _start_carrying(_to_fetch(), "back")
 		"against":
-			var theirs := o.mine().filter(func(i: Dictionary) -> bool: return i.has("recipe") and not i.has("map") and not i.has("unfinished") and Cards.can_make(World.name_of(i)))
+			var theirs := o.mine().filter(func(i: Dictionary) -> bool: return i.has("recipe") and not i.has("map") and not i.has("unfinished") and not i.has("making") and Cards.can_make(World.name_of(i)))
 			if theirs.is_empty():
 				return false
 			_thing = theirs[-1 - _m._rng.randi() % mini(theirs.size(), 3)]
@@ -264,6 +264,11 @@ func _learn_from(o: CatMind) -> bool:
 		var theirs: Dictionary = o._ways.record[way]
 		if theirs.worked > 0 and _m._ways.record.get(way, {"tried": 0}).tried == 0 and not _m._ways.heard.has(way):
 			new.append(way)
+	for name: String in o._practice.record:
+		if o._practice.record[name].good > 0.4 and not _m._practice.record.has(name) and Pastime.known.has(name):
+			_m._practice.take_up(name, 0.3 + 0.4 * _f().them.liking, _say("I watched {them}. It was %s. You %s. I want to do that too, but in the right order.", "The cat showed me %s. You %s. I'm going to try that. Faster.") % [name, Pastime.in_short(Pastime.known[name])])
+			counts["learn"] = counts.get("learn", 0) + 1
+			return true
 	if new.is_empty() or _m._rng.randf() < 0.4:
 		return false
 	var way: String = new[_m._rng.randi() % new.size()]
@@ -285,7 +290,7 @@ func _unseen() -> Dictionary:
 	var theirs := o.mine()
 	for i in range(theirs.size() - 1, maxi(theirs.size() - 15, -1), -1):
 		var item := theirs[i]
-		if item.has("recipe") and not item.has("map") and not item.has("seen by " + _m.whose):
+		if item.has("recipe") and not item.has("map") and not item.has("making") and not item.has("seen by " + _m.whose):
 			return item
 	return {}
 
@@ -407,7 +412,7 @@ func _helped(o: CatMind) -> void:
 # --- Giving, taking and getting back -------------------------------------------------------
 
 func _can_carry(item: Dictionary) -> bool:
-	if item.type != "piece" or item.has("unfinished") or item.has("map") or item.has("law") or item.has("needs"):
+	if item.type != "piece" or item.has("unfinished") or item.has("making") or item.has("map") or item.has("law") or item.has("needs"):
 		return false
 	var size := World.size_of(item)
 	return maxf(size.x, size.y) <= SMALL and item.get("tall", 9.0) <= 2.4

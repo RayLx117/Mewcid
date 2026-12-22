@@ -331,7 +331,7 @@ func _why(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> Stri
 			strongest = key
 	var name := Feelings.the(World.name_of(friend))
 	match strongest:
-		"subject": return "It belongs with %s." % name
+		"subject": return "It belongs with %s." % name if World.name_of(friend) != World.name_of(item) else "There is another one like it here."
 		"color": return "The colors go with %s." % name
 		"kind": return "I keep the drawings together." if item.type == "drawing" else "It stands with the other things I built."
 	return "It feels the same as %s." % name if item.fondness > 0.4 else "This is where I put the ones I'm not sure about."
@@ -361,6 +361,18 @@ func start_yard(rng: RandomNumberGenerator) -> Dictionary:
 	var p := _add_part(spot, "yard", Color("c9a24e"), "I need an empty place to knock things over.")
 	p.name = "try things"
 	_world.ground.add(spot.grow(-0.8), true, 0.3)
+	return p
+
+
+## A place for something it does again and again, called after that.
+func start_place(name: String, rng: RandomNumberGenerator) -> Dictionary:
+	var size := snappedf(rng.randf_range(9.0, 11.0), 0.5)
+	var spot := find_plot(Vector2(size, size), {}, {}, rng)
+	if spot.size.x <= 0.0:
+		return {}
+	var p := _add_part(spot, "pastime", Color.from_ok_hsl(rng.randf(), 0.55, 0.62), "This place is for %s." % name)
+	p.name = Gate.cut(name, 22)
+	p.pastime = name
 	return p
 
 

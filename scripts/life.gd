@@ -162,7 +162,7 @@ static func needs_from(text: String) -> Dictionary:
 				# It has to be something one does again and again, or is told to do.
 				var span := span_in(s)
 				if span > 0.0 or _find("\\b(?:regular|needs?|should|must|require|often|keep|always|frequent)\\w*", s) or _find("^" + care, s):
-					return {"care": care, "every": clampf(span if span > 0.0 else 86400.0, 600.0, 604800.0), "last": Time.get_unix_time_from_system(), "because": s.left(220)}
+					return {"care": care, "every": clampf(span if span > 0.0 else 86400.0, 600.0, 604800.0), "last": Pastime.now(), "because": s.left(220)}
 	return {}
 
 
@@ -228,6 +228,7 @@ static func span_words(s: float) -> String:
 class Living extends RefCounted:
 	var item: Dictionary
 	var node: Node3D
+	var shown := false                   # false in checks without pictures
 	var levels := PackedFloat32Array()   # how much each rule is going, 0 to 1
 	var kicks := PackedFloat32Array()    # for things that happen once and fade
 	var last := []                       # which beat each rule was on
@@ -247,11 +248,16 @@ class Living extends RefCounted:
 	func _init(of: Dictionary, with: Node3D) -> void:
 		item = of
 		node = with
+		shown = with != null
 		levels.resize(MOST_RULES)
 		kicks.resize(MOST_RULES)
 		last.resize(MOST_RULES)
 		area = World.area_of(of)
 		time = float(int(of.get("seed", 0)) % 100)
+
+	## The thing it was on isn't there anymore.
+	func is_gone() -> bool:
+		return shown and not is_instance_valid(node)
 
 	func let_go() -> void:
 		if is_instance_valid(field):
@@ -296,7 +302,7 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 	for r: Dictionary in item.get("life", []):
 		out.append("It %s." % describe(r, "", live).strip_edges())
 	if item.has("needs"):
-		var well := wellbeing(item, Time.get_unix_time_from_system())
+		var well := wellbeing(item, Pastime.now())
 		out.append("%s it every %s. %s" % [str(item.needs.care).capitalize(), span_words(item.needs.every), "It's doing well." if well > 0.75 else ("It could use some now." if well > 0.35 else "It isn't well.")])
 	if item.has("law"):
 		var rule := LawField.told(item.law)
@@ -312,7 +318,7 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 
 ## Can someone do something with it?
 static func answers_to_touch(item: Dictionary) -> bool:
-	return item.has("needs") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
+	return Pastime.is_due(item) or item.has("needs") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
 
 
 ## Something was put on it or taken off.
@@ -361,6 +367,9 @@ func _process(delta: float) -> void:
 		_who_is_near()
 	var walkers := world.walkers()
 	for id: int in _living:
+		if _living[id].is_gone():
+			_sort = 0.0 # it was taken away just now
+			continue
 		_live(_living[id], delta, walkers)
 	_heard.clear()
 	_move_bits(delta)
@@ -393,6 +402,8 @@ func live_alone(item: Dictionary, delta: float) -> void:
 	if not _living.has(int(item.id)):
 		wake_for_checks(item)
 		touch(item)
+	elif _living[int(item.id)].is_gone():
+		return
 	_live(_living[int(item.id)], delta, world.walkers())
 
 
@@ -425,7 +436,7 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 	var turn := Vector3.ZERO
 	var size := Vector3.ONE
 	var glow := Color(0, 0, 0, 0)
-	var now := Time.get_unix_time_from_system()
+	var now := Pastime.now()
 	var well := wellbeing(l.item, now)
 	for i in mini(rules.size(), MOST_RULES):
 		var r: Dictionary = rules[i]

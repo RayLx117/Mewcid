@@ -23,6 +23,9 @@ const THINGS := {
 	"glass frog": ["Family of frogs", "Glass frogs are green frogs. Their hearts can be seen through the skin."],
 	"cuckoo clock": ["Type of clock", "A cuckoo clock is a wooden clock. A small bird comes out and calls every hour."],
 	"steam tram": ["Type of tram", "A steam tram is a tram pulled by a small engine. It moves slowly along the street."],
+	"gardening": ["Growing plants as a pastime", "Gardening is the process of growing plants. Gardeners dig small holes and plant tulips in autumn. The soil is watered every two days. Tulips grow for eight weeks. A gardener may prune the roses. The flowers are picked in summer and shared with neighbours."],
+	"baking": ["Method of preparing food", "Baking is a method of preparing food that uses dry heat. The dough is mixed and kneaded for ten minutes. It rests for an hour before the bun is shaped. Bread is baked for 40 minutes and cooled on a rack."],
+	"tulip": ["Genus of flowers", "The tulip is a spring flower with a large bright red bloom. It has a green stem."],
 	"giant sequoia": ["Species of tree", "The giant sequoia is a very tall tree. It can live for three thousand years."],
 }
 const ROW := 46.0

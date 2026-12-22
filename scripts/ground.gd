@@ -13,6 +13,7 @@ const GAP := 1.5          # always left free between two plots
 
 ## How far it reaches from the middle, for now.
 var extent := 30.0
+var changes := 0               # goes up whenever a way could have opened or closed
 
 var _grid := AStarGrid2D.new()
 var _tiles := {}               # Vector2i -> plots touching it: [area, walk over, passable gap]
@@ -52,6 +53,7 @@ func add(area: Rect2, walk_over := false, gap := GAP) -> void:
 	while not Rect2(-extent, -extent, extent * 2, extent * 2).grow(-1.0).encloses(area) and not walk_over:
 		grow()
 	var plot := [area, walk_over, gap]
+	changes += 1
 	for t in _tiles_of(area):
 		if not _tiles.has(t):
 			_tiles[t] = []
@@ -63,6 +65,7 @@ func add(area: Rect2, walk_over := false, gap := GAP) -> void:
 ## Takes a plot away again. False if there is none like it.
 func remove(area: Rect2) -> bool:
 	var found := []
+	changes += 1
 	for t in _tiles_of(area):
 		for plot: Array in _tiles.get(t, []):
 			if found.is_empty() and plot[0].is_equal_approx(area):

@@ -82,6 +82,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(presents)
 	if not _load():
 		Cards.from_data(null)
+		Pastime.from_data(null)
 		Cards.scraps_from_data(null)
 		rng.randomize()
 		style = Sketch.random_style(rng)
@@ -176,6 +177,8 @@ func arrive(saved := {}) -> void:
 	his._ways = Ways.new()
 	his._ways.setup(self)
 	his._ways.from_data(saved.get("ways"))
+	his._practice = Practice.new(his)
+	his._practice.from_data(saved.get("pastimes"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
 	his_style = saved.style if saved.get("style") is Dictionary else Sketch.random_style(rng)
 	body.add_child(his)
@@ -269,6 +272,8 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 			if height > 0.0:
 				var podium := Solid.new()
 				var size := piece.design.footprint() + Vector2(0.3, 0.3)
+				if item.has("making"): # it isn't as big yet as it will be
+					size = Vector2(item.size[0], item.size[1]) + Vector2(0.3, 0.3)
 				podium.size = Vector3(size.x, height, size.y)
 				podium.shade = 0.55
 				podium.position.y = -height
@@ -539,7 +544,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
@@ -549,7 +554,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -620,6 +625,9 @@ func _load() -> bool:
 			continue
 		style = data.style
 		Cards.from_data(data.get("cards"))
+		Pastime.from_data(data.get("pastimes"))
+		mind._practice = Practice.new(mind)
+		mind._practice.from_data(data.get("does"))
 		Cards.scraps_from_data(data.get("scraps"))
 		ways.from_data(data.get("ways"))
 		if data.get("sound") is float:
@@ -679,6 +687,13 @@ func _has_room(item: Dictionary) -> bool:
 
 ## It noticed you were gone.
 func _time_away(since: float) -> void:
+	# Whatever had to wait went on by itself, but nothing burned or dried up while the game was closed.
+	var now := Pastime.now()
+	for item in items if is_finite(since) else []:
+		if item.has("making"):
+			item.making.until = maxf(item.making.until, now) if item.making.until > since else item.making.until + now - since
+		if item.has("needs"):
+			item.needs.last = maxf(item.needs.last, minf(now - item.needs.every * 1.2, item.needs.last + now - since))
 	var hours := (Time.get_unix_time_from_system() - since) / 3600.0
 	if not hours > 0.5:
 		return
@@ -713,6 +728,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("flip")
 	if item.has("voice") and not item.voice is String:
 		item.erase("voice")
+	if item.has("making") and not Pastime.making_is_sound(item.making):
+		item.erase("making")
 	if item.has("law") and not LawField.is_sound(item.law):
 		item.erase("law")
 	match item.get("type"):

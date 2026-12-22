@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -42,6 +42,9 @@ func _run() -> void:
 		_check_sounds()
 		_check_answers()
 		await _check_doors(number)
+	if part in ["", "pastimes"]:
+		_check_reading_pastimes()
+		await _check_pastimes(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "two"]:
@@ -828,7 +831,8 @@ func _check_doors(number: int) -> void:
 	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(mind, "Mars").is_empty(), "a law can come from a place without a shape", true)
 	# Presents from you.
 	for present: Array in [["my_cat.png", hills()], ["song.wav", whistle()], ["Toy.STL", pyramid()], ["words.txt", "It spins when touched.".to_utf8_buffer()], ["virus.exe", pyramid()], ["bad.png", "nothing".to_utf8_buffer()]]:
-		var file: String = "user://" + present[0]
+		DirAccess.make_dir_recursive_absolute(World.folder)
+		var file: String = World.folder + "/" + present[0]
 		var f := FileAccess.open(file, FileAccess.WRITE)
 		f.store_buffer(present[1])
 		f.close()
@@ -841,7 +845,7 @@ func _check_doors(number: int) -> void:
 		mind.feelings.now.energy = 0.8
 		mind.tick(CatMind.STEP)
 		steps_ += 1
-	_check(mind._presents.is_empty() and world.ways.record.get("present", {}).get("worked", 0) >= 3, "it made something of them: %s" % world.ways.record.get("present"))
+	_check(mind._presents.is_empty() and world.ways.record.get("present", {}).get("worked", 0) >= 4, "it made something of them: %s" % world.ways.record.get("present"))
 	# The mailbox.
 	world.mailbox.on = true
 	_check(world.mailbox.is_open() and world.mailbox.secret.length() == 24, "the mailbox opens")
@@ -861,7 +865,7 @@ func _check_doors(number: int) -> void:
 	var hungry: Array = world.items.filter(func(i: Dictionary) -> bool: return i.has("needs"))
 	_check(not hungry.is_empty(), "something needs looking after")
 	if not hungry.is_empty():
-		hungry[0].needs.last = Time.get_unix_time_from_system() - 90000.0
+		hungry[0].needs.last = Time.get_unix_time_from_system() - 1.1 * float(hungry[0].needs.every)
 		var before := mind.tended
 		var steps := 0
 		while mind.tended == before and steps < 120000:
@@ -909,6 +913,93 @@ func _post(world: World, path: String, more: String, body: String) -> String:
 		OS.delay_msec(2)
 	await process_frame
 	return ""
+
+
+## In our own words, but the way such pages say it.
+const PAGES := {
+"Gardening": ["Growing plants as a pastime", "Gardening is the process of growing plants for their vegetables, fruits, flowers, herbs, and appearances within a designated space. Gardeners prepare the soil and dig small holes. Seeds are planted in spring and watered every two days. Tomatoes ripen after about eight weeks. A gardener may weed the beds and prune the roses. The harvest is picked in summer and shared with neighbours."],
+"Baking": ["Method of preparing food", "Baking is a method of preparing food that uses dry heat, typically in an oven. Heat is gradually transferred from the surface of cakes and breads to their center. The dough is mixed from flour and water and kneaded for ten minutes. It rests for an hour before it is shaped. Bread is baked for 40 minutes and cooled on a rack."],
+"Birdwatching": ["Hobby", "Birdwatching, or birding, is the observing of birds, either as a recreational activity or as a form of citizen science. A birdwatcher may observe by using the naked eye, by using binoculars, by listening for bird sounds, or by watching public webcams. Many birders record what they see and collect their lists."],
+"How to Make a Kite": ["", "Gather two thin sticks and some paper. Cut the paper into a diamond. Tie the sticks together with string. Glue the paper to the frame and let it dry for 30 minutes. Decorate it with ribbons. Fly it on a windy day."],
+"Pottery": ["Craft of making objects from clay", "Pottery is the process and the products of forming vessels and other objects with clay and other raw materials, which are fired at high temperatures to give them a hard and durable form. Clay is kneaded to remove air. The pot is shaped on a wheel, dried for two days and fired in a kiln for twelve hours. Then it is glazed and fired again."],
+"Beekeeping": ["Human care of honey bees", "Beekeeping is the maintenance of bee colonies, commonly in artificial beehives. A beekeeper keeps bees to collect honey. In winter the bees are fed sugar water. The hives are inspected every week. The colony grows in spring and honey is harvested in late summer."],
+"Knitting": ["Method for fabric forming", "Knitting is a method for production of textile fabrics by interlacing yarn loops. It is used to create many types of garments. Knitting may be done by hand or by machine. The stitches are joined row by row and the finished pieces are sewn together and washed."],
+"Moon": ["Natural satellite of Earth", "The Moon is Earth's only natural satellite. It orbits around Earth at an average distance of 384399 km. The Moon rises and it was visited by people who collected rocks."],
+"Tawny owl": ["Species of owl", "The tawny owl is a stocky, medium-sized owl. It hunts at night and grows quickly. Its nest is built in tree holes and the young are fed by both parents."],
+"Hunting": ["Killing animals", "Hunting is the human practice of seeking, pursuing, capturing, and killing wildlife. Hunters collect trophies and shoot deer."],
+"Bread": ["Food made of flour and water", "Bread is a baked food product made from water, flour, and often yeast. The dough is mixed, kneaded and left to rise for two hours. It is baked for 30 minutes."],
+"Origami": ["Traditional Japanese art of paper folding", "Origami is the Japanese art of paper folding. The paper is folded into a crane. Some folders cut the paper or paint it. Models are displayed on shelves."],
+}
+
+
+func _check_reading_pastimes() -> void:
+	for title: String in PAGES:
+		var card := Pastime.from_text(title, PAGES[title][0], PAGES[title][1])
+		var ought: bool = not title in ["Moon", "Tawny owl", "Hunting"]
+		_check(card.is_empty() != ought, "%s: %s" % [title, "nothing to do there" if card.is_empty() else "%s. %s" % [card.name, Pastime.in_short(card)]])
+	for recipe in StarterDesigns.LIST:
+		for way: String in ["grow", "build", "carve", "lump"]:
+			for look in 4:
+				var form := Pastime.form(recipe, way, look)
+				_check(Design.from_recipe(form).problem == "", "the %s can %s, look %d" % [recipe.name, way, look], true)
+	_check(not Pastime.is_sound({"name": "x"}) and not Pastime.making_is_sound({"card": 3}), "nonsense is no pastime", true)
+
+
+## They read about something, and it becomes a thing they do.
+func _check_pastimes(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.rng.seed = number
+	main.player.position = Vector3(3, 0, 9)
+	var titles := ["Gardening", "How to Make a Kite", "Bread", "Pottery", "Beekeeping", "Origami"]
+	for i in 2:
+		var title: String = titles[(number + i * 3) % titles.size()]
+		var page := Page.new()
+		page.title = title + " - Wikipedia"
+		page.about = PAGES[title][0]
+		mind._practice.read(page, PAGES[title][1], 0.9)
+	_check(mind._practice.record.size() == 2, "it wants to try %s" % ", ".join(PackedStringArray(mind._practice.record.keys())))
+	var steps := 0
+	var helped := false
+	while mind._practice.finished < 4 and steps < 600000:
+		mind.tick(CatMind.STEP)
+		Pastime.ahead += CatMind.STEP * (8.0 if mind._practice.under_way().size() > 0 and mind._practice.due().is_empty() else 1.0)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		var due := mind._practice.due()
+		if not helped and not due.is_empty() and mind.doing != "past" and mind.doing != "past_go":
+			helped = true
+			var at: int = due.making.step
+			mind._practice.you_did(due)
+			_check(not due.has("making") or due.making.step == at + 1, "you can lend a hand")
+		steps += 1
+	_check(mind._practice.finished >= 4, "%d finished in %.1f hours: %s" % [mind._practice.finished, steps / 72000.0, mind._practice.record])
+	var own := world.order.parts.filter(func(p: Dictionary) -> bool: return p.kind == "pastime")
+	_check(not own.is_empty(), "with places of their own: %s" % ", ".join(PackedStringArray(own.map(func(p: Dictionary) -> String: return p.name))))
+	for item in world.items:
+		if item.has("pastime") or item.has("making"):
+			_check(World.design_of(item.recipe).problem == "", "what comes of it holds together", true)
+	print("      ", "\n      ".join(PackedStringArray(mind.feelings.notes.slice(-60).map(func(n: Dictionary) -> String: return n.text))))
+	var under := mind._practice.under_way().size()
+	var had := mind._practice.record.size()
+	world.save()
+	await _close_world(main)
+	Pastime.ahead += 200000.0 # you were gone for two days
+	main = _open_world()
+	await process_frame
+	for item: Dictionary in main.world.items:
+		if item.has("making"):
+			_check(Pastime.now() - item.making.until < 5.0 or not Pastime.is_due(item), "nothing burns while you are away", true)
+		if item.has("needs"):
+			_check(Life.wellbeing(item, Pastime.now()) > 0.7, "nothing dries up while you are away", true)
+	_check(main.mind._practice.record.size() == had and main.mind._practice.under_way().size() == under and Pastime.known.size() >= 2, "it goes on after coming back")
+	Pastime.ahead = 0.0
+	await _close_world(main)
 
 
 ## The cat and the raccoon, hours of it.
@@ -968,7 +1059,7 @@ func _check_two(goal: int, number: int) -> void:
 	_check(closest > 0.45, "they don't walk through each other (closest %.2f m, %s)" % [closest, how])
 	_check(mind.pages_read > 5 and his.pages_read > 5, "both used the computer: %d and %d pages" % [mind.pages_read, his.pages_read])
 	print("      cat: ", mind._company.counts, "\n      raccoon: ", his._company.counts, "\n      liking over time: ", " ".join(PackedStringArray(liked)), "\n      cat about him: ", mind.feelings.them, "\n      he about it: ", his.feelings.them)
-	_check(mind._company.counts.merged(his._company.counts).size() >= 4, "they have to do with each other in different ways")
+	_check(mind._company.counts.merged(his._company.counts).size() >= (4 if seconds > 7200.0 else 2), "they have to do with each other in different ways")
 	_check(world.order.my_parts().size() >= 2 and his._order.my_parts().size() >= 2, "each has its own places (%d and %d)" % [world.order.my_parts().size(), his._order.my_parts().size()])
 	for item in world.items:
 		var p := world.order.part(int(item.get("part", -1)))

@@ -6,7 +6,7 @@ MEWCID, test version for Windows
 3. The first time, it fetches its small thinking model (about 1.3 GB). That happens once, in the background.
    Until it's there, the cat goes by instinct. You can turn it off in the menu (Esc).
 
-WASD walk, Shift run, Space jump, mouse look, E use or read, T touch or look after, F filter, Esc menu, F3 feelings.
+WASD walk, Shift run, Space jump, mouse look, E use or read, T touch or look after, F filter, Esc menu, F3 feelings (again for the raccoon).
 At the computer: E to use it, Esc to get up. It is a real browser, but less protected than your normal one,
 so please don't log in anywhere important with it.
 
