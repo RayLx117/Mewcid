@@ -25,9 +25,28 @@ Four layers. Only the last needs an AI service, and the cat still lives without 
 Walking, looking, sitting, sleeping, carrying and placing blocks. Code we write.
 
 ### Feelings
-Numbers that move for a reason: curiosity, boredom, energy, confidence, loneliness.
-Together they make a mood, and **every mood records what caused it**, for example
-"frustrated: the lighthouse fell short twice". No cause, no mood.
+Everything is a sliding scale, never an on/off switch, and there are four kinds:
+
+| Kind | Scales | How fast it moves |
+|---|---|---|
+| **Right now** | sad to joyful, calm to restless, bored to fascinated, tired to awake, ashamed to proud, lonely to content, scared to safe | Minutes |
+| **Who it is** | cautious to bold, messy to tidy, selfish to compassionate, stubborn to easygoing, private to open, serious to playful | Weeks; starts random in each world |
+| **About you** | trust, warmth, curiosity about you, gratitude, hurt, missing you | Days |
+| **About everything else** | interest, fondness, pride, frustration, nostalgia: kept separately for *each* piece, place and subject | Hours to days |
+
+What makes them feel real:
+
+- **Every change has a cause**, for example "frustrated: the lighthouse fell short twice". No cause, no change.
+- **They mix.** It can be proud of a piece and sad to finish it, or fond of you and still hurt.
+- **They affect each other.** Tired makes it less patient. Trust makes it more open.
+- **They fade at different speeds.** Annoyance goes quickly; hurt and trust go slowly.
+- **Who it is bends how it feels.** The same failure makes a stubborn cat try again and a cautious one hide it.
+- **They change what it does**: what it builds, where it walks, how close it comes to you, what it asks.
+
+You never see the numbers. You read them from its color, movement, work and notebook. A hidden
+screen shows them all while we are building, so we can check that they make sense.
+
+The strongest feelings blend into a mood:
 
 | Mood | Typical cause | What you see |
 |---|---|---|
@@ -159,6 +178,15 @@ Mostly you observe. But the cat knows you're there, and sometimes it wants somet
   writing, or an AI key. All of it is optional, and you can change it any time.
 - **You can hand it files.** Drop one into the game and it appears in the world as an object the cat
   can find, inspect, love or ignore. A photo might become a painting, a model a sculpture, a sound a mood.
+- **It asks its own questions.** No written list. Each question grows out of what it is making, feeling or
+  wondering about at that moment, such as asking whether you ever finish things after abandoning a tower.
+- **It learns who you are** from your answers, your gifts, what you stop to look at, and how you treat it.
+  It keeps beliefs with a sureness scale, can be wrong, and changes its mind.
+- **It gives back.** If you keep doing something for it, it notices and does something for you in its own
+  way: a piece based on what it knows about you, a room it made for you, or saving you a spot while it works.
+  It is never a fixed reward for a fixed number of gifts, and a selfish cat may take its time.
+- **You can see and erase what it knows about you** at any time. It stays on your computer, and the game
+  asks before any of it goes to an online AI.
 - **It asks for things.** Only for kinds of things you said you have, and only for a reason: "I'm making an
   owl. Do you have a picture of one?" It asks rarely, through its thought shape and a short note.
 - **It remembers.** Gifts it loved make it trust you. Being ignored now and then is fine; it finds another way.
@@ -221,11 +249,11 @@ Each step ends with something you can open and judge. The riskiest things come f
 |---|---|---|
 | **1. Walk in** | First-person view. The filter works on many objects at once, plus plain gray ones. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
 | **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
-| **3. It feels** | Thinking pose and the blurry idea shape, moods with causes, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
+| **3. It feels** | Thinking pose and the blurry idea shape, all the feeling scales with causes, moods, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
 | **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |
 | **6. It paints and finds** | Paintings, found 3D models, remixes, dreams | Rooms have variety |
-| **7. It knows you** | Asking what you have, handing it files, requests, trust | You give it a photo and it makes something of it, or clearly doesn't care |
+| **7. It knows you** | Its own questions, learning about you, handing it files, requests, giving back | You give it a photo and it makes something of it, or clearly doesn't care |
 | **8. It settles** | Rooms, sorting, revisiting, moving on, life while you're away | A world left running for hours looks lived in |
 | **9. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
@@ -246,6 +274,8 @@ prove that every world turns out different, and none gets stuck.
 - **Wandering from idea to idea is not proven yet.** Wikipedia's limits stopped the first test. It gets
   tested properly in step 4. Wikipedia also asks programs to give a contact address, so we need to
   choose one that isn't personal.
+- **Truly unscripted questions need an AI.** Without one, the cat builds questions from its real memories
+  and feelings, which stays personal but is less surprising. An AI running on the player's own computer closes that gap.
 - **It could feel random instead of alive.** Causes, memory and followable idea chains are the cure.
   They matter more than how clever the AI is.
 - **Speed.** Still untested on a real graphics card.
