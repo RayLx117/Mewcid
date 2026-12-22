@@ -5,12 +5,13 @@ extends RefCounted
 ## Text that passes is only ever read and shown, never run.
 
 ## Beginnings of words, so "kill" also stops "killed" and "killer".
-const STOP := "war|wars|warfare|warship|battle|weapon|gun|guns|gunfire|rifle|pistol|bomb|missile|grenade|ammunition|kill|murder|massacre|genocid|execut(?:ed|ion)|assassin|death|dead|deadl|died|dies|dying|suicid|corpse|cadaver|funer|grave(?:yard|s)?\\b|coffin|blood(?!hound|root)|gore|tortur|abus|rape|rapist|sex|erotic|porn|genital|penis|vagina|breast|nude|naked|copulat|mating|sperm|semen|prostitut|drug|narcotic|cocaine|heroin|opium|cannabis|marijuana|tobacco|cigar|smoking|alcohol|liquor|beer|wine|whisk|vodka|drunk|poison|venom|toxic|lethal|fatal|disease|cancer|tumou?r|infect|virus|bacteri|parasit|plague|epidemic|pandemic|syndrome|disorder|nazi|hitler|fascis|racis|racial|slave|slavery|coloni[sz]|terror|extremis|religio|christ|jesus|allah|islam|muslim|jew|jewish|hindu|god|gods|satan|devil|demon|politic|president|dictator|election|abort|crime|criminal|prison|gambl|casino|betting|circumcis|castrat|slaughter|butcher|cull|extinct|endangered|pest|vermin|faec|feces|urine|excrement|lawsuit|controvers|scandal|crash|disaster|victim|injur"
+const STOP := "wars?\\b|warfare|warship|battle|weapon|guns?\\b|gunfire|rifle|pistol|bomb|missile|grenade|ammunition|kill|murder|massacre|genocid|execut(?:ed|ion)|assassin|death|dead(?!line|pan|bolt|head)|deadl(?!ine)|died|dies\\b|dying|suicid|corpse|cadaver|funer|grave(?:yard|s)?\\b|coffin|blood(?!hound|root)|gore\\b|tortur|abus|raped?\\b|rapist|sex\\b|sexual|sexy|sexis|erotic|porn|genital|penis|vagina|breast|nude|naked\\b(?! eye)|copulat|mating|sperm|semen|prostitut|drug|narcotic|cocaine|heroin|opium|cannabis|marijuana|tobacco|cigar|smoking|alcohol|liquor|beer|wine|whisk|vodka|drunk|poison|venom|toxic|lethal|fatal|disease|cancer|tumou?r|infect|virus|bacteri|parasit|plague|epidemic|pandemic|syndrome|disorder|nazi|hitler|fascis|racis|racial|slave|slavery|coloni[sz]|terror|extremis|religio|christ|jesus|allah|islam|muslim|jews?\\b|jewish|hindu|gods?\\b|goddess|satan|devil|demon|politic|president|dictator|election|abort|crime|criminal|prison|gambl|casino|betting|circumcis|castrat|slaughter|butcher|cull|extinct|endangered|pest|vermin|faec|feces|urine|excrement|lawsuit|controvers|scandal|crash|disaster|victim|injur"
 ## A description with one of these isn't about a thing.
 const NOT_THINGS := "born|actor|actress|singer|musician|politician|footballer|player|athlete|writer|author|poet|king|queen|emperor|film|movie|album|song|single|band|series|episode|novel|manga|anime|character|video game|company|brand|corporation|website|software|village|town|city|municipality|district|province|county|commune|country|railway station|school|university|surname|given name|list|topics|index|disambiguation|language|dialect|people|tribe|ethnic|law|act|treaty|season|tournament|championship|club|team|award|newspaper|magazine|journal|organi[sz]ation|party|church in|parish|constituency|protein|gene|enzyme|chemical compound|medication"
 
 static var _stop: RegEx
 static var _not_things: RegEx
+static var _notice: RegEx
 
 
 static func _ready() -> void:
@@ -30,8 +31,35 @@ static func lets_in(title: String, description: String, text: String) -> bool:
 	_ready()
 	if description == "" or title.length() > 40 or _not_things.search(description) or not kind_words(title + ". " + description):
 		return false
-	# One unlucky word in a long text can happen; more than that is what it's about.
-	return _stop.search_all(text.left(1500)).size() <= 1
+	# A dark word somewhere in a long text is normal (octopuses have blue blood), and such sentences aren't used.
+	# In the first sentence, or again and again, it's what the page is about.
+	return kind_words(first_sentence(opening(title, text))) and _stop.search_all(text).size() <= maxf(text.length() / 400.0, 1.0)
+
+
+## The text from where the page really begins: the first proper sentence that says what this is, not a caption or a table.
+static func opening(title: String, text: String) -> String:
+	var word := title.to_lower().get_slice(" ", 0)
+	word = RegEx.create_from_string("[^a-z]").sub(word.left(maxi(word.length() - 2, 3)), "", true)
+	# "Tulips are ...", "A candle is ..." first; then anything that at least says what it is.
+	var says := RegEx.create_from_string("(?i)^(?:an? |the |in [\\w ]+, )?%s[^.]{0,80}?\\b(?:is|are|was|were|refers)\\b" % word)
+	for line in text.split("\n", false):
+		if line.length() > 60 and says.search(plain(line)):
+			return text.substr(text.find(line))
+	for line in text.split("\n", false):
+		if line.length() > 60 and line.left(120).to_lower().contains(word) and RegEx.create_from_string("(?i)\\b(?:is|are|was|were|refers)\\b").search(line.left(200)):
+			return text.substr(text.find(line))
+	return text
+
+
+static func first_sentence(text: String) -> String:
+	return text.left(clampi(text.find(". ", 40), 40, 400))
+
+
+## What a site says about its own pages, not what the page is about.
+static func is_notice(words: String) -> bool:
+	if _notice == null:
+		_notice = RegEx.create_from_string("(?i)\\b(?:this (?:article|section|page) (?:needs|has|is about|relies|may|includes|contains|does|is written|possibly)|please help|help improve|unsourced material|reliable sources?|citations?|template message|talk page|remove (?:this|these) message|machine translation|find sources|from wikipedia|redirects? here|disambiguation|may refer to|cookies?|privacy policy|terms of (?:use|service)|sign up|subscribe|newsletter|all rights reserved)\\b")
+	return _notice.search(words) != null
 
 
 ## Text as this world can show it: plain letters, nothing in brackets, no strange signs.

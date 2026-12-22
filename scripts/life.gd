@@ -34,10 +34,10 @@ const DEEDS := {
 	"float": "\\b(?:float(?:s|ing)?|hover(?:s|ing)?|levitat\\w+|drift(?:s|ing)?|glid(?:es|ing|e)|buoyan\\w+|soar(?:s|ing)?)\\b",
 	"shake": "\\b(?:vibrat\\w+|shak(?:es|ing|e)|trembl\\w+|shiver\\w*|rattl\\w+|quiver\\w*|rumbl\\w+)\\b",
 	"pulse": "\\b(?:puls(?:es|ing|ate|ates|ating)|throb\\w*|beat(?:s|ing) (?:about|up|at|\\d)|expand(?:s|ing)? and contract\\w*|breath(?:es|ing)|inflat\\w+|puff(?:s|ing)? up)\\b",
-	"glow": "\\b(?:glow(?:s|ing)?|luminesc\\w+|biolumin\\w+|fluoresc\\w+|phosphoresc\\w+|shin(?:es|ing|e)|light(?:s|ing)? up|emit(?:s|ting)? (?:a |its own |their own )?\\w* ?light|flash(?:es|ing)|flicker\\w*|sparkl\\w+|twinkl\\w+|illuminat\\w+|lit)\\b",
+	"glow": "\\b(?:glow(?:s|ing)?|luminesc\\w+|biolumin\\w+|fluoresc\\w+|phosphoresc\\w+|shin(?:es|ing|e)|light(?:s|ing)? up|emit(?:s|ting)? (?:a |its own |their own )?\\w* ?light|flash(?:es|ing)|flicker\\w*|sparkl\\w+|twinkl\\w+|illuminat\\w+|lit(?!\\.))\\b",
 	"fold": "\\b(?:fold(?:s|ing)? (?:up|its|their|inward|together)|curl(?:s|ing)? (?:up|into)|roll(?:s|ing)? (?:up|into)|clos(?:es|e|ing) (?:its|their|up|at|when|in)|shrink(?:s|ing)?|retract\\w*|withdraw(?:s|ing)?|hid(?:es|ing|e) (?:in|its|when|under|by)|droop\\w*)\\b",
 	"grow": "\\b(?:grow(?:s|ing)?(?! up in)|sprout\\w*|germinat\\w+|bloom(?:s|ing)?|blossom\\w*|ripen\\w*|ris(?:es|ing) (?:in|when|slowly|overnight|until)|swell(?:s|ing)?|accumulat\\w+|matur(?:es|ing|e))\\b",
-	"sing": "\\b(?:sing(?:s|ing)?|chirp\\w*|hum(?:s|ming)?|ring(?:s|ing)?|buzz\\w*|whistl\\w+|croak\\w*|tick(?:s|ing)|chim(?:es|ing|e)|call(?:s|ing) (?:is|at|to|can|are|out)|hoot\\w*|purr\\w*|squeak\\w*|make(?:s)? (?:a |an )?[\\w ,-]{0,24}(?:sound|noise|tone)|produc(?:es|ing|e) (?:a |an )?[\\w ,-]{0,24}(?:sound|sounds|tone|tones|note|notes))\\b",
+	"sing": "\\b(?:sing(?:s|ing)?|chirp\\w*|hum(?:s|ming)?|rings? (?:out|when|at|every|like|its)|ringing|buzz\\w*|whistl\\w+|croak\\w*|tick(?:s|ing)|chim(?:es|ing|e)|call(?:s|ing) (?:is|at|to|can|are|out)|hoot\\w*|purr\\w*|squeak\\w*|make(?:s)? (?:a |an )?[\\w ,-]{0,24}(?:sound|noise|tone)|produc(?:es|ing|e) (?:a |an )?[\\w ,-]{0,24}(?:sound|sounds|tone|tones|note|notes))\\b",
 	"scatter": "\\b(?:scatter\\w*|shed(?:s|ding)?|drop(?:s|ping)? (?:its|their|seeds|leaves|petals)|erupt\\w*|spray(?:s|ing)?|burst(?:s|ing)?|releas(?:es|ing) (?:its|their|a|seeds|spores)|spew\\w*|fling\\w*|sprinkl\\w+|pop(?:s|ping)? open)\\b",
 	"pull": "\\b(?:attract(?:s|ing)?|magnet(?:ic|s|ism)?|pull(?:s|ing)? (?:in|toward|objects|things)|suck(?:s|ing)? (?:in|up)|gather(?:s|ing)? (?:up|around))\\b",
 	"push": "\\b(?:repel(?:s|ling)?|blow(?:s|ing)? (?:away|out|air|at)|push(?:es|ing)? (?:away|out|aside)|propel\\w*|fan(?:s|ning) )\\b",
@@ -155,7 +155,7 @@ static func from_text(text: String) -> Array:
 ## What a text says a thing needs, or nothing: {"care", "every" in seconds, "last", "because"}.
 static func needs_from(text: String) -> Dictionary:
 	for s in sentences(text):
-		if s.length() > 300 or not Gate.kind_words(s):
+		if s.length() > 300 or not Gate.kind_words(s) or _find("\\b(?:made|prepared|baked|mixed|produced) (?:of|from|with|using|by)\\b", s):
 			continue
 		for care: String in CARES:
 			if _find(CARES[care], s):

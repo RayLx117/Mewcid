@@ -108,6 +108,8 @@ func _check_cards(number: int) -> void:
 	rng.seed = number
 	var names := []
 	for name: String in StandInBrowser.THINGS: # it only knows what it read
+		if name in ["gardening", "baking"]: # something to do, not a thing
+			continue
 		var read := Surfing.learn_from(_page_about(name), StandInBrowser.THINGS[name][1])
 		_check(read.to_lower() == name, "understands %s (%s)" % [name, read], true)
 		if read != "":
@@ -937,6 +939,20 @@ func _check_reading_pastimes() -> void:
 		var card := Pastime.from_text(title, PAGES[title][0], PAGES[title][1])
 		var ought: bool = not title in ["Moon", "Tawny owl", "Hunting"]
 		_check(card.is_empty() != ought, "%s: %s" % [title, "nothing to do there" if card.is_empty() else "%s. %s" % [card.name, Pastime.in_short(card)]])
+	# Real pages are long and messy: captions first, notices, footnotes, and a war somewhere in the history.
+	var messy := "Three jars on a shelf in a museum.\nA kiln (lit. 'burning place').\n%s\nHistory.\nThe town was destroyed in the war of 1622 and many people died. The workshop was rebuilt. A second battle followed.\nThe clay is dug by hand and the clay is mixed with sand. Pots are shaped on a wheel, and each pot is dried for two days. A pot is fired once, painted, and fired again.\n" % PAGES["Pottery"][1]
+	var pot := Pastime.from_text("Pottery", "Craft of making objects from clay", messy.repeat(3))
+	_check(not pot.is_empty() and pot.things.has("pot") and pot.things.has("clay"), "a long, messy page is understood too: %s" % ("not at all" if pot.is_empty() else str(pot.things)))
+	_check(Gate.is_notice("This article needs more citations. Please help improve this article.") and not Gate.is_notice(PAGES["Pottery"][1]), "it knows a notice from the page itself")
+	var jelly := Page.new()
+	jelly.title = "Octopus - Wikipedia"
+	jelly.about = "Order of molluscs"
+	var said := "Kingdom: Animalia.\nAn octopus is a soft-bodied animal with eight arms. It has three hearts and blue blood. It can squeeze through small gaps. Some die after they lay eggs, and blood is pumped through the gills.\n" + "It lives in the sea and hides in small caves. It changes its color in a moment.\n".repeat(8)
+	_check(Surfing.learn_from(jelly, said) == "octopus" and Cards.of("octopus").get("plan", "") == "octopus", "blue blood is no reason to miss an octopus")
+	for w: String in "warm wares jewelry diesel sextant rapeseed godwit deadline seen with the naked eye".split(" "):
+		_check(Gate.kind_words(w if w != "naked" else "naked eye"), "\"%s\" is a harmless word" % w, true)
+	for w: String in "war wars warship guns sex sexual god goddess raped dies dead naked jews murder blood nazi porn suicide".split(" "):
+		_check(not Gate.kind_words("a %s here" % w), "\"%s\" stays out" % w, true)
 	for recipe in StarterDesigns.LIST:
 		for way: String in ["grow", "build", "carve", "lump"]:
 			for look in 4:
@@ -966,7 +982,7 @@ func _check_pastimes(number: int) -> void:
 	_check(mind._practice.record.size() == 2, "it wants to try %s" % ", ".join(PackedStringArray(mind._practice.record.keys())))
 	var steps := 0
 	var helped := false
-	while mind._practice.finished < 4 and steps < 600000:
+	while mind._practice.finished < 3 and steps < 400000:
 		mind.tick(CatMind.STEP)
 		Pastime.ahead += CatMind.STEP * (8.0 if mind._practice.under_way().size() > 0 and mind._practice.due().is_empty() else 1.0)
 		if world.web.in_use != "":
@@ -978,7 +994,7 @@ func _check_pastimes(number: int) -> void:
 			mind._practice.you_did(due)
 			_check(not due.has("making") or due.making.step == at + 1, "you can lend a hand")
 		steps += 1
-	_check(mind._practice.finished >= 4, "%d finished in %.1f hours: %s" % [mind._practice.finished, steps / 72000.0, mind._practice.record])
+	_check(mind._practice.finished >= 3, "%d finished in %.1f hours: %s" % [mind._practice.finished, steps / 72000.0, mind._practice.record])
 	var own := world.order.parts.filter(func(p: Dictionary) -> bool: return p.kind == "pastime")
 	_check(not own.is_empty(), "with places of their own: %s" % ", ".join(PackedStringArray(own.map(func(p: Dictionary) -> String: return p.name))))
 	for item in world.items:

@@ -323,7 +323,9 @@ func _on_arrived(page: Page) -> void:
 		_first_look()
 	_new_page = false
 	for t in page.text:
-		_lines[t.words] = true
+		if not Gate.is_notice(t.words):
+			# A headline has no full stop, and would run into the next sentence.
+			_lines[t.words if t.words.right(1) in [".", "!", "?", ":", ";", ","] else t.words + "."] = true
 	_line = 0
 	_timer = 0.0
 	_state = "reading"
@@ -333,9 +335,12 @@ static func is_kind(page: Page) -> bool:
 	if not Gate.kind_words(page.title + ". " + page.about):
 		return false
 	var bad := 0
+	var all := 0
 	for t in page.text:
-		bad += int(not Gate.kind_words(t.words))
-	return bad <= 1 + page.text.size() / 6
+		for s in Life.sentences(t.words):
+			all += 1
+			bad += int(not Gate.kind_words(s))
+	return bad <= 1 + all / 6
 
 
 func _first_look() -> void:
@@ -464,9 +469,10 @@ func what_i_see(can: Array[Dictionary]) -> String:
 	for t in _page.text:
 		if room <= 0:
 			break
-		if Gate.kind_words(t.words):
-			w.append(("# " if t.big else "") + t.words.left(260))
-			room -= t.words.length()
+		var words: String = t.words.left(260)
+		if Gate.kind_words(words) and not Gate.is_notice(words):
+			w.append(("# " if t.big else "") + words)
+			room -= words.length()
 	if not _page.pictures.is_empty():
 		w.append("PICTURES: " + "; ".join(PackedStringArray(_page.pictures.slice(0, 6).map(func(p: Dictionary) -> String: return p.words.left(60) if p.words != "" else "one without words"))))
 	w.append("YOU CAN CLICK:")
@@ -871,7 +877,7 @@ static func learn_from(page: Page, text: String) -> String:
 		return known
 	if title.length() < 3 or title.length() > 40 or not Gate.kind_words(title):
 		return ""
-	var clean := Gate.plain(text)
+	var clean := Gate.plain(Gate.opening(title, text))
 	if clean.contains(title.to_lower()): # Written Like This On The Page, but not a name
 		title = title.left(1) + title.substr(1).to_lower()
 	var what := page.about if page.about != "" and page.about.length() < 90 else meaning(clean, title)

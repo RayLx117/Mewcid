@@ -43,8 +43,13 @@ static func from_message(message: String) -> Page:
 			p.things.append({"kind": t.kind, "words": _words(t.get("words"), 90), "at": _box(t.get("at")), "to": _words(t.get("to"), 400), "ad": t.get("ad") == true})
 	for t: Dictionary in _list(d, "pictures", 16):
 		p.pictures.append({"words": _words(t.get("words"), 140), "at": _box(t.get("at")), "to": _words(t.get("to"), 400)})
+	var notes := RegEx.create_from_string("\\[(?:[a-z]|\\d{1,3}|note \\d+|citation needed)\\](?:: ?[\\d–-]+)?")
 	for t: Dictionary in _list(d, "text", 24):
-		p.text.append({"words": _words(t.get("words"), 420), "at": _box(t.get("at")), "big": t.get("big") == true})
+		# Without the little numbers of footnotes, and whole sentences only.
+		var words := notes.sub(_words(t.get("words"), 1200), "", true)
+		if words.length() > 1150:
+			words = words.left(maxi(words.rfind(". ") + 1, 600))
+		p.text.append({"words": words, "at": _box(t.get("at")), "big": t.get("big") == true})
 	var tiles_in: Variant = d.get("tiles")
 	if tiles_in is Array:
 		for t: Variant in tiles_in.slice(0, 200):
@@ -60,7 +65,7 @@ static func from_message(message: String) -> Page:
 		var list: Variant = d.get(key)
 		if list is Array:
 			for v: Variant in list.slice(0, 4):
-				if v is String and (key == "code" or v.begins_with("https://")):
+				if v is String and (key == "code" or (v.begins_with("https://") and not v.contains("Special:") and not v.containsn("comments"))):
 					(p.code if key == "code" else p.feeds).append(v.left(5000 if key == "code" else 400))
 	return p
 

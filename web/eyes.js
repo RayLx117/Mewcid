@@ -58,7 +58,7 @@
     if (text.length >= 24) break;
     const b = box(el);
     if (!onScreen(b) || b[1] < -20 || !shown(el)) continue;
-    const words = clean(el.innerText, 420);
+    const words = clean(el.innerText, 1200);
     if (words.length < 4 || el.querySelector('p,li')) continue;
     text.push({ big: /^H[1-4]$/.test(el.tagName), words, at: b });
   }

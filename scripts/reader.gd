@@ -133,8 +133,66 @@ const NOUNS := {
 	"dinosaur": "dinosaur|old", "color": "idea|odd", "colour": "idea|odd", "phenomenon": "idea|odd", "polyhedron": "crystal|odd", "curve": "spiral|odd", "knot": "knot|odd", "holiday": "candle|odd", "festival": "balloon|odd",
 }
 
+## More words for the same bodies. Every body also goes by its own name.
+const ALSO := {
+	"bottle|home": "jar jug pot ceramic amphora urn flask carafe perfume honey jam ink",
+	"bowl|kitchen": "ramen porridge curry casserole pasta spaghetti risotto cereal stockpot cauldron",
+	"cup|kitchen": "mug teacup coffee cocoa lemonade juice smoothie milkshake goblet",
+	"cake|kitchen": "pie tart muffin cupcake brownie pudding macaron meringue cheesecake doughnut",
+	"plate|kitchen": "pizza waffle tortilla crepe omelette cracker sushi",
+	"bread|kitchen": "loaf bun baguette bagel dough toast croissant pretzel sourdough",
+	"fruit|kitchen": "apple pear peach plum orange lemon lime tomato cherry apricot mango melon watermelon pumpkin coconut avocado pomegranate nut acorn walnut chestnut seed egg",
+	"berries|kitchen": "berry grape strawberry blueberry raspberry blackberry currant chocolate marshmallow lollipop bead marble",
+	"long fruit|kitchen": "banana cucumber zucchini eggplant chili chilli pepper",
+	"root|kitchen": "carrot radish turnip beet beetroot onion garlic potato parsnip ginger leek",
+	"flower|garden": "tulip rose daisy lily sunflower daffodil poppy iris lavender dahlia peony lotus violet carnation bluebell snowdrop dandelion marigold magnolia bouquet blossom",
+	"bush|garden": "basil mint thyme rosemary parsley lettuce cabbage hedge topiary seedling bean pea",
+	"tree|woods": "bonsai oak birch maple willow beech sapling orchard cedar olive",
+	"conifer|woods": "pine spruce fir larch",
+	"leaf|woods": "fig kale spinach clover feather bookmark",
+	"grass|wild": "wheat rice barley corn maize bamboo reed straw hay seaweed",
+	"insect|garden": "honeybee bumblebee ladybug ladybird firefly grasshopper locust mantis cicada",
+	"bird|sky": "sparrow robin finch crow raven magpie pigeon dove kingfisher hummingbird swallow woodpecker eagle hawk falcon gull canary chicken hen rooster chick crane",
+	"rock|stone": "pebble boulder fossil brick clay geode meteorite",
+	"crystal|stone": "quartz amethyst diamond ruby emerald sapphire ice icicle salt sugar gem jewel prism",
+	"shirt|cloth": "sweater jumper cardigan jacket coat kimono sock scarf mitten glove quilt blanket tapestry rug carpet yarn wool",
+	"hat|cloth": "cap beanie bonnet helmet beret",
+	"shoe|cloth": "boot sandal sneaker slipper clog",
+	"basket|home": "nest wicker beehive hive",
+	"box|home": "chest crate drawer cabinet suitcase parcel terrarium aquarium vivarium",
+	"ball|games": "globe football basketball baseball marionette sphere bauble ornament",
+	"painting|drawings": "stamp postcard photograph print poster mosaic drawing map portrait",
+	"book|home": "notebook diary scrapbook zine encyclopedia dictionary",
+	"statue|old": "figurine doll puppet carving snowman scarecrow gargoyle",
+	"board|games": "chess checkers backgammon scrabble",
+	"blocks|games": "lego domino brickwork dice",
+	"plane|sky": "biplane airship seaplane",
+	"horn|music": "trumpet trombone whistle recorder clarinet saxophone ocarina bugle",
+	"guitar|music": "violin cello ukulele banjo harp mandolin sitar kalimba zither",
+	"drum|music": "tambourine cymbal gong xylophone bongo",
+	"piano|music": "harpsichord organ accordion",
+	"key|home": "lock padlock",
+	"spoon|kitchen": "fork ladle whisk spatula chopstick",
+	"hammer|home": "axe chisel mallet screwdriver wrench trowel spade shovel rake",
+	"machine|home": "engine loom typewriter gramophone clockwork automaton computer",
+	"wheel|roads": "cog gear carousel",
+	"train|roads": "railway railroad tramway metro monorail",
+	"truck|roads": "lorry van bus tractor bulldozer",
+	"clock|home": "watch sundial hourglass metronome",
+	"lamp|home": "lantern chandelier",
+	"candle|home": "wax incense torch",
+	"balloon|sky": "bubble",
+	"tent|wild": "yurt tipi igloo hut",
+	"bridge|roads": "aqueduct viaduct pier",
+	"wave|sea": "tsunami tide",
+	"jellyfish|sea": "anemone",
+	"starfish|sea": "urchin",
+	"shell|sea": "clam oyster nautilus ammonite scallop",
+}
+
 static var _does := {}
 static var _colors: RegEx
+static var _nouns := {}       # word -> "plan|tag"
 static var _kinds := {}       # plan -> row of KINDS
 
 
@@ -143,6 +201,16 @@ static func _begin() -> void:
 		return
 	for what: String in DOES:
 		_does[what] = RegEx.create_from_string("(?i)\\b(?:%s)" % DOES[what])
+	_nouns = NOUNS.duplicate()
+	for body: String in ALSO:
+		for word: String in ALSO[body].split(" ", false):
+			_nouns[word] = body
+	var places := {}
+	for body: String in _nouns.values():
+		places.get_or_add(body.get_slice("|", 0), body)
+	for plan: String in BodyPlans.PLANS:
+		if not _nouns.has(plan) and not plan in ["ray", "screen", "key", "idea"]:
+			_nouns[plan] = places.get(plan, plan + "|home")
 	_colors = RegEx.create_from_string("(?i)\\b(%s)\\b" % "|".join(PackedStringArray(COLORS.keys())))
 	for row: Array in KINDS:
 		var left: String = " " + row[0] + " "
@@ -161,6 +229,13 @@ static func kind_of(plan: String) -> Array:
 
 ## ["plan", ["tags"]] for a description such as "Species of owl", or an empty plan.
 static func plan_for(title: String, description: String) -> Array:
+	_begin()
+	# A name of one word says it best: "Octopus", whatever order of molluscs that is.
+	var named := title.to_lower().get_slice(" (", 0)
+	if not named.contains(" "):
+		for word: String in [named, _one(named)]:
+			if _nouns.has(word):
+				return [_nouns[word].get_slice("|", 0), [_nouns[word].get_slice("|", 1)]]
 	var words := description.to_lower().replace(",", " ").replace("-", " ").split(" ", false)
 	# What comes first counts, except after "species of", "breed of", "type of" and so on.
 	var stop := words.size()
@@ -179,12 +254,18 @@ static func plan_for(title: String, description: String) -> Array:
 		return ["flower", ["garden"]]
 	for i in order:
 		for word: String in [words[i], _one(words[i])]:
-			if NOUNS.has(word):
-				var row: PackedStringArray = NOUNS[word].split("|")
+			if _nouns.has(word):
+				var row: PackedStringArray = _nouns[word].split("|")
 				return [row[0], [row[1]]]
 			var known := Cards.of(word)
 			if known.has("plan"):
 				return [known.plan, known.tags]
+	# The words didn't help, but the name may: "candle", "spinning wheel".
+	var last := named.get_slice(" ", named.get_slice_count(" ") - 1)
+	for word: String in [last, _one(last)]:
+		if _nouns.has(word):
+			var row: PackedStringArray = _nouns[word].split("|")
+			return [row[0], [row[1]]]
 	return ["", []]
 
 
