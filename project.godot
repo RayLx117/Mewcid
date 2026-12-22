@@ -24,39 +24,27 @@ block_px={
 "type": "float",
 "value": 10.0
 }
-block_origin={
-"type": "vec2",
-"value": Vector2(0, 0)
-}
-filter_on={
-"type": "float",
-"value": 1.0
-}
 fx_time={
 "type": "float",
 "value": 0.0
 }
-fx_motion={
+square_time={
 "type": "float",
 "value": 0.0
 }
-patch_size={
-"type": "float",
-"value": 0.3
-}
 color_spread={
 "type": "float",
-"value": 0.35
+"value": 0.42
 }
 color_mix={
 "type": "float",
-"value": 0.35
-}
-body_lock={
-"type": "float",
-"value": 0.85
+"value": 0.2
 }
 brightness={
 "type": "float",
 "value": 0.95
+}
+block_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
 }

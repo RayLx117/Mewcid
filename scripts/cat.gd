@@ -2,7 +2,7 @@
 class_name MewCat
 extends Node3D
 ## Placeholder cat built from soft white shapes, with a simple walk.
-## Swap in a real model later: anything using shaders/cat.gdshader gets the look.
+## Every part is also covered in squares (scripts/squares.gd).
 
 const CAT_SHADER := preload("res://shaders/cat.gdshader")
 const FUR := 0
@@ -21,10 +21,17 @@ var _eyes: Array[Node3D] = []
 var _walk := 0.0
 var _time := 0.0
 var _render_layers := 2 | 4
+var _squares: Squares
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		_build()
+		return
+	_squares = Squares.new()
+	add_child(_squares)
 	_build()
+	_squares.finish()
 
 
 func _process(delta: float) -> void:
@@ -43,6 +50,14 @@ func _process(delta: float) -> void:
 	var blink := 0.15 if fmod(_time, 4.3) > 4.15 else 1.0
 	for eye in _eyes:
 		eye.scale.y = blink
+
+
+func set_masks(mask: Texture2D, mirror_mask: Texture2D) -> void:
+	_squares.set_masks(mask, mirror_mask)
+
+
+func apply_look(settings: Dictionary) -> void:
+	_squares.apply_look(settings)
 
 
 func _build() -> void:
@@ -120,10 +135,10 @@ func _ear(parent: Node3D, pos: Vector3, side: float) -> void:
 	cone.height = 0.36
 	var ear := _pivot(parent, pos)
 	ear.rotation.z = -side * 0.12
-	_add_mesh(ear, Vector3.ZERO, cone, FUR)
+	_add_mesh(ear, Vector3.ZERO, cone, FUR, 0.12)
 
 
-func _add_mesh(parent: Node3D, pos: Vector3, mesh: Mesh, kind: int) -> void:
+func _add_mesh(parent: Node3D, pos: Vector3, mesh: Mesh, kind: int, square_size := 0.0) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.position = pos
@@ -140,3 +155,13 @@ func _add_mesh(parent: Node3D, pos: Vector3, mesh: Mesh, kind: int) -> void:
 	mat.set_shader_parameter("kind", kind)
 	mat.set_shader_parameter("rest_xform", rest)
 	mi.material_override = mat
+	var size := mesh.get_aabb().size
+	var thinnest := minf(size.x, minf(size.y, size.z))
+	mat.set_shader_parameter("shrink", 0.0 if square_size > 0.0 else minf(0.08, thinnest * 0.12))
+	if _squares == null:
+		return
+	if kind == FUR:
+		_squares.cover(mi, rest, square_size if square_size > 0.0 else clampf(thinnest * 0.62, 0.17, 0.32))
+	else:
+		var box := mesh.get_aabb()
+		_squares.add_feature(mi, Vector3(0, 0, box.position.z), Vector2(box.size.x, box.size.y), kind)

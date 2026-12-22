@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/cat.gd" id="cat"]
 [ext_resource type="Script" path="res://scripts/panel.gd" id="panel"]
 [ext_resource type="Shader" path="res://shaders/floor.gdshader" id="floor"]
-[ext_resource type="Shader" path="res://shaders/filter_overlay.gdshader" id="overlay"]
+[ext_resource type="Shader" path="res://shaders/under_squares.gdshader" id="overlay"]
 [ext_resource type="Shader" path="res://shaders/screen_finish.gdshader" id="finish"]
 
 [sub_resource type="Environment" id="env_main"]
@@ -23,6 +23,9 @@ glow_hdr_threshold = 0.8
 background_mode = 1
 background_color = Color(0, 0, 0, 1)
 
+[sub_resource type="Environment" id="env_mirror"]
+background_mode = 0
+
 [sub_resource type="PlaneMesh" id="plane"]
 size = Vector2(160, 160)
 
@@ -33,7 +36,7 @@ shader = ExtResource("floor")
 size = Vector2(2, 2)
 
 [sub_resource type="ShaderMaterial" id="overlay_mat"]
-render_priority = 100
+render_priority = -100
 shader = ExtResource("overlay")
 
 [sub_resource type="ShaderMaterial" id="finish_mat"]
@@ -83,7 +86,7 @@ fov = 38.0
 far = 200.0
 current = true
 
-[node name="FilterOverlay" type="MeshInstance3D" parent="Camera"]
+[node name="UnderSquares" type="MeshInstance3D" parent="Camera"]
 material_override = SubResource("overlay_mat")
 cast_shadow = 0
 extra_cull_margin = 16384.0
@@ -97,12 +100,21 @@ render_target_update_mode = 4
 environment = SubResource("env_mask")
 current = true
 
+[node name="MirrorMaskView" type="SubViewport" parent="."]
+use_hdr_2d = true
+render_target_update_mode = 4
+
+[node name="Camera" type="Camera3D" parent="MirrorMaskView"]
+environment = SubResource("env_mask")
+current = true
+
 [node name="MirrorView" type="SubViewport" parent="."]
+transparent_bg = true
 use_hdr_2d = true
 render_target_update_mode = 4
 
 [node name="Camera" type="Camera3D" parent="MirrorView"]
-environment = SubResource("env_mask")
+environment = SubResource("env_mirror")
 current = true
 
 [node name="Finish" type="CanvasLayer" parent="."]

@@ -1,7 +1,7 @@
 # Mewcid
 
 A 3D game where glowing white models are seen through a filter that turns them
-into shifting, blocky color. Right now this is a **look test**: one cat, one
+into soft, overlapping squares of color. Right now this is a **look test**: one cat, one
 room, and sliders for tuning the filter.
 
 ![The test scene](docs/look_test.png)
@@ -26,19 +26,23 @@ room, and sliders for tuning the filter.
 
 ## How it works
 
-- `shaders/cat.gdshader`: the material for anything that gets the look. The normal
-  camera sees glowing white. A hidden camera sees color-patch data.
-- `shaders/filter_overlay.gdshader`: snaps that data to blocks, colors it, and adds smears and bars.
-- `shaders/floor.gdshader`: the checkered floor, with a reflection run through the same filter.
+The cat is a smooth white model. With the filter on, hundreds of flat rectangles are
+pinned to its surface, always facing the camera. They overlap, blend, fade in and out,
+and poke slightly past the outline. A few "strays" follow with a delay, so the cat
+slides away from them when it moves.
+
+- `scripts/squares.gd`: scatters squares over a model and moves them each frame.
+- `shaders/squares.gdshader`: each square's size, color, softness, fading and sliding.
+- `shaders/cat.gdshader`: the white model, and the hidden color/distance picture made from it.
+- `shaders/under_squares.gdshader`: color fill beneath the squares, background lines, and smears.
+- `shaders/floor.gdshader`: the checkered floor and its reflection.
 - `shaders/screen_finish.gdshader`: color fringing, glitches, and vignette.
-- `shaders/cat_filter.gdshaderinc`: shared palette and patch code. **Change colors here.**
+- `shaders/look.gdshaderinc`: shared palette. **Change colors here.**
 - `scripts/cat.gd`: the placeholder cat. `scripts/main.gd`: movement, camera, and default settings.
 
 ## Known limits
 
 - It needs a graphics card with Vulkan, Direct3D 12, or Metal support.
-- Block size is worked out from one cat's distance. Several filtered characters at
-  very different distances would share that size until this is extended.
-- The floor reflects filtered objects only, not the pillar or crate.
-- A rigged model that bends will need its resting position stored in the mesh so
-  color patches stay attached to it.
+- The floor reflects the cat only, not the pillar or crate.
+- Nothing has collision yet.
+- Squares follow rigid parts. A rigged model that bends will need its squares pinned to bones.
