@@ -100,6 +100,9 @@ Nobody chooses any of this; it comes out of what happens to happen.
 - **A ritual.** What it did once when something was finished, it does again, and one day there's a bit more of it.
 - **The one thing that helps.** Where it felt better a few times, it goes when everything is too much. If you carry it off, it wants it back.
 - **Hoping.** It expects something of a page before it opens it, and notices when it isn't that.
+- **The other door.** Between two links it likes almost as much, the pointer goes back and forth. The one it left it may come back for.
+- **It counts its own.** A page says spiders have eight legs, so it goes to its spider and touches each leg. Too few: it counts again,
+  then puts on the missing ones, or decides that this is a kind with six. Works with any number of parts any page tells about.
 
 ### Memory and taste
 - Everything it saw, made, abandoned and felt is saved.
@@ -557,6 +560,11 @@ world turns out different and none gets stuck.
 ## 11. The idea list
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
+
+**Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F5 takes you out of your body. The camera follows
+the cat or the raccoon, looks for the side from which you see both it and what it is busy with, and moves only when something is in
+the way or the view gets much better. The mouse and the wheel are yours; four seconds after you let go it takes over again. 1 to 5:
+follow, close, from above, its eyes, free. While you watch, you aren't there for them, so you see what they do when they're alone.
 
 **You, in this world** (your ideas of December 22; first version built, see `scripts/carrying.gd`, `player_body.gd`, `wheel.gd`, `talking.gd`)
 - Built: running and jumping that feel better; things up to about 2.5 m can be picked up (E), carried in five pockets, placed with a green or

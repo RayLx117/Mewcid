@@ -33,6 +33,7 @@ var carrying: Carrying
 var wheel: Wheel
 var chat: Chat
 var e_box: EBox
+var watching: Watching
 var updates := Updates.new()
 
 var _time := 0.0
@@ -89,6 +90,9 @@ func _ready() -> void:
 	e_box = EBox.new()
 	e_box.name = "EBox"
 	add_child(e_box)
+	watching = Watching.new()
+	watching.name = "Watching"
+	add_child(watching)
 	_remember_settings()
 	apply_settings()
 	set_filter(true)
@@ -188,7 +192,7 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player.seated:
+	if player.seated and not watching.on:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		show_menu(false)
@@ -201,7 +205,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta * LINE_SPEED
-	floor_mesh.position = Vector3(player.position.x, 0, player.position.z) # it never ends
+	var eye := world.viewer()
+	floor_mesh.position = Vector3(eye.x, 0, eye.z) # it never ends
 	# Slow shifting, only a little quicker while the cat walks.
 	var walking := clampf(cat.speed / 1.6, 0.0, 1.0)
 	# The cat's feelings reach a little way into the world around it.
@@ -212,7 +217,7 @@ func _process(delta: float) -> void:
 	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
 	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
 	# Someone who is reading wants a calm picture.
-	_fringe = lerpf(_fringe, 0.3 if player.seated or panel.visible or $Journal._open else 1.0, 1.0 - exp(-4.0 * delta))
+	_fringe = lerpf(_fringe, 0.3 if (player.seated and not watching.on) or panel.visible or $Journal._open else 1.0, 1.0 - exp(-4.0 * delta))
 	finish.material.set_shader_parameter("fringe", settings.fringe * _fringe)
 	finish.material.set_shader_parameter("mood", _mood)
 	world.computer.mood = Color(_mood.r, _mood.g, _mood.b, minf(_mood.a * 1.6, 0.75))

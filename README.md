@@ -78,6 +78,7 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | G | Do with a thing what they learned to do with it |
 | X | Take away something you made yourself |
 | Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
+| F5 | Leave your body and be a camera that follows the cat or the raccoon, and keeps both it and what it is doing in the picture. The arrow keys switch between them, 1 to 5 change the view (follow, close, from above, its eyes, free), the mouse turns it, the wheel zooms. Free: fly with WASD, Space up, Ctrl down, Shift faster. They can't see you meanwhile. F5 again and you are back |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |
 | H or Esc | Menu: sound, music, internet, the look, a new world, leaving. Click the world to go back |
 | F11 | Full screen |

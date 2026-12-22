@@ -459,7 +459,7 @@ func _speak(text: String, tone: String) -> void:
 	_world.somebody_said.emit(whose, text)
 	if with_pictures and words:
 		words.say(text, tone)
-		if senses.distance < Words.HEARD:
+		if (senses.distance if not _world.watched_from.is_finite() else _world.viewer().distance_to(cat.position)) < Words.HEARD:
 			_world.sounds.speak(cat, whose, text, tone)
 
 
@@ -2917,12 +2917,12 @@ func _show(delta: float) -> void:
 	else:
 		thought.clarity = move_toward(thought.clarity, 0.4, delta * 0.05)
 	thought.vivid = 0.35 if doing == "sleep" else 0.75
-	thought.follow(cat.position + Vector3(0, 2.0 if in_bed or doing == "sleep" else 2.85, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.55, _player.position, delta)
+	thought.follow(cat.position + Vector3(0, 2.0 if in_bed or doing == "sleep" else 2.85, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.55, _world.viewer(), delta)
 	# Words start over its head, or over the thought if there is one.
 	var over := 1.95 if in_bed or doing == "sleep" else lerpf(2.65, 3.05, smoothstep(2.5, 5.0, senses.distance))
 	_words_up = lerpf(_words_up, over + (0.6 if thought.showing else 0.0), 1.0 - exp(-3.0 * delta))
 	words.place = cat.position + Vector3(0, _words_up, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.5
-	words.advance(_player.position + Vector3(0, 1.5, 0), delta)
+	words.advance(_world.watched_from if _world.watched_from.is_finite() else _player.position + Vector3(0, 1.5, 0), delta)
 	if _carried:
 		_carried.visible = _flight > 0.0 or (doing == "draw" and _timer <= 0.0 and _node != null)
 		if _flight > 0.0:
@@ -3006,6 +3006,8 @@ func _show(delta: float) -> void:
 		look = _player.position + Vector3(0, 1.5, 0)
 	if doing == "petted":
 		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
+	if look.is_finite() and look.distance_to(cat.position) > 1000.0: # you aren't there at all
+		look = Vector3.INF
 	cat.look_target = look
 	# While standing at its work it turns to face it.
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node and not quirks.is_moving():

@@ -792,14 +792,14 @@ func drop_small(item: Dictionary) -> void:
 	if VoxelPiece.skip_meshes or not item.has("stuff") or not item.has("recipe") or world.away:
 		return
 	var from := Vector3(item.at[0], 0.0, item.at[1])
-	if world.player.position.distance_to(from) > 25.0:
+	if world.viewer().distance_to(from) > 25.0:
 		return
 	if small_ones.size() >= SMALL_ONES:
 		small_ones.pop_front().queue_free()
 	var toy := Play.Toy.copy_of(item.recipe, 0.55)
 	Stuff.give(toy, item.stuff, 0.06)
 	var tall := minf(item.get("tall", 1.0), 2.2)
-	var out := (world.player.position - from) * Vector3(1, 0, 1)
+	var out := (world.viewer() - from) * Vector3(1, 0, 1)
 	out = out.normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7)) if out.length() > 0.3 else Vector3.BACK
 	var half: float = maxf(World.area_of(item).size.x, World.area_of(item).size.y) * 0.5
 	toy.position = from + out * (half + 0.35) + Vector3(0, tall * 0.7 + 0.5, 0)

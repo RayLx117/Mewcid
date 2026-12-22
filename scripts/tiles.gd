@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 
 
 func _look_around() -> void:
-	var you := Vector2(_world.player.position.x, _world.player.position.z)
+	var you := Vector2(_world.viewer().x, _world.viewer().z)
 	var here := at(you)
 	var reach := ceili(FAR / SIZE)
 	for t: Vector2i in full.keys():

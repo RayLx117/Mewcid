@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 
 ## You aren't using the computer, building, typing, petting, riding or reading the menu, nothing is in the air, and nobody is writing an ability.
 func _is_free() -> bool:
-	return not _main.player.seated and not _main.hands.is_busy() and not _main.hands._field.visible and not _main.panel.visible and not _main.world.away and _main.world.creator._pid == 0 \
+	return (not _main.player.seated or _main.watching.on) and not _main.hands.is_busy() and not _main.hands._field.visible and not _main.panel.visible and not _main.world.away and _main.world.creator._pid == 0 \
 			and not _main.chat.is_open() and not _main.wheel.is_open() and _main.carrying.loose.is_empty() and _main.hands._pet == null and _main.world.abilities.run_of("you") == null and not _main.player.carried
 
 
@@ -227,7 +227,7 @@ func _say_how_it_goes() -> void:
 
 
 func _do(d: Dictionary) -> void:
-	if d.get("look") == true and not _main.player.seated:
+	if d.get("look") == true and (not _main.player.seated or _main.watching.on):
 		await RenderingServer.frame_post_draw
 		_main.get_viewport().get_texture().get_image().save_png(folder.path_join("look.png"))
 	if d.get("try") is bool and d.try:
@@ -268,7 +268,7 @@ func _try_everything() -> void:
 func go() -> void:
 	leaving = true
 	var window := _main.get_window()
-	_put(folder.path_join("window.json"), JSON.stringify({"at": [window.position.x, window.position.y], "size": [window.size.x, window.size.y], "mode": window.mode, "caught": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED}))
+	_put(folder.path_join("window.json"), JSON.stringify({"at": [window.position.x, window.position.y], "size": [window.size.x, window.size.y], "mode": window.mode, "caught": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "watching": _main.watching.to_data()}))
 	if DisplayServer.get_name() != "headless":
 		_main.hands.add_child(_curtain("something new comes in. back in a moment."))
 		await get_tree().create_timer(1.6).timeout
@@ -351,6 +351,7 @@ func come_back() -> void:
 			window.mode = int(d.mode) as Window.Mode
 		if d.get("caught") != true:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_main.watching.from_data(d.get("watching"))
 	for m: CatMind in _main.world.minds():
 		m.feelings.feel("the world blinked", {"interest": 0.12, "calm": -0.03}, "Everything went dark for a moment. Then it was back. Something is different. I'll find out what.")
 

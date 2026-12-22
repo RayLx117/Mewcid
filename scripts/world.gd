@@ -55,6 +55,7 @@ static var alone := false # for checks that are only about the cat
 static var lives_on := true # while the game is closed
 var gone_for := 0.0       # hours the game was closed
 var you_were := Vector3.INF # where you stood, while you aren't there
+var watched_from := Vector3.INF # where the camera is, while you are only that, see watching.gd
 var away := false         # they're living through the time you missed, see away.gd
 var computer: Computer
 
@@ -183,6 +184,11 @@ func items_in(area: Rect2) -> Array[Dictionary]:
 	return out
 
 
+## Where somebody sees all this from: your eyes, or the camera.
+func viewer() -> Vector3:
+	return watched_from if watched_from.is_finite() else (you_were if you_were.is_finite() and not away else player.position)
+
+
 ## Everyone who walks around here.
 func walkers() -> Array[Vector2]:
 	var out: Array[Vector2] = [Vector2(player.position.x, player.position.z), Vector2(cat.position.x, cat.position.z)]
@@ -270,7 +276,7 @@ func arrive(saved := {}) -> void:
 		body.rotation.y = saved.at[2]
 	else:
 		# From far off, where you aren't looking.
-		var from := Vector2(player.position.x, player.position.z)
+		var from := Vector2(viewer().x, viewer().z)
 		var behind := Vector2(player.global_basis.z.x, player.global_basis.z.z).normalized()
 		spot = ground.nearest_free((from + behind.rotated(rng.randf_range(-0.8, 0.8)) * 26.0).limit_length(ground.extent - 4.0))
 	body.position = Vector3(spot.x, 0, spot.y)

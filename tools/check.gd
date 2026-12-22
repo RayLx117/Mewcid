@@ -57,6 +57,7 @@ func _run() -> void:
 		await _check_petting(number)
 	if part in ["", "hands"]:
 		await _check_keys(number)
+		await _check_watching(number)
 		await _check_carrying(number)
 	if part in ["", "stacks"]:
 		await _check_stacking(number)
@@ -862,6 +863,120 @@ func _check_keys(number: int) -> void:
 	_check(both.size() == 2 and not World.area_of(both[0]).intersects(World.area_of(both[1])) and not both.any(func(it: Dictionary) -> bool: return it.has("flew")), "it comes down next to the other one, not inside it")
 	await _close_world(main)
 	_clear_folder()
+
+
+# --- Only a camera -------------------------------------------------------------------------
+
+func _check_watching(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	main.mind.use_rng_seed(number)
+	world.rng.seed = number
+	world.arrive()
+	for m in world.minds():
+		m.with_pictures = false
+		m.set_process(false)
+	var press := func(code: Key) -> void:
+		for down: bool in [true, false]:
+			var e := InputEventKey.new()
+			e.physical_keycode = code
+			e.keycode = code
+			e.pressed = down
+			root.push_input(e)
+	var c: Watching = main.watching
+	c.set_process(false)
+	main.panel.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var player: Player = main.player
+	var stood := player.position
+	press.call(KEY_F5)
+	_check(c.on and player.position.x > 4000.0 and not player.body.visible and main.get_viewport().get_camera_3d() == c._cam and main.backdrop.get_parent() == c._cam, "F5 makes you a camera")
+	world.save()
+	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(World.folder.path_join("world.json"))) if FileAccess.file_exists(World.folder.path_join("world.json")) else {}
+	_check(kept.is_empty() or absf(kept.player[0] - stood.x) < 0.01, "and where you stood is what is kept", true)
+	_check(world.viewer().distance_to(world.cat.position) < 60.0, "the world is drawn around the camera", true)
+	var saw := false
+	var looks := 0
+	var framed := 0
+	var both := 0
+	var both_framed := 0
+	var clear := 0
+	var worst := 0.0
+	for i in 900:
+		for k in 30:
+			for m in world.minds():
+				m.tick(CatMind.STEP)
+				saw = saw or m.senses.sees
+		if i % 60 == 59:
+			c.turn_to(1)
+		var m := c._mind()
+		var was := m.cat.position
+		for k in 25: # they hold still for this
+			c._process(0.1)
+		_check(m.cat.position == was and c._cam.global_transform.is_finite() and c._cam.global_position.y > 0.2, "the camera is somewhere", true)
+		var seen := c.subject(m)
+		looks += 1
+		var whole := true
+		for p: Vector3 in seen.points:
+			whole = whole and c._cam.is_position_in_frustum(p)
+		framed += int(whole)
+		if seen.thing.has_volume():
+			both += 1
+			both_framed += int(whole)
+		if c._is_clear(m.cat.global_position + Vector3(0, 1.4, 0), c._cam.global_position, seen.thing):
+			clear += 1
+		var began := Time.get_ticks_usec()
+		c._look = 0.0
+		c._process(0.1)
+		worst = maxf(worst, (Time.get_ticks_usec() - began) / 1000.0)
+	_check(not saw, "nobody sees you")
+	_check(framed > looks * 0.93, "all of it is in the picture %d of %d times" % [framed, looks])
+	_check(both > looks * 0.2 and both_framed > both * 0.9, "%d times that was it and something else, %d of them whole" % [both, both_framed])
+	_check(clear > looks * 0.9, "nothing is in front of it %d times" % clear)
+	_check(worst < 25.0, "looking for a place takes %.1f ms at most" % worst, true)
+	# Your hand.
+	c._process(0.1)
+	var yaw := c._yaw
+	c.turn(Vector2(0.7, 0.0))
+	for i in 20:
+		c._process(0.1)
+	_check(absf(angle_difference(c._yaw, yaw + 0.7)) < 0.01, "it stays where you turn it", true)
+	c.zoom(0.4)
+	c._process(0.1)
+	_check(c._closer < 0.5, "you can go closer", true)
+	for i in 120:
+		c._process(0.1)
+	_check(c._hand <= 0.0 and c._closer > 0.95, "and when you let go it takes over again", true)
+	# The number keys, and the other one.
+	for i in 5:
+		press.call((KEY_1 + i) as Key)
+		_check(c.way == i, "key %d" % (i + 1), true)
+		for k in 20:
+			c._process(0.1)
+		_check(c._cam.global_transform.is_finite() and c._cam.global_position.y >= 0.25, "way %d is somewhere" % i, true)
+	var who := c.who
+	press.call(KEY_RIGHT)
+	_check(c.who != who and c.way == Watching.FREE and c._cam.global_position.distance_to(c._mind().cat.global_position) < 12.0, "the free one goes to the other one, too")
+	press.call(KEY_LEFT)
+	_check(c.who == who, "and back", true)
+	_check(c.to_data().way == 0 and main.updates._is_free() == (world.creator._pid == 0 and main.carrying.loose.is_empty()), "a new version may come in while you watch", true)
+	press.call(KEY_F5)
+	for i in 12:
+		c._process(0.1)
+	_check(not c.on and player.position.distance_to(stood) < 3.0 and not player.seated and player.body.visible and main.get_viewport().get_camera_3d() == player.camera and main.backdrop.get_parent() == player.camera and not world.watched_from.is_finite() and not world.you_were.is_finite(), "F5 again and you are back")
+	player.seated = true
+	press.call(KEY_F5)
+	_check(not c.on, "not from the computer", true)
+	player.seated = false
+	for junk: Variant in [null, 5, {}, {"who": 3, "way": 1.0}, {"who": "cat", "way": "x"}]:
+		c.from_data(junk)
+		_check(not c.on, "junk isn't a camera", true)
+	c.from_data({"who": "raccoon", "way": 99.0})
+	_check(c.on and c.who == "raccoon" and c.way == Watching.EYES, "it goes on after an update", true)
+	main.panel.visible = true
+	await _close_world(main)
 
 
 # --- What it knows and finds --------------------------------------------------------------
