@@ -97,7 +97,7 @@ func worth_it(order: Order) -> Array:
 		for id: int in [a, b]:
 			var p := order.part(id)
 			there = there and (id == TOWER or not p.is_empty())
-			mine = mine or (not p.is_empty() and Order.keeper_of(p) == order.whose)
+			mine = mine or (not p.is_empty() and (Order.keeper_of(p) == order.whose or order.whose == "raccoon")) # carpets are his business
 		if there and mine:
 			top = walks[key]
 			best = [a, b]
@@ -185,7 +185,7 @@ func _can_open(p: Dictionary, at: Vector2) -> bool:
 
 
 func _is_open(into: Vector2, at: Vector2) -> bool:
-	return not _world.ground.plots_near(_inward(into, at).grow(0.3)).any(func(plot: Array) -> bool: return not plot[1])
+	return not _world.ground.plots_near(_inward(into, at).grow(0.3)).any(func(plot: Array) -> bool: return not plot[1] and plot[2] != Buildings.NOTE) # the raccoon can cut a door into a wall of his
 
 
 ## Where another opening could be on that side: in the middle or a few tiles from it.
@@ -710,7 +710,7 @@ func beside(h: Dictionary) -> Array[Dictionary]:
 ## A hall that could do with something along it, for this animal: {"hall", "kind"}, or nothing.
 func lacks(whose: String) -> Dictionary:
 	for h in list:
-		if h.by != whose or h.get("full", false) or h.runs.is_empty():
+		if (h.by != whose and whose != "raccoon") or h.get("full", false) or h.runs.is_empty() or not _world.buildings.of_hall(int(h.id)).is_empty():
 			continue
 		var long := long_of(h)
 		var kinds: Array = BESIDE[int(h.beside)]

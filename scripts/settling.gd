@@ -38,7 +38,7 @@ func wish(w: Dictionary) -> void:
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
 		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
-	if _m.job.is_empty() and _ago("runner") > 600.0 and (not _unfinished_hall().is_empty() or not _m._world.halls.worth_it(_m._order).is_empty()):
+	if _m.job.is_empty() and _ago("runner") > (600.0 if _m.whose == "cat" else 300.0) and not (_m.whose == "cat" and _m._world.friend) and (not _unfinished_hall().is_empty() or not _m._world.halls.worth_it(_m._order).is_empty()):
 		w.runner = 2.6 * (1.0 + clampf(_ago("runner") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.5 * f.who.tidy + 0.2 * f.now.calm)
 	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
 		w.finish = 1.7 * (1.0 + clampf(_ago("finish") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
@@ -173,7 +173,7 @@ func look_at() -> Vector3:
 
 func _unfinished_hall() -> Dictionary:
 	for h in _m._world.halls.list:
-		if h.by == _m.whose and h.laid < Halls.long_of(h) - 0.1:
+		if (h.by == _m.whose or _m.whose == "raccoon") and h.laid < Halls.long_of(h) - 0.1:
 			return h
 	return {}
 

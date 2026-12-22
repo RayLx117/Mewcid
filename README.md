@@ -22,6 +22,7 @@ decide what it does next:
 - It lives **in its own world**. It notices you when it can see you, briefly: sit quietly nearby and it slowly trusts you;
   run at it and it bolts
 - Every world's cat has its own personality and taste
+- The raccoon is an **architect**: he puts houses with roofs, windows, stairs and second floors around the places here, in a style he learns from pages and pictures. Say "build me a brick house for owls" in the chat and he does.
 - After a while a **raccoon** moves in: a second mind with its own likes, places and moods. They meet, help, show each other
   things, swipe, give presents and make up again
 - **Anything can sprout.** When one of them reads about something people do (gardening, baking, kites, pottery), it takes the
@@ -142,6 +143,10 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/reader.gd`, `cards.gd`, `body_plans.gd` | Understands what a page is about, and what that looks like in cubes |
 | `scripts/pastime.gd`, `practice.gd` | Reads out of a page how people do something; how an animal takes that up |
 | `scripts/imagining.gd`, `vision.gd`, `show.gd` | Its own ideas, things nobody has ever seen, and plays |
+| `scripts/architect.gd` | How the raccoon builds: measuring, drawing, asking, building, knocking, opening; and the cat asking him for rooms |
+| `scripts/manner.gd` | A way of building, and how a page or a picture changes it |
+| `scripts/blueprint.gd` | Turns a plan into the blocks of a building |
+| `scripts/buildings.gd` | All buildings and building sites |
 | `scripts/company.gd` | What the cat and the raccoon do with each other |
 | `scripts/your_hands.gd` | What you do yourself: building, drawing, answering |
 | `scripts/with_you.gd` | How they take you: watching, guessing, asking, what they believe about you, presents |

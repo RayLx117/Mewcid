@@ -110,6 +110,8 @@ var _walk := 0.0
 var _time := 0.0
 ## Everything about the cat runs this many times faster. See the menu.
 var pace := 1.0
+## How high the floor under it is.
+var level := 0.0
 ## Set to 1 for a happy little hop.
 var hop := 0.0
 ## 0 to 1: holds its front right paw out.
@@ -177,7 +179,7 @@ func _process(delta: float) -> void:
 	_paw = lerpf(_paw, paw, 1.0 - exp(-9.0 * delta))
 	_wonder = lerpf(_wonder, wonder, 1.0 - exp(-3.0 * delta))
 	_pose = _pose.lerp(pose, 1.0 - exp(-6.0 * delta))
-	position.y = absf(sin(hop * TAU)) * 0.14 + _pose.x
+	position.y = level + absf(sin(hop * TAU)) * 0.14 + _pose.x
 	rotation.z = _pose.y
 	rotation.x = _pose.z
 	# Getting up: the body tips back over the hind legs, which stay straight.

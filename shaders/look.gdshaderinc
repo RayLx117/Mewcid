@@ -11,6 +11,7 @@ global uniform float block_soft;   // 0 crisp block edges, 1 fully blurred
 global uniform float fx_time;      // background lines and floor
 global uniform float shift_time;   // colour patches
 global uniform float brightness;
+global uniform float clear_air;    // 1 shows far things as clearly as near ones: for looking at the whole world from above
 global uniform float dull_color;   // how much colour the dullest things keep
 global uniform float dull_light;   // how bright the dullest things are
 
@@ -53,7 +54,7 @@ vec3 apply_vivid(vec3 c, float vivid) {
 
 // Far things sink into the background colour.
 float haze(float dist) {
-	return smoothstep(22.0, 70.0, dist) * 0.9;
+	return smoothstep(22.0, 70.0, dist) * 0.9 * (1.0 - clear_air);
 }
 
 // The hidden pictures store r = distance, and in g and b a 6-6-6 bit colour plus a 6-bit

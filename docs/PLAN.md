@@ -566,7 +566,8 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 2. Linking Claude, or another AI, to the game: write the instructions, try them, and settle how it works on both sides, in the game and in
    what gets sent to the new Claude Code session
 3. Sound: the music, the talking sounds, and a few of the "action" sounds
-4. The raccoon becomes the architect (your idea of December 22). He stays the cat's opposite and may like anything, but he keeps coming back to this:
+4. The raccoon is the architect (your idea of December 22; first version built, see `scripts/architect.gd`, `manner.gd`, `blueprint.gd`,
+   `buildings.gd`: houses with stairs, arches, pedestals, rooms on request, his whole way of working). He stays the cat's opposite and may like anything, but he keeps coming back to this:
    - He plans and builds everything big: buildings, rooms, floors, stairs, walls, doors, windows, paths, the carpets, gardens, furniture, and how
      it all hangs together, like a city planner. How it looks and how it's put together he gets from the internet.
    - The cat lives by his rooms: its things stand along the walls, never in a doorway. If something should stand in the middle, he makes a

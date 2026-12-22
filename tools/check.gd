@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -66,6 +66,9 @@ func _run() -> void:
 		await _check_talking(number)
 	if part in ["", "inner"]:
 		await _check_inner_life(number)
+	if part in ["", "builds"]:
+		_check_blueprints(number)
+		await _check_building(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -3821,6 +3824,144 @@ func _check_wishes(number: int) -> void:
 	world.abilities.look_around(true)
 	_check(world.abilities.standing.size() == stood and world.creator.asks.size() == 1 and main.mind._wanting.skills.size() == skills.size() and world.abilities.library.has("riding_horse"), "all of that is there again after a restart (%d of %d parts, %d wishes, %d of %d)" % [world.abilities.standing.size(), stood, world.creator.asks.size(), main.mind._wanting.skills.size(), skills.size()])
 	_check(world.abilities.recall("architecture", "n", 0) >= 4, "what an ability remembers, too")
+	await _close_world(main)
+
+
+# --- The raccoon builds --------------------------------------------------------------------
+
+func _check_blueprints(number: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var bad := []
+	var most := 0
+	for i in 240:
+		var m := Manner.born(rng)
+		m.roof = Manner.ROOFS[i % Manner.ROOFS.size()]
+		m.opening = Manner.OPENINGS[int(i / 3.0) % Manner.OPENINGS.size()]
+		m.skyline = range(12).map(func(_k: int) -> float: return rng.randf())
+		var size := Vector2(rng.randi_range(6, 9), rng.randi_range(6, 9)) * Halls.TILE
+		var plan := {"kind": "house", "area": [3.0, -8.0, size.x, size.y], "seed": rng.randi() % 99999, "manner": m, "openings": [[3.0 + size.x * 0.5, -8.0 + size.y + 0.5]], "gaps": [], "sort": Blueprint.SORTS[i % 4],
+			"loft": {"side": 1, "stair": 2} if i % 3 == 0 else {}, "quirks": [Blueprint.QUIRKS[i % Blueprint.QUIRKS.size()]], "ridge": i % 2}
+		if not Blueprint.is_sound(plan):
+			bad.append("unsound %s" % m.roof)
+			continue
+		var blocks := Blueprint.blocks(plan)
+		most = maxi(most, blocks.size())
+		var again := Blueprint.blocks(plan.duplicate(true))
+		if blocks.size() < 40 or blocks.size() > 2600 or again.size() != blocks.size():
+			bad.append("%s has %d blocks, then %d" % [m.roof, blocks.size(), again.size()])
+		var door := AABB(Vector3(3.0 + size.x * 0.5 - 0.6, 0.3, -8.0 + size.y - 0.6), Vector3(1.2, 1.35, 1.2))
+		var middle := Vector3(3.0 + size.x * 0.5, 0, -8.0 + size.y * 0.5)
+		for b: Array in blocks:
+			var at: Vector3 = b[Blueprint.AT]
+			var by: Vector3 = b[Blueprint.SIZE]
+			if not at.is_finite() or not by.is_finite() or by.x <= 0.0 or by.y <= 0.0 or by.z <= 0.0 or at.length() > 40.0:
+				bad.append("%s: a block at %s with size %s" % [m.roof, at, by])
+				break
+			if door.intersects(AABB(at + middle - by * 0.5, by)):
+				bad.append("%s %s: something in the doorway at %s" % [m.roof, m.opening, at])
+				break
+		if i % 3 == 0:
+			var way := Blueprint.way_up(plan)
+			for k in range(1, way.size()):
+				if absf(Blueprint.floor_at(plan, way[k]) - way[k].y) > 0.35:
+					bad.append("the stairs are at %.2f where the way up is at %.2f" % [Blueprint.floor_at(plan, way[k]), way[k].y])
+					break
+	_check(bad.is_empty(), "240 houses hold together, with a free doorway (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
+	var temple := Manner.read("The temple has a pagoda roof with curved eaves. The timber walls are red.", "A temple")
+	_check(temple.get("roof") == "pagoda" and temple.get("wide", 0.0) > 2.0 and temple.has("colors"), "a text about a temple teaches him its roof, its timber and its color")
+	_check(Manner.read("I had soup for lunch and then the bus was late.", "My day").is_empty(), "a text about lunch teaches him nothing")
+	var picture := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	picture.fill(Color("88bbee"))
+	picture.fill_rect(Rect2i(20, 14, 24, 50), Color("a84838"))
+	var seen := Manner.see(picture, "a tower")
+	_check(seen.get("roof") == "skyline" and seen.skyline[6] > seen.skyline[0] + 0.3, "a picture teaches him its outline and colors %s" % str(seen.get("colors")))
+	_check(not Manner.is_sound({"roof": "gable"}) and not Blueprint.is_sound({"kind": "house"}) and not Blueprint.is_sound({"kind": "house", "area": [0, 0, 1e9, 3], "manner": Manner.born(rng)}), "broken plans are turned away")
+
+
+func _check_building(number: int) -> void:
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, 150)
+	world.arrive()
+	var his := world.friend
+	his.set_process(false)
+	his.with_pictures = false
+	his.use_rng_seed(number + 3)
+	# You order one in the chat.
+	var talk := his.talking
+	var meant := talk.understand("Can you build me a red brick castle for owls?")
+	_check(meant.kind == "build" and meant.building == "castle" and meant.about == "owl", "it understands an order: %s" % str(meant))
+	_check(talk.understand("build me an owl").kind == "make" and talk.understand("make a room for a whale").get("about") == "whale", "and tells a building from a thing")
+	talk.hear("build me a red brick castle")
+	_check(world.buildings.requests.size() == 1 and world.buildings.requests[0].by == "you", "your order is on his list")
+	var hours := 0.0
+	hours += _live(world, mind, func() -> bool: return world.buildings.done().any(func(b: Dictionary) -> bool: return b.get("wished", "") == "you"), 5400.0)
+	var ordered := world.buildings.list.filter(func(b: Dictionary) -> bool: return b.get("wished", "") == "you")
+	_check(not ordered.is_empty() and ordered[0].phase == "done", "he built what you ordered after %d minutes" % roundi(hours / 60.0))
+	if not ordered.is_empty():
+		_check(Buildings.plan_of(ordered[0]).manner.crown == "battlements", "and it looks like a castle: %s" % Manner.told(Buildings.plan_of(ordered[0]).manner))
+	# In the middle of the next one.
+	_live(world, mind, func() -> bool: return world.buildings.unfinished().get("phase") == "work" and world.buildings.unfinished().step > 120, 7200.0)
+	var half := world.buildings.unfinished().duplicate(true)
+	_check(half.get("phase") == "work", "he is in the middle of another one")
+	his.architect.request("whale", "cat")
+	world.save()
+	var stood := world.buildings.list.size()
+	var knows := his.architect.habits.duplicate()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	mind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number + 9)
+	main.player.position = Vector3(0, 0, 150)
+	his = world.friend
+	his.set_process(false)
+	his.with_pictures = false
+	_check(world.buildings.list.size() == stood and world.buildings.unfinished().get("step") == half.get("step") and his.architect.habits == knows and world.buildings.requests.size() == 1, "all of it is there again after a restart, the half-finished one, too")
+	var id := int(half.get("id", 0))
+	_live(world, mind, func() -> bool: return world.buildings.by_id(id).get("phase") == "done", 5400.0)
+	_check(world.buildings.by_id(id).get("phase") == "done", "he finishes it")
+	_live(world, mind, func() -> bool: return false, 7200.0)
+	_check(world.buildings.done().size() >= stood, "and goes on building: %d" % world.buildings.done().size())
+	# Everybody can still get everywhere.
+	var ground := world.ground
+	var shut := []
+	for p in world.order.parts:
+		var spot := ground.nearest_free(world.order.inner(p))
+		var way := ground.path(ground.nearest_free(Vector2(0, 5)), spot)
+		if way.is_empty() or way[-1].distance_to(spot) > 0.6:
+			shut.append(p.name)
+	_check(shut.is_empty(), "every place can be reached %s" % str(shut))
+	var inside := []
+	for b in world.buildings.done():
+		if b.plan.kind == "house":
+			var lines := Blueprint.solids(b.plan)
+			for item in world.items_in(Blueprint.area_of(b.plan).grow(0.5)):
+				if item.type != "drawing" and not item.has("on") and lines.any(func(r: Rect2) -> bool: return r.grow(-0.06).intersects(World.area_of(item))):
+					inside.append("%s in %s" % [World.name_of(item) if item.has("recipe") else item.get("kind"), b.name])
+	_check(inside.is_empty(), "nothing stands inside of a wall %s" % str(inside.slice(0, 4)))
+	# You can walk up the stairs.
+	var high := world.buildings.done().filter(func(b: Dictionary) -> bool: return not b.plan.get("loft", {}).is_empty())
+	if high.is_empty():
+		var b: Dictionary = world.buildings.done()[0]
+		_live(world, mind, func() -> bool: return world.buildings.unfinished().is_empty(), 5400.0)
+		print("   (no upstairs in this world)")
+	else:
+		var way := Blueprint.way_up(high[0].plan)
+		var you: Node3D = main.player
+		you.position = way[0]
+		for k in range(1, way.size()):
+			for step in 40:
+				you.position += ((way[k] - you.position) * Vector3(1, 0, 1)).limit_length(0.08)
+				you.position.y = maxf(you.position.y, world.buildings.floor_at(you.position))
+		_check(absf(you.position.y - Blueprint.LOFT) < 0.3, "you can walk upstairs (%.2f m up)" % you.position.y)
 	await _close_world(main)
 
 

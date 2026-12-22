@@ -128,6 +128,7 @@ var sharing := Sharing.new(self)  # your hands on its things
 var talking := Talking.new(self)
 var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
 var counting := Counting.new(self)    # whether what it made has as many legs as it read
+var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
@@ -312,6 +313,7 @@ func tick(delta: float) -> void:
 	_with_you.tick(delta)
 	_settling.tick(delta)
 	counting.tick(delta)
+	architect.tick(delta)
 	_hosting.tick(delta)
 	_wanting.tick(delta)
 	_feasting.tick(delta)
@@ -435,6 +437,8 @@ func _next() -> void:
 				_settling.next(doing)
 			elif Counting.STATES.has(doing) or Counting.GOING.has(doing):
 				counting.next(doing)
+			elif Architect.STATES.has(doing) or Architect.GOING.has(doing):
+				architect.next(doing)
 			elif Wanting.STATES.has(doing) or Wanting.GOING.has(doing):
 				_wanting.next(doing)
 			elif doing in ["host", "host_go"]:
@@ -513,6 +517,10 @@ func _decide() -> void:
 		return
 	if Counting.KINDS.has(what):
 		if not counting.start(what):
+			_rest()
+		return
+	if Architect.KINDS.has(what):
+		if not architect.start(what):
 			_rest()
 		return
 	if Settling.KINDS.has(what):
@@ -650,6 +658,7 @@ func _choose() -> String:
 	_wanting.wish(wishes)
 	_feasting.wish(wishes)
 	_world.playing.wish(self, wishes)
+	architect.wish(wishes)
 	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -1831,6 +1840,9 @@ func _give_up() -> void:
 		return
 	given_up += 1
 	thought.forget()
+	if Architect.GOING.has(doing):
+		architect.blocked()
+		return
 	if doing in ["give_go", "tend_go", "measure_go"]:
 		_let_go_of_it()
 		_rest()
@@ -2902,6 +2914,7 @@ func _show(delta: float) -> void:
 	cat.spring = _look.spring
 	cat.eyes = _look.eyes
 	if cat is Raccoon:
+		cat.hat = Architect.HATS.has(doing)
 		# His paws are never still, and his nose goes first.
 		cat.rub = 1.0 if not _walking and (doing in ["admire", "meet", "consider"] or (doing in ["ponder", "rest"] and fposmod(feelings.age, 17.0) < 6.0)) else 0.0
 		cat.sniff = 1.0 if doing in ["peek", "check"] or (doing in ["revisit", "look"] and fposmod(feelings.age, 7.0) < 3.0) or (doing == "wander" and fposmod(feelings.age, 9.0) < 4.0) else 0.0
@@ -2983,6 +2996,8 @@ func _show(delta: float) -> void:
 		look = _with_you.look_at()
 	elif Counting.STATES.has(doing):
 		look = counting.look_at()
+	elif Architect.STATES.has(doing):
+		look = architect.look_at()
 	elif Settling.STATES.has(doing):
 		look = _settling.look_at()
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
@@ -3013,6 +3028,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node and not quirks.is_moving():
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and not quirks.is_moving() and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Counting.STATES + Hosting.STATES + ["want"] and look.is_finite():
+	if not _walking and not quirks.is_moving() and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Counting.STATES + Architect.STATES.filter(func(s: String) -> bool: return s != "up" or architect._waits_there > 0.0) + Hosting.STATES + ["want"] and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

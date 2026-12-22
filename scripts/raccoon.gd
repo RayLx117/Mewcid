@@ -7,6 +7,7 @@ extends MewCat
 const BLACK := "0a0a10"
 const MASK := "211f2b" # a touch lighter than his eyes, so they still show
 const DARK := [BLACK, []]
+const HAT := ["f6c02e", [[Vector3(0.0, 0.9, 0.0), Vector3(0.24, 0.8, 1.3), "fff0a8"]]]
 
 const FACE_PAINT := ["8ed6cf", [
 	[Vector3(0.62, 0.35, 0.0), Vector3(0.44, 0.9, 1.2), "6a9ad8"],
@@ -86,6 +87,9 @@ const LONG := 0.17
 var rub := 0.0
 ## 0 to 1: nose to the ground, sniffing.
 var sniff := 0.0
+## On his head while he builds.
+var hat := false
+var _hat: Node3D
 var _rub := 0.0
 var _sniff := 0.0
 
@@ -107,6 +111,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_hat.visible = hat
 	_rub = lerpf(_rub, rub, 1.0 - exp(-4.0 * delta * pace))
 	_sniff = lerpf(_sniff, sniff, 1.0 - exp(-4.0 * delta * pace))
 	var typed := typing
@@ -181,6 +186,10 @@ func _build() -> void:
 		_box(ear, Vector3(0, 0.08, 0), Vector3(0.28, 0.27, 0.13), 4.0, EAR_RIGHT if side > 0.0 else EAR_LEFT)
 		_box(ear, Vector3(0, 0.05, -0.06), Vector3(0.15, 0.17, 0.05), 4.0, DARK)
 		_eye(Vector3(side * 0.25, 0.32, -0.47))
+	_hat = _pivot(_head, Vector3(0, 0.6, -0.12))
+	_box(_hat, Vector3(0, 0.04, -0.02), Vector3(0.86, 0.09, 0.84), 5.0, HAT)
+	_box(_hat, Vector3(0, 0.16, 0.0), Vector3(0.6, 0.3, 0.6), 4.0, HAT)
+	_hat.visible = false
 
 	var parent := _body
 	var at := Vector3(0, 0.84, 0.56)

@@ -16,6 +16,7 @@ var ground := Ground.new()
 var items: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var style := {}
+var buildings := Buildings.new() # what the raccoon builds
 var halls := Halls.new()   # the ways between places, and what lies on them
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
@@ -114,6 +115,10 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(creator)
 	halls.setup(self)
 	add_child(halls)
+	buildings.setup(self)
+	add_child(buildings)
+	if "floors" in player:
+		player.floors = buildings.floor_at
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -264,6 +269,7 @@ func arrive(saved := {}) -> void:
 	his.quirks.from_data(saved.get("quirks"))
 	his.craze.from_data(saved.get("craze"))
 	his.other_door.from_data(saved.get("doors"))
+	his.architect.from_data(saved.get("builds"))
 	his.petting = Petting.new(his)
 	his.petting.from_data(saved.get("fur"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
@@ -386,6 +392,9 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 				podium.shade = 0.55
 				podium.position.y = -height
 				piece.add_child(podium)
+				if item.has("plinth"): # made for it: a foot, and a top that reaches a little further
+					for row: Array in [[0.06, 0.12, 0.2, 0], [height - 0.05, 0.1, 0.12, 0], [height * 0.5, 0.05, 0.05, 1]]:
+						Buildings.Site.box(piece, Vector3(0, row[0] - height, 0), Vector3(size.x + row[2], row[1], size.y + row[2]), Color(str(item.plinth[row[3]])), 0.0, 0.85)
 			node = piece
 		"drawing":
 			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else _ink_for(item, design_of(item.recipe)))
@@ -557,6 +566,7 @@ static func off_its_podium(item: Dictionary, node: Node3D) -> void:
 	if item.type != "piece":
 		return
 	item.erase("size")
+	item.erase("plinth")
 	item.podium = 0.0
 	size_of(item)
 	for child in node.get_children() if node else []:
@@ -782,7 +792,7 @@ func save(wait := true) -> void:
 		stones.append_array([c.x, c.y])
 	var data := {
 		"version": VERSION, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
-		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "craze": mind.craze.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
@@ -793,7 +803,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": _copy(friend.job), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "quirks": friend.quirks.to_data(), "craze": friend.craze.to_data(), "doors": friend.other_door.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "quirks": friend.quirks.to_data(), "craze": friend.craze.to_data(), "doors": friend.other_door.to_data(), "builds": friend.architect.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -946,6 +956,8 @@ func _load() -> bool:
 				tiles.add(item)
 			else:
 				push_warning("Left out something from the save that doesn't make sense: %s" % str(item).left(300))
+		buildings.from_data(data.get("buildings"))
+		mind.architect.from_data(data.get("builds"))
 		if player.has_method("from_data"):
 			player.from_data(data.get("you"))
 		if data.get("pocket") is Array:

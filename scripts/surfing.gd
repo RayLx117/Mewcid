@@ -1076,6 +1076,7 @@ func _take_in() -> void:
 	_watched = []
 	_stared = []
 	var said := "\n".join(PackedStringArray(_lines.keys()))
+	_mind.architect.read(title, said, _liking)
 	if _liking < 0.42:
 		_mind.craze.read(_page, said, _liking, "")
 		return
@@ -1116,6 +1117,8 @@ func _take_in() -> void:
 			var piece := _web.piece(pick.at)
 			if piece:
 				_mind._imagining.saw_scene(pick.words, _liking)
+				if not Manner.read(pick.words, title).is_empty(): # a building
+					_mind.architect.see(piece, title, _liking)
 				if Hand.is_art(_page):
 					_mind._imagining.saw_art(piece, title, _liking)
 				if name != "" and not Cards.scraps_of(name).has("solid"):

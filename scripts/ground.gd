@@ -20,6 +20,7 @@ var _tiles := {}               # Vector2i -> plots touching it: [area, walk over
 var _worn := {}
 var _paved := {}               # Vector2i cells with a path on them
 var _carpets := {}             # and with a carpet: how many
+var _closed := {}              # corners nobody could get out of again: how many times closed
 
 
 func _init() -> void:
@@ -42,6 +43,9 @@ func _rebuild() -> void:
 	for plot: Array in all_plots():
 		if not plot[1]:
 			_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
+	for c: Vector2i in _closed:
+		if _grid.region.has_point(c):
+			_grid.set_point_solid(c, true)
 
 
 ## In one go, however far it has to reach: every rebuild takes a moment.
@@ -84,7 +88,42 @@ func remove(area: Rect2) -> bool:
 		for plot in plots_near(area.grow(BODY * 2.0 + CELL)):
 			if not plot[1]:
 				_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
+		for c: Vector2i in _closed:
+			_grid.set_point_solid(c, true)
 	return true
+
+
+## Corners that walls have cut off: free, but with no way in from there. Every one of them within an area.
+func cut_off(area: Rect2, from: Vector2) -> Array[Vector2i]:
+	var cells := _cells(area)
+	var reached := _flood(_cell(nearest_free(from)), Rect2i(), cells.grow(24))
+	var out: Array[Vector2i] = []
+	for x in range(cells.position.x, cells.end.x):
+		for y in range(cells.position.y, cells.end.y):
+			var c := Vector2i(x, y)
+			if not _grid.is_point_solid(c) and not reached.has(c):
+				out.append(c)
+	return out
+
+
+## Nobody goes there until they're opened again.
+func close(cells: Array[Vector2i]) -> void:
+	changes += 1
+	for c in cells:
+		_closed[c] = _closed.get(c, 0) + 1
+		if _grid.region.has_point(c):
+			_grid.set_point_solid(c, true)
+
+
+func open_up(cells: Array[Vector2i]) -> void:
+	changes += 1
+	for c in cells:
+		_closed[c] = _closed.get(c, 1) - 1
+		if _closed[c] <= 0:
+			_closed.erase(c)
+			var p := Vector2(c) * CELL
+			if _grid.region.has_point(c) and not plots_near(Rect2(p, Vector2.ZERO).grow(BODY + CELL)).any(func(plot: Array) -> bool: return not plot[1] and _cells(plot[0].grow(BODY)).has_point(c)):
+				_grid.set_point_solid(c, false)
 
 
 ## Every plot touching an area, each once.

@@ -8,6 +8,8 @@ extends RefCounted
 ##
 ## What belongs together in a conversation is worked out in exchange.gd, what stays of it in your_words.gd.
 
+const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station"
+const LOOKS := "big|bigger|huge|giant|small|little|tiny|tall|high|low|wide|long|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "leave", "play", "sleep", "make", "look up"]
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
 ## What people say, and what is meant by it. The first that fits counts. (…) is what it's about.
@@ -20,6 +22,7 @@ const MEANT := [
 	["come", "\\bcome (?:here|over|closer|with me|on)\\b|\\bfollow me\\b"],
 	["sleep", "\\bgo to (?:sleep|bed)\\b|\\bgood ?night\\b|\\bsleep well\\b"],
 	["play", "\\b(?:wanna|want to|let'?s|shall we|can we|will you) play\\b|\\bplay with me\\b"],
+	["build", "\\b(?:build|make|design|construct|create|put up|i want|i need|i'?d like|can i have) (?:me |us )?(?:an? |the |some |another |my |our )?([a-z0-9,' -]{0,60}?)\\b(" + BUILDINGS + ")s?\\b(.*)$"],
 	["make", "\\b(?:make|build|draw|sculpt|paint|create) (?:me |us )?(?:an? |the |some |another )?([a-z][a-z' -]{1,30})"],
 	["look up", "\\b(?:look up|search(?: for)?|google|find out about|read about|look for) (?:an? |the |some )?([a-z][a-z' -]{1,30})"],
 	["how", "\\bhow(?:'?s it going| are you| do you feel| was your day)\\b|\\bare you (?:ok|okay|alright|happy|sad|tired|angry|mad)\\b|\\bwhat'?s wrong\\b|\\bsup\\b|\\bwhat'?s up\\b"],
@@ -74,6 +77,11 @@ func understand(text: String) -> Dictionary:
 		var hit: RegExMatch = (t[1] as RegEx).search(said)
 		if hit == null:
 			continue
+		if t[0] == "build": # a whole building: what it is for, and every word you said about it
+			var what := _thing_in(RegEx.create_from_string("\\b(?:" + LOOKS + "|" + "|".join(PackedStringArray(Manner.PAINTS.keys())) + ")\\b").sub(hit.get_string(1), "", true))
+			if what == "": # "a room for owls"
+				what = _thing_in(hit.get_string(3).strip_edges().trim_prefix("for ").trim_prefix("with "))
+			return {"kind": "build", "about": what if what != "" else hit.get_string(2), "building": hit.get_string(2), "words": Gate.cut(Gate.plain(hit.get_string(1) + hit.get_string(2) + hit.get_string(3)), 160)}
 		var about := ""
 		for i in range(1, hit.get_group_count() + 1):
 			if hit.get_string(i) != "":
@@ -145,6 +153,9 @@ func hear(text: String) -> void:
 	meant.since = heard.talked(meant.about, meant.kind) if meant.kind in TOPICS else ""
 	_it_matters(meant)
 	meant.will = now.takes_in(meant)
+	if meant.kind == "build":
+		_order_a_building(meant)
+		return
 	if _m._world.brain.is_there():
 		_asking = true
 		_m._think_of([_m._sign("?")])
@@ -229,6 +240,32 @@ func doing_now() -> String:
 		"look", "look_go", "carry", "lift", "lift_go": return "putting things where they belong"
 		"petted": return "being petted"
 	return "nothing much"
+
+
+## You want a building. He is the one who does that. The cat passes it on.
+func _order_a_building(meant: Dictionary) -> void:
+	var f := _f()
+	var world := _m._world
+	var says := ""
+	var takes := false
+	var busy := not world.buildings.unfinished().is_empty() or not world.buildings.requests.is_empty()
+	var what: String = "%s %s" % [meant.about, meant.building] if meant.about != meant.building else meant.building
+	if world.friend == null:
+		says = "i only do small things.|walls are hard. i'm one cat."
+	elif f.you.hurt > 0.5:
+		says = "no. not after that." if _m.whose == "cat" else "build it yourself.|no walls for you today."
+	elif not Gate.kind_words(what):
+		says = "hm. no."
+	elif not world.friend.architect.request(meant.about, "you", meant.words, meant.building):
+		says = "he has too many already.|he is doing that one." if _m.whose == "cat" else "that's on my list already.|too many orders. let me finish one."
+	else:
+		takes = true
+		if _m.whose == "cat":
+			says = "i'll tell him.|he does the walls. i'll tell him."
+		else:
+			says = ("%s! after this one.|okay. you're next. %s." if busy else "%s! yes. yes. let me measure.|%s. finally. a real order.").replace("%s", Cards.a(what))
+			f.feel("you ordered a building", {"joy": 0.2, "pride": 0.15, "interest": 0.2, "you.warmth": 0.02}, "%s wants %s. From me! I'm sharpening everything." % [Senses._first(f.your_name()), Cards.a(what)])
+	_later(Feelings._freshest(says, f.said), "idea" if takes else "plain", "nothing", meant.about, 0.5 + _m._rng.randf() * 0.8, meant)
 
 
 ## What some words do to it, whoever finds the answer.

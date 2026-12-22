@@ -17,6 +17,7 @@ const VIEW := 62.0
 var can := {"walk": CAN.walk[0], "run": CAN.run[0], "jump": CAN.jump[0]}
 var runs := 0.0               # 0 to 1
 var up := 0.0                 # how fast you're going up, or down
+var floors: Callable          # how high the floor is at a spot, see buildings.gd
 var field: LawField           # where you are now, things may move differently
 var pitch := 0.0:
 	set(value):
@@ -104,6 +105,11 @@ func _process(delta: float) -> void:
 		_fell = 0.0
 	else:
 		up = -0.5 # keeps it on whatever it stands on
+	var level := 0.0 # upstairs, or on the way there
+	if is_inside_tree() and floors.is_valid():
+		level = floors.call(position)
+		if level > 0.0 and up <= 0.0 and position.y < level + 0.25:
+			up = 0.0
 	velocity.y = up
 	var walked := velocity
 	if law.has("wind"):
@@ -111,6 +117,12 @@ func _process(delta: float) -> void:
 	var before := position.y
 	move_and_slide()
 	_on_something = up < 0.0 and position.y > 0.001 and position.y > before + up * delta * 0.4
+	if level > 0.0 or (floors.is_valid() and position.y > 0.05):
+		level = floors.call(position)
+		if level > 0.0 and up <= 0.0 and position.y < level + 0.25:
+			position.y = move_toward(position.y, level, delta * 9.0) if position.y > level else level
+			_on_something = true
+			up = 0.0
 	if position.y <= 0.0 or (up > 0.0 and position.y <= before):
 		up = minf(up, 0.0)
 	position.y = maxf(position.y, 0.0)

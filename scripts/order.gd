@@ -187,7 +187,9 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 	for p in own:
 		if p.kind == "things":
 			var fits := belongs(item, p)
-			if p.get("far", false) and _f().age - p.born < 7000.0 and rng.randf() < 0.65: # that's where it lives now
+			if p.has("for") and related(p.for, World.name_of(item)) > 0.5: # that's what the room is for
+				ranked.append([1.6 + fits * 0.2, p])
+			elif p.get("far", false) and _f().age - p.born < 7000.0 and rng.randf() < 0.65: # that's where it lives now
 				ranked.append([2.0, p])
 			elif fits >= enough:
 				ranked.append([fits, p])
@@ -253,7 +255,7 @@ func _good_spots(item: Dictionary, p: Dictionary, others: Array, spots: Array[Ve
 	for spot in spots:
 		spot = spot.snappedf(0.25)
 		var here := Rect2(spot - size * 0.5, size)
-		if not room.encloses(here) or not _world.ground.is_free(here):
+		if not room.encloses(here) or not _world.ground.is_free(here) or _world.buildings.too_low(int(p.id), here, height_of(item)):
 			continue
 		var crowded := false
 		for a: Vector2 in avoid:
@@ -272,7 +274,7 @@ func judge_spot(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -
 	for key: String in facts:
 		sum += eye[key] * (facts[key] - 0.35)
 		total += absf(eye[key])
-	return sum / total * 1.4 + sense(item, spot, p, others) * _habit()
+	return sum / total * 1.4 + sense(item, spot, p, others) * (_habit() if _world.buildings.of_part(int(p.id)).is_empty() else 1.6)
 
 
 # --- What makes a place easy to be in ------------------------------------------------------
@@ -306,7 +308,7 @@ func centerpiece(p: Dictionary) -> Dictionary:
 ## -1 to 1: does it stand where one would expect it? Pictures and pieces near a wall, looking in. The one that matters most
 ## in the middle, with room to walk around it. Nothing in front of the way in.
 func sense(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> float:
-	if p.kind != "things" or posmod(int(item.get("seed", 1)), 9) == 0: # this one it puts where it likes
+	if p.kind != "things" or posmod(int(item.get("seed", 1)), 9) == 0 and _world.buildings.of_part(int(p.id)).is_empty(): # this one it puts where it likes
 		return 0.0
 	var room := area(p)
 	var c := room.get_center()
@@ -559,6 +561,18 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := V
 	return p
 
 
+## A room somebody asked for, called after what it is for. The raccoon puts the walls around it.
+func start_room(what: String, rng: RandomNumberGenerator) -> Dictionary:
+	var spot := find_plot(Vector2(rng.randi_range(6, 7), rng.randi_range(6, 7)) * Halls.TILE, {}, {}, rng)
+	if spot.size.x <= 0.0:
+		return {}
+	var p := _add_part(spot, "things", Color.from_ok_hsl(rng.randf(), 0.5, 0.62), "This room is for %s." % what)
+	p.name = Gate.cut(["%s room", "%s house", "%s hall", "all the %s"][rng.randi() % 4] % what, 22)
+	p.word = what
+	p.for = what
+	return p
+
+
 static func rng_of(p: Dictionary) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%s %s" % [p.id, p.born])
@@ -699,6 +713,7 @@ static func color_word(c: Color) -> String:
 ## What a part still lacks, as a kind of furniture, or "".
 func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 	var n := members(p).size()
+	var builder := _has_a_builder()
 	if furnishings(p, "sign").is_empty() and (n >= 2 or p.kind != "things"):
 		return "sign"
 	if p.kind == "home":
@@ -709,9 +724,11 @@ func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 				return need
 	# Something in the middle wants company: somewhere to sit, a light on it. In turn with the walls.
 	var around := _around(p).size()
-	if n >= 2 and around < mini(n - 1, _seats(p)) and (not is_room(p) or furnishings(p, "wall").size() + furnishings(p, "window").size() > around * 2) and not p.get("sat", false) and not centerpiece(p).is_empty():
+	if n >= 2 and around < mini(n - 1, _seats(p)) and (builder or not is_room(p) or furnishings(p, "wall").size() + furnishings(p, "window").size() > around * 2) and not p.get("sat", false) and not centerpiece(p).is_empty():
 		return AROUND[(around + int(_own(p, "first") * 4.0)) % AROUND.size()]
-	if is_room(p):
+	if builder: # walls, doors and pillars are the raccoon's business
+		pass
+	elif is_room(p):
 		var walls := furnishings(p, "wall").size() + furnishings(p, "window").size()
 		if wants_walls(p):
 			return "window" if (walls + int(p.id)) % 2 == 1 else "wall"
@@ -731,11 +748,19 @@ func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 
 ## Some places want walls around them, others want to stay open. That depends on who made them, and a little on the place.
 func is_room(p: Dictionary) -> bool:
+	if not _world.buildings.of_part(int(p.id)).is_empty():
+		return true
 	return p.kind == "things" and 0.45 * eye.edge - 0.35 * eye.room - 0.25 * eye.view + 0.27 + (hash("%s %s" % [p.id, whose]) % 100 - 50) * 0.016 > 0.0
+
+
+func _has_a_builder() -> bool:
+	return _world.friend != null
 
 
 ## A place that is meant to be a room, has things in it, and still lets everything in.
 func wants_walls(p: Dictionary) -> bool:
+	if _has_a_builder():
+		return false
 	var n := members(p).size()
 	return is_room(p) and n >= 3 and not p.get("walled", false) and furnishings(p, "wall").size() + furnishings(p, "window").size() < mini(2 + n, int(wall_spots(p).size() * 0.85))
 
@@ -864,7 +889,7 @@ func missing(p: Dictionary) -> Array:
 func bare() -> int:
 	var count := 0
 	for p in my_parts():
-		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
+		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and not _has_a_builder() and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
 	return count
 
 
@@ -952,7 +977,10 @@ func clear_empty() -> Array[Dictionary]:
 	for p: Dictionary in my_parts():
 		if p.kind == "things" and members(p).is_empty() and _f().age - p.born > 1500.0:
 			left.append_array(furnishings(p))
+			if p.has("for") and _f().age - p.born < 9000.0: # somebody asked for that
+				continue
 			left.append_array(_world.halls.forget_place(int(p.id)))
+			_world.buildings.forget_place(int(p.id))
 			_drop(p)
 	return left
 
