@@ -299,7 +299,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -317,6 +317,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		out.append(Senses._first(Air.told(item.air)) + ".")
 	if item.has("cells"):
 		out.append("The little squares follow their own rules.")
+	if item.has("sky"):
+		out.append("You can look through it: %s." % FarSky.told(item.sky, Time.get_unix_time_from_system()))
 	if item.has("moves"):
 		out.append("When somebody is near, %s." % Moves.told(item.moves))
 	if item.has("tune_name"):
@@ -533,6 +535,8 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 		_live_cells(l, delta, closest)
 	if l.item.has("flip"):
 		_turn_page(l, delta)
+	if l.item.has("sky"):
+		_show_sky(l, delta, closest)
 	if l.item.has("moves"): # only while somebody is there to see it
 		l.awake = move_toward(l.awake, 1.0 if closest < 6.0 else 0.0, delta * 0.8)
 		var at := Moves.at(l.item.moves, l.time)
@@ -610,6 +614,21 @@ func _turn_page(l: Living, delta: float) -> void:
 	var n := l.pages.size()
 	var at := l.page % maxi(n * 2 - 2, 1)
 	l.node.show_picture(l.pages[at if at < n else n * 2 - 2 - at])
+
+
+## What the sky looks like there, right now.
+func _show_sky(l: Living, delta: float, closest: float) -> void:
+	l.cell_time -= delta
+	if l.cell_time > 0.0:
+		return
+	l.cell_time = 0.4 if closest < 16.0 else 3.0
+	if not l.node is CanvasBoard or VoxelPiece.skip_meshes:
+		return
+	l.node.vivid = maxf(l.node.vivid, 0.9) # light comes through it, however much anybody cares
+	var clouds := FarSky.key("clouds", l.item.sky)
+	world.live.want(clouds)
+	var rain := FarSky.key("rain", l.item.sky)
+	l.node.show_picture(FarSky.ink(FarSky.picture(l.item.sky, Time.get_unix_time_from_system(), l.time, world.live.level(clouds) if world.live.numbers.has(clouds) else 0.3, world.live.level(rain))))
 
 
 func _live_cells(l: Living, delta: float, closest: float) -> void:

@@ -123,6 +123,7 @@ var tried := 0
 var tended := 0
 var _found := ""           # a picture it saw and wants to make its own, see World.finds
 var pages_read := 0
+var _surfed := 0.0           # when it last came from the computer
 var puzzles := 0
 var _from_seat := Transform3D.IDENTITY
 var _dream := []
@@ -557,6 +558,7 @@ func _choose() -> String:
 		wishes.arrange = wishes.arrange * 3.0 + 4.0
 		wishes.browse *= 0.6
 		wishes.revisit *= 1.5
+	wishes.browse *= 1.0 + clampf((feelings.age - _surfed - 600.0) / 900.0, 0.0, 1.5) # what is out there now?
 	if not _can_surf():
 		wishes.browse = 0.0
 	if whose == "raccoon": # busy paws
@@ -806,6 +808,7 @@ func _get_down() -> void:
 ## It was somewhere, and saw things. The best of them it may take with it, and do something about.
 func _came_away_with(s: Surfing) -> void:
 	pages_read += s.pages
+	_surfed = feelings.age
 	puzzles += int(s.solved != 0)
 	if s.pages > 1 and s.path.size() > 1:
 		var from: String = s.path[0]
@@ -969,7 +972,10 @@ func _remember() -> void:
 	if int(_old.get("happened", 0)) > int(_old.get("noticed", 0)):
 		_old.noticed = _old.happened
 		_old.fondness = minf(_old.fondness + 0.05, 1.0)
-	if _old.type == "furniture":
+	if _old.has("sky"):
+		var there := FarSky.sun(_old.sky.at[0], _old.sky.at[1], Time.get_unix_time_from_system()).x
+		feelings.feel("it looked through the window", {"calm": 0.15, "interest": 0.12}, ("I looked at %s. It's dark there. Somebody has a light on." if there < -8.0 else "I looked at %s. The sun is up there. It isn't the same day everywhere.|I looked through the window. %s has its own sky.") % _old.sky.of if senses.ready_for("looked far", 900.0) else "")
+	elif _old.type == "furniture":
 		feelings.feel("it checked on %s" % Feelings.the(name), {"calm": 0.1})
 	elif _old.fondness > 0.45:
 		_old.care = minf(_old.care + 0.45, 1.0)

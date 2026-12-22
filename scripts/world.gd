@@ -786,6 +786,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("cells")
 	if item.has("moves") and not Moves.is_sound(item.moves):
 		item.erase("moves")
+	if item.has("sky") and not FarSky.is_sound(item.sky):
+		item.erase("sky")
 	if item.has("flip") and not Flipbook.is_sound(item.flip):
 		item.erase("flip")
 	if item.has("voice") and not item.voice is String:

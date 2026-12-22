@@ -146,11 +146,12 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A game people play | **A game for two, or with you** (built): tag, hiding, repeating, racing, throwing closest, with its own rules: hopping, closed eyes, having to stop. From two games they know they make one nobody has ever played | Any page about a game |
 | A holiday, a festival, a "day of something" | **A special day** (built): kept here on the real date, with what people do then: lights over things, songs, dances, something given away, what belongs to it. The day after, it is all taken down | Any page that says when it is; on an ordinary day the cat looks up what tomorrow is |
 | A story, a ballet, a poem | A play: who is in it and what they do, scene by scene, acted out by the animal (built) | Any page that tells one |
+| A place on the map | **A window** (built): the sky over that place right now, with its sun, its moon, its stars and somebody's lamp, worked out from the clock; clouds and rain from the weather there | Any page about a place |
 | The shape of a place | A small landscape | Open height maps |
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, voices, tunes, real shapes, blown-up
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, windows to far places, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into

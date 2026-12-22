@@ -478,14 +478,14 @@ func _check_games(number: int) -> void:
 	var had := g.played
 	var wants := 0
 	var was := false
-	for i in 100000:
+	for i in 200000:
 		for m: CatMind in [world.mind, world.friend]:
 			m.tick(CatMind.STEP)
 		if world.web.in_use != "":
 			world.web._process(CatMind.STEP)
 		wants += int(g.is_on() and not was)
 		was = g.is_on()
-		if g.played >= had + 2:
+		if g.played > had:
 			break
 	_check(g.played > had, "they ask each other to play: %d times, %s" % [wants, g.last])
 	Game.from_data(null)
@@ -1146,6 +1146,10 @@ func _check_doors(number: int) -> void:
 	# A place it has no picture of can still bring something.
 	Cards.keep_scraps("Mars", {"law": {"gravity": 3.7}})
 	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(mind, "Mars").is_empty(), "a law can come from a place without a shape", true)
+	# The sky over a real place.
+	var june := Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 6, "day": 21, "hour": 12, "minute": 0, "second": 0})
+	_check(absf(FarSky.sun(51.5, 0.0, june).x - 61.9) < 0.5 and absf(FarSky.sun(51.5, 0.0, june).y - 180.0) < 3.0 and FarSky.sun(-33.9, 151.2, june).x < -50.0, "knows where the sun stands in London and in Sydney", true)
+	_check(FarSky.picture({"at": [51.5, 0.0], "of": "London"}, june, 0.0).get_pixel(5, 0).get_luminance() > 0.4 and FarSky.picture({"at": [-33.9, 151.2], "of": "Sydney"}, june, 0.0).get_pixel(5, 0).get_luminance() < 0.2, "day here, night there", true)
 	# Presents from you.
 	for present: Array in [["my_cat.png", hills()], ["song.wav", whistle()], ["Toy.STL", pyramid()], ["words.txt", "It spins when touched.".to_utf8_buffer()], ["virus.exe", pyramid()], ["bad.png", "nothing".to_utf8_buffer()]]:
 		DirAccess.make_dir_recursive_absolute(World.folder)

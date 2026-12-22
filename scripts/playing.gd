@@ -23,6 +23,7 @@ var _asked := {}                # who -> when it last wanted to
 var _phase := ""
 var _with := ""                 # who it is going to ask
 var _tries := 0
+var _waits := 0
 var turns := {}                 # play -> [rounds, won by the one whose turn it was]
 var _time := 0.0
 var _rounds := 0
@@ -85,7 +86,8 @@ func wish(m: CatMind, w: Dictionary) -> void:
 	if Game.known.is_empty() or is_on() or _world.away or m.feelings.age - _asked.get(m.whose, -1e6) < AGAIN or _partner(m) == "":
 		return
 	var f := m.feelings
-	w.game = 4.5 * maxf(0.35 + 0.5 * f.who.playful + 0.4 * f.now.joy + 0.3 * f.now.energy - 0.4 * maxf(f.now.company, 0.0), 0.0)
+	var long := clampf((f.age - _asked.get(m.whose, 0.0)) / 1500.0, 0.0, 2.0)
+	w.game = 4.5 * (0.8 + long) * maxf(0.35 + 0.5 * f.who.playful + 0.4 * f.now.joy + 0.3 * f.now.energy - 0.4 * maxf(f.now.company, 0.0), 0.0)
 
 
 func start(m: CatMind) -> bool:
@@ -97,6 +99,7 @@ func start(m: CatMind) -> bool:
 	host = m
 	_with = with
 	_tries = 0
+	_waits = 0
 	players = [m.whose]
 	_phase = "going"
 	m.doing = "game_go"
@@ -146,6 +149,10 @@ func _ask(m: CatMind) -> void:
 			m.doing = "game_go"
 			m._go(_world.ground.nearest_free(o._here() + (m._here() - o._here()).normalized() * 2.0))
 			return
+		if not (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing)) and not o.in_bed and _waits < 6: # in the middle of something. It sits down and waits
+			_waits += 1
+			m._be("game_go", 4.0)
+			return
 	f.say("play?|let's play.", "happy", 0.86)
 	m._be("game", 60.0)
 	if o and o._here().distance_to(m._here()) < 4.5 and not o.in_bed and (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing) and 0.45 + o.feelings.them.liking + 0.4 * o.feelings.who.playful - 0.8 * o.feelings.them.hurt > m._rng.randf()):
@@ -159,6 +166,9 @@ func _ask(m: CatMind) -> void:
 		f.feel("nobody wanted to play", {"company": -0.08, "calm": -0.05}, "I wanted to play %s. Nobody had time. I'll ask again later." % card.name if m.senses.ready_for("nobody plays", 1500.0) else "")
 		_stop()
 		return
+	for who in players:
+		if who != "you": # that counts as having seen each other
+			_mind(who)._company._since.any = _mind(who).feelings.age
 	score = {}
 	for who in players:
 		score[who] = 0

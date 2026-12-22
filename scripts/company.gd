@@ -68,6 +68,11 @@ func wish(w: Dictionary) -> void:
 		w.fetch = 5.0 * up.call(0.5 + 0.4 * f.who.bold + f.them.hurt)
 	if _ago("against") > 900.0 and f.them.rivalry > 0.15 and not _m._world.strain.is_full and not o.mine().is_empty():
 		w.against = 2.2 * f.them.rivalry * (0.7 + 0.5 * f.who.playful)
+	# There is so much to do here that one could forget there's somebody else. For a while.
+	var long := 1.0 + clampf((_ago("any") - 300.0) / 900.0, 0.0, 1.8)
+	for what: String in KINDS:
+		if w.has(what):
+			w[what] *= long
 
 
 ## False if it comes to nothing.
@@ -76,6 +81,7 @@ func start(what: String) -> bool:
 	if o == null:
 		return false
 	_since[what] = _f().age
+	_since.any = _f().age
 	counts[what] = counts.get(what, 0) + 1
 	_thing = {}
 	_with = false

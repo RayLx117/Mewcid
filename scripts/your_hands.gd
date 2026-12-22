@@ -51,7 +51,7 @@ func _ready() -> void:
 	layer = 2
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	box.position.y -= 118
+	box.position.y -= 158 # the hint about what you look at is below that
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	box.add_theme_constant_override("separation", 8)
