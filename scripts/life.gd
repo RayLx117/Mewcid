@@ -10,6 +10,7 @@ extends Node3D
 
 const MOST_RULES := 4
 const AWAKE := 60             # things near you that live at the same time; the rest waits
+const SMALL_ONES := 5          # small copies lying around at once
 const BITS := 24              # small loose cubes lying around at once
 const LISTENS := 7.0          # metres a sound carries for things that listen
 
@@ -70,6 +71,7 @@ signal became(item: Dictionary, was: String)
 
 var world: World
 var bits: Array[Play.Toy] = []
+var small_ones: Array[Play.Toy] = []
 
 var _living := {}             # id -> Living
 var _sort := 0.0
@@ -300,10 +302,12 @@ func touch(item: Dictionary) -> void:
 			for i in item.get("life", []).size():
 				if item.life[i].when == "touch":
 					_kick(l, i)
+			if item.has("stuff"):
+				drop_small(item)
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky") or item.has("bond") or item.has("becomes")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("stuff") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky") or item.has("bond") or item.has("becomes")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -317,6 +321,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 	if item.has("law"):
 		var rule := LawField.told(item.law)
 		out.append("Next to it, %s." % rule)
+	if item.has("stuff"):
+		out.append(Senses._first(Stuff.told(item.stuff)) + ".")
 	if item.has("air"):
 		out.append(Senses._first(Air.told(item.air)) + ".")
 	if item.has("cells"):
@@ -340,7 +346,7 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 
 ## Can someone do something with it?
 static func answers_to_touch(item: Dictionary) -> bool:
-	return Pastime.is_due(item) or item.has("needs") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
+	return Pastime.is_due(item) or item.has("needs") or item.has("stuff") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
 
 
 ## Something was put on it or taken off.
@@ -758,6 +764,72 @@ func _throw_bits(l: Living) -> void:
 		bits.append(bit)
 
 
+## A small one falls out of it, as heavy and as bouncy as what it's made of. It breaks if that breaks.
+func drop_small(item: Dictionary) -> void:
+	if VoxelPiece.skip_meshes or not item.has("stuff") or not item.has("recipe") or world.away:
+		return
+	var from := Vector3(item.at[0], 0.0, item.at[1])
+	if world.player.position.distance_to(from) > 25.0:
+		return
+	if small_ones.size() >= SMALL_ONES:
+		small_ones.pop_front().queue_free()
+	var toy := Play.Toy.copy_of(item.recipe, 0.55)
+	Stuff.give(toy, item.stuff, 0.06)
+	var tall := minf(item.get("tall", 1.0), 2.2)
+	var out := (world.player.position - from) * Vector3(1, 0, 1)
+	out = out.normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7)) if out.length() > 0.3 else Vector3.BACK
+	var half: float = maxf(World.area_of(item).size.x, World.area_of(item).size.y) * 0.5
+	toy.position = from + out * (half + 0.35) + Vector3(0, tall * 0.7 + 0.5, 0)
+	toy.rotation.y = randf() * TAU
+	add_child(toy)
+	toy.linear_velocity = out * randf_range(0.5, 1.1) + Vector3(0, 1.2, 0)
+	toy.angular_velocity = Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))
+	toy.contact_monitor = true
+	toy.max_contacts_reported = 2
+	toy.set_meta("born", Time.get_ticks_msec())
+	toy.set_meta("fell", Vector3.ZERO)
+	toy.set_meta("stuff", item.stuff)
+	toy.set_meta("colors", item.get("colors", []))
+	toy.body_entered.connect(_small_one_hit.bind(toy))
+	small_ones.append(toy)
+
+
+func _small_one_hit(_what: Node, toy: Play.Toy) -> void:
+	if not small_ones.has(toy):
+		return
+	var hard: float = toy.get_meta("fell").length()
+	var d: Dictionary = toy.get_meta("stuff")
+	if hard < 0.7 or Time.get_ticks_msec() - int(toy.get_meta("rang", 0)) < 90:
+		return
+	toy.set_meta("rang", Time.get_ticks_msec())
+	Stuff.sound(world.sounds, toy.position, d, clampf(hard / 6.0, 0.0, 1.0))
+	if d.breaks > 0.5 and hard > lerpf(9.0, 3.0, d.breaks):
+		small_ones.erase(toy)
+		_shatter.call_deferred(toy, d)
+
+
+func _shatter(toy: Play.Toy, d: Dictionary) -> void:
+	var colors: Array = toy.get_meta("colors")
+	for i in 7:
+		if colors.is_empty():
+			break
+		if bits.size() >= BITS:
+			bits.pop_front().queue_free()
+		var bit := Play.Toy.new(false, Vector3(randf_range(0.06, 0.16), randf_range(0.04, 0.1), randf_range(0.06, 0.16)), [str(colors[randi() % colors.size()]), []], randf() * 90.0)
+		Stuff.give(bit, d, 0.002)
+		bit.position = toy.position + Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.25), randf_range(-0.2, 0.2))
+		add_child(bit)
+		bit.linear_velocity = Vector3(randf_range(-2.0, 2.0), randf_range(0.8, 2.6), randf_range(-2.0, 2.0))
+		bit.set_meta("born", Time.get_ticks_msec())
+		bits.append(bit)
+	for i in 3:
+		Stuff.sound(world.sounds, toy.position, d, randf_range(0.4, 1.0))
+	for m in world.minds():
+		if m._here().distance_to(Vector2(toy.position.x, toy.position.z)) < 5.0:
+			m.feelings.feel("a small one broke", {"interest": 0.12, "calm": -0.06}, "It was %s, and now it's many. The big one is still whole. I looked.|It broke. That's what %s does. I wanted to see it, and I also didn't." % [d.of if d.of != "" else "one", d.of if d.of != "" else "it"])
+	toy.queue_free()
+
+
 func _wind(l: Living, how: float) -> void:
 	var from := Vector3(l.item.at[0], 0.3, l.item.at[1])
 	for bit in bits:
@@ -767,7 +839,16 @@ func _wind(l: Living, how: float) -> void:
 			bit.apply_central_force(away.normalized() * how * bit.mass * 7.0)
 
 
+func _physics_process(_delta: float) -> void:
+	for toy in small_ones:
+		toy.set_meta("fell", toy.linear_velocity) # how fast it was, for when it hits something
+
+
 func _move_bits(_delta: float) -> void:
+	for toy: Play.Toy in small_ones.duplicate():
+		if Time.get_ticks_msec() - int(toy.get_meta("born")) > 120000 or toy.position.y > 14.0 or toy.position.y < -3.0:
+			small_ones.erase(toy)
+			toy.queue_free()
 	for bit: Play.Toy in bits.duplicate():
 		if (Time.get_ticks_msec() - int(bit.get_meta("born"))) * 0.001 > 90.0:
 			bits.erase(bit)

@@ -2361,6 +2361,8 @@ func _plan_play() -> void:
 	_play.rotation.y = turn * PI * 0.5
 	_world.add_child(_play)
 	_play.setup(_rng, idea[0], _one_of_mine(idea[0].trim_prefix(Play.THING)).get("recipe", Cards.recipe(idea[0].trim_prefix(Play.THING))) if Play.is_a_thing(idea[0]) else {})
+	if Play.is_a_thing(idea[0]):
+		_play.stuff = _one_of_mine(idea[0].trim_prefix(Play.THING)).get("stuff", {})
 	_play.step = idea[1]
 	_round = 0
 	_gone_wrong = 0

@@ -87,6 +87,7 @@ class Toy extends RigidBody3D:
 var pretend := false
 var kind := ""
 var step := 0
+var stuff := {} # what that is made of, if that's known
 var thing := {} # the recipe of what it tries this with, if it made that itself
 var toys: Array[Toy] = []
 
@@ -234,9 +235,11 @@ func arrange(at: int) -> void:
 		toys[i].place = p.at
 		toys[i].target = p.get("target", true)
 		toys[i].mass = p.get("mass", 1.0)
+		if p.has("copy") and not stuff.is_empty():
+			Stuff.give(toys[i], stuff, 0.09)
 	_gravity = KINDS.drift[at] if kind == "drift" else (-0.02 if is_a_thing(kind) and at == 4 else 1.0)
 	for toy in toys:
-		toy.gravity_scale = 1.0
+		toy.gravity_scale = 1.0 if stuff.is_empty() or not toy.look is VoxelPiece else toy.gravity_scale
 		_queue.append(toy)
 
 

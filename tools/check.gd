@@ -1017,6 +1017,12 @@ func _check_reading_lives() -> void:
 	_check(absf(law.get("wind", 0.0) - 583.4) < 1.0 and absf(law.get("gravity", 0.0) - 11.15) < 0.01 and LawField.is_sound(law), "wind and pull: %s" % LawField.told(law), true)
 	law = LawField.in_text("Rubber is elastic. A good rubber ball bounces back to 80% of its height. Drop it in honey and nothing happens. Honey is slow.")
 	_check(law.get("bounce", 0.0) == 0.8 and law.get("thick", 0.0) == 0.95, "bounce and honey: %s" % LawField.told(law), true)
+	for row: Array in [["Marble", "A marble is a small ball often made from glass, clay, steel or agate.", "glass"], ["Basketball", "Basketball is a sport. The balls are orange. They are made of leather or rubber.", "leather"], ["Gold", "Gold is a chemical element.", "gold"],
+			["Teapot", "A teapot is a vessel. Some teapots were made of silver.", "silver"], ["Dolphin", "Dolphins live in the sea. A boat made of wood passed by. The harbor is built of stone.", ""], ["Balloon", "A balloon is a bag that can be filled with helium. It rises.", "helium"], ["Vase", "Vases are not made of rubber. A vase is usually made of porcelain, which is fragile.", "porcelain"]]:
+		var stuff := Stuff.in_text(row[0], row[1])
+		_check(stuff.get("of", "") == row[2] and (stuff.is_empty() or Stuff.is_sound(stuff)), "%s: %s" % [row[0], Stuff.told(stuff) if not stuff.is_empty() else "it doesn't say what it's made of"], true)
+	var heavy := Stuff.in_text("Osmium", "Osmium has a density of 22.59 g/cm3. It is brittle.")
+	_check(absf(heavy.get("heavy", 0.0) - 22.59) < 0.01 and heavy.breaks > 0.5 and absf(Stuff.in_text("Cloud thing", "Its density is about 1,060 kg/m3.").get("heavy", 0.0) - 1.06) < 0.001, "a density counts", true)
 	_check(LawField.in_text("The wind was strong. She bought a rubber duck for 5 dollars.").is_empty(), "nothing said, nothing taken", true)
 	var game := Automaton.from_text("x = 3, y = 3, rule = B3/S23\nbob$2bo$3o!")
 	_check(game.get("start", "").count("1") == 5, "the first cells of a cell game are read", true)
@@ -1146,7 +1152,7 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "stages": {"stages": ["egg", "snail"], "own": "snail", "days": 20.0, "because": "Snails hatch from eggs."}, "bond": [{"how": "chase", "with": "mushroom", "because": "Snails eat mushrooms."}], "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "stages": {"stages": ["egg", "snail"], "own": "snail", "days": 20.0, "because": "Snails hatch from eggs."}, "bond": [{"how": "chase", "with": "mushroom", "because": "Snails eat mushrooms."}], "law": {"gravity": 1.62}, "stuff": Stuff.in_text("Snail", "A snail is an animal. Its shell is nice. Toy snails are made of glass."), "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
 		"chart": {"of": "Speed", "rows": [["snail", 0.05], ["cat", 48.0], ["horse", 88.0], ["falcon", 389.0]]}, "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
 	for page: Array in [["Firework", "Fireworks burst high in the air. A firework is launched from a tube. Fireworks explode in many colors.", "fireworks", "burst", "always"],

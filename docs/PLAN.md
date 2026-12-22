@@ -157,7 +157,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
 Built so far: bonds (who belongs with whom), growing up in stages, behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, windows to far places, voices, tunes, real shapes, blown-up
-pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
+pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, what things are made of (weight, bounce, grip, whether they break), ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
   my world? It tries one, looks at what came of it, writes it down, tries another, combines two. Failing is part of it.
