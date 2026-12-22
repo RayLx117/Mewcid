@@ -20,7 +20,52 @@ const SMALL := {
 	"[": [24, 16, 16, 16, 16, 16, 24], "]": [24, 8, 8, 8, 8, 8, 24], "$": [4, 15, 20, 14, 5, 30, 4], "|": [16, 16, 16, 16, 16, 16, 16],
 }
 
+## Letters with something on top or below: which letter they are, and the dots that come with it.
+const MARKS := {
+	"\u00b4": ["áćéíĺńóŕśúýźőű", 4], "`": ["àèìòù", 8], "^": ["âĉêĝĥîĵôŝûŵŷčďěľňřšťžǎ", 10], "\u00a8": ["äëïöüÿ", 20],
+	"~": ["ãĩñõũāēīōū", 28], "o": ["åůăĕğĭŏŭċėġżı", 8], ",": ["çşţķļņŗąęįų", -8],
+}
+const PLAIN := "áaćcéeíiĺlńnóoŕrśsúuýyźzőoűuàaèeìiòoùuâaĉcêeĝgĥhîiĵjôoŝsûuŵwŷyčcďděeľlňnřršsťtžzǎaäaëeïiöoüuÿyãaĩiñnõoũuāaēeīiōoūuåaůuăaĕeğgĭiŏoŭuċcėeġgżzıiçcşsţtķkļlņnŗrąaęeįiųuđdłl"
+const MORE := {
+	"ß": [12, 18, 20, 18, 18, 18, 20], "æ": [0, 0, 26, 5, 15, 20, 15], "œ": [0, 0, 10, 21, 23, 20, 11], "ø": [0, 1, 14, 19, 21, 25, 14],
+	"Æ": [15, 20, 20, 30, 20, 20, 23], "Ø": [15, 17, 19, 21, 25, 17, 30], "’": [16, 16, 0, 0, 0, 0, 0], "‘": [16, 16, 0, 0, 0, 0, 0],
+	"“": [20, 20, 0, 0, 0, 0, 0], "”": [20, 20, 0, 0, 0, 0, 0], "„": [0, 0, 0, 0, 0, 20, 20], "–": [0, 0, 0, 30, 0, 0, 0], "—": [0, 0, 0, 31, 0, 0, 0],
+	"…": [0, 0, 0, 0, 0, 0, 21], "·": [0, 0, 0, 16, 0, 0, 0], "•": [0, 0, 24, 24, 0, 0, 0], "°": [8, 20, 8, 0, 0, 0, 0], "×": [0, 0, 20, 8, 20, 0, 0],
+	"€": [6, 9, 28, 8, 28, 9, 6], "£": [6, 9, 8, 28, 8, 8, 31], "¿": [4, 0, 4, 8, 16, 17, 14], "¡": [16, 0, 16, 16, 16, 16, 16], "«": [0, 0, 10, 20, 10, 0, 0], "»": [0, 0, 20, 10, 20, 0, 0],
+	"½": [16, 16, 18, 4, 11, 1, 3], "\u00a0": [], "\u2011": [0, 0, 0, 28, 0, 0, 0],
+}
+
 static var _made: FontFile
+
+
+## The rows of a letter like é: its e, and the dots above, one row higher than the big letters if it is one.
+static func _marked(all: Dictionary) -> Dictionary:
+	var out := {}
+	for i in range(0, PLAIN.length(), 2):
+		for big in [false, true]:
+			var letter := PLAIN[i].to_upper() if big else PLAIN[i]
+			var base := PLAIN[i + 1].to_upper() if big else PLAIN[i + 1]
+			if not all.has(base) or out.has(letter) or all.has(letter):
+				continue
+			var rows: Array = all[base].duplicate()
+			var above := 0
+			for m: String in MARKS:
+				if not PLAIN[i] in MARKS[m][0]:
+					continue
+				var dots: int = MARKS[m][1]
+				if dots < 0:
+					while rows.size() < 9:
+						rows.append(0)
+					rows[7] = int(rows[7]) | 8
+					rows[8] = int(rows[8]) | 16
+				elif big or int(rows[0]) != 0 and not base in ["i", "j"]:
+					above = dots
+				else:
+					rows[0] = 0 if letter == "ı" else dots # instead of the dot on the i
+					if base == "i" and m != "\u00a8":
+						rows[0] = 0 if letter == "ı" else mini(dots * 2, 24) & 24
+			out[letter] = [above] + rows
+	return out
 
 
 static func font() -> FontFile:
@@ -30,14 +75,21 @@ static func font() -> FontFile:
 	for letter: String in Words.FONT:
 		all[letter] = Words.FONT[letter]
 	all.merge(SMALL)
+	all[":"] = [0, 0, 16, 0, 0, 0, 16] # the clock's is bigger
+	all[","] = [0, 0, 0, 0, 0, 8, 8, 16]
 	all[" "] = []
+	all.merge(MORE)
+	var more := _marked(all)
+	for letter: String in all:
+		all[letter] = [0] + all[letter] # one row more, for what is on top of the big ones
+	all.merge(more)
 	var f := FontFile.new()
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	f.generate_mipmaps = false
 	f.fixed_size = TALL
 	f.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY
 	var size := Vector2i(TALL, 0)
-	var sheet := Image.create_empty(all.size() * 7, 11, false, Image.FORMAT_LA8)
+	var sheet := Image.create_empty(all.size() * 7, 12, false, Image.FORMAT_LA8)
 	sheet.fill(Color(1, 1, 1, 0))
 	var i := 0
 	var widths := {}
@@ -49,7 +101,7 @@ static func font() -> FontFile:
 				if int(rows[y]) & (16 >> bit):
 					sheet.set_pixel(i * 7 + 1 + bit, y + 1, Color.WHITE)
 					wide = maxi(wide, bit + 1)
-		widths[letter] = wide if letter != " " else 3
+		widths[letter] = wide if wide > 0 else 3
 		i += 1
 	f.set_texture_image(0, size, 0, sheet)
 	f.set_cache_ascent(0, TALL, UP)
@@ -58,9 +110,9 @@ static func font() -> FontFile:
 	for letter: String in all:
 		var glyph := letter.unicode_at(0)
 		f.set_glyph_advance(0, TALL, glyph, Vector2(widths[letter] + 1, 0))
-		f.set_glyph_offset(0, size, glyph, Vector2(0, -7))
-		f.set_glyph_size(0, size, glyph, Vector2(5, 9))
-		f.set_glyph_uv_rect(0, size, glyph, Rect2(i * 7 + 1, 1, 5, 9))
+		f.set_glyph_offset(0, size, glyph, Vector2(0, -8))
+		f.set_glyph_size(0, size, glyph, Vector2(5, 10))
+		f.set_glyph_uv_rect(0, size, glyph, Rect2(i * 7 + 1, 1, 5, 10))
 		f.set_glyph_texture_idx(0, size, glyph, 0)
 		i += 1
 	_made = f

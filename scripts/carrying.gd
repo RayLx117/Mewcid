@@ -55,7 +55,7 @@ func _ready() -> void:
 		icon.size = Vector2(48, 48)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(icon)
-		var number := SoftUi.label(slot, 10, 0.55)
+		var number := SoftUi.label(slot, 20, 0.45)
 		number.text = str(i + 1)
 		number.position = Vector2(9, 5)
 		_slots.append(slot)

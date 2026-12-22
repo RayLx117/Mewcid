@@ -20,7 +20,7 @@ var _fresh := false             # nothing written yet
 
 func _ready() -> void:
 	main.world.somebody_said.connect(heard)
-	layer = 2
+	layer = 6 # not through the filter: this is for reading
 	_field.max_length = 160
 	_field.placeholder_text = "say something"
 	_field.visible = false

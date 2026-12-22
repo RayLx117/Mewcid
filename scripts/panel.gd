@@ -64,7 +64,7 @@ func _ready() -> void:
 		room.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		var box := VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.add_theme_constant_override("separation", 9)
+		box.add_theme_constant_override("separation", 4)
 		room.add_child(box)
 		column.add_child(room)
 		_pages[page] = room
@@ -112,10 +112,10 @@ func _first_page(box: VBoxContainer) -> void:
 			main.world.brain.wake()
 		else:
 			main.world.brain.sleep())
-	var how := _label(box, "", 13, 0.55)
+	var how := _wrapped(box, "", 0.55)
 	_tick(box, "New versions come in by themselves", func() -> bool: return main.settings.updates > 0.5, func(on: bool) -> void: _put("updates", float(on)))
-	var version := _label(box, "", 13, 0.55)
-	_wakes.append(func() -> void: version.text = "      " + main.updates.how_it_is())
+	var version := _wrapped(box, "", 0.55)
+	_wakes.append(func() -> void: version.text = main.updates.how_it_is())
 	var post := HBoxContainer.new()
 	box.add_child(post)
 	var where := Button.new()
@@ -128,7 +128,7 @@ func _first_page(box: VBoxContainer) -> void:
 	post.add_child(where)
 	_wakes.append(func() -> void:
 		web.text = "Internet" if Web.exists() else "Internet (this copy has no browser in it)"
-		how.text = "      The small AI on this computer: " + main.world.brain.how_it_is()
+		how.text = "The small AI on this computer: " + main.world.brain.how_it_is()
 		how.visible = brain.button_pressed
 		where.visible = main.world.mailbox.is_open())
 	_gap(box)
@@ -288,7 +288,7 @@ func _wish_row(list: VBoxContainer, a: Dictionary) -> void:
 
 
 func _wrapped(parent: Node, text: String, strong := 0.6) -> Label:
-	var l := _label(parent, text, 14, strong)
+	var l := _label(parent, text, 20, strong)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = WIDE - 20
 	return l
@@ -296,7 +296,7 @@ func _wrapped(parent: Node, text: String, strong := 0.6) -> Label:
 
 func _small(parent: Node, text: String, then: Callable) -> Button:
 	var b := _link(parent, text, then)
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 20)
 	b.add_theme_color_override("font_color", Color("7fe0d0", 0.85))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	return b
@@ -351,7 +351,7 @@ func _slider(parent: Node, text: String, from: float, to: float, now: Callable, 
 	s.max_value = to
 	s.step = 0.001
 	row.add_child(s)
-	var number := _label(row, "", 13, 0.55 if exact else 0.0)
+	var number := _label(row, "", 20, 0.55 if exact else 0.0)
 	s.value_changed.connect(func(v: float) -> void:
 		number.text = "  %.3f" % v
 		then.call(v))

@@ -61,9 +61,10 @@ func _enter_tree() -> void:
 	get_window().size_changed.connect(_fit_the_words)
 
 
-## On a very fine screen everything in front of the picture would be tiny. Only whole steps, or the letters get crooked.
+## What is in front of the picture is as big on every screen. Only in half steps: the dots of the letters are two
+## wide, so they stay straight.
 func _fit_the_words() -> void:
-	var step := float(maxi(1, get_window().size.y / 900))
+	var step := maxf(1.0, floorf(get_window().size.y / 720.0 * 2.0) * 0.5)
 	if get_window().content_scale_factor != step:
 		get_window().content_scale_factor = step
 

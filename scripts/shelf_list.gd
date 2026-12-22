@@ -86,7 +86,7 @@ func _page(m: Dictionary, is_kept: bool) -> void:
 	var by := Label.new()
 	by.text = told(m)
 	by.add_theme_color_override("font_color", Color("8794b5"))
-	by.add_theme_font_size_override("font_size", 13)
+	by.add_theme_font_size_override("font_size", 20)
 	row.add_child(by)
 	if is_kept:
 		_button(row, "x", Color("8794b5"), func() -> void: shelf.drop(m.address)).custom_minimum_size.x = 26

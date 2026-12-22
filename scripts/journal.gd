@@ -23,7 +23,7 @@ var _web: Web           # your own page, when you do
 
 
 func _ready() -> void:
-	layer = 2
+	layer = 6 # not through the filter: this is for reading
 
 	_page = PanelContainer.new()
 	var paper := StyleBoxFlat.new()
