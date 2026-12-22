@@ -57,6 +57,15 @@ var _fringe := 1.0
 
 func _enter_tree() -> void:
 	PixelFont.put_everywhere()
+	_fit_the_words()
+	get_window().size_changed.connect(_fit_the_words)
+
+
+## On a very fine screen everything in front of the picture would be tiny. Only whole steps, or the letters get crooked.
+func _fit_the_words() -> void:
+	var step := float(maxi(1, get_window().size.y / 900))
+	if get_window().content_scale_factor != step:
+		get_window().content_scale_factor = step
 
 
 func _ready() -> void:
