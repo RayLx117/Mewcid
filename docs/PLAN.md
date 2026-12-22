@@ -609,16 +609,18 @@ and hiding things, racing, a drawing half each, being awake at night)
   - it is one browser: the same bookmarks, the same history. The fourth side stays a clock
   - nobody has to wait for a turn anymore. When it gets too much for the PC, they take turns again (one page each is the heaviest thing here)
   - *built with it:* one stands next to the other, reads along, and then often opens the same page on a side of its own
-  - *still open:* "look at this" sends a page to the screen next to it; both on
-    the same daily puzzle, each on their own side, racing or peeking; they notice when you are looking at something they love
+  - *"Look at this" (built):* a page one of them loves goes over to whoever sits there. If it's you, the = in your browser turns pink and the
+    page waits in your list; when you open it, they notice. The ! next to your address shows your page to both of them
+  - *The same puzzle (built):* when two or three of you did the puzzle of the day, they compare rows: proud, sore, or "neither of us got it".
+    Whoever is behind may peek at the next screen once
+  - *They notice what you read (built):* if it's about something they love, they say so, and may come and read along next to you
 - **Bookmarks they stumble on** (your idea, built). You use the browser and keep pages. Now and then one of them looks through the bookmarks, opens
   one, and may get hooked on something on it, or not at all:
   - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and take it as a sign that you like such things
   - they keep pages, too, in the same list, so you can see what they liked, and open it. A small mark says whose it is
-  - the history is shared as well: one goes where the other has just been. *Still open:* a page all three have been to becomes something they share
+  - the history is shared as well: one goes where the other has just been. A page all three have been to becomes "ours", has its own place in the list, and may become a thing in the world
   - *never:* pages of places where you sign in, mail, banks, shops. Those are not shown to them, even if you bookmark them
 - More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
-- You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
 - The beam takes on the color of its mood; it gets brighter when it finds something wonderful

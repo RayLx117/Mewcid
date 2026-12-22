@@ -137,3 +137,12 @@ func _can_see(cat: Node3D, player: Node3D, with_physics: bool) -> bool:
 		return true
 	var ray := PhysicsRayQueryParameters3D.create(cat.position + Vector3(0, 1.6, 0), player.position + Vector3(0, 1.5, 0), 1)
 	return cat.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+## "Owls of the north" has the word owl in it. "Bowls" doesn't.
+static func has_word(text: String, word: String) -> bool:
+	return word.length() > 2 and RegEx.create_from_string("(?i)\\b" + _escaped(word) + "(?:s|es)?\\b").search(text) != null
+
+
+static func _escaped(word: String) -> String:
+	return RegEx.create_from_string("[^\\w ]").sub(word, ".", true)

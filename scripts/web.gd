@@ -9,6 +9,7 @@ extends Node
 
 signal arrived(page: Page)           # what is on the screen now, after look()
 signal lost(why: String)             # the page didn't come
+signal you_see(page: Page, is_new: bool)      # a page of yours, never a private one
 
 const VIEW := Vector2i(1120, 672)               # all of it
 const BAR := 40                                  # the address bar on top
@@ -52,9 +53,13 @@ var _peek := 0.0
 var _address: LineEdit
 var _bar: Control
 var _star: Button
+var _loud: Button
+var _lines: Button
 var _list: ShelfList
 var _title := ""                # of the page you're on, as far as it's known
 var _noted := ""                # the last address of yours that was written down
+var seen: Page                  # what whoever sits here saw last
+var beside: SideBySide          # what goes on between those who sit here
 
 
 ## Is there a browser in this copy of the game at all?
@@ -116,6 +121,7 @@ func sit(who: String, which := -1) -> Web:
 		pick.first = self
 		pick.yours = yours
 		pick.shelf = shelf
+		pick.beside = beside
 		pick._left = _left
 		pick.set_process(false) # this one does that
 		_others.append(pick)
@@ -162,6 +168,7 @@ func give_back(who: String) -> void:
 		if _list:
 			show_list()
 		in_use = ""
+		seen = null
 		_idle = 0.0
 
 
@@ -182,10 +189,13 @@ func _wake() -> void:
 		_browser.set("dialog_policy", 2)         # and no windows asking for files
 		_browser.set("position", Vector2(0, BAR))
 		_browser.set("size", Vector2(SIZE))
-		_connect("load_started", func(_url: String) -> void: ready_at = 0.0)
+		_connect("load_started", func(_url: String) -> void:
+			ready_at = 0.0
+			seen = null)
 		_connect("url_changed", func(url: String) -> void:
 			_title = ""
 			_show_star()
+			_loud.remove_theme_color_override("font_color")
 			if not _address.has_focus():
 				_address.text = url)
 		_connect("load_finished", _on_loaded)
@@ -226,7 +236,7 @@ func _build_bar() -> void:
 		x += 38.0
 	_address = LineEdit.new()
 	_address.position = Vector2(x + 4, 5)
-	_address.size = Vector2(VIEW.x - x - 14 - 84, BAR - 10)
+	_address.size = Vector2(VIEW.x - x - 14 - 124, BAR - 10)
 	_address.select_all_on_focus = true
 	_address.context_menu_enabled = false
 	_address.placeholder_text = "search, or type an address"
@@ -240,8 +250,8 @@ func _build_bar() -> void:
 		_browser.grab_focus()
 		open(address_for(words)))
 	_bar.add_child(_address)
-	var right := VIEW.x - 84.0
-	for b: Array in [["+", keep_or_not], ["=", show_list]]:
+	var right := VIEW.x - 124.0
+	for b: Array in [["!", show_them], ["+", keep_or_not], ["=", show_list]]:
 		var button := Button.new()
 		button.text = b[0]
 		button.flat = true
@@ -251,7 +261,11 @@ func _build_bar() -> void:
 		button.pressed.connect(b[1])
 		_bar.add_child(button)
 		right += 40.0
-		_star = button if b[0] == "+" else _star
+		match b[0]:
+			"+": _star = button
+			"!": _loud = button
+			"=": _lines = button
+	_show_waiting()
 
 
 func address() -> String:
@@ -274,12 +288,25 @@ func _show_star() -> void:
 		_star.add_theme_color_override("font_color", Color("ffd36b") if is_kept else Color("e9f1ff"))
 
 
+## "Look at this." They'll come to it when they are done with what they're reading.
+func show_them() -> void:
+	var many := beside.you_show(address(), _title) if beside else 0
+	if _loud:
+		_loud.add_theme_color_override("font_color", Color("ffd36b") if many > 0 else Color("6a7694"))
+
+
+## Something you should see waits in the list.
+func _show_waiting() -> void:
+	if _lines:
+		_lines.add_theme_color_override("font_color", Color("ff8fc4") if beside and not beside.waiting_for("you").is_empty() else Color("e9f1ff"))
+
+
 func show_list() -> void:
 	if _list:
 		_list.queue_free()
 		_list = null
 		return
-	_list = ShelfList.new(shelf)
+	_list = ShelfList.new(shelf, beside)
 	_list.position = Vector2(VIEW.x - 520, BAR)
 	_list.size = Vector2(520, VIEW.y - BAR)
 	_list.picked.connect(func(where: String) -> void:
@@ -324,6 +351,9 @@ func _process(delta: float) -> void:
 func _drop() -> void:
 	_list = null
 	_star = null
+	_loud = null
+	_lines = null
+	seen = null
 	_title = ""
 	if _view:
 		_view.queue_free()
@@ -409,14 +439,18 @@ func _on_message(message: String) -> void:
 	var page := Page.from_message(message)
 	if page:
 		_looking = false
+		seen = page
 		if in_use == "you":
 			_title = page.title
 			if page.secret and not yours.has(site_of(page.host())): # from now on nobody is told about this place
 				yours[site_of(page.host())] = true
 				shelf.lately = shelf.lately.filter(func(v: Dictionary) -> bool: return site_of(Page.host_of(v.address)) != site_of(page.host()))
-			if page.address != _noted and may_go(page.address):
+			if may_go(page.address):
+				var is_new := page.address != _noted
 				_noted = page.address
-				shelf.was_at(page.address, page.title, "you")
+				if is_new:
+					shelf.was_at(page.address, page.title, "you")
+				(first if first else self).you_see.emit(page, is_new)
 		arrived.emit(page)
 
 

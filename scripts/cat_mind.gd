@@ -89,6 +89,8 @@ var _act_time := 0.0
 var _gone_wrong := 0
 var experiments := 0
 var performances := 0
+var _acted := 0.0         # when it last did, in its own time
+var _played := 0.0        # and when it last tried what things do
 var abandoned := 0
 
 var feelings: Feelings
@@ -578,6 +580,10 @@ func _choose() -> String:
 		wishes.browse *= 0.6
 		wishes.revisit *= 1.5
 	wishes.browse *= 1.0 + clampf((feelings.age - _surfed - 600.0) / 900.0, 0.0, 1.5) # what is out there now?
+	wishes.play *= 1.0 + clampf((feelings.age - _played - 500.0) / 600.0, 0.0, 1.8)
+	wishes.act *= 1.0 + clampf((feelings.age - _acted - 700.0) / 800.0, 0.0, 1.8) # its paws want to be something else for once
+	if not _world.beside.waiting_for(whose).is_empty(): # somebody wants it to see something
+		wishes.browse += 8.0
 	if not _can_surf():
 		wishes.browse = 0.0
 	if whose == "raccoon": # busy paws
@@ -2387,6 +2393,7 @@ func _see_what_happened() -> void:
 		_timer = 0.2
 		return
 	experiments += 1
+	_played = feelings.age
 	_days.enjoyed("play:" + _play.kind.get_slice(":", 0), 0.45 + 0.4 * _surprise + 0.2 * feelings.now.joy, feelings)
 	_round += 1
 	_surprise = Play.learn(_known, _play.kind, _play.step, _play.outcome())
@@ -2500,6 +2507,7 @@ func _act_out(delta: float) -> void:
 
 func _stop_acting() -> void:
 	performances += 1
+	_acted = feelings.age
 	var play: Dictionary = _play_on
 	_play_on = {}
 	if not play.is_empty():

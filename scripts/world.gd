@@ -24,6 +24,7 @@ var kept: Array = []      # what it took apart, remembered in a few words each
 var known := {} # what the cat has learned from its experiments, see play.gd
 var feelings: Feelings
 var web := Web.new()      # the real one
+var beside: SideBySide    # what goes on between those who use it
 var brain := Brain.new()
 var services := Services.new() # what has no page
 var live := LiveNumbers.new()
@@ -81,6 +82,11 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(tiles)
 	add_child(strain)
 	web.strain = strain
+	beside = SideBySide.new(self)
+	web.beside = beside
+	beside.shown.connect(func(_to: String) -> void:
+		for w in web.pages():
+			w._show_waiting())
 	add_child(web)
 	add_child(brain)
 	services.web = web
@@ -182,6 +188,15 @@ func walkers() -> Array[Vector2]:
 
 func other_of(who: String) -> CatMind:
 	return friend if who == "cat" else mind
+
+
+## Everyone who lives here.
+func minds() -> Array[CatMind]:
+	var out: Array[CatMind] = []
+	for m: CatMind in [mind, friend]:
+		if m:
+			out.append(m)
+	return out
 
 
 ## Who sits at a side of the computer, or is about to. null if none of them does.
@@ -573,6 +588,7 @@ func _load_web(data: Dictionary) -> void:
 		for host: Variant in data.web.get("yours", []) if data.web.get("yours") is Array else []:
 			web.yours[str(host)] = true
 		web.shelf.from_data(data.web.get("shelf"))
+		beside.from_data(data.web.get("beside"))
 	if data.get("brain") is Dictionary:
 		brain.on = data.brain.get("on") != false
 		if Brain.MODELS.has(data.brain.get("size")):
@@ -614,7 +630,7 @@ func save(wait := true) -> void:
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
-		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data()}, "brain": {"on": brain.on, "size": brain.size},
+		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],

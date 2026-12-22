@@ -5,15 +5,17 @@ extends ColorRect
 
 signal picked(address: String)
 
-const WHO := {"you": Color("e9f1ff"), "cat": Color("ff8fc4"), "raccoon": Color("7fe3c4")}
+const WHO := {"": Color("ffd36b"), "you": Color("e9f1ff"), "cat": Color("ff8fc4"), "raccoon": Color("7fe3c4")}
 
 var shelf: Shelf
+var beside: SideBySide
 var _rows := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 
 
-func _init(of: Shelf) -> void:
+func _init(of: Shelf, by: SideBySide = null) -> void:
 	shelf = of
+	beside = by
 	color = Color("131d35")
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -29,6 +31,14 @@ func _write() -> void:
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
+	if beside and not beside.waiting_for("you").is_empty():
+		_head("look at this")
+		for p in beside.waiting_for("you"):
+			_page(p, false)
+	if beside and not beside.ours.is_empty():
+		_head("ours")
+		for key: String in beside.ours:
+			_page(beside.ours[key].merged({"by": ""}), false)
 	_head("kept")
 	if shelf.kept.is_empty():
 		_line("nothing yet. the + next to the address keeps a page.", Color("8794b5"))
@@ -84,6 +94,8 @@ func _page(m: Dictionary, is_kept: bool) -> void:
 
 ## Whose it is, and what the others thought of it.
 static func told(m: Dictionary) -> String:
+	if m.by == "":
+		return "all three"
 	var out := PackedStringArray(["you" if m.by == "you" else "the " + m.by])
 	for who: String in m.get("seen", {}):
 		if who != m.by:

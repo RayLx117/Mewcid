@@ -85,6 +85,8 @@ var _stared: Array = []           # the same, but quickly one after the other, b
 var _stare := 0
 var _door := ""                   # the one it came in by
 var _kept_by := ""                # whose page that is, if it is one somebody kept
+var _shown := {}                  # what somebody wanted it to see: {"address", "title", "by"}
+var _peeked := false              # at someone else's guesses
 
 
 func _init(mind: CatMind, goal := "") -> void:
@@ -184,6 +186,8 @@ func _begin() -> void:
 	if _goal != "":
 		_search(_goal)
 		return
+	if _look_at_this():
+		return
 	if _world.wonder_about != "": # where that small visitor came from
 		var words := _world.wonder_about
 		_world.wonder_about = ""
@@ -228,6 +232,19 @@ func _begin() -> void:
 			_kept_by = whose.get(d[0], "")
 			_go(d[0])
 			return
+
+
+## Somebody wants it to see something. It goes there first.
+func _look_at_this() -> bool:
+	if not _shown.is_empty():
+		return false
+	_shown = _world.beside.take_for(_name)
+	if _shown.is_empty():
+		return false
+	_left += 60.0
+	_most = maxi(_most, pages + 1)
+	_go(_shown.address)
+	return true
 
 
 func something_on_its_mind() -> String:
@@ -391,6 +408,7 @@ func _first_look() -> void:
 	if _page.host() != Page.host_of(Web.HOME):
 		path.append(short_title(_page.title))
 		_web.shelf.was_at(_page.address, _page.title, _name)
+		_world.beside.was_at(_name, _page.address, _page.title)
 	# What it's into, what there is to see, and luck.
 	var near := 0.0
 	for name: String in _f.subjects:
@@ -560,6 +578,10 @@ func _decide() -> void:
 	if _steps > 60:
 		_state = "over"
 		return
+	if not _world.beside.waiting_for(_name).is_empty() and _shown.is_empty():
+		_take_in()
+		if _look_at_this():
+			return
 	_state = "thinking"
 	if not _world.brain.is_there():
 		_timer = _rng.randf_range(0.6, 1.6)
@@ -847,8 +869,9 @@ func _puzzle_step() -> bool:
 			for i in length:
 				_web.key(KEY_BACKSPACE)
 	_puzzle_rows = rows.size()
+	var hints := _peek_at_guesses(rows)
 	var on_mind := _f.subjects.keys()
-	_last_guess = Guesser.think(length, rows, _refused, _f.practice.get("puzzle", 0.0), _world.words_read, on_mind, _rng)
+	_last_guess = Guesser.think(length, hints + rows, _refused, _f.practice.get("puzzle", 0.0), _world.words_read, on_mind, _rng)
 	if _last_guess == "":
 		return false
 	if rows.is_empty() and _refused.is_empty():
@@ -862,6 +885,21 @@ func _puzzle_step() -> bool:
 	_state = "typing"
 	_timer = _rng.randf_range(1.5, 6.0) # it thinks
 	return true
+
+
+## Someone on the next side has the same puzzle, and is further. Looking over would be easy.
+func _peek_at_guesses(rows: Array) -> Array:
+	if _peeked or rows.size() < 2:
+		return []
+	var theirs: Array = _world.beside.others_rows(_name, _page.address, rows.size() - 1)
+	if theirs.is_empty() or theirs[1][0][0].length() != rows[0][0].length():
+		return []
+	_peeked = true
+	if _rng.randf() > 0.3 + 0.3 * _f.who.playful + 0.3 * _f.them.rivalry - 0.4 * _f.who.kind:
+		return []
+	var whose := "your" if theirs[0] == "you" else _f.their_name() + "'s"
+	_f.feel("it peeked at %s guesses" % whose, {"pride": -0.06, "interest": 0.1}, "I looked at %s screen. Once. It was right there." % whose)
+	return theirs[1].filter(func(r: Array) -> bool: return not SideBySide.is_won([r])) # not the answer. That would be boring
 
 
 func _finish_puzzle(won: bool, rows: Array) -> void:
@@ -879,6 +917,7 @@ func _finish_puzzle(won: bool, rows: Array) -> void:
 	else:
 		_f.feel("it didn't solve the puzzle", {"calm": -0.3, "pride": -0.2}, "I didn't get the word. That isn't even a real word.|I ran out of rows. The puzzle was wrong.")
 		_f.say("that's not even a word.", "angry", 0.8)
+	_world.beside.puzzle_done(_name, _page.address, name, tries if won else 0)
 	_world.remember_page(name, _page.address, _liking, _name)
 	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
 	best = {"name": "", "find": _world.keep_find(puzzle_picture(rows, name), "I solved %s today. I want to remember it." % name, 0.7) if won else "", "liking": _liking, "title": name, "address": _page.address}
@@ -905,6 +944,7 @@ func _take_in() -> void:
 	var title := short_title(_page.title)
 	_world.remember_page(title, _page.address, _liking, _name)
 	_about_the_shelf(title)
+	_about_what_it_was_shown(title)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):
 		_mind._days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
 	var moving := Flipbook.from_samples(_watched if _stared.size() < 6 else _some_of(_stared, Flipbook.MOST)) if _liking > 0.5 else {}
@@ -1049,6 +1089,30 @@ static func meaning(clean: String, title: String) -> String:
 	if hit == null or not clean.left(hit.get_start()).containsn(title.get_slice(" ", 0).left(5)):
 		return ""
 	return hit.get_string(1)
+
+
+## It saw what somebody wanted it to see. And what it can't keep to itself, it shows to whoever sits there, too.
+func _about_what_it_was_shown(title: String) -> void:
+	if _shown.is_empty():
+		if _liking > 0.75:
+			_world.beside.tell_the_others(_mind, _page.address, _page.title, _liking)
+		return
+	var p := _shown
+	_shown = {}
+	if page_key(_page.address) != page_key(p.address):
+		return
+	_world.beside.was_seen(p, _liking)
+	var is_you: bool = p.by == "you"
+	var them := "you" if is_you else _f.their_name()
+	var changes := {"company": 0.14, "interest": 0.1 if _liking > 0.5 else 0.02}
+	changes["you.warmth" if is_you else "them.liking"] = 0.02 if _liking > 0.5 else 0.005
+	var note := "%s showed me \"%s\". I looked at all of it. It's good." if _liking > 0.5 else "%s showed me \"%s\". I looked, because it was from %s."
+	_f.feel("%s showed it a page" % them, changes, note % ([Senses._first(them), title] if _liking > 0.5 else [Senses._first(them), title, them]))
+	if is_you:
+		_mind._with_you.believe("likes:" + title.to_lower(), 1.0, 0.3)
+		_f.say("i looked.|good one." if _liking > 0.5 else "i looked.", "happy" if _liking > 0.5 else "plain", 0.7)
+	if _liking > 0.5 and Cards.can_make(title.to_lower()):
+		_f._meet(title.to_lower()).interest = minf(_f._meet(title.to_lower()).interest + 0.25, 1.0)
 
 
 ## A page somebody kept says something about them. And what it loves, it keeps too.

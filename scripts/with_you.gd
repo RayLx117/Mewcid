@@ -6,9 +6,9 @@ extends RefCounted
 ## It never has to. How easily it asks grows with what you are to it, and it may be wrong about you. Everything it
 ## believes stands in the back of the notebook, where you can take it out. The walking is in cat_mind.gd.
 
-const KINDS := ["beside", "see", "ask", "bring"]
-const STATES := ["beside", "see", "ask", "bring"]
-const GOING := ["beside_go", "see_go", "ask_go", "bring_go"]
+const KINDS := ["beside", "see", "ask", "bring", "read_along"]
+const STATES := ["beside", "see", "ask", "bring", "read_along"]
+const GOING := ["beside_go", "see_go", "ask_go", "bring_go", "read_along_go"]
 const SURE := 0.4               # how much something has to look like a thing to say its name
 const PATIENCE := 24.0          # seconds it waits for an answer
 const MOST_BELIEFS := 40
@@ -39,6 +39,8 @@ var _said_guess := ""
 var _hour_at := -1e6
 var made_alone := -1          # the best thing it made while you were gone. It wants you to know
 var _bring_soon := false
+var reading := ""              # something it loves, that you have on your screen right now
+var _reading_at := -1e6
 var _botched := 0              # presents that didn't come out right. The second one it gives you anyway
 
 
@@ -95,6 +97,8 @@ func wish(w: Dictionary) -> void:
 	var hands := _hands()
 	if hands and hands.is_busy() and _m.senses.distance < 32.0 and _ago("beside") > 120.0: # it can hear that from far away
 		w.beside = 16.0 * up.call(0.35 + 0.6 * f.you.curiosity + 0.6 * f.you.warmth + 0.3 * f.who.open + 0.3 * f.now.interest - f.you.hurt)
+	if reading != "" and is_reading() and _ago("read_along") > 240.0:
+		w.read_along = 14.0 * up.call(0.4 + 0.5 * f.you.warmth + 0.4 * f.you.curiosity + 0.3 * f.now.interest - f.you.hurt)
 	var new := unseen()
 	if not new.is_empty():
 		w.see = 12.0 / maxf(World.spot_of(new).distance_to(_m._here()) / 26.0, 1.0) * up.call(0.5 + f.you.curiosity + 0.4 * f.you.warmth + 0.3 * f.now.interest)
@@ -110,7 +114,7 @@ func wish(w: Dictionary) -> void:
 func tempted() -> bool:
 	var w := {}
 	wish(w)
-	for what: String in ["beside", "see", "ask"] if _q_next.has("item") else ["beside", "see"]:
+	for what: String in ["beside", "see", "ask", "read_along"] if _q_next.has("item") else ["beside", "see", "read_along"]:
 		if w.has(what) and _m._rng.randf() < clampf(w[what] / 22.0, 0.0, 0.75) and start(what):
 			return true
 	return false
@@ -123,6 +127,12 @@ func start(what: String) -> bool:
 			_guess = ["", 0.0]
 			_said_guess = ""
 			_go("beside_go", _next_to(_hands().spot(), 1.9) if _hands() and _hands().is_busy() else Vector2.INF)
+		"read_along":
+			var side := _your_side()
+			if side < 0:
+				return false
+			var seat := _m._world.computer.seat(side, 3.6)
+			_go("read_along_go", CatMind._flat(seat.origin + seat.basis.x * (1.3 if _m._rng.randf() < 0.5 else -1.3)))
 		"see":
 			_thing = unseen()
 			if _thing.is_empty():
@@ -169,6 +179,8 @@ func next(doing: String) -> void:
 		"beside": _watched_you()
 		"see_go": _m._be("see", _m._rng.randf_range(6.0, 11.0))
 		"see": _what_is_it()
+		"read_along_go": _m._be("read_along", _m._rng.randf_range(16.0, 40.0) if is_reading() else 0.0)
+		"read_along": _read_along_with_you()
 		"ask_go": _ask()
 		"ask": _no_answer()
 		"bring_go": _give()
@@ -190,6 +202,8 @@ func tick(delta: float) -> void:
 		Guess.learn(_known, 2)
 	elif not _known.is_empty():
 		_known = []
+	if _m.doing == "read_along" and _your_side() < 0:
+		_m._timer = 0.0
 	if _m.doing == "beside":
 		if hands == null or not hands.is_busy():
 			_m._timer = 0.0
@@ -203,9 +217,57 @@ func look_at() -> Vector3:
 	if _m.doing == "beside" and _hands() and _hands().is_busy():
 		var p := _hands().spot()
 		return Vector3(p.x, 0.8, p.y)
+	if _m.doing == "read_along" and _your_side() >= 0:
+		return _m._world.computer.face_of(_your_side())
 	if _m.doing == "see" and not _thing.is_empty():
 		return Vector3(_thing.at[0], 1.0, _thing.at[1])
 	return _m._player.position + Vector3(0, 1.5, 0)
+
+
+# --- What you read --------------------------------------------------------------------------
+
+## The side of the computer where you sit, -1 if you don't.
+func _your_side() -> int:
+	for w in _m._world.web.pages():
+		if w.in_use == "you":
+			return w.side
+	return -1
+
+
+func is_reading() -> bool:
+	return _your_side() >= 0 and _f().age - _reading_at < 240.0
+
+
+## What is on your screen stands on the big one above it, too. If it's about something it loves, it sees that.
+func you_read(page: Page) -> void:
+	var f := _f()
+	if _m._world.computer == null or _m.in_bed or _m._here().distance_to(CatMind._flat(_m._world.computer.position)) > 45.0:
+		return
+	var words := (page.title + " " + page.about).to_lower()
+	var best := ""
+	for name: String in f.subjects:
+		if f.subjects[name].interest > maxf(0.5, f.subjects[best].interest if best != "" else 0.0) and Senses.has_word(words, name):
+			best = name
+	reading = best
+	if best == "":
+		return
+	_reading_at = f.age
+	believe("likes:" + best, 1.0, 0.2)
+	if not _m.senses.ready_for("you read about it", 400.0):
+		return
+	f.feel("you were reading about something it loves", {"interest": 0.15, "company": 0.15, "you.curiosity": 0.1, "you.warmth": 0.01},
+			"You had a page about %s on your screen. On YOUR screen. I didn't even show you.|You read about %s. I know some things about that. You could ask me.".replace("%s", Feelings.plural(best)))
+	if can_be_said(best):
+		f.say("%s.|is that about %s?|i know about %s.".replace("%s", Feelings.plural(best)), "curious", 0.7)
+
+
+func _read_along_with_you() -> void:
+	if is_reading():
+		var f := _f()
+		f.feel("it read along with you", {"company": 0.25, "interest": 0.12, "you.warmth": 0.02, "you.trust": 0.02},
+				"I stood next to you and we read about %s. You scroll at a good speed.|We looked at the same page, you and I. It was about %s.".replace("%s", Feelings.plural(reading)))
+	reading = ""
+	_m._rest()
 
 
 # --- What you make --------------------------------------------------------------------------

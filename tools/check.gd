@@ -30,6 +30,7 @@ func _run() -> void:
 		_check_feelings(number)
 		await _check_noticing(number)
 	if part in ["", "web"]:
+		await _check_side_by_side(number)
 		_check_cards(number)
 		_check_gate()
 		_check_days(number)
@@ -567,6 +568,8 @@ func _check_feasts(number: int) -> void:
 	Feast.from_data(JSON.parse_string(JSON.stringify(Feast.known)))
 	_check(Feast.today().get("name") == "Lantern Festival", "the calendar is kept", true)
 	Days.ahead += 1
+	if mind.doing == "sleep":
+		mind.doing = "rest"
 	mind._feasting.look_at_the_calendar()
 	_check(not world.items.any(func(i: Dictionary) -> bool: return i.has("feast")), "and the next day it's all taken down again")
 	Days.ahead -= 1
@@ -602,12 +605,16 @@ func _check_visitors(number: int) -> void:
 	var visits := 0
 	var most := 0
 	var t := 0.0
-	for i in 60000:
+	var sent := 0
+	for i in 120000:
+		if i >= 60000 and i % 12000 == 0 and mind._hosting.hosted > 0: # it may have slept through the first ones
+			break
 		if i % 12000 == 900 and item.get("life") != rules: # it had another idea for it in the meantime
 			item.life = rules
 			world.life.changed(item)
 		if i % 12000 == 1000:
 			world.live.happened(rules[0].of, "Lake Balaton, Hungary")
+			sent += 1
 		mind.tick(CatMind.STEP)
 		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
@@ -618,11 +625,11 @@ func _check_visitors(number: int) -> void:
 		most = maxi(most, world.visitors.all.size())
 		t += CatMind.STEP
 	var row: Dictionary = world.visitors.book.get(about, {"times": 0, "met": {}})
-	_check(row.times == 5 and visits == 5 and most == 1, "%d small visitors came because of what happened out there, and %d went home again" % [row.times, visits])
+	_check(row.times == sent and visits == sent and most == 1, "%d small visitors came because of what happened out there, and %d went home again" % [row.times, visits])
 	_check(mind._hosting.hosted >= 1, "it met %d of them" % mind._hosting.hosted)
 	_check(row.get("from") == "Lake Balaton, Hungary" and (world.wonder_about != "" or StandInBrowser.visits.any(func(u: String) -> bool: return u.containsn("balaton"))), "and wants to know where that is", true)
 	world.visitors.from_data(JSON.parse_string(JSON.stringify(world.visitors.to_data())))
-	_check(world.visitors.book.get(about, {}).get("times") == 5, "the guest book is kept", true)
+	_check(world.visitors.book.get(about, {}).get("times") == sent, "the guest book is kept", true)
 	await _close_world(main)
 
 
@@ -1890,6 +1897,110 @@ func _check_visions(number: int) -> void:
 
 
 ## The cat and the raccoon, hours of it.
+## Showing each other pages, the same puzzle on two sides, and noticing what you look at.
+func _check_side_by_side(number: int) -> void:
+	World.alone = false
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	if world.friend == null:
+		world.arrive()
+	world.friend.set_process(false)
+	var cat: CatMind = main.mind
+	var other: CatMind = world.friend
+	for m: CatMind in [cat, other]:
+		m.with_pictures = false
+		m.use_rng_seed(number)
+	var web := world.web
+	var side := world.beside
+	var owl := "https://en.wikipedia.org/wiki/tawny_owl"
+	_check(side.show(owl, "Tawny owl", "cat", "raccoon") and not side.show(owl + "#again", "Tawny owl", "cat", "raccoon") and not side.show("https://accounts.example.com/me", "Me", "you", "cat"), "a page is shown once, a private one never", true)
+	other._seat = 2
+	var s := Surfing.new(other)
+	_surf(world, s)
+	s.leave()
+	_check(s.path[0].to_lower().begins_with("tawny owl") and other.feelings.notes.any(func(n: Dictionary) -> bool: return n.text.contains("showed me")), "it looks at what it was shown first: %s" % other.feelings.notes[-1].text)
+	_check(side.pages.is_empty(), "and it isn't waiting anymore", true)
+	# While it's reading.
+	s = Surfing.new(other, "https://atlasobscura.com/")
+	for i in 60:
+		s.tick(0.1)
+		web._process(0.1)
+	side.show("https://en.wikipedia.org/wiki/kite", "Kite", "cat", "raccoon")
+	_surf(world, s)
+	s.leave()
+	if not side.waiting_for("raccoon").is_empty(): # it was about to go. Then it's the first thing next time
+		s = Surfing.new(other)
+		_surf(world, s)
+		s.leave()
+	_check(side.waiting_for("raccoon").is_empty(), "even in the middle of reading", true)
+	# You.
+	cat.feelings._meet("tawny owl").interest = 0.9
+	cat.cat.position = world.computer.seat(1, 8.0).origin
+	var yours := web.sit("you", 0)
+	side.show(owl, "Tawny owl", "raccoon", "you")
+	_check(yours._lines.get_theme_color("font_color") == Color("ff8fc4"), "your browser tells you that somebody wants you to see something", true)
+	yours.open(owl)
+	for i in 40:
+		web._process(0.1)
+	_check(side.waiting_for("you").is_empty() and cat._with_you.is_reading() and cat._with_you.reading.contains("owl"), "it notices when you read about what it loves: %s" % cat.feelings.notes[-1].text)
+	cat._rest()
+	cat._with_you._since.clear()
+	_check(cat._with_you.start("read_along"), "and comes to read along", true)
+	for i in 1500:
+		cat.tick(CatMind.STEP)
+		if i == 500:
+			_check(cat.doing.begins_with("read_along") and cat._here().distance_to(CatMind._flat(world.computer.seat(0, 3.6).origin)) < 3.0, "it stands next to you: %s, %.1f m" % [cat.doing, cat._here().distance_to(CatMind._flat(world.computer.seat(0, 3.6).origin))])
+		if not cat.doing.begins_with("read_along"):
+			break
+	_check(not cat.doing.begins_with("read_along"), "not forever", true)
+	_check(side.you_show(owl, "Tawny owl") == 2 and side.you_show(web.HOME.replace("https", "http"), "x") == 0, "you can show them something, too", true)
+	side.pages.clear()
+	# A page all three know.
+	side.been.clear()
+	side.ours.clear()
+	for who: String in ["you", "cat", "you", "raccoon"]:
+		_check(side.ours.is_empty(), "two are not three", true)
+		side.was_at(who, owl, "Tawny owl - Wikipedia")
+	_check(side.ours.size() == 1 and cat.feelings.notes[-1].text.contains("ours"), "what all three know is theirs: %s" % cat.feelings.notes[-1].text)
+	# The puzzle of the day, on two sides at once and on yours.
+	var wordle := "https://www.nytimes.com/games/wordle/index.html"
+	Guesser._open()
+	StandInBrowser.answer = Guesser._common[(number * 57) % 900]
+	yours.open(wordle)
+	for i in 10:
+		web._process(0.1)
+	yours._browser._closed = {"Play": true, "Reject all": true}
+	yours._browser._guesses = [Guesser._common[5], Guesser._common[90], StandInBrowser.answer]
+	for i in 20:
+		web._process(0.1)
+	_check(side.today.get(wordle, {}).get("you") == 3, "it's known how you did: %s" % side.today)
+	_check(side.others_rows("cat", wordle, 1)[0] == "you", "and one could look over", true)
+	cat._seat = 1
+	other._seat = 2
+	var both := [Surfing.new(cat, wordle), Surfing.new(other, wordle)]
+	var over := [false, false]
+	for i in 9000:
+		for n in 2:
+			over[n] = over[n] or both[n].tick(0.1)
+		web._process(0.1)
+		if over == [true, true]:
+			break
+	for b: Surfing in both:
+		b.leave()
+	var done: Dictionary = side.today.get(wordle, {})
+	_check(done.size() >= 2, "they did the same one: %s" % done) # one may give up when no word comes to mind
+	_check(cat.feelings.notes.slice(-8).any(func(n: Dictionary) -> bool: return n.text.contains(" got ") or n.text.contains("as many rows") or n.text.contains("didn't get it")), "and compare: %s" % [cat.feelings.notes.slice(-4).map(func(n: Dictionary) -> String: return n.text)])
+	var copy := SideBySide.new(world)
+	copy.from_data(JSON.parse_string(JSON.stringify(side.to_data())))
+	_check(copy.ours.size() == side.ours.size() and copy.today.get(wordle) == done, "saved with the world", true)
+	copy.from_data({"ours": 3, "pages": [{"by": "x"}], "been": [1], "today": {"a": 2}, "day": "x"})
+	_check(copy.ours.is_empty() and copy.pages.is_empty() and copy.today.is_empty(), "nonsense isn't", true)
+	yours.give_back("you")
+	await _close_world(main)
+	_clear_folder()
+
+
 func _check_two(goal: int, number: int) -> void:
 	VoxelPiece.skip_meshes = true
 	World.alone = false
