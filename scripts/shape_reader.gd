@@ -276,6 +276,9 @@ static func _picture(plan: Dictionary, data: PackedByteArray, texture: int, had:
 static func picture_from(bytes: PackedByteArray) -> Image:
 	if bytes.size() < 32:
 		return null
+	var wide := size_of_picture(bytes) # first, because a small file can unfold into more than there is room for
+	if wide.x < 1 or wide.y < 1 or wide.x > 8192 or wide.y > 8192:
+		return null
 	var picture := Image.new()
 	var error := ERR_FILE_UNRECOGNIZED
 	if bytes[0] == 0xFF and bytes[1] == 0xD8:
@@ -288,6 +291,37 @@ static func picture_from(bytes: PackedByteArray) -> Image:
 		return null
 	picture.convert(Image.FORMAT_RGBA8)
 	return picture
+
+
+## What the beginning of the file says about its size. Zero if it doesn't.
+static func size_of_picture(b: PackedByteArray) -> Vector2i:
+	if b[0] == 0x89:
+		return Vector2i(_big(b, 16, 4), _big(b, 20, 4))
+	if b[0] == 0xFF:
+		var at := 2
+		while at + 9 < b.size():
+			if b[at] != 0xFF:
+				return Vector2i.ZERO
+			var kind := b[at + 1]
+			if kind == 0xFF or kind == 0x01 or (kind >= 0xD0 and kind <= 0xD8):
+				at += 1 if kind == 0xFF else 2
+			elif kind >= 0xC0 and kind <= 0xCF and not kind in [0xC4, 0xC8, 0xCC]:
+				return Vector2i(_big(b, at + 7, 2), _big(b, at + 5, 2))
+			else:
+				at += 2 + _big(b, at + 2, 2)
+		return Vector2i.ZERO
+	match b.slice(12, 16).get_string_from_ascii():
+		"VP8 ": return Vector2i(b.decode_u16(26) & 0x3FFF, b.decode_u16(28) & 0x3FFF)
+		"VP8L": return Vector2i((b.decode_u32(21) & 0x3FFF) + 1, ((b.decode_u32(21) >> 14) & 0x3FFF) + 1)
+		"VP8X": return Vector2i((b.decode_u32(24) & 0xFFFFFF) + 1, (b.decode_u32(27) & 0xFFFFFF) + 1)
+	return Vector2i.ZERO
+
+
+static func _big(b: PackedByteArray, at: int, many: int) -> int:
+	var out := 0
+	for i in many:
+		out = out << 8 | b[at + i]
+	return out
 
 
 static func _all(d: Dictionary, key: String) -> Array:

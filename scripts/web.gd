@@ -19,11 +19,14 @@ const MOST := 3                                  # pages at once: you, the cat a
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
 const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|account)(/|\\?|$|\\.)"
+## A name out there in the world. Not a number in any of the ways one can write it, and not this computer or what's around it.
+const OUT_THERE := "^(?!.*(?:^|\\.)(?:local|localhost|localdomain|internal|intranet|private|corp|home|lan|arpa|test|invalid|onion)$)(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$"
 
 ## Automatic checks put something else in the browser's place.
 static var stand_in: Callable
 
 static var _private: RegEx
+static var _name: RegEx
 
 var on := true:                 # the switch in the menu
 	get:
@@ -58,6 +61,8 @@ var _lines: Button
 var _list: ShelfList
 var _title := ""                # of the page you're on, as far as it's known
 var _noted := ""                # the last address of yours that was written down
+var _refused := ""              # it's already on its way back from there
+var _host := ""                 # where it is, to notice when a page sends it somewhere else
 var seen: Page                  # what whoever sits here saw last
 var beside: SideBySide          # what goes on between those who sit here
 
@@ -196,6 +201,10 @@ func _wake() -> void:
 			_title = ""
 			_show_star()
 			_loud.remove_theme_color_override("font_color")
+			var there := Page.host_of(url)
+			if there != _host:
+				_host = there
+				_refused = url if _not_there(url) else "" # don't wait until all of it is loaded
 			if not _address.has_focus():
 				_address.text = url)
 		_connect("load_finished", _on_loaded)
@@ -203,7 +212,7 @@ func _wake() -> void:
 		_connect("ipc_message", _on_message)
 		_connect("popup_requested", func(url: String, _how: int, clicked: bool) -> void:
 			if clicked:
-				open(url))
+				open(url)) # and open() only knows the web, no files on this computer
 		# Downloads only happen if someone answers "download_requested". Nobody does.
 		_view.add_child(_browser)
 		_build_bar()
@@ -365,7 +374,7 @@ func _drop() -> void:
 # --- Going somewhere ----------------------------------------------------------------------
 
 func open(url: String) -> void:
-	if _browser and (in_use == "you" or may_go(url)):
+	if _browser and ((in_use == "you" and (url.begins_with("https://") or url.begins_with("http://"))) or may_go(url)):
 		ready_at = 0.0
 		_browser.set("url", url)
 
@@ -384,8 +393,9 @@ func may_go(url: String) -> bool:
 		return false
 	if _private == null:
 		_private = RegEx.create_from_string(PRIVATE)
+		_name = RegEx.create_from_string(OUT_THERE)
 	var host := Page.host_of(url)
-	if host == "" or not host.contains(".") or host.is_valid_ip_address() or host.ends_with(".local") or yours.has(site_of(host)):
+	if _name.search(host) == null or yours.has(site_of(host)) or not _is_plain(url):
 		return false
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
 		return false
@@ -393,6 +403,15 @@ func may_go(url: String) -> bool:
 	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:
 		return false
 	return Gate.kind_words(url.uri_decode().replace("-", " ").replace("_", " ").replace("/", " ").replace(".", " ").replace("+", " "))
+
+
+## Nothing in it that could mean something else further on: no spaces, no new lines, and no other door than the usual one.
+static func _is_plain(url: String) -> bool:
+	for i in url.length():
+		if url.unicode_at(i) < 33 or url.unicode_at(i) == 127:
+			return false
+	var place := url.get_slice("://", 1).get_slice("/", 0).get_slice("?", 0).get_slice("#", 0)
+	return not place.contains("@") and not place.contains("\\") and (not place.contains(":") or place.ends_with(":443"))
 
 
 ## "accounts.example.com" and "www.example.com" are both "example.com".
@@ -406,11 +425,17 @@ func loaded_for() -> float:
 	return _clock - ready_at if ready_at > 0.0 else 0.0
 
 
+## An animal was sent somewhere it shouldn't be. Then it turns around.
+func _not_there(url: String) -> bool:
+	if in_use == "you" or in_use == "" or not url.begins_with("http") or may_go(url):
+		return false
+	if not back():
+		_browser.set("url", HOME)
+	return true
+
+
 func _on_loaded(url: String, code: int) -> void:
-	if in_use != "you" and in_use != "" and not may_go(url) and url.begins_with("http"):
-		# It was sent somewhere it shouldn't be.
-		if not back():
-			_browser.set("url", HOME)
+	if url == _refused or _not_there(url):
 		return
 	if not url.begins_with("http"):
 		return
@@ -439,6 +464,8 @@ func _on_message(message: String) -> void:
 	var page := Page.from_message(message)
 	if page:
 		_looking = false
+		if page.host() != Page.host_of(address()): # a page can't say it's another one
+			page.address = address()
 		seen = page
 		if in_use == "you":
 			_title = page.title

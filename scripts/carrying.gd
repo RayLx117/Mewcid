@@ -83,7 +83,7 @@ func held() -> Dictionary:
 
 func is_free() -> bool:
 	return not main.panel.visible and not main.player.seated and not main.hands.is_busy() and not main.world.away and not main.wheel.is_open() \
-			and main.hands._pet == null and main.world.abilities.run_of("you") == null and not main.player.carried
+			and not main.chat.is_open() and not main.get_node("Journal")._open and main.hands._pet == null and main.world.abilities.run_of("you") == null and not main.player.carried
 
 
 ## The thing in the middle of your view, if it's close enough. Nothing, if it's none of those that can be carried.
@@ -99,6 +99,10 @@ func aimed(reach := REACH) -> Dictionary:
 		if hit is Vector3 and from.distance_to(hit) < near:
 			near = from.distance_to(hit)
 			best = item
+	if not best.is_empty(): # not through a wall
+		var look := PhysicsRayQueryParameters3D.create(from, from + along * maxf(near - 0.05, 0.01), 1)
+		if not main.get_world_3d().direct_space_state.intersect_ray(look).is_empty():
+			return {}
 	return best
 
 
@@ -135,6 +139,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_charge = -1.0
+
+
 func choose(which: int) -> void:
 	which = posmod(which, World.POCKETS)
 	_bright = 2.5
@@ -168,6 +177,10 @@ func pick_up(item: Dictionary) -> bool:
 	if place < 0:
 		tell("your hands are full")
 		return true
+	for f: Dictionary in _flights.duplicate(): # you take it again before it even stood
+		if f.has("item") and is_same(f.item, item):
+			_flights = _flights.filter(func(o: Dictionary) -> bool: return not is_same(o, f))
+			f.node.queue_free()
 	for m in world.minds():
 		m.sharing.you_took(item)
 	var node := world.tiles.node_of(item)
@@ -365,6 +378,7 @@ func throw(power: float) -> void:
 	else:
 		body.mass = clampf(room * 12.0, 0.2, 12.0)
 	body.collision_mask = 1 | 4 | Play.LAYER
+	body.continuous_cd = true # it's quick, and walls are thin
 	body.contact_monitor = true
 	body.max_contacts_reported = 4
 	world.add_child(body)
@@ -465,6 +479,8 @@ func _process(delta: float) -> void:
 	var free := is_free()
 	visible = not main.panel.visible and not main.player.seated and not main.world.away
 	_watch_loose(delta)
+	if not free: # a menu came in between
+		_charge = -1.0
 	if _charge >= 0.0:
 		_charge += delta
 	_throw = maxf(_throw - delta * 3.0, 0.0)
@@ -483,7 +499,7 @@ func _process(delta: float) -> void:
 		if f.t >= 1.0:
 			_land(f)
 	if _held and _to_hand.is_empty():
-		_held.visible = main.player.body.is_visible_in_tree()
+		_held.visible = main.player.body.is_visible_in_tree() and main.hands._pet == null # you pet with an empty hand
 		_held.global_transform = _in_hand()
 		_held.grain = 0.36
 	_show_plan(delta)

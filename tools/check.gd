@@ -57,6 +57,7 @@ func _run() -> void:
 		await _check_petting(number)
 	if part in ["", "hands"]:
 		_check_understanding()
+		await _check_keys(number)
 		await _check_carrying(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
@@ -293,6 +294,143 @@ func _check_carrying(number: int) -> void:
 	_clear_folder()
 
 
+## Keys and clicks go to one place only, whatever is open, and nothing gets stuck in between.
+func _check_keys(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	main.mind.with_pictures = false
+	main.mind.use_rng_seed(number)
+	for m in world.minds():
+		m.set_process(false)
+	var press := func(code: Key, echo := false) -> void:
+		for down: bool in [true, false]:
+			var e := InputEventKey.new()
+			e.physical_keycode = code
+			e.keycode = code
+			e.pressed = down
+			e.echo = echo and down
+			root.push_input(e)
+	main.panel.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var recipe: Dictionary = StarterDesigns.LIST[0].duplicate(true)
+	var things: Array[Dictionary] = []
+	for i in 2:
+		var it := {"id": 900 + i, "type": "piece", "recipe": recipe, "colors": Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false)), "at": [-1.5 + i * 3.0, 14.0], "turn": 0, "care": 1.0, "fondness": 0.9, "placed": World.design_of(recipe).order.size(), "podium": 0.3, "seed": 5.0, "part": -1}
+		World.size_of(it)
+		world.reserve(it)
+		world._take_in(it)
+		world.tiles.add(it)
+		things.append(it)
+	var c: Carrying = main.carrying
+	var player: Player = main.player
+	player.set_physics_process(false)
+	var aim := func(it: Dictionary, far: float) -> void:
+		player.position = Vector3(it.at[0], 0, it.at[1] + far)
+		player.rotation.y = 0.0
+		player.pitch = 0.0
+		await _physics_frames(2)
+		var to: Vector3 = Vector3(it.at[0], it.podium + 0.2, it.at[1]) - player.camera.global_position
+		player.pitch = atan2(to.y, -to.z)
+		player.camera.rotation.x = player.pitch
+		await _physics_frames(1)
+	await aim.call(things[0], 2.0)
+	_check(is_same(c.aimed(), things[0]), "sees what's in front of you")
+	# A wall in between.
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(3, 3, 0.1)
+	wall.add_child(shape)
+	world.add_child(wall)
+	wall.global_position = player.camera.global_position + Vector3(0, 0, -0.5)
+	await _physics_frames(2)
+	_check(c.aimed().is_empty(), "nobody reaches through a wall")
+	wall.queue_free()
+	await _physics_frames(2)
+	# The wheel is open, and only the wheel listens.
+	var w: Wheel = main.wheel
+	main.mind.doing = "rest"
+	main.cat.position = player.position + Vector3(1.5, 0, 0)
+	c.pick_up(things[0])
+	await _frames(20)
+	w.open(main.mind)
+	var before := c.chosen
+	for code: Key in [KEY_ENTER, KEY_B, KEY_C, KEY_4, KEY_R, KEY_T]:
+		press.call(code)
+	_check(w.is_open() and not main.chat.is_open() and not main.hands.is_busy() and c.chosen == before and c.turned == 0, "while the wheel is open, other keys wait")
+	press.call(KEY_X)
+	_check(not w.is_open(), "X closes it", true)
+	# While you write, a click isn't a throw.
+	press.call(KEY_ENTER)
+	_check(main.chat.is_open() and not c.is_free(), "Enter lets you talk, and your hands wait")
+	press.call(KEY_ESCAPE)
+	_check(not main.chat.is_open() and not main.panel.visible, "Esc only closes the line")
+	# A menu comes in the middle of a throw, and the button is let go where nobody hears it.
+	await _frames(2)
+	c._charge = 0.0 # there is no real mouse here
+	await _frames(12)
+	_check(c._charge > 0.2, "you get ready to throw", true)
+	main.panel.visible = true
+	await _frames(3)
+	main.panel.visible = false
+	await _frames(3)
+	_check(c._charge < 0.0 and is_same(c.held(), things[0]), "after a menu your arm is down again")
+	c._charge = 0.0
+	c.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(c._charge < 0.0, "and after another window", true)
+	# You put it down and take it again before it stands.
+	main.player.pitch = -0.9
+	player.camera.rotation.x = -0.9
+	player.position = Vector3(-1.5, 0, 17.0)
+	await _physics_frames(2)
+	_check(c.put_down(), "puts it down", true)
+	await _frames(3)
+	c.pick_up(things[0])
+	_check(not c._flights.any(func(f: Dictionary) -> bool: return f.has("item")), "it doesn't land while you hold it", true)
+	await _frames(40)
+	_check(c._flights.is_empty() and is_same(c.held(), things[0]) and not world.items.has(things[0]), "taken again in the air, it's there once")
+	_check(world.find_children("*", "VoxelPiece", true, false).filter(func(p: Node) -> bool: return p.get_parent() == world and p != c._held and p.global_position.distance_to(player.position) < 4.0 and p.visible).is_empty(), "and nothing of it is left behind", true)
+	# Your eyes come back to where they were, however quickly you change your mind.
+	var rest := Vector3(player.camera.position)
+	for wait: int in [0, 3, 9, 30]:
+		main.get_node("Journal").sit_down(0)
+		_check(player.seated, "you sit down", true)
+		await _frames(wait)
+		main.get_node("Journal").stand_up()
+		await _frames(wait)
+	await _frames(20)
+	_check(player.camera.position.distance_to(rest) < 0.06 and absf(player.camera.rotation.y) < 0.001 and absf(player.camera.rotation.x - player.pitch) < 0.01, "you look out of your own eyes again: %s, %s" % [player.camera.position - rest, player.camera.rotation])
+	# They lived on without you: there's no screen, and moving the mouse is nothing to it.
+	player.seated = true
+	world.away = true
+	var move := InputEventMouseMotion.new()
+	root.push_input(move)
+	press.call(KEY_A)
+	_check(player.seated, "while they lived on, you just watch")
+	world.away = false
+	player.seated = false
+	# What you threw is in the air when the world is saved.
+	var other: Dictionary = things[1]
+	player.camera.rotation.x = 0.2
+	await _physics_frames(2)
+	c.throw(0.6)
+	_check(world.loose.size() == 1, "it flies", true)
+	if world.loose.size() == 1:
+		c.loose[0].body.freeze = true # right in the middle of the other one
+		c.loose[0].body.global_position = Vector3(other.at[0], 0.6, other.at[1])
+		world.loose[0].at = other.at.duplicate()
+	world.save(false)
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	var both: Array = main.world.items.filter(func(it: Dictionary) -> bool: return int(it.id) in [900, 901])
+	_check(both.size() == 2 and not World.area_of(both[0]).intersects(World.area_of(both[1])) and not both.any(func(it: Dictionary) -> bool: return it.has("flew")), "it comes down next to the other one, not inside it")
+	await _close_world(main)
+	_clear_folder()
+
+
 # --- What it knows and finds --------------------------------------------------------------
 
 func _check_cards(number: int) -> void:
@@ -428,14 +566,35 @@ func _check_pages() -> void:
 	var web := Web.new()
 	web.yours["example.net"] = true
 	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
-			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false]]:
+			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false],
+			["https://127.1/", false], ["https://0x7f.0.0.1/", false], ["https://localhost./", false], ["https://127.0.0.1.:80/", false], ["https://box.localhost/", false], ["https://nas.home.arpa/", false], ["https://site.org:8443/", false], ["https://site.org/a b", false],
+			["https://site.org/a\r\nX: y", false], ["https://[::1]/", false], ["https://\uff11\uff12\uff17.0.0.1/", false], ["https://xn--bcher-kva.example.com/", true], ["https://xn--e1afmkfd.xn--p1ai/", true], ["https://co.uk.site.org/", true]]:
 		_check(web.may_go(row[0]) == row[1], "an animal %s to %s" % ["may go" if row[1] else "never goes", row[0]], true)
 	_check(Web.site_of("accounts.google.com") == "google.com" and Web.site_of("a.b.co.uk") == "b.co.uk", "knows which site belongs to which")
 	_check(Web.address_for("nasa.gov") == "https://nasa.gov" and Web.address_for("what is an owl?").begins_with(Web.HOME), "an address is an address, words are a question")
-	web.free()
 	for junk: String in ["", "[]", "{\"eyes\":1}", "{\"eyes\":1,\"size\":[1,2],\"things\":[5,{\"kind\":\"bomb\"}],\"tiles\":\"x\",\"title\":7}", "{\"eyes\":1,\"size\":[\"a\",null],\"text\":{},\"pictures\":[[]]}"]:
 		var p := Page.from_message(junk)
 		_check(p == null or (p.things.is_empty() and p.text.is_empty()), "nonsense from a page is turned down", true)
+	# A page says it's another one, or opens something on this computer.
+	web.on = true
+	web.in_use = "cat"
+	web._wake()
+	web._browser.set("url", "https://en.wikipedia.org/wiki/Owl")
+	web._looking = true
+	web._on_message("{\"eyes\":1,\"size\":[1120,632],\"address\":\"https://nice.org/x\"}")
+	_check(web.seen != null and web.seen.address == "https://en.wikipedia.org/wiki/Owl", "a page can't say it's another one", true)
+	web._on_message("{\"eyes\":1,\"size\":[1120,632],\"address\":\"https://nice.org/y\"}")
+	_check(web.seen.address == "https://en.wikipedia.org/wiki/Owl", "and only speaks when it's asked", true)
+	for who: String in ["you", "cat"]:
+		web.in_use = who
+		for bad: String in ["file:///C:/Users", "javascript:alert(1)", "chrome://settings", "data:text/html,x", "view-source:https://a.org"]:
+			web._browser.emit_signal("popup_requested", bad, 0, true)
+			_check(web.address() == "https://en.wikipedia.org/wiki/Owl", "nothing opens %s" % bad, true)
+	web.in_use = "cat"
+	web._browser.set("url", "https://192.168.0.1/admin")
+	web._browser.pass_time(1.0)
+	_check(web.address() == "https://en.wikipedia.org/wiki/Owl", "sent to somebody's own network, an animal turns around", true)
+	web.free()
 	print("ok    pages and addresses")
 
 
@@ -1317,6 +1476,13 @@ func _check_shapes() -> void:
 				picture.set_pixel(x, y, Color(0.8, 0.3 + y * 0.004, 0.2))
 	var solid := ShapeReader.from_picture(picture, "egg")
 	_check(not solid.is_empty() and Design.from_recipe(solid).problem == "" and Design.from_recipe(solid).size.z > 4, "a picture of a thing can be blown up " + ShapeReader.why_not)
+	# How big a picture is stands at its beginning. A small file that unfolds into something huge isn't opened.
+	var small := Image.create_empty(300, 40, false, Image.FORMAT_RGB8)
+	for bytes: PackedByteArray in [small.save_png_to_buffer(), small.save_jpg_to_buffer(), small.save_webp_to_buffer(false), small.save_webp_to_buffer(true)]:
+		_check(ShapeReader.size_of_picture(bytes) == Vector2i(300, 40) and ShapeReader.picture_from(bytes) != null, "sees how big a picture is: %s" % ShapeReader.size_of_picture(bytes), true)
+	var huge := small.save_png_to_buffer()
+	huge[17] = 1
+	_check(ShapeReader.size_of_picture(huge).x > 65000 and ShapeReader.picture_from(huge) == null, "a picture that's far too big stays closed")
 	var land := ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(hills()), Vector2(120, 100), 150), "hills")
 	_check(not land.is_empty() and Design.from_recipe(land).problem == "", "heights become land " + ShapeReader.why_not)
 	_check(Ways.shape_named("Moon") != "" and Ways.shape_named("Hawaii") != "" and Ways.shape_named("teapot") == "", "it knows which shapes are shared", true)

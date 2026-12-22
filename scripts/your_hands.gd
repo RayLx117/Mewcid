@@ -39,7 +39,6 @@ var _against := Vector3i.MAX     # the block you're pointing at
 var _ink: Image
 var _pen := Vector2.INF
 var _width := 2.2
-var _eyes_were := Transform3D.IDENTITY
 var _asks: Label
 var _dots: HBoxContainer
 var _field: LineEdit
@@ -96,9 +95,17 @@ func _process(delta: float) -> void:
 		_shown[int(_petition().id)] = _shown.get(int(_petition().id), 0.0) + delta
 	var quiet: bool = main.panel.visible or main.player.seated and doing != "draw" and not _field.visible
 	visible = not quiet
+	Chat.keep_writing(_field)
 	_asks.text = _asked()
 	if doing == "build":
 		_take_aim()
+
+
+## While you write a word, Esc is a way out, too.
+func _input(event: InputEvent) -> void:
+	if _field.visible and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		_typed("")
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -408,9 +415,7 @@ func start_drawing() -> void:
 	_pen = Vector2.INF
 	player.seated = true
 	player.body.visible = false
-	_eyes_were = player.camera.transform
-	var front := board.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -0.9 / tan(deg_to_rad(player.camera.fov) * 0.5) * 0.8))
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(player.camera, "global_transform", front, 0.5)
+	player.lean_in(board.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -0.9 / tan(deg_to_rad(player.VIEW) * 0.5) * 0.8)), 0.5)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	choose(color)
 
@@ -494,7 +499,7 @@ func finish() -> Dictionary:
 		var player: Player = main.player
 		player.seated = false
 		player.body.visible = true
-		create_tween().set_trans(Tween.TRANS_SINE).tween_property(player.camera, "transform", _eyes_were, 0.4)
+		player.lean_back()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if item.is_empty():
 		return item
@@ -600,7 +605,7 @@ func _answer_key(key: int) -> bool:
 		_field.visible = true
 		main.player.seated = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_field.grab_focus.call_deferred()
+		Chat.keep_writing.call_deferred(_field)
 	else:
 		return false
 	return true

@@ -18,7 +18,6 @@ var _lines := []              # what the lines about you are about
 var _shown := 0               # whose insides F3 shows: 0 nobody, 1 the cat, 2 the raccoon
 var _side := 0          # of the computer, when you sit there
 var _web: Web           # your own page, when you do
-var _eyes_were := Transform3D.IDENTITY
 
 @onready var main: Node3D = get_parent()
 
@@ -83,7 +82,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if main.player.seated and not main.panel.visible and not main.hands.is_busy() and not main.hands._field.visible:
+	if main.player.seated and _web and _web.in_use == "you" and not main.panel.visible and not main.hands.is_busy() and not main.hands._field.visible:
 		_at_the_keys(event)
 
 
@@ -121,9 +120,7 @@ func sit_down(side: int) -> void:
 		return
 	_side = side
 	player.seated = true
-	_eyes_were = player.camera.transform
-	var glide := create_tween().set_trans(Tween.TRANS_SINE)
-	glide.tween_property(player.camera, "global_transform", main.world.computer.close_up(side, player.camera.fov), 0.6)
+	player.lean_in(main.world.computer.close_up(side, player.VIEW), 0.6)
 	player.body.visible = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -136,7 +133,7 @@ func stand_up() -> void:
 	if _web:
 		_web.give_back("you")
 	player.body.visible = true
-	create_tween().set_trans(Tween.TRANS_SINE).tween_property(player.camera, "transform", _eyes_were, 0.4)
+	player.lean_back()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

@@ -128,6 +128,7 @@ func _process(delta: float) -> void:
 		_next = EVERY
 		if _main.settings.updates > 0.5 and ready_one.is_empty() and _coming.is_empty():
 			_ask.timeout = 30.0
+			_ask.body_size_limit = 100000
 			_ask.download_file = ""
 			_ask.request(FROM + "newest.json", ["User-Agent: Mewcid"])
 	if not ready_one.is_empty() and _ran > ALIVE_AFTER:
@@ -136,9 +137,10 @@ func _process(delta: float) -> void:
 			go()
 
 
-## You aren't using the computer, building, typing or reading the menu, and nobody is writing an ability.
+## You aren't using the computer, building, typing, petting, riding or reading the menu, nothing is in the air, and nobody is writing an ability.
 func _is_free() -> bool:
-	return not _main.player.seated and not _main.hands.is_busy() and not _main.hands._field.visible and not _main.panel.visible and not _main.world.away and _main.world.creator._pid == 0
+	return not _main.player.seated and not _main.hands.is_busy() and not _main.hands._field.visible and not _main.panel.visible and not _main.world.away and _main.world.creator._pid == 0 \
+			and not _main.chat.is_open() and not _main.wheel.is_open() and _main.carrying.loose.is_empty() and _main.hands._pet == null and _main.world.abilities.run_of("you") == null and not _main.player.carried
 
 
 func is_alive() -> void:
@@ -170,6 +172,7 @@ func _answered(went: int, code: int, _headers: PackedStringArray, body: PackedBy
 			return
 		_coming = d
 		_ask.timeout = 900.0
+		_ask.body_size_limit = int(d.size) + 1000
 		_ask.download_file = folder.path_join("new.part")
 		if _ask.request(FROM + "Mewcid-%d.pck" % int(d.number), ["User-Agent: Mewcid"]) != OK:
 			_coming = {}

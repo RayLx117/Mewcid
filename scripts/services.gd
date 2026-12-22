@@ -99,7 +99,7 @@ func ask_file(address: String, done: Callable) -> void:
 		return
 	if pretend:
 		done.call(pretended["file"].call(address) if pretended.has("file") else PackedByteArray())
-	elif not FILES.any(func(f: String) -> bool: return address.begins_with(f)) or address.contains(".."):
+	elif not FILES.any(func(f: String) -> bool: return address.begins_with(f)) or address.uri_decode().contains("..") or not Web._is_plain(address):
 		done.call(PackedByteArray())
 	else:
 		_waiting.append(["file", address, done])

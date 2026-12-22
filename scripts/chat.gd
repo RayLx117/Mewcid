@@ -13,6 +13,7 @@ var _log := VBoxContainer.new()
 var _lines: Array[Dictionary] = []
 var _talked := -1e6             # when you said something last
 var _time := 0.0
+var _fresh := false             # nothing written yet
 
 @onready var main: Node3D = get_parent()
 
@@ -54,7 +55,15 @@ func open(m: CatMind = null) -> void:
 	_field.text = ""
 	_field.placeholder_text = "say something to the " + m.whose if m else "say something"
 	_field.visible = true
-	_field.grab_focus.call_deferred()
+	_fresh = true
+	keep_writing.call_deferred(_field)
+
+
+## The cursor stays in there, also after Tab, or if you were walking with the arrow keys.
+static func keep_writing(field: LineEdit) -> void:
+	if field.is_visible_in_tree() and field.get_window().has_focus() and not field.is_editing():
+		field.grab_focus()
+		field.edit()
 
 
 func close() -> void:
@@ -63,14 +72,20 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if is_open() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+	if not is_open() or not event is InputEventKey or not event.pressed:
+		return
+	if event.physical_keycode == KEY_ESCAPE:
 		close()
 		get_viewport().set_input_as_handled()
+	elif _fresh and event.echo: # still the key that opened it
+		get_viewport().set_input_as_handled()
+	else:
+		_fresh = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and not is_open() \
-			and not main.panel.visible and not main.player.seated and not main.world.away and not main.hands.is_busy() and main.hands.question.get("kind", "") != "word":
+			and not main.panel.visible and not main.player.seated and not main.world.away and not main.wheel.is_open() and not main.hands.is_busy() and main.hands.question.get("kind", "") != "word":
 		open()
 		get_viewport().set_input_as_handled()
 
@@ -155,6 +170,11 @@ func _put(whose: String, text: String) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	visible = not main.panel.visible and not main.player.seated
+	if is_open():
+		if visible:
+			keep_writing(_field)
+		else:
+			close()
 	for l: Dictionary in _lines.duplicate():
 		var old: float = _time - l.at
 		l.label.modulate.a = 1.0 if is_open() else clampf((STAYS - old) / 2.0, 0.0, 1.0)

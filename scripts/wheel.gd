@@ -27,6 +27,7 @@ var _middle := Control.new()
 var _pointer := Vector2.ZERO
 var _open := 0.0
 var _across := 624.0            # pixels, by how big your window is
+var _room := Vector2.ZERO       # and how big it was then
 
 @onready var main: Node3D = get_parent()
 
@@ -141,7 +142,8 @@ static func fits(at: Vector2, half: Vector2, place: int, from: float, to: float)
 
 
 func _measure() -> void:
-	var dot := clampf(roundf(get_viewport().get_visible_rect().size.y * 0.74 / DOTS), 6.0, 24.0)
+	_room = get_viewport().get_visible_rect().size
+	var dot := clampf(roundf(minf(_room.y * 0.74, _room.x * 0.9) / DOTS), 3.0, 24.0)
 	_across = dot * DOTS
 	_ring.size = Vector2.ONE * _across
 	_ring.position = Vector2.ONE * _across * -0.5
@@ -205,15 +207,23 @@ func _input(event: InputEvent) -> void:
 			close()
 		else:
 			take()
-	else:
-		return
+	elif not event is InputEventKey or event.physical_keycode in [KEY_F11, KEY_F3]:
+		return # and every other key has to wait. You can still walk
 	get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and who:
+		close()
 
 
 func _process(delta: float) -> void:
 	if who == null:
 		return
-	if not is_instance_valid(who) or main.panel.visible or main.player.seated or who.cat.position.distance_to(main.player.position) > 5.0:
+	if _room != get_viewport().get_visible_rect().size:
+		_measure()
+		_fill()
+	if not is_instance_valid(who) or main.panel.visible or main.player.seated or main.hands.is_busy() or main.chat.is_open() or who.cat.position.distance_to(main.player.position) > 5.0:
 		close()
 		return
 	who.looks_at_you = maxf(who.looks_at_you, 0.5)

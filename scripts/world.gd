@@ -705,7 +705,7 @@ func save(wait := true) -> void:
 	for c in ground.paved():
 		stones.append_array([c.x, c.y])
 	var data := {
-		"version": VERSION, "items": items.map(_copy) + loose.map(_copy), "style": style, "seed": rng.seed, "state": str(rng.state),
+		"version": VERSION, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
@@ -854,6 +854,10 @@ func _load() -> bool:
 		for item: Variant in data.items:
 			if item is Dictionary:
 				item.erase("lifted") # it was in the air when the world was saved
+				if item.erase("flew") and is_sound(item) and not ground.is_free(area_of(item)): # you threw it. It comes down where there's room
+					var spot := ground.find_plot(area_of(item).size, spot_of(item), [], rng)
+					if spot.is_finite():
+						item.at = [spot.x, spot.y]
 			if is_sound(item) and _has_room(item):
 				reserve(item)
 				_take_in(item)

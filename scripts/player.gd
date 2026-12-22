@@ -33,6 +33,8 @@ var _bob := 0.0
 var _dip := 0.0               # your knees, after a landing
 var _dip_speed := 0.0
 var _steps := 0.0
+var _rest := Vector3.ZERO     # where your eyes are when you just stand there
+var _glide: Tween             # while they go somewhere else, or come back
 
 @onready var camera: Camera3D = $Camera
 @onready var body: PlayerBody = $Body
@@ -40,6 +42,25 @@ var _steps := 0.0
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING # the ground is flat for now
+	_rest = camera.position
+
+
+## Your eyes go close to something: a screen, a sheet of paper. to: global.
+func lean_in(to: Transform3D, long: float) -> void:
+	if _glide:
+		_glide.kill()
+	_glide = create_tween().set_trans(Tween.TRANS_SINE)
+	_glide.tween_property(camera, "global_transform", to, long)
+
+
+## And back to where they belong, however far they had come.
+func lean_back(long := 0.4) -> void:
+	if _glide:
+		_glide.kill()
+	var from := camera.transform
+	_glide = create_tween().set_trans(Tween.TRANS_SINE)
+	_glide.tween_method(func(t: float) -> void:
+		camera.transform = from.interpolate_with(Transform3D(Basis.from_euler(Vector3(pitch, 0, 0)), _rest + Vector3(0, _bob, 0)), t), 0.0, 1.0, long)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -108,7 +129,8 @@ func _move_your_eyes(delta: float, stood: bool, before: float) -> void:
 	_dip = clampf(_dip + _dip_speed * minf(delta, 0.03), -0.3, 0.12)
 	_steps = fmod(_steps + body.speed * delta * (1.9 if runs > 0.5 else 2.4), TAU)
 	var want := _dip + (sin(_steps * 2.0) * (0.012 + 0.02 * runs) * clampf(body.speed / 2.0, 0.0, 1.0) if stands else 0.0)
-	camera.position.y += want - _bob
+	if _glide == null or not _glide.is_running():
+		camera.position.y += want - _bob
 	_bob = want
 	camera.fov = lerpf(camera.fov, VIEW + 9.0 * runs, 1.0 - exp(-7.0 * delta))
 
