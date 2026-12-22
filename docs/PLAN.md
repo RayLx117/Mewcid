@@ -603,10 +603,22 @@ and hiding things, racing, a drawing half each, being awake at night)
   a plan it writes down and crosses off, explaining a made-up thing when you ask, imagined things that go wrong
 
 **For step 5, the computer**
+- **NEXT 1. Three at the computer at once** (your idea). It has four sides, so you, the cat and the raccoon can each sit at one at the same time:
+  - everyone has their own page open, and the screens on a side show what whoever sits there is doing. Walk around it to see what they're up to
+  - it is one browser: the same bookmarks, the same history. The fourth side stays a clock
+  - nobody has to wait for a turn anymore. When it gets too much for the PC, they take turns again (one page each is the heaviest thing here)
+  - *in the same spirit:* one leans over to look at the other's screen and gets curious; "look at this" sends a page to the screen next to it; both on
+    the same daily puzzle, each on their own side, racing or peeking; they notice when you are looking at something they love
+- **NEXT 2. Bookmarks they stumble on** (your idea). You use the browser and keep pages. Now and then one of them looks through the bookmarks, opens
+  one, and may get hooked on something on it, or not at all:
+  - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and may ask or show you what they made of it
+  - they keep pages, too, in the same list, so you can see what they liked, and open it. A small mark says whose it is
+  - the history is shared as well: the raccoon goes where the cat has just been; a page all three have been to becomes something they share
+  - *never:* pages of places where you sign in, mail, banks, shops. Those are not shown to them, even if you bookmark them
 - More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
 - A wall where it draws its results, day after day; an entry in the notebook for each
-- Bookmarks and favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
+- Favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
 - The beam takes on the color of its mood; it gets brighter when it finds something wonderful
 - Little keyboard sounds; the screen's light on its face; a doodle as its wallpaper
 - Offline hobbies too: a daily tower, a sketch of the same thing every morning
