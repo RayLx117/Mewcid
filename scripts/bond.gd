@@ -38,7 +38,7 @@ static func in_text(title: String, text: String) -> Array:
 			if hit == null:
 				continue
 			var before := low.left(hit.get_start())
-			var other := who_in(low.substr(hit.get_end()), own)
+			var other := who_in(" " + low.substr(hit.get_end()).strip_edges(true, false), own)
 			if other == "" and how == "circle": # a name nobody here has heard yet
 				var name := Reader._match("^ (?:the )?(?:planet |star |dwarf planet )?([A-Z][a-z]{2,14})\\b", s.substr(hit.get_end()))
 				other = name.get_string(1) if name else ""

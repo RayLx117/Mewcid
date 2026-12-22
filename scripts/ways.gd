@@ -398,10 +398,12 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		b.whole = item.recipe.duplicate(true)
 		b.colors = Design.colors_of(item.recipe).map(func(c: Color) -> String: return c.to_html(false))
 		b.whole.colors = b.colors
-		b.at = 0
+		var there := item.has("id") and not _world.by_id(int(item.id)).is_empty()
+		b.at = 0 if there else b.stages.find(b.own) # one that isn't even built yet starts over later
 		b.next = Pastime.now() + Becoming.span(b)
 		item.becomes = b
-		_world.life.show_stage(item)
+		if there:
+			_world.life.show_stage(item)
 		expect = "it's %s now, and then it has to wait" % Cards.a(World.name_of(item))
 	if got.has("bond"):
 		item.bond = got.bond.duplicate()

@@ -91,7 +91,7 @@ func _who_goes() -> void:
 	if could.is_empty():
 		return
 	var item: Dictionary = could[_rng.randi() % could.size()]
-	_next[int(item.id)] = _clock + _rng.randf_range(20.0, 45.0)
+	_next[int(item.id)] = _clock + _rng.randf_range(35.0, 100.0)
 	var other := other_of(item)
 	if not other.is_empty():
 		go(item, other)

@@ -525,10 +525,11 @@ func _choose() -> String:
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
-	if _missing != "" and not _world.strain.is_full and _rng.randf() < 0.5:
-		_about = _missing
+	if _missing != "" and _with_you.errand != _missing and not _world.strain.is_full and _rng.randf() < 0.5:
+		_about = Cards.named(_missing) if Cards.named(_missing) != "" else (_missing if Show.get_to_know(_missing) else "")
 		_missing = ""
-		return "piece"
+		if _about != "":
+			return "piece"
 	if _with_you.errand != "" and _can_surf() and _rng.randf() < 0.6: # a word you gave it
 		_errand = _with_you.errand
 		_with_you.errand = ""
@@ -686,7 +687,7 @@ func _ponder(what: String) -> void:
 func _land_on_idea() -> void:
 	_decided = true
 	thought.make_up_mind()
-	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings.subjects[_idea.recipe.name].interest if _idea.has("recipe") and not _idea.has("map") else 0.0)
+	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings._meet(_idea.recipe.name).interest if _idea.has("recipe") and not _idea.has("map") else 0.0)
 
 
 func _made_up_its_mind() -> void:
@@ -701,7 +702,7 @@ func _made_up_its_mind() -> void:
 	thought.make_up_mind()
 	if _idea.has("recipe") and not _idea.has("map"):
 		var name: String = _idea.recipe.name
-		feelings.feel("it had an idea about %s" % Feelings.a(name), {"interest": 0.1 + 0.3 * feelings.subjects[name].interest})
+		feelings.feel("it had an idea about %s" % Feelings.a(name), {"interest": 0.1 + 0.3 * feelings._meet(name).interest})
 	match _idea.what:
 		"play":
 			_plan_play()
@@ -1095,7 +1096,8 @@ func _wake_up() -> void:
 		if _rng.randf() < 0.5:
 			_imagining.dreamed(_dream[0], _dream[1])
 		for name: String in _dream:
-			feelings.subjects[name].interest = minf(feelings.subjects[name].interest + 0.25, 1.0)
+			var s := feelings._meet(name)
+			s.interest = minf(s.interest + 0.25, 1.0)
 	feelings.feel("it slept", {"calm": 0.35, "joy": 0.1, "interest": 0.15, "safety": 0.3}, note)
 	if _has_bed:
 		_climb = 0.0
@@ -1885,8 +1887,10 @@ func misses(item: Dictionary) -> void:
 		var s := feelings._meet(known)
 		s.interest = maxf(s.interest, 0.85)
 		_missing = known
-	elif _with_you.errand == "":
-		_with_you.errand = who
+	else: # it looks for one out there first. If nobody has one, it goes by the word
+		_missing = who
+		if _with_you.errand == "":
+			_with_you.errand = who
 
 
 # --- Looking after things -------------------------------------------------------------------

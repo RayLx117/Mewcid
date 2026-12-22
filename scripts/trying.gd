@@ -205,7 +205,7 @@ func finish() -> void:
 			_mind.misses(item)
 			return
 		if way == "become":
-			_f.feel("it let something start over", {"interest": 0.25, "calm": 0.1}, "It's %s again. Later it will be %s. I can't hurry it. I tried." % [Feelings.a(World.name_of(item)), Feelings.a(about)])
+			_f.feel("it let something start over", {"interest": 0.25, "calm": 0.1}, "It's %s again. Later it will be %s. I can't hurry it. I tried." % [Feelings.a(World.name_of(item)), Feelings.a(about)] if World.name_of(item) != about else "I know what %s was before. When it's ready, it can start over." % Feelings.the(about))
 			return
 		_f.feel("it doesn't know yet if it worked", {"interest": 0.15}, "%s %s now, I think. I have to wait and see." % [name, it])
 		return
