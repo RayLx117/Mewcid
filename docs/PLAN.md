@@ -561,6 +561,11 @@ world turns out different and none gets stuck.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
+**Next, after the first test on your PC** (your note of December 22)
+1. The main menu screen, and its settings
+2. Linking Claude, or another AI, to the game: write the instructions, try them, and settle how it works on both sides, in the game and in
+   what gets sent to the new Claude Code session
+
 **Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F5 takes you out of your body. The camera follows
 the cat or the raccoon, looks for the side from which you see both it and what it is busy with, and moves only when something is in
 the way or the view gets much better. The mouse and the wheel are yours; four seconds after you let go it takes over again. 1 to 5:
