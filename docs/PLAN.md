@@ -1,0 +1,167 @@
+# Mewcid: the plan
+
+A place you walk into, not a game you win. A cat lives there. It gets interested in real
+things from the internet, builds and paints its own versions of them out of voxels, gets
+bored, gets sad, changes its mind, and slowly turns an empty world into its own.
+
+## 1. The rule that holds it together
+
+**Color is how much the cat cares.**
+
+- The cat is always in full color.
+- What it is working on, or loves, glows with the same moving patches.
+- Things it has lost interest in slowly fade to gray.
+- Podiums, walls and floors are plain gray. They were never the point.
+- If it returns to an old piece, the color comes back.
+
+Nobody has to explain this to the player. You can look across the world and see what
+mattered to it.
+
+## 2. How the cat works
+
+Four layers. Only the last needs an AI service, and the cat still lives without it.
+
+### Body
+Walking, looking, sitting, sleeping, carrying and placing blocks. Code we write.
+
+### Feelings
+Numbers that move for a reason: curiosity, boredom, energy, confidence, loneliness.
+Together they make a mood, and **every mood records what caused it**, for example
+"frustrated: the lighthouse fell short twice". No cause, no mood.
+
+| Mood | Typical cause | What you see |
+|---|---|---|
+| Curious | A new interest | Brighter; patches shift a little faster |
+| Focused | A build is going well | Steady color, few glitch lines |
+| Proud | Finished something it likes | Warm glow that spreads to the piece |
+| Frustrated | A build keeps failing | Red shift, jittery blocks, more glitches |
+| Sad | Gave up on something it loved; alone too long | Blue shift, slower, dimmer |
+| Bored | Same kind of thing too often | Color drains toward gray |
+| Asleep | Low energy | Very soft blocks; dreams mix old interests |
+
+The mood tints the cat most, and the world around it a little.
+
+### Memory and taste
+- Everything it saw, made, abandoned and felt is saved.
+- Each world starts with a random personality: favorite shapes, colors, sizes and subjects,
+  how patient it is, how tidy it is.
+- Taste changes with experience. Success with towers makes it like tall things.
+
+### Imagination (the AI part)
+Asked only at big moments, never every second:
+1. **Choose:** "Here are three things you found, your mood and your memories. Which one, and why?"
+2. **Design:** "Describe how you'd build it."
+3. **Reflect:** "It's done. What do you think, and what does it remind you of?"
+
+Everything between those moments is ordinary code. That keeps it free or close to it, and
+it means a lost connection never freezes the cat.
+
+## 3. The internet as a dice roll
+
+A truly random web page is usually spam, a login screen or something nasty. A random
+Wikipedia article is safer, but very many are minor athletes and small villages. So:
+
+1. **Roll** from Wikipedia's "Vital articles", about 50,000 subjects picked by people as the
+   ones that matter: animals, machines, buildings, foods, myths, ideas. About 1 roll in 10
+   comes from all of Wikipedia instead, for real surprises.
+2. **Filter** out real people, violence, tragedies, adult topics, and lists.
+3. **Offer three.** The cat picks using its taste and mood.
+4. **Wander.** The next idea often comes from a *link inside the last article*: lighthouse, then lens,
+   then eye, then owl. This is what makes the chaos make sense, because each idea has a path back.
+5. **Jump** when it is bored: a fresh roll, somewhere new.
+
+Abstract subjects are allowed. "Gravity" or "Tuesday" can't be copied, so the cat has to
+invent something. Those may be the best pieces.
+
+Each world has its own seed. The internet changes, so every roll is also saved, and a world
+always remembers exactly what happened in it.
+
+## 4. How it makes things
+
+| Method | How it works | Cost | Use |
+|---|---|---|---|
+| **Designs it** (main) | The AI returns a short recipe of simple shapes: boxes, domes, cones, mirrored parts. Our code turns that into voxels. | Free allowance, or roughly a cent | Most sculptures |
+| **Paints it** | Shrinks a freely licensed picture to a small grid in the cat's own palette, or the AI draws the grid. | Free | Paintings |
+| **Finds it** | Downloads a free 3D model and rebuilds it in voxels. | Free with an account | Rare "found objects" |
+| **Remixes it** | Bends, stacks, recolors or merges its own old pieces. | Free, works offline | Dreams, moods, no connection |
+
+Why recipes and not AI-made 3D model files: recipes are tiny and cheap, match the voxel
+style, can be built **piece by piece while you watch**, and can go wrong in charming ways.
+
+Every design is checked before building: does it stand up, does it fit, is it more than a
+lump? A bad one becomes a failed attempt, which the cat has feelings about. Failure is
+part of the story, not an error message.
+
+I will also make a **starter pack** of designs myself, so the first versions need no AI key.
+
+## 5. The world
+
+- Starts as one empty studio on the checkered floor.
+- When several pieces belong together, the cat founds a room for them. When it wants a
+  change, it walks somewhere empty and starts over.
+- A tidy cat sorts and labels. A messy cat leaves piles. Both come from its personality.
+- It revisits, repairs, extends, moves or knocks down old work.
+- Everything is saved. When you come back, it has done a sensible amount while you were gone.
+
+**You** walk around in first person. You can watch, sit nearby, pet it, and leave it a gift: a
+block, or a single word it may or may not care about. You can't give it orders.
+It gets used to you over time.
+
+A **notebook** in the world holds its short notes, so you can find out why something exists.
+
+## 6. What it costs
+
+Prices and limits change; these were looked up in December 2026.
+
+- **A Gemini subscription does not cover this.** Google bills the API that programs use
+  separately from the subscription.
+- **There is a free API allowance.** Google doesn't publish the number. Developers report about 500
+  requests a day on Flash-Lite and about 20 on Flash. We'd use Flash-Lite, and only a few
+  dozen requests an hour.
+- **If paid:** at $0.30 per million tokens (word pieces) sent and $2.50 per million received, my estimate for 8 sculptures and 60
+  small thoughts is **under 20 cents an hour**. A hard daily limit will be built in.
+- **Alternative:** a small AI model running on your own computer. Free, private and
+  unlimited, but designs will be weaker and it needs a decent graphics card.
+
+The brain is a plug-in part: Gemini, a local model, or none. We can switch without
+rebuilding the cat.
+
+### Rules to respect
+- Google's terms require API users to be 18 or over, and bar apps aimed at or likely to be used by
+  under-18s. They also describe the API as being for professional use, not consumers.
+- On the free allowance Google may use what is sent to improve its products. We'd send only the
+  cat's thoughts, plus any word you gift it.
+- **Fine for building this for yourself. Before any public release this needs a fresh look**, and the
+  local or no-AI brain may be the right one to ship.
+- Wikipedia text and most pictures need credit. The game will keep a credits list automatically.
+- Your key stays on your computer, outside the project, and never goes to GitHub.
+
+## 7. Build order
+
+Each step ends with something you can open and judge. The riskiest things come first.
+
+| Step | What gets built | It's done when |
+|---|---|---|
+| **1. Walk in** | First-person view. The filter works on many objects at once, plus plain gray ones. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
+| **2. It builds** | Voxel pieces, the starter pack, the cat placing blocks, saving | You watch it build something, quit, come back, and it's still there |
+| **3. It feels** | Moods with causes, boredom, giving up, color as caring, personality | You can tell its mood from across the room, and the notebook says why |
+| **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
+| **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |
+| **6. It paints and finds** | Paintings, found 3D models, remixes, dreams | Rooms have variety |
+| **7. It settles** | Rooms, sorting, revisiting, moving on, life while you're away | A world left running for hours looks lived in |
+| **8. Polish** | Sound, petting, gifts, menus, long unattended tests | You'd show it to someone |
+
+At step 7 I can run many worlds quickly without graphics and compare them. That is how we
+prove that every world turns out different, and none gets stuck.
+
+## 8. What could go wrong
+
+- **The filter is built around one cat.** All blocks are sized from its distance. A whole world needs
+  blocks sized by each object's distance. This is the biggest technical unknown, so it is step 1.
+- **AI sculptures may look like lumps.** We test this early in step 5 with about 30 subjects before
+  building on it. Fallbacks: let it correct its own design once, or use more found objects.
+- **It could feel random instead of alive.** Causes, memory and followable idea chains are the cure.
+  They matter more than how clever the AI is.
+- **Speed.** Still untested on a real graphics card.
+- **Voxels.** We only need gallery-sized pieces, so we write a small system of our own and avoid
+  depending on a large add-on.
