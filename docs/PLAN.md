@@ -553,7 +553,8 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 - Built since: things stand on things, cube on cube (`stacking.gd`), and come down when you take what is under them; small furniture and
   drawings can be carried, too; words you use often become words of theirs, they remember what you talked about days ago, and they look
   something up for you and come to tell you (`your_words.gd`); "why?", "me too" and "a blue one" belong to what was said before (`exchange.gd`)
-- Still open: giving things to each other through you; they hand you something in your hand
+- Built since: what they make for you they bring in their paws and hold out; E takes it
+- Still open: giving things to each other through you
 
 **For step 3 again, feeling and wondering** (built: noticing you, being startled, showing off, dreams, open questions)
 - Wondering out loud: a thought shape showing what it *expects* to happen, then what did

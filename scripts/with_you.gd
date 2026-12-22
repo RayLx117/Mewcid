@@ -7,8 +7,8 @@ extends RefCounted
 ## believes stands in the back of the notebook, where you can take it out. The walking is in cat_mind.gd.
 
 const KINDS := ["beside", "see", "ask", "bring", "read_along", "tell"]
-const STATES := ["beside", "see", "ask", "bring", "read_along", "tell"]
-const GOING := ["beside_go", "see_go", "ask_go", "bring_go", "read_along_go", "tell_go"]
+const STATES := ["beside", "see", "ask", "bring", "read_along", "tell", "hand_over"]
+const GOING := ["beside_go", "see_go", "ask_go", "bring_go", "read_along_go", "tell_go", "fetch_go"]
 const SURE := 0.4               # how much something has to look like a thing to say its name
 const PATIENCE := 24.0          # seconds it waits for an answer
 const MOST_BELIEFS := 40
@@ -213,7 +213,11 @@ func next(doing: String) -> void:
 		"read_along": _read_along_with_you()
 		"ask_go": _ask()
 		"ask": _no_answer()
+		"fetch_go": _fetch()
 		"bring_go": _give()
+		"hand_over":
+			_put_it_here()
+			_m._rest()
 		"tell_go":
 			if _m._around_player(6.0):
 				_tell_you()
@@ -229,6 +233,11 @@ func next(doing: String) -> void:
 
 
 func tick(delta: float) -> void:
+	if _m._hold.get("how", "") == "for you":
+		if not _m.doing in ["bring_go", "hand_over"]: # something came in between
+			_put_it_here(false)
+		elif _m.doing == "hand_over" and not _m._around_player(7.0):
+			_m._timer = 0.0
 	var hands := _hands()
 	if _m.senses.looked_at != "":
 		believe("likes:" + _m.senses.looked_at, 1.0, 0.25)
@@ -827,13 +836,66 @@ func comes_to_tell() -> bool:
 	_bring_soon = false
 	if _m.senses.distance > 40.0:
 		return false
-	_go("bring_go", _m._beside_you())
+	var world := _m._world
+	if World.is_handy(_thing) and not is_same(world.by_id(int(_thing.id)), {}) and not world.is_in_use(_thing) and world.pocket.any(func(p: Dictionary) -> bool: return p.is_empty()):
+		_go("fetch_go", _m._in_front_of(_thing)) # it puts it in your hand
+	else:
+		_go("bring_go", _m._beside_you())
 	return true
+
+
+## What it holds out to you, or nothing.
+func holds_out() -> Dictionary:
+	return _m._hold.item if _m.doing == "hand_over" and _m._hold.get("how", "") == "for you" and _m._hold.has("node") else {}
+
+
+func _fetch() -> void:
+	var world := _m._world
+	if world.by_id(int(_thing.id)).is_empty() or not World.is_handy(_thing) or world.is_in_use(_thing): # you were quicker, maybe
+		_m._rest()
+		return
+	_m._hold = {"item": _thing, "from": World.place_of(_thing), "to": World.place_of(_thing), "swapped": false, "how": "for you"}
+	_thing.lifted = true
+	_m._hold.node = world.lift(_thing)
+	World.off_its_podium(_thing, _m._hold.node)
+	_go("bring_go", _m._beside_you())
+
+
+## You took it.
+func taken() -> Dictionary:
+	var item := holds_out()
+	if item.is_empty():
+		return {}
+	var f := _f()
+	_m._hold = {}
+	item.erase("lifted")
+	item.held = "you"
+	_m._be("rest", 5.0)
+	_m.looks_at_you = 5.0
+	_m.cat.hop = 0.6
+	f.feel("you took what it made for you", {"joy": 0.3, "pride": 0.15, "company": 0.15, "you.warmth": 0.05, "you.trust": 0.03}, "%s took %s out of my paws. Carefully. I was watching the hand." % [Senses._first(f.your_name()), Feelings.the(World.name_of(item))])
+	f.say("it's yours now.|be nice to it.|you hold it right." if _m.whose == "cat" else "no returns.|that's a good one. i know good ones.|yours now. mostly.", "happy", 0.9)
+	return item
+
+
+## It stands there and waits. After a while it puts it down next to you.
+func _put_it_here(sad := true) -> void:
+	if not _m._hold.has("node"):
+		_m._hold = {}
+		return
+	var item: Dictionary = _m._hold.item
+	var spot := _m._world.room_for(item, _m._here() + (CatMind._flat(_m._player.position) - _m._here()).limit_length(0.8))
+	_m._world.put_down(item, _m._hold.node, {"at": spot if spot.is_finite() else _m._hold.from.at, "turn": _m._hold.from.turn, "part": -1})
+	item.erase("lifted")
+	_m._hold = {}
+	if sad:
+		_f().feel("you didn't take it", {"joy": -0.06, "calm": -0.03}, "%s didn't take %s. Maybe hands were busy. It stands right here, for whenever." % [Senses._first(_f().your_name()), Feelings.the(World.name_of(item))])
 
 
 func _give() -> void:
 	if not _m._around_player(5.0):
 		_bring_soon = true # you walked off. Another time, then
+		_put_it_here(false)
 		_m._rest()
 		return
 	gave += 1
@@ -843,10 +905,14 @@ func _give() -> void:
 	if _thing.get("score", 0.5) < 0.3:
 		f.say("it isn't right. it's for you anyway.|it's for you. don't look too closely.", "plain", 1.0)
 	else:
-		f.say("i made %s. it's for you.|for you. it's over there." % Cards.a(name), "happy", 1.0)
+		f.say("i made %s. it's for you.|for you. %s." % [Cards.a(name), "here. take it" if _m._hold.has("node") else "it's over there"], "happy", 1.0)
 	_botched = 0
 	f.feel("it gave you something", {"joy": 0.25, "pride": 0.2, "company": 0.2, "you.gratitude": -0.4, "you.warmth": 0.04}, "I made %s for %s. I said it out loud, too." % [Cards.a(name), f.your_name()])
-	_m._be("bring", 7.0)
+	if _m._hold.has("node"):
+		_m._be("hand_over", 18.0)
+		_m.looks_at_you = 18.0
+	else:
+		_m._be("bring", 7.0)
 
 
 # --- Saving --------------------------------------------------------------------------------

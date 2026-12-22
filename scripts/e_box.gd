@@ -32,6 +32,12 @@ func look() -> Dictionary:
 	var journal: Node = main.get_node("Journal")
 	if journal._open or not main.carrying.is_free():
 		return {}
+	var eye: Camera3D = main.player.camera
+	for m: CatMind in main.world.minds():
+		if not m._with_you.holds_out().is_empty(): # a present, right in front of you
+			var at: Vector3 = m._hold.node.global_position + Vector3(0, 0.25, 0)
+			if eye.global_position.distance_to(at) < 4.0 and (-eye.global_basis.z).dot((at - eye.global_position).normalized()) > 0.8:
+				return {"kind": "gift", "at": at, "then": func() -> void: main.carrying.take_from(m)}
 	var over: Dictionary = main.hands._over
 	if not over.is_empty():
 		var who: CatMind = over.who

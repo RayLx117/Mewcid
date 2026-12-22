@@ -1792,6 +1792,10 @@ func _give_up() -> void:
 		_has_bed = false
 		_fall_asleep()
 		return
+	if doing == "fetch_go": # it can't get to it, but it can tell you
+		doing = "bring_go"
+		_go(_beside_you())
+		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
 	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing):
@@ -2885,10 +2889,16 @@ func _show(delta: float) -> void:
 	if _site and job.get("type") == "piece" and doing in ["imagine", "work", "move", "go"]:
 		var clear := clampf(1.0 - _timer / 6.0, 0.0, 1.0) if doing == "imagine" else (1.0 if job.placed > 0 or doing == "work" else 0.0)
 		_site.show_ghost(_node, clear)
-	if _hold.has("node") and doing in ["lift", "carry"]:
+	if _hold.has("node") and doing in ["lift", "carry", "bring_go", "hand_over"]:
 		# Held up over its head, so it fits past everything.
 		var up: float = 0.0 if _hold.item.type == "piece" else 1.2
 		var over_it := cat.position + Vector3(0, 2.25 + up + sin(feelings.age * 2.0) * 0.06, 0)
+		if doing == "hand_over": # held out to you
+			over_it = cat.position + (_player.position - cat.position).limit_length(0.75) + Vector3(0, 0.95 + sin(feelings.age * 2.0) * 0.04, 0)
+		if _hold.get("how", "") == "for you": # small enough for your hand
+			var s := Stacking.size_of(_hold.item)
+			var small := minf(0.6 / maxf(s.x, maxf(s.y, s.z)), 1.0)
+			_hold.node.scale = _hold.node.scale.lerp(Vector3.ONE * small, 1.0 - exp(-4.0 * delta))
 		_hold.node.position = _hold.node.position.lerp(over_it, 1.0 - exp(-3.0 * delta))
 		_hold.node.rotation.y = lerp_angle(_hold.node.rotation.y, cat.rotation.y, 1.0 - exp(-1.5 * delta))
 	if doing == "hang" and _node:

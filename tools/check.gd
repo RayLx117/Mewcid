@@ -450,6 +450,45 @@ func _check_carrying(number: int) -> void:
 	var had := world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "")
 	var many := world.items.size()
 	_check(had.any(func(n: String) -> bool: return n != ""), "you carry %s" % ", ".join(had.filter(func(n: String) -> bool: return n != "")))
+	# They put something in your hand. You take it, or it stands next to you.
+	for i in World.POCKETS:
+		if not world.pocket[i].is_empty():
+			world.unpocket(i, world.room_for(world.pocket[i], Vector2(rng.randf_range(-6, 6), 20)), 0)
+	await _frames(3)
+	for k in 6:
+		var m: CatMind = minds[k % minds.size()]
+		var gifts: Array = handy.call().filter(func(it: Dictionary) -> bool: return not it.has("on"))
+		if gifts.is_empty():
+			break
+		var gift: Dictionary = gifts[rng.randi() % gifts.size()]
+		main.player.position = Vector3(m.cat.position.x + 2.0, 0, m.cat.position.z)
+		m._stand_still()
+		m._hold = {}
+		m.senses.distance = 2.0
+		m._with_you._thing = gift
+		m._with_you._bring_soon = true
+		_check(m._with_you.comes_to_tell() and m.doing in ["fetch_go", "bring_go"], "it fetches the %s: %s" % [World.name_of(gift), m.doing], true)
+		for i in 4000:
+			m.tick(CatMind.STEP)
+			if m.doing in ["hand_over", "rest"]:
+				break
+		if m.doing != "hand_over":
+			continue
+		did["held out"] = did.get("held out", 0) + 1
+		m._hold.node.position = m.cat.position + (main.player.position - m.cat.position).limit_length(0.75) + Vector3(0, 0.95, 0) # without pictures nobody moves it
+		var eye: Camera3D = main.player.camera
+		eye.global_basis = Basis.looking_at(m._hold.node.global_position + Vector3(0, 0.25, 0) - eye.global_position)
+		if k % 3 < 2:
+			_check(main.e_box.look().get("kind") == "gift" and main.e_box.press() and world.pocket.has(gift) and not world.items.has(gift), "E takes the %s out of its paws" % World.name_of(gift), true)
+		else:
+			for i in 500:
+				m.tick(CatMind.STEP)
+			_check(world.items.has(gift) and not gift.has("lifted") and world.tiles.items.values().any(func(l: Array) -> bool: return l.has(gift)), "it puts the %s next to you" % World.name_of(gift), true)
+		_check(m._hold.is_empty() or m._hold.get("how", "") != "for you", "and has free paws again", true)
+		await _frames(2)
+	_check(did.get("held out", 0) > 2, "held out %d presents" % did.get("held out", 0))
+	had = world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "")
+	many = world.items.size()
 	# The wheel.
 	var w: Wheel = main.wheel
 	main.mind.doing = "rest"
@@ -496,6 +535,8 @@ func _check_carrying(number: int) -> void:
 		_check(before >= 0 and not says.is_empty() and says[-1][1].length() < 90 and says[-1][1].begins_with(row[1]) and not "kill" in says[-1][1], "an answer comes, and it's one it can say: %s" % [says], true)
 	Brain.pretend = Callable()
 	print("ok    talks with the model, too")
+	had = world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "") # as it is right now: they went on living while you talked
+	many = world.items.size()
 	world.save(false)
 	await _close_world(main)
 	main = _open_world()

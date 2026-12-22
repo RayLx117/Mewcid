@@ -195,6 +195,28 @@ func pick_up(item: Dictionary) -> bool:
 	return true
 
 
+## One of them holds something out to you.
+func take_from(who: CatMind) -> bool:
+	if who._with_you.holds_out().is_empty():
+		return false
+	var world: World = main.world
+	var place := chosen if world.pocket[chosen].is_empty() else world.pocket.find_custom(func(p: Dictionary) -> bool: return p.is_empty())
+	if place < 0:
+		tell("your hands are full")
+		return true
+	var node: Node3D = who._hold.node
+	var item := who._with_you.taken()
+	var from := node.global_transform
+	item.at = [node.position.x, node.position.z]
+	world.pocket_it(item, place)
+	node.queue_free()
+	chosen = place
+	_bright = 3.0
+	world.sounds.cube(from.origin)
+	_take_in_hand(from)
+	return true
+
+
 func _look_of(item: Dictionary) -> Node3D:
 	if item.type != "piece":
 		var node: Node3D = main.world.spawn(item)
