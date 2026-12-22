@@ -4,17 +4,26 @@ extends RefCounted
 ## arches over the carpets, doorways where a new way comes in, and pedestals for small things that stand in the middle of a room.
 ## How he builds comes from what he reads and sees (see manner.gd). How he goes about it is his own: he measures twice, he changes
 ## his mind over the drawing, he takes breaks on his pile, he knocks on every wall, and he cuts a ribbon.
-## The cat has one of these, too: it asks for rooms, looks into new ones, and goes upstairs.
+## He plans the whole city from above (see town.gd): gardens where one is missing, trees along the streets, and now and then a big
+## building that one finds one's way by. On a table in his workshop stands all of it, small. What he learned he mixes into styles
+## that nobody has built in before.
+## The cat has one of these, too: it asks for rooms, looks into new ones, goes upstairs and walks in the gardens.
 
-const HIS := ["build", "study", "pedestal", "upstairs"]
-const ITS := ["ask_room", "look_in", "upstairs"]
-const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "look_in"]
-const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_in"]
-const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_in_go"]
+const HIS := ["build", "study", "pedestal", "upstairs", "tend", "model", "stroll"]
+const ITS := ["ask_room", "look_in", "upstairs", "stroll"]
+const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "look_in", "tend", "model", "stroll"]
+const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_in", "tend", "model", "stroll"]
+const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_in_go", "tend_go", "model_go", "stroll_go"]
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
-const LOOKS_UP := ["architecture", "famous buildings", "strange houses", "roofs of the world", "how are arches built", "staircase", "castle", "lighthouse", "treehouse", "bridge", "japanese house", "windmill", "observatory", "greenhouse", "timber frame", "dome", "courtyard house", "tiny house", "spiral staircase", "city plan", "garden design", "vernacular architecture"]
+const LOOKS_UP := ["architecture", "famous buildings", "strange houses", "roofs of the world", "how are arches built", "staircase", "castle", "lighthouse", "treehouse", "bridge", "japanese house", "windmill", "observatory", "greenhouse", "timber frame", "dome", "courtyard house", "tiny house", "spiral staircase", "city plan", "garden design", "vernacular architecture", "japanese garden", "topiary", "town square", "garden city", "roof garden", "boulevard", "village green"]
+const GREENS := {"garden": "", "park": "wild", "orchard": "orchard", "maze": "maze", "labyrinth": "maze", "plaza": "square", "town square": "square", "meadow": "wild", "pond": "wild", "fountain": "square"} # orders that need no roof
+## Big ones: [tiles wide, tiles deep, floors more, what is on top]
+const GRAND := {"tower": [5, 5, 3, ""], "skyscraper": [5, 5, 3, ""], "castle": [8, 8, 0, "turrets"], "palace": [8, 8, 1, "turrets"], "fortress": [8, 8, 0, "turrets"], "cathedral": [6, 9, 1, "clock"], "church": [6, 8, 0, "clock"],
+	"mansion": [8, 7, 1, ""], "library": [8, 7, 1, ""], "museum": [8, 8, 1, ""], "station": [9, 6, 0, "clock"], "school": [8, 7, 0, "clock"], "theater": [8, 8, 1, ""], "theatre": [8, 8, 1, ""], "observatory": [6, 6, 1, ""]}
+const SHOPS := ["the workshop", "site office", "the drawing room", "head builder"]
+const SIZES := [Vector2i(5, 8), Vector2i(8, 5), Vector2i(5, 5), Vector2i(8, 8)] # he doesn't like other numbers
 
 var manner := {}              # how he builds these days
 var learned: Array = []       # what he took from pages and pictures: see Manner.read, the latest last
@@ -41,6 +50,8 @@ var _waits_there := 0.0
 var _tapped := 0.0
 var _flaw := -1
 var _tries := 0
+var _street := {}             # the one that is missing, and when he last looked
+var _street_at := -1e5
 
 
 func _init(mind: CatMind) -> void:
@@ -86,11 +97,17 @@ func wish(w: Dictionary) -> void:
 		for v: float in w.values():
 			sum += v
 		if not site.is_empty(): # half a house doesn't let him go
-			w.build = sum * (0.3 if _ago("rest") < 90.0 else 0.75)
+			w.build = sum * (1.6 if site.get("wished", "") == "you" else (0.3 if _ago("rest") < 90.0 else 0.75)) # for you he hurries
+		elif not full and _ago("build") > 30.0 and _all().requests.any(func(r: Dictionary) -> bool: return r.by == "you"):
+			w.build = sum * 1.6
 		elif not full and _ago("build") > 240.0 and not _next_job(true).is_empty():
 			w.build = sum * (0.8 if not _all().requests.is_empty() else 0.28) * clampf(_ago("build") / 900.0, 0.2, 1.4)
 		if _m._can_surf() and _ago("study") > 700.0:
 			w.study = 3.0 * (1.0 + 0.5 * f.who.open) * clampf(_ago("study") / 1800.0, 0.5, 1.6)
+		if _ago("tend") > 420.0 and not _thirsty().is_empty():
+			w.tend = 2.6 * up.call(0.7 + 0.5 * f.now.calm)
+		if _ago("model") > 800.0 and not _all().with_model().is_empty():
+			w.model = 2.2
 		if _ago("pedestal") > 200.0 and not _needs_pedestal().is_empty():
 			w.pedestal = 5.0
 	else:
@@ -100,6 +117,8 @@ func wish(w: Dictionary) -> void:
 			w.ask_room = 5.0 * (0.6 + _m.craze.heat()) * up.call(0.8 + 0.4 * f.them.trust - f.them.hurt)
 		if _ago("look_in") > 300.0 and not _unseen().is_empty():
 			w.look_in = 2.6 * up.call(0.7 + 0.6 * f.who.open + 0.3 * f.now.interest)
+	if _ago("stroll") > 1100.0 and not _gardens().is_empty():
+		w.stroll = 2.2 * up.call(0.7 + 0.4 * f.now.calm + 0.3 * f.who.open)
 	if _ago("upstairs") > 900.0 and not _with_stairs().is_empty():
 		w.upstairs = 2.2 * up.call(0.7 + 0.4 * f.who.bold + 0.3 * f.now.calm)
 
@@ -133,6 +152,26 @@ func start(what: String) -> bool:
 				var c := Blueprint.area_of(_b.plan).get_center()
 				_go("look_in_go", _m._world.ground.nearest_free(c + Vector2(_m._rng.randf_range(-1.5, 1.5), _m._rng.randf_range(-1.5, 1.5))))
 				ok = true
+		"tend":
+			_b = _thirsty()
+			ok = not _b.is_empty()
+			_round = 0
+			if ok:
+				_to_a_tree()
+		"model":
+			_b = _all().with_model()
+			ok = not _b.is_empty()
+			if ok:
+				var at := Vector2(_b.model[0], _b.model[1])
+				_spot = Vector3(at.x, 0.8, at.y)
+				_go("model_go", _near(at, 1.9))
+		"stroll":
+			var all := _gardens()
+			ok = not all.is_empty()
+			if ok:
+				_b = all[_m._rng.randi() % all.size()]
+				_round = 0
+				_walk_on()
 	if ok:
 		counts[what] = counts.get(what, 0) + 1
 	return ok
@@ -225,36 +264,80 @@ func _next_job(only_look := false) -> Dictionary:
 	if all.list.size() >= Buildings.MOST:
 		return {}
 	for r in all.requests:
-		return {"what": "room", "request": r}
+		if r.by == "you" or not _workshop().is_empty():
+			return {"what": "room", "request": r}
 	var bare := []
 	for p in world.order.parts:
 		if p.kind == "things" and all.of_part(int(p.id)).is_empty() and _f().age - p.get("no_house", -1e5) > 2500.0:
 			var n := world.order.members(p).size()
 			if n >= 2 or (n == 1 and _f().age - p.born > 500.0):
 				bare.append([n + (2.0 if Order.keeper_of(p) == "raccoon" else 0.0), p])
-	if all.list.is_empty() and _f().age > 40.0: # a builder needs a workshop before anything else
+	if _workshop().is_empty() and _f().age > 40.0: # a builder needs a workshop before anything else
 		return {"what": "workshop"}
+	var houses := all.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "house").size()
+	var greens := all.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "garden").size()
+	var great := all.list.filter(func(b: Dictionary) -> bool: return b.has("great")).size()
 	var plain := []
 	for h in world.halls.list:
 		if not h.runs.is_empty() and h.laid >= Halls.long_of(h) - 0.1 and Halls.long_of(h) > 6.0 and _f().age - h.get("no_arches", -1e5) > 1500.0 and all.of_hall(int(h.id)).is_empty():
 			plain.append(h)
+	var wants_green: bool = houses >= 2 + greens * 2 and world.order.parts.size() < 60 and _ago("no_garden") > 1200.0
+	var wants_great := houses >= 4 + great * 6 and _ago("no_great") > 1500.0
+	if not _workshop().is_empty() and _workshop().phase == "done" and _f().age - _street_at > 60.0:
+		_street_at = _f().age
+		_street = Streets.missing(world)
 	if only_look:
+		if not _street.is_empty():
+			return {"what": "?"}
+		if wants_green or wants_great:
+			return {"what": "?"}
 		return {"what": "?"} if not bare.is_empty() or not plain.is_empty() or not _could_have_loft().is_empty() else {}
+	if not _street.is_empty() and (_street.key == "lobby" or _street.key.begins_with("long")) and _m._rng.randf() < 0.75: # what everything else hangs on
+		return {"what": "street"}
 	bare.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var could := []
 	for i in mini(bare.size(), 2):
 		could.append_array([{"what": "house", "part": bare[i][1]}, {"what": "house", "part": bare[i][1]}])
 	if not plain.is_empty():
 		could.append({"what": "arches", "hall": plain[_m._rng.randi() % plain.size()]})
+	if not _street.is_empty():
+		could.append_array([{"what": "street"}, {"what": "street"}, {"what": "street"}])
+	if wants_green:
+		could.append_array([{"what": "garden"}, {"what": "garden"}])
+	if wants_great:
+		could.append_array([{"what": "great"}, {"what": "great"}])
+	var tired := _could_be_better()
+	if not tired.is_empty() and _m._rng.randf() < 0.35:
+		could.append({"what": "better", "b": tired})
 	var loft := _could_have_loft()
 	if not loft.is_empty() and (could.is_empty() or _m._rng.randf() < 0.3):
 		could.append({"what": "loft", "b": loft})
 	return could[_m._rng.randi() % could.size()] if not could.is_empty() else {}
 
 
+## An early one, now that he knows more.
+func _could_be_better() -> Dictionary:
+	var best := {}
+	for b in _all().done():
+		if (b.has("part") and b.plan.kind == "house" or b.plan.get("key") == "lobby") and not learned.is_empty() and _f().age - b.get("changed", b.born) > 4000.0 and (best.is_empty() or b.get("changed", b.born) < best.get("changed", best.born)):
+			best = b
+	return best
+
+
 func _could_have_loft() -> Dictionary:
 	for b in _all().done():
-		if b.has("part") and b.plan.get("loft", {}).is_empty() and not b.has("no_loft") and b.plan.sort in ["house", "studio"] and _f().age - b.get("changed", b.born) > 1800.0:
+		if b.has("part") and b.plan.kind == "house" and not b.has("model") and b.plan.get("loft", {}).is_empty() and not b.has("no_loft") and b.plan.sort in ["house", "studio"] and _f().age - b.get("changed", b.born) > 1800.0:
+			return b
+	return {}
+
+
+func _told(plan: Dictionary) -> String:
+	return Garden.told(plan) if plan.kind == "garden" else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Manner.told(plan.manner))
+
+
+func _workshop() -> Dictionary:
+	for b in _all().list:
+		if b.has("shop") or b.name in SHOPS:
 			return b
 	return {}
 
@@ -316,7 +399,13 @@ func _begin(job: Dictionary) -> bool:
 			var r: Dictionary = job.request
 			all.requests.erase(r)
 			var order: Order = world.mind._order if r.by == "cat" else _m._order
-			var p := order.start_room(r.for, rng)
+			if GREENS.has(r.get("building", "")):
+				var asked := Manner.read(r.words, r.building)
+				return _new_garden(asked.get("garden", GREENS[r.building]), r.for if r.for != r.building else "", r.by)
+			var grand: Array = GRAND.get(r.get("building", ""), [])
+			var p := order.start_room(r.for, rng, Vector2i(grand[0], grand[1]) if not grand.is_empty() else Vector2i.ZERO)
+			if p.is_empty() and not grand.is_empty(): # no room for that much of it
+				p = order.start_room(r.for, rng)
 			if p.is_empty():
 				return false
 			if r.get("building", "") != "" and not r.building in ["room", "house", "building", "home"]:
@@ -329,13 +418,45 @@ func _begin(job: Dictionary) -> bool:
 			var p := _m._order.start_room("building", rng)
 			if p.is_empty():
 				return false
-			p.name = ["the workshop", "site office", "the drawing room", "head builder"][rng.randi() % 4]
+			p.name = SHOPS[rng.randi() % 4]
 			p.erase("for")
 			_b = _new_house(p, "", "")
+			if not _b.is_empty():
+				_b.shop = true
 			return not _b.is_empty()
 		"house":
 			_b = _new_house(job.part, _what_it_is_about(job.part), "")
 			return not _b.is_empty()
+		"garden": return _new_garden("", "", "")
+		"street":
+			var about := Streets.missing(world) # it may have changed since
+			_street = {}
+			_street_at = f.age
+			if about.is_empty():
+				return false
+			var plan := Streets.plan_for(world, about, _manner_for(""), rng)
+			if about.has("change"):
+				_b = about.change
+				_b.why = "longer"
+				all.change(_b, plan)
+				return true
+			_b = all.begin(plan, {"name": "the lobby" if about.key == "lobby" else Streets.NAMES[int(about.key.right(1))] if about.key.begins_with("long") else "the street to %s" % about.part.name, "why": "street"})
+			_b.phase = "drawing"
+			f.feel("he plans a street", {"interest": 0.2, "calm": 0.05}, "Around the computer nobody builds anything. That's where everybody arrives. Only ways, and one or two nice things. I'm very strict about it." if about.key == "lobby" else "A city without streets is just things standing around. This one goes %d steps, straight as a tail in winter.|Every door looks at something. \"%s\" should look at a street." % [roundi(maxf(plan.area[2], plan.area[3]) / 0.7), about.part.name if about.has("part") else "The middle"])
+			return true
+		"great": return _new_great_one()
+		"better":
+			_b = job.b
+			var plan: Dictionary = _b.plan.duplicate(true)
+			plan.manner = _manner_for(_b.for)
+			plan.manner.high = _b.plan.manner.high # the stairs still have to fit
+			if _b.has("part"):
+				plan.openings = all.openings_of(world.order.part(int(_b.part)))
+			_b.changed = f.age
+			_b.why = "better"
+			all.change(_b, plan)
+			f.feel("he looked at one of his first buildings", {"interest": 0.2, "pride": -0.05}, "I walked past \"%s\". Did I build that? I know so much more now. It gets %s." % [_b.name, _told(plan)])
+			return true
 		"loft":
 			_b = job.b
 			var plan: Dictionary = _b.plan.duplicate(true)
@@ -350,14 +471,82 @@ func _begin(job: Dictionary) -> bool:
 		"arches":
 			var h: Dictionary = job.hall
 			var plan := all.plan_arcade(h, _manner_for(""), rng)
+			var line := "trees" if rng.randf() < 0.15 + 0.6 * manner.green + (0.25 if manner.layout == "avenue" else 0.0) else ("lamps" if rng.randf() < 0.3 else "")
+			if not plan.is_empty() and line != "":
+				plan.line = line
 			if plan.is_empty() or not all.could_stand(plan, []):
 				h.no_arches = f.age
 				return false
 			_b = all.begin(plan, {"hall": int(h.id), "name": "the way to %s" % world.halls.goes_to(h), "why": "arches"})
 			_b.phase = "drawing"
-			f.feel("everybody walks there", {"interest": 0.2}, "I counted. Everybody walks to %s this way. A street like that needs arches." % world.halls.goes_to(h))
+			f.feel("everybody walks there", {"interest": 0.2}, "I counted. Everybody walks to %s this way. A street like that needs %s." % [world.halls.goes_to(h), {"trees": "trees on both sides", "lamps": "lamps"}.get(line, "arches")])
 			return true
 	return false
+
+
+## Open ground turns into a garden, where one is missing or where somebody wants one.
+func _new_garden(style: String, about: String, by: String) -> bool:
+	var world := _m._world
+	var rng := _m._rng
+	var m := _manner_for(about)
+	if style == "": # not the same one twice in a row
+		var had := _all().list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "garden").map(func(b: Dictionary) -> String: return Buildings.plan_of(b).style)
+		var could: Array = [m.garden, manner.garden] + Garden.STYLES
+		could = could.filter(func(s: String) -> bool: return not had.has(s))
+		style = "square" if not had.is_empty() and not had.has("square") else (could[0] if not could.is_empty() else m.garden)
+	var names: Array = Garden.NAMES[style]
+	var tiles: Vector2i = SIZES[rng.randi() % SIZES.size()] if style != "square" else SIZES[2 + rng.randi() % 2]
+	var p := _m._order.start_garden(names[rng.randi() % names.size()] if about == "" else "%s garden" % about, tiles, rng)
+	if p.is_empty():
+		_since.no_garden = _f().age
+		return false
+	for i in 3:
+		var plan := _all().plan_garden(p, m, rng, style)
+		var thing := about if about != "" else (_f().obsession if style in ["square", "parterre"] and rng.randf() < 0.7 else "")
+		if thing != "" and Cards.can_make(thing):
+			var recipe := Cards.recipe(thing)
+			var colors: Array[Color] = Design.colors_of(recipe)
+			if not colors.is_empty():
+				Blueprint.picture(plan, recipe, colors)
+				plan.thing = thing
+		if _all().could_stand(plan, []):
+			_b = _all().begin(plan, {"part": int(p.id), "name": p.name, "for": about, "wished": by, "words": "", "building": ""})
+			_changed_mind = true
+			_since.site = _f().age
+			_f().feel("he found a place for a garden", {"interest": 0.25, "calm": 0.1}, "%s asked for something green. I know a spot. I've been walking around it for days.|Not everything needs a roof." % Senses._first(_f().your_name()) if by == "you" else
+				"I looked at it all from above. Houses, houses, houses. Right there it needs to breathe. %s, I think." % Senses._first(Garden.told(plan)))
+			return true
+	_m._order.parts.erase(p) # nothing grows there
+	_since.no_garden = _f().age
+	return false
+
+
+## Something big, so everybody knows where they are.
+func _new_great_one() -> bool:
+	var rng := _m._rng
+	var world := _m._world
+	var kinds := ["library", "castle", "museum", "station", "tower", "palace", "theater", "observatory"]
+	for m: Dictionary in learned.slice(-8): # what he read about lately
+		for k: String in GRAND:
+			if m.name.to_lower().contains(k):
+				kinds.append_array([k, k, k])
+	var kind: String = kinds[rng.randi() % kinds.size()]
+	var grand: Array = GRAND[kind]
+	var about: String = _f().obsession if _f().obsession != "" else world.mind.feelings.obsession
+	var p := _m._order.start_room(about if about != "" else kind, rng, Vector2i(grand[0], grand[1]))
+	if p.is_empty():
+		_since.no_great = _f().age
+		return false
+	p.name = Gate.cut("the %s %s" % [about, kind] if about != "" else "the great %s" % kind, 22)
+	_ordered = {"building": kind, "words": kind}
+	_b = _new_house(p, about, "")
+	_ordered = {}
+	if _b.is_empty():
+		_since.no_great = _f().age
+		return false
+	_b.great = true
+	_f().feel("he plans something big", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, "Every city needs one thing you can see from everywhere. So you know where home isn't. I'll build the %s. %d steps wide. I checked the number, it's a good one." % [kind, roundi(Blueprint.area_of(_b.next).size.x / 0.7)])
+	return true
 
 
 func _stairs_stay_free(plan: Dictionary) -> bool:
@@ -379,7 +568,7 @@ func _what_it_is_about(p: Dictionary) -> String:
 func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	var all := _all()
 	var rng := _m._rng
-	var plan := _draw_house(p, about, by != "" and (rng.randf() < 0.55 or _ordered.get("building", "") in ["tower", "castle", "palace", "library", "mansion", "observatory", "skyscraper"]))
+	var plan := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")))
 	if plan.is_empty():
 		p.no_house = _f().age
 		return {}
@@ -406,6 +595,14 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 			if not asked.is_empty():
 				m = Manner.with(m, asked, 1.0, rng)
 		var plan := all.plan_house(p, m, rng, "house" if (high or not _ordered.is_empty()) and i < 3 else ("pavilion" if i == 3 else ""), quirks)
+		var grand: Array = GRAND.get(_ordered.get("building", ""), [])
+		if not grand.is_empty() and plan.sort == "house":
+			plan.rise = grand[2]
+			plan.top = grand[3]
+			if grand[3] == "clock" and plan.manner.roof in ["open", "saw", "butterfly", "skyline"]:
+				plan.manner.roof = "gable"
+		elif plan.sort == "house" and plan.area[2] > 9.0 and rng.randf() < 0.06:
+			plan.top = "turrets"
 		if (high or rng.randf() < 0.35) and plan.sort in ["house", "studio"] and i < 3:
 			all.add_loft(plan, p, rng)
 		if not all.could_stand(plan, old):
@@ -455,6 +652,13 @@ func next(doing: String) -> void:
 			_waits_there = -1.0
 			_m._be("up", 120.0)
 		"up": _down_again()
+		"tend_go": _m._be("tend", 4.0)
+		"tend": _watered()
+		"model_go": _m._be("model", _m._rng.randf_range(9.0, 14.0))
+		"model": _saw_it_all()
+		"stroll_go":
+			_m._be("stroll", _m._rng.randf_range(5.0, 11.0))
+		"stroll": _walk_on()
 		"ask_room_go": _ask()
 		"ask_room": _m._rest()
 		"look_in_go": _look_around()
@@ -556,6 +760,11 @@ func _to_the_drawing() -> void:
 ## In front of the door, or beside the first arch.
 func _outside() -> Vector2:
 	var plan := _plan()
+	if plan.kind == "street":
+		var r := Streets.runs(plan)[0]
+		if plan.key == "lobby":
+			return Vector2(r.end.x - 4.0, r.end.y - 4.0)
+		return r.get_center().move_toward(_m._here(), minf(_m._here().distance_to(r.get_center()), maxf(r.size.x, r.size.y) * 0.4))
 	if plan.kind == "arcade":
 		var a: Array = Blueprint.arches(plan)[0]
 		return a[0] + a[1].orthogonal() * (plan.wide * 0.5 + 1.6)
@@ -600,7 +809,7 @@ func _drawn() -> void:
 			s.site.roll_up()
 			s.site.fence_off()
 	_b.phase = "work"
-	_f().write("The drawing is done. \"%s\" gets %s." % [_b.name, Manner.told(_plan().manner)])
+	_f().write("The drawing is done. \"%s\" gets %s." % [_b.name, _told(_plan())])
 	if _b.plan.is_empty() and not p.is_empty() and _clear(p):
 		_m._be("clear", 3.0)
 		return
@@ -667,8 +876,12 @@ func _to_work() -> void:
 	var spot := Vector2(to.x, to.z)
 	if stage >= 5: # from out here he sees what the crane does
 		var c := _area().get_center()
+		if _m._here().distance_to(c) < _area().size.length() * 0.5 + 2.5 and not _area().has_point(_m._here()) and _m._rng.randf() < 0.6: # he's fine where he is
+			_batch = 0
+			_m._be("raise", 60.0)
+			return
 		spot = c + (_m._here() - c).normalized().rotated(_m._rng.randf_range(-0.6, 0.6)) * (_area().size.length() * 0.5 + 1.0)
-	elif _m._here().distance_to(spot) < 5.0:
+	elif _m._here().distance_to(spot) < 6.5:
 		_batch = 0
 		_m._be("raise", 60.0)
 		return
@@ -722,7 +935,7 @@ func _raise(delta: float) -> void:
 			_part_is_done(stage)
 			return
 		var far := _m._here().distance_to(Vector2(s.next_spot().x, s.next_spot().z))
-		if _batch >= 46 or (_batch > 8 and far > 7.5 and s.stage() < 5):
+		if _batch >= 90 or (_batch > 24 and far > 9.0 and s.stage() < 5):
 			_m._be("stand_back", 0.2)
 			return
 
@@ -751,9 +964,9 @@ func _knock_on() -> void:
 	var s := _all().shown(_b)
 	if s and s.site and _round == 0:
 		s.site.take_down()
-	if _round >= 3 or _plan().kind == "arcade" and _round >= 1:
+	if _round >= 3 or _plan().kind != "house" and _round >= 1:
 		_b.phase = "open"
-		if _plan().kind == "arcade" or not _b.plan.is_empty(): # nobody cuts a ribbon for a doorway
+		if _plan().kind != "house" or not _b.plan.is_empty(): # nobody cuts a ribbon for a doorway
 			_is_finished()
 			return
 		if s.site:
@@ -823,7 +1036,10 @@ func _is_finished() -> void:
 		var p := world.order.part(int(_b.get("part", -1)))
 		if not p.is_empty():
 			_b.name = p.name
-		f.feel("he finished a building", {"pride": 0.4, "joy": 0.25, "calm": 0.1}, "\"%s\" is finished. It has %s.%s" % [_b.name, Manner.told(plan.manner), " I got that from \"%s\"." % plan.manner.from if plan.manner.get("from", "") != "" else ""])
+		f.feel("he finished a building", {"pride": 0.4, "joy": 0.25, "calm": 0.1}, "\"%s\" is finished. It has %s.%s" % [_b.name, _told(plan), " I got that from \"%s\"." % plan.manner.from if plan.manner.get("from", "") != "" else ""])
+		if world.friend and is_same(_b, _workshop()) and _all().with_model().is_empty() and _all().put_model(_b):
+			f.feel("he made a model of everything", {"pride": 0.2, "interest": 0.2}, "I put a table in \"%s\" and built all of it again, small. Now I can see where everything should have gone." % _b.name)
+		_invent()
 		if not plan.quirks.is_empty():
 			var q: String = plan.quirks[0]
 			f.write({"crooked window": "One window hangs a little. I saw it. It stays. It's looking at something.", "odd block": "There's one block in there that doesn't belong. That's how it knows it's mine.", "mouse door": "I made a small door as well. Nobody asked. Somebody small will be glad.",
@@ -833,8 +1049,98 @@ func _is_finished() -> void:
 			world.mind.feelings.feel("it got the room it asked for", {"joy": 0.4, "them.liking": 0.15, "them.trust": 0.12, "safety": 0.15}, "He built it. A whole room for %s. Everything about %s can live there now." % [_b.for, _b.for])
 			world.mind.feelings.say("it has a room now.", "happy", 0.95)
 	else:
-		f.feel("he changed a building", {"pride": 0.2, "joy": 0.12}, {"doorway": "\"%s\" has another door now. The way goes right through.", "loft": "\"%s\" has an upstairs now. Everything looks smaller from there, even the cat."}.get(_b.get("why", ""), "\"%s\" is different now. Better different.") % _b.name if _b.get("why", "") != "arches" else "")
+		f.feel("he changed a building", {"pride": 0.2, "joy": 0.12}, {"doorway": "\"%s\" has another door now. The way goes right through.", "longer": "\"%s\" got longer. Everything ends where I stop. That's a lot to be in charge of.", "better": "\"%s\" looks like I meant it now.", "loft": "\"%s\" has an upstairs now. Everything looks smaller from there, even the cat."}.get(_b.get("why", ""), "\"%s\" is different now. Better different.") % _b.name if _b.get("why", "") != "arches" else "")
 	_since.build = f.age
+	_m._rest()
+
+
+# --- Styles of his own ---------------------------------------------------------------------
+
+## Two things he read about that have nothing to do with each other become one that nobody has seen. It stays with him.
+func _invent() -> void:
+	var real := learned.filter(func(m: Dictionary) -> bool: return not m.has("own"))
+	if real.size() < 3 or built < 3 or built % 3 != 0:
+		return
+	var a: Dictionary = real[_m._rng.randi() % real.size()]
+	var b: Dictionary = real[_m._rng.randi() % real.size()]
+	if a.name == b.name:
+		return
+	var new := a.duplicate(true)
+	for field: String in b:
+		if not field in ["name", "from", "why", "liking", "skyline"] and (not new.has(field) or _m._rng.randf() < 0.5) and not (field == "roof" and b.roof == "skyline"):
+			new[field] = b[field].duplicate() if b[field] is Array else b[field]
+	for field: String in ["steep", "eaves", "wide", "tall"]: # and one thing goes too far
+		if new.has(field) and _m._rng.randf() < 0.4:
+			new[field] = Manner.RANGES[field][_m._rng.randi() % 2]
+	new.name = Gate.cut("%s, but %s" % [a.name, b.name], 40)
+	new.own = true
+	new.liking = 1.0
+	new.why = {"roof": "it myself"}
+	if not _can_be_used(new) or learned.any(func(m: Dictionary) -> bool: return m.name == new.name):
+		return
+	learned.append(new)
+	if learned.size() > KEEPS:
+		learned.pop_front()
+	counts.invented = counts.get("invented", 0) + 1
+	_f().feel("he invented a way to build", {"joy": 0.3, "pride": 0.25, "interest": 0.2}, "\"%s\" and \"%s\". Nobody ever put those two in one wall. I don't know why. I'm shaking a little. This is mine now." % [a.name, b.name])
+
+
+# --- Gardens and the city ------------------------------------------------------------------
+
+func _gardens() -> Array:
+	return _all().done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "garden")
+
+
+func _thirsty() -> Dictionary:
+	var all := _gardens().filter(func(b: Dictionary) -> bool: return b.plan.grown < 1.0 or _f().age - b.get("cut", b.born) > 3000.0)
+	return all[_m._rng.randi() % all.size()] if not all.is_empty() else {}
+
+
+## Somewhere in the garden that has something: a tree, a bench, the middle.
+func _to_a_tree(state := "tend_go") -> void:
+	var l := Garden.layout(_b.plan)
+	var spots: Array = l.trees.map(func(t: Array) -> Vector2: return t[0]) + (l.things.map(func(t: Array) -> Vector2: return t[1]) if state != "tend_go" or l.trees.is_empty() else [])
+	var at: Vector2 = _area().get_center() + (spots[_m._rng.randi() % spots.size()] if not spots.is_empty() else Vector2(_m._rng.randf_range(-2.0, 2.0), _m._rng.randf_range(-2.0, 2.0)))
+	_spot = Vector3(at.x, 1.0, at.y)
+	_go(state, _near(at, 1.3))
+
+
+func _watered() -> void:
+	_round += 1
+	if not _all().list.has(_b) or _b.phase != "done":
+		_m._rest()
+		return
+	if _round < 3:
+		_to_a_tree()
+		return
+	var young: bool = _b.plan.grown < 1.0
+	_all().grow(_b, 0.14)
+	_b.cut = _f().age
+	_f().feel("he looked after a garden", {"calm": 0.2, "joy": 0.08, "pride": 0.06}, ("I gave every tree in \"%s\" water and a compliment. One of them needed it.|\"%s\" is taller than yesterday. I measured with my arm. My arm is the same." if young else "I cut the corners of \"%s\" again. Grass forgets where it ends.|Nothing to do in \"%s\". I moved one leaf. Now it's right.") % [_b.name, _b.name])
+	_m._rest()
+
+
+func _walk_on() -> void:
+	if not _all().list.has(_b) or _b.plan.is_empty():
+		_m._rest()
+		return
+	_round += 1
+	if _round <= 3:
+		_to_a_tree("stroll_go")
+		return
+	var said: Dictionary = {"wild": "There's a leaf on the water in \"%s\". It has nowhere to be. Me too.", "zen": "Somebody drew lines in the stones. I walked beside them, not on them.", "maze": "I got lost in \"%s\". It was nice. Then I got found, by me.", "parterre": "In \"%s\" the left side is the same as the right side. I checked it all.",
+		"orchard": "The trees in \"%s\" stand in line. They're waiting for something. I waited with them.", "square": "I sat in the middle of \"%s\". Everything goes past there, even if nobody does.", "vegetables": "Rows and rows. \"%s\" is organized. I trust it."}
+	var words: String = said[_b.plan.style]
+	_f().feel("it walked in a garden", {"calm": 0.22, "joy": 0.1, "safety": 0.05}, words.replace("%s", _b.name) if not _his() else "I walked through \"%s\" as if I hadn't made it. It's good. Whoever made it is good." % _b.name)
+	_m._rest()
+
+
+## The city from above. He sees what's missing, and then he can't wait.
+func _saw_it_all() -> void:
+	var all := _all()
+	var houses := all.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "house").size()
+	_since.build = minf(_since.get("build", -1e5), _f().age - 700.0)
+	_f().feel("he looked at his city from above", {"interest": 0.2, "pride": 0.12, "calm": 0.08}, "%d buildings, %d gardens. From above you can see what they're doing. They're all facing each other like they're about to talk.|I moved the small houses around on the table until it was right. Now I have to make the big ones agree.|There's a hole in the city. Nobody can see it from down there. I can." % [houses, _gardens().size()])
 	_m._rest()
 
 
@@ -1000,7 +1306,7 @@ func _seen_enough() -> void:
 		_m._rest()
 		return
 	var likes: float = 0.4 + 0.3 * f.now.joy + 0.3 * f.them.liking + _m._rng.randfn(0.0, 0.2)
-	var what: String = "The window has %s in it. In glass." % Feelings.a(plan.thing) if plan.has("thing") and plan.manner.pane == "thing" else "It has %s." % Manner.told(plan.manner)
+	var what: String = "It has %s." % Garden.told(plan) if plan.kind == "garden" else "The window has %s in it. In glass." % Feelings.a(plan.thing) if plan.has("thing") and plan.manner.pane == "thing" else "It has %s." % Manner.told(plan.manner)
 	if likes > 0.4:
 		f.feel("it looked at what the raccoon built", {"interest": 0.15, "safety": 0.12, "them.liking": 0.06}, "I went into \"%s\". %s I counted the corners. All there." % [_b.name, what])
 	else:
@@ -1031,7 +1337,7 @@ func tick(delta: float) -> void:
 				s.show_idea(maxf(part * 1.2 - 0.2, 0.02))
 				if fposmod(_batch * delta, 0.8) < delta:
 					_m.cat.tap()
-		"measure", "knock", "carve", "clear":
+		"measure", "knock", "carve", "clear", "tend", "model":
 			_tapped -= delta
 			if _tapped <= 0.0:
 				_tapped = 0.7
@@ -1098,7 +1404,7 @@ static func _can_be_used(m: Dictionary) -> bool:
 	var rng := RandomNumberGenerator.new()
 	var whole := Manner.born(rng)
 	for field: String in m:
-		if not field in ["name", "from", "why", "liking", "colors"]:
+		if not field in ["name", "from", "why", "liking", "colors", "own"]:
 			whole[field] = m[field]
 	if m.has("colors") and not (m.colors is Array and m.colors.size() == 4 and m.colors.all(func(c: Variant) -> bool: return c is String and (c == "" or Color.html_is_valid(c)))):
 		return false

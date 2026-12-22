@@ -1581,7 +1581,7 @@ func _check_controls() -> void:
 	await _frames(2)
 	_check(not main.filter.enabled, "F turns the filter off")
 	_key(KEY_F, false)
-	player.position = Vector3(-11.6, 0, -3.2)
+	player.position = Vector3(-20.1, 0, -3.2)
 	player.look_at(player.position + Vector3(-1, 0, 0))
 	await _frames(3)
 	_key(KEY_E, true)
@@ -1660,8 +1660,8 @@ func _check_controls() -> void:
 	_check(not player.seated and not main.panel.visible, "Esc stands you up")
 	for run: Array in [
 			[Vector3(1.6, 0, 9.4), Vector3(0, 0, -1), "the cat"],
-			[Vector3(-9.2, 0, -11), Vector3(-1, 0, 0), "the bed"],
-			[Vector3(-6, 0, -10), Vector3(0, 0, -1), "a wall"],
+			[Vector3(-17.7, 0, -11), Vector3(-1, 0, 0), "the bed"],
+			[Vector3(-14.5, 0, -10), Vector3(0, 0, -1), "a wall"],
 			[Vector3(-0.4, 0, 5), Vector3(0, 0, -1), "the computer"]]:
 		player.position = run[0]
 		player.look_at(player.position + run[1])
@@ -1670,7 +1670,7 @@ func _check_controls() -> void:
 		await _frames(90)
 		_key(KEY_W, false)
 		_key(KEY_SHIFT, false)
-		_check(player.position.z > -13.4 and player.position.x > -14.2 and _touching(player, 0.25) == "", "can't walk through " + run[2])
+		_check(player.position.z > -13.4 and player.position.x > -22.7 and _touching(player, 0.25) == "", "can't walk through " + run[2])
 		_check(player.position.distance_to(main.cat.position) > 0.5, "stays out of the cat, at " + run[2])
 	await _close_world(main)
 	_clear_folder()
@@ -3870,6 +3870,7 @@ func _check_blueprints(number: int) -> void:
 					bad.append("the stairs are at %.2f where the way up is at %.2f" % [Blueprint.floor_at(plan, way[k]), way[k].y])
 					break
 	_check(bad.is_empty(), "240 houses hold together, with a free doorway (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
+	_check_gardens(rng)
 	var temple := Manner.read("The temple has a pagoda roof with curved eaves. The timber walls are red.", "A temple")
 	_check(temple.get("roof") == "pagoda" and temple.get("wide", 0.0) > 2.0 and temple.has("colors"), "a text about a temple teaches him its roof, its timber and its color")
 	_check(Manner.read("I had soup for lunch and then the bus was late.", "My day").is_empty(), "a text about lunch teaches him nothing")
@@ -3879,6 +3880,63 @@ func _check_blueprints(number: int) -> void:
 	var seen := Manner.see(picture, "a tower")
 	_check(seen.get("roof") == "skyline" and seen.skyline[6] > seen.skyline[0] + 0.3, "a picture teaches him its outline and colors %s" % str(seen.get("colors")))
 	_check(not Manner.is_sound({"roof": "gable"}) and not Blueprint.is_sound({"kind": "house"}) and not Blueprint.is_sound({"kind": "house", "area": [0, 0, 1e9, 3], "manner": Manner.born(rng)}), "broken plans are turned away")
+
+
+## Gardens of every kind, tall ones, and streets.
+func _check_gardens(rng: RandomNumberGenerator) -> void:
+	var bad := []
+	var most := 0
+	for i in 140:
+		var m := Manner.born(rng)
+		m.tree = Garden.TREES[i % 5]
+		var size := Vector2(rng.randi_range(5, 8), rng.randi_range(5, 8)) * Halls.TILE
+		var doors := [[3.0 + size.x * 0.5, -8.0 + size.y + 0.5]]
+		if i % 3 == 0: # and a second way in
+			doors.append([2.5, -8.0 + rng.randf_range(2.0, size.y - 2.0)])
+		var plan := {"kind": "garden", "area": [3.0, -8.0, size.x, size.y], "seed": rng.randi() % 99999, "manner": m, "openings": doors, "style": Garden.STYLES[i % 7], "grown": rng.randf(), "quirks": []}
+		if not Blueprint.is_sound(plan):
+			bad.append("unsound %s" % plan.style)
+			continue
+		var blocks := Blueprint.blocks(plan)
+		most = maxi(most, blocks.size())
+		if blocks.size() < 60 or blocks.size() > Garden.MOST or Blueprint.blocks(plan.duplicate(true)) != blocks:
+			bad.append("%s has %d blocks" % [plan.style, blocks.size()])
+		for b: Array in blocks:
+			if not b[Blueprint.AT].is_finite() or b[Blueprint.SIZE].x <= 0.0 or b[Blueprint.SIZE].y <= 0.0 or b[Blueprint.SIZE].z <= 0.0:
+				bad.append("%s: a block at %s with size %s" % [plan.style, b[Blueprint.AT], b[Blueprint.SIZE]])
+				break
+		# From every way in to every other, for somebody as wide as the cat.
+		var solid := Blueprint.solids(plan)
+		var area := Blueprint.area_of(plan)
+		var free := func(p: Vector2) -> bool: return not solid.any(func(r: Rect2) -> bool: return r.grow(0.5).has_point(p))
+		var from := Vector2i((Vector2(doors[0][0], doors[0][1]) * 2.0).round())
+		var seen := {from: true}
+		var next: Array[Vector2i] = [from]
+		while not next.is_empty():
+			var c: Vector2i = next.pop_back()
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if not seen.has(c + d) and area.grow(0.6).has_point(Vector2(c + d) * 0.5) and (free.call(Vector2(c + d) * 0.5) or c == from):
+					seen[c + d] = true
+					next.append(c + d)
+		if seen.size() < area.get_area() * 4.0 * 0.3 or doors.size() > 1 and not seen.has(Vector2i((Vector2(doors[1][0], doors[1][1]) * 2.0).round())):
+			bad.append("%s %s: one gets to %d%% of it" % [plan.style, size, roundi(seen.size() / area.get_area() * 25.0)])
+	_check(bad.is_empty(), "140 gardens hold together, with ways from door to door (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
+	bad = []
+	most = 0
+	for kind: String in Architect.GRAND:
+		var grand: Array = Architect.GRAND[kind]
+		var size := Vector2(grand[0], grand[1]) * Halls.TILE
+		for i in 5:
+			var m := Manner.born(rng)
+			m.roof = Manner.ROOFS[i * 2]
+			m.skyline = range(12).map(func(_k: int) -> float: return rng.randf())
+			var plan := {"kind": "house", "area": [3.0, -8.0, size.x, size.y], "seed": rng.randi() % 99999, "manner": m, "openings": [[3.0 + size.x * 0.5, -8.0 + size.y + 0.5]], "gaps": [], "sort": "house",
+				"loft": {"side": 0, "stair": 3} if i % 2 == 0 else {}, "quirks": [], "ridge": i % 2, "rise": grand[2], "top": grand[3]}
+			most = maxi(most, Blueprint.blocks(plan).size())
+			if not Blueprint.is_sound(plan) or Blueprint.blocks(plan).any(func(b: Array) -> bool: return not b[Blueprint.AT].is_finite() or b[Blueprint.AT].y > 25.0):
+				bad.append(kind)
+	_check(bad.is_empty() and most < 5000, "and so do big buildings (up to %d blocks) %s" % [most, str(bad)])
+	_check(Manner.read("A zen garden is a dry landscape of raked gravel.", "Japanese garden").get("garden") == "zen" and Manner.read("The city has a grid plan with rectangular blocks.", "A city").get("layout") == "grid", "a text about gardens or cities teaches him that, too")
 
 
 func _check_building(number: int) -> void:
@@ -3907,6 +3965,12 @@ func _check_building(number: int) -> void:
 	_check(not ordered.is_empty() and ordered[0].phase == "done", "he built what you ordered after %d minutes" % roundi(hours / 60.0))
 	if not ordered.is_empty():
 		_check(Buildings.plan_of(ordered[0]).manner.crown == "battlements", "and it looks like a castle: %s" % Manner.told(Buildings.plan_of(ordered[0]).manner))
+	talk.hear("can you make a japanese garden with a pond")
+	_live(world, mind, func() -> bool: return world.buildings.done().any(func(b: Dictionary) -> bool: return b.plan.kind == "garden"), 5400.0)
+	var gardens := world.buildings.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "garden")
+	_check(not gardens.is_empty() and gardens[0].get("wished") == "you", "he lays out the garden you wanted: %s" % (gardens[0].plan.style if not gardens.is_empty() else "none"))
+	_live(world, mind, func() -> bool: return not world.buildings.with_model().is_empty(), 7200.0)
+	_check(not world.buildings.with_model().is_empty(), "and has the whole city on his table")
 	# In the middle of the next one.
 	_live(world, mind, func() -> bool: return world.buildings.unfinished().get("phase") == "work" and world.buildings.unfinished().step > 120, 7200.0)
 	var half := world.buildings.unfinished().duplicate(true)
@@ -3932,6 +3996,10 @@ func _check_building(number: int) -> void:
 	_check(world.buildings.by_id(id).get("phase") == "done", "he finishes it")
 	_live(world, mind, func() -> bool: return false, 7200.0)
 	_check(world.buildings.done().size() >= stood, "and goes on building: %d" % world.buildings.done().size())
+	var in_line := 0
+	for p in world.order.parts:
+		in_line += int(world.order.parts.any(func(o: Dictionary) -> bool: return not is_same(o, p) and Order.area(o).get_center().distance_to(Order.area(p).get_center()) < 30.0 and (absf(Order.door(o).x - Order.door(p).x) < 0.1 or absf(Order.door(o).y - Order.door(p).y) < 0.1)))
+	print("   city: %s, %d of %d places share a line with another, %s" % [Town.layout_of(world), in_line, world.order.parts.size(), str(his.architect.counts)])
 	# Everybody can still get everywhere.
 	var ground := world.ground
 	var shut := []
@@ -3988,6 +4056,12 @@ func _check_saving() -> void:
 		if mind.job.get("type") == "piece" and mind.job.placed > 30:
 			break
 	main.world.save()
+	var was := World.folder
+	DirAccess.make_dir_recursive_absolute("user://moving")
+	DirAccess.make_dir_recursive_absolute("user://moving/old/kept")
+	DirAccess.copy_absolute(was.path_join("world.json"), "user://moving/old/world.json")
+	FileAccess.open("user://moving/old/kept/a.txt", FileAccess.WRITE).store_string("a")
+	_check(World._copy_all("user://moving/old", "user://moving/new") and FileAccess.get_file_as_string("user://moving/new/world.json") == FileAccess.get_file_as_string(was.path_join("world.json")) and FileAccess.file_exists("user://moving/new/kept/a.txt") and not World.live_beside("user://moving"), "the world can move in beside the game, with everything in it")
 	var count: int = main.world.items.size()
 	var job: Dictionary = mind.job.duplicate(true)
 	_check(job.get("type") == "piece", "stopped halfway through a %s" % job.get("recipe", {}).get("name"))

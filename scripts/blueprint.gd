@@ -1,10 +1,10 @@
 class_name Blueprint
 extends RefCounted
 ## Turns a plan (a few words and numbers, saved with the world) into the blocks of a building, always the same ones.
-## A plan: {"kind": "house" | "arcade", "area": [x, y, w, h], "seed", "manner": see manner.gd, "openings": [[x, y], ...] (the first is the door),
+## A plan: {"kind": "house" | "arcade" | "garden" (see garden.gd) | "street" (see streets.gd), "area": [x, y, w, h], "seed", "manner": see manner.gd, "openings": [[x, y], ...] (the first is the door),
 ##   "gaps": [[side, from, to], ...] where something stands in the way of a wall, "sort": how closed it is, "loft": {} or {"side", "stair", "way"},
-##   "quirks": [...], "thing": name of what it is for, "ridge": which way the roof runs}
-## An arcade has "runs" and "wide" instead: arches over a carpet.
+##   "rise": whole floors higher than usual, "top": "" | "turrets" | "clock", "quirks": [...], "thing": name of what it is for, "ridge": which way the roof runs}
+## An arcade has "arches" and "wide" instead: arches over a carpet, or with "line" trees or lamps beside it.
 ##
 ## Everything is measured from the middle of the area. Side 0 looks to +x, 1 to +z, 2 to -x, 3 to -z.
 
@@ -57,7 +57,7 @@ static func side_of(area: Rect2, p: Vector2) -> int:
 
 
 static func height_of(plan: Dictionary) -> float:
-	return plan.manner.high + (2.5 if not plan.get("loft", {}).is_empty() else 0.0)
+	return 3.0 if plan.kind in ["garden", "street"] else plan.manner.high + (2.5 if not plan.get("loft", {}).is_empty() else 0.0) + LOFT * plan.get("rise", 0)
 
 
 ## Everything that stays open in a wall: [from, to, how high, shape].
@@ -96,6 +96,10 @@ static func runs_of(plan: Dictionary) -> Array:
 
 ## What nobody can walk through, on the ground.
 static func solids(plan: Dictionary) -> Array[Rect2]:
+	if plan.kind == "garden":
+		return Garden.solids(plan)
+	if plan.kind == "street":
+		return Streets.solids(plan)
 	var out: Array[Rect2] = []
 	if plan.kind == "arcade":
 		for f: Array in arches(plan):
@@ -186,7 +190,11 @@ static func floor_at(plan: Dictionary, p: Vector3) -> float:
 static func bodies(plan: Dictionary) -> Array:
 	var out := []
 	var c := area_of(plan).get_center()
-	if plan.kind == "arcade":
+	if plan.kind == "garden":
+		for row: Array in Garden.bodies(plan):
+			out.append([Vector3(row[0].get_center().x - c.x, row[1] * 0.5, row[0].get_center().y - c.y), Vector3(row[0].size.x, row[1], row[0].size.y)])
+		return out
+	if plan.kind in ["arcade", "street"]:
 		for r in solids(plan):
 			out.append([Vector3(r.get_center().x - c.x, 1.4, r.get_center().y - c.y), Vector3(r.size.x, 2.8, r.size.y)])
 		return out
@@ -242,6 +250,10 @@ static func blocks(plan: Dictionary) -> Array:
 	if plan.kind == "arcade":
 		_arcade(out, plan, rng)
 		return out
+	if plan.kind == "street":
+		return _in_order(Streets.blocks(plan, rng))
+	if plan.kind == "garden":
+		return _in_order(Garden.blocks(plan, rng))
 	var m: Dictionary = plan.manner
 	var colors: Array = m.colors.map(func(c: Variant) -> Color: return Manner.quiet(Color(str(c))))
 	var half := area_of(plan).size * 0.5
@@ -254,6 +266,12 @@ static func blocks(plan: Dictionary) -> Array:
 	if plan.sort != "court":
 		_roof(out, plan, half, high, colors, rng)
 	_finish(out, plan, half, high, colors, rng)
+	_greenery(out, plan, half, high, colors, rng)
+	_top(out, plan, half, high, colors)
+	return _in_order(out)
+
+
+static func _in_order(out: Array) -> Array:
 	var order := []
 	for i in out.size():
 		order.append(i)
@@ -308,9 +326,10 @@ static func windows(plan: Dictionary, side: int, half: Vector2) -> Array:
 				out.append([mid, rad, (low + top) * 0.5 - rad, (low + top) * 0.5 + rad, "round"])
 			else:
 				out.append([mid, wide * 0.5, low, top, shape])
-	if not loft.is_empty(): # and upstairs
-		for w: Array in out.duplicate():
-			out.append([w[0], w[1], w[2] + LOFT + 0.05, minf(w[3] + LOFT + 0.05, height_of(plan) - 0.25), w[4]])
+	var ground := out.duplicate()
+	for i in int(not loft.is_empty()) + int(plan.get("rise", 0)): # and upstairs
+		for w: Array in ground:
+			out.append([w[0], w[1], w[2] + LOFT * (i + 1) + 0.05, minf(w[3] + LOFT * (i + 1) + 0.05, height_of(plan) - 0.25), w[4]])
 	return out
 
 
@@ -665,6 +684,82 @@ static func _finish(out: Array, plan: Dictionary, half: Vector2, high: float, co
 	_oddities(out, plan, half, high, colors, rng, door)
 
 
+## Flower beds along the walls, ivy that has already begun, and grass where a flat roof would only be a flat roof.
+static func _greenery(out: Array, plan: Dictionary, half: Vector2, high: float, colors: Array, rng: RandomNumberGenerator) -> void:
+	var much: float = plan.manner.get("green", 0.0)
+	if much < 0.25:
+		return
+	var leaf := Color.from_ok_hsl(0.35, 0.38, 0.52)
+	for r: Array in runs_of(plan):
+		var side := int(r[0])
+		var long: float = r[2] - r[1] - 1.6
+		if long < 1.2 or rng.randf() > much + 0.15:
+			continue
+		var mid: float = (r[1] + r[2]) * 0.5
+		var n := int(long / 0.45)
+		_add(out, 6, _at(half, side, mid, 0.08, 0.36), _wide(side, 0.36, 0.16, long), Color("5d4a3c"), 0.6, 0.0, false, 0.0, 30 + side)
+		for i in n:
+			var t := mid + ((i + 0.5) / n - 0.5) * long
+			var tall := 0.2 + 0.22 * rng.randf()
+			_add(out, 6, _at(half, side, t, 0.14 + tall * 0.5, 0.36), Vector3(0.26, tall, 0.26), leaf, 0.72 + 0.1 * rng.randf(), 0.0, false, 0.0, 30 + side)
+			if i % 2 == int(plan.seed) % 2:
+				_add(out, 6, _at(half, side, t, 0.2 + tall, 0.36), Vector3(0.2, 0.12, 0.2), colors[3] if i % 4 < 2 else Color("e8dfc8"), 0.98, 0.08, false, 0.0, 30 + side)
+		if much > 0.55 and rng.randf() < much: # ivy, from one end
+			var from: float = r[1] + 0.3 if rng.randf() < 0.5 else r[2] - 0.3
+			var into := 1.0 if from < mid else -1.0
+			var y := 0.3
+			while y < high * lerpf(0.4, 1.0, much):
+				_add(out, 6, _at(half, side, from + into * rng.randf_range(0.0, 0.5), y, THICK * 0.5 + 0.06), _wide(side, 0.1, 0.36, rng.randf_range(0.35, 0.85)), leaf.darkened(0.08), 0.7 + 0.12 * rng.randf(), 0.0, false, 0.0, 34 + side)
+				y += 0.34
+	if plan.manner.roof == "flat" and much > 0.4 and plan.sort in ["house", "studio"] and plan.get("top", "") != "clock":
+		for x: float in [-1.0, 1.0]: # around the hole for the sky
+			_add(out, 6, Vector3(x * half.x * 0.72, high + 0.25, 0), Vector3(half.x * 0.46, 0.12, half.y * 1.8), leaf, 0.78, 0.0, true, 0.0, 40)
+			for z: float in [-0.6, 0.05, 0.6]:
+				var s := 0.4 + 0.5 * rng.randf()
+				_add(out, 6, Vector3(x * half.x * (0.68 + 0.1 * rng.randf()), high + 0.3 + s * 0.5, z * half.y), Vector3(s, s, s), leaf.lightened(0.1) if z != 0.05 else colors[3], 0.85, 0.0, true, 0.0, 41)
+
+
+## What makes a building one that you find your way by.
+static func _top(out: Array, plan: Dictionary, half: Vector2, high: float, colors: Array) -> void:
+	match plan.get("top", ""):
+		"turrets":
+			for i in 4:
+				var at := Vector3([1.0, -1.0, -1.0, 1.0][i] * (half.x - EDGE), 0, [1.0, 1.0, -1.0, -1.0][i] * (half.y - EDGE))
+				var from := high - 1.5
+				for k in 3: # they grow out of the corner
+					_add(out, 5, at + Vector3(0, from - 0.2 + k * 0.26, 0), Vector3(0.7 + k * 0.3, 0.27, 0.7 + k * 0.3), colors[1], 0.7 + 0.06 * k, 0.0, false, 0.0, 50 + i)
+				for k in 6:
+					_add(out, 5, at + Vector3(0, from + 0.75 + k * 0.5, 0), Vector3(1.24, 0.49, 1.24), colors[0], 0.7 + 0.07 * (k % 2), 0.0, false, 0.0, 50 + i)
+				_add(out, 5, at + Vector3(0, from + 2.6, 0), Vector3(1.28, 0.5, 0.26), GLOW, 1.0, 0.8, false, 0.0, 50 + i)
+				_add(out, 5, at + Vector3(0, from + 2.6, 0), Vector3(0.26, 0.5, 1.28), GLOW, 1.0, 0.8, false, 0.0, 50 + i)
+				var y := from + 3.55
+				if plan.manner.crown == "battlements":
+					_add(out, 5, at + Vector3(0, y, 0), Vector3(1.5, 0.22, 1.5), colors[1], 0.9, 0.0, false, 0.0, 50 + i)
+					for q: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+						_add(out, 5, at + Vector3(q.x * 0.55, y + 0.3, q.y * 0.55), Vector3(0.38, 0.4, 0.38), colors[0], 0.85, 0.0, false, 0.0, 50 + i)
+				else:
+					for k in 5:
+						_add(out, 5, at + Vector3(0, y + k * 0.36, 0), Vector3(1.6 - k * 0.34, 0.37, 1.6 - k * 0.34), colors[2], 0.7 + 0.05 * k, 0.0, false, 0.0, 50 + i)
+				_add(out, 6, at + Vector3(0, y + 2.1, 0), Vector3(0.06, 1.2, 0.06), colors[1], 0.9, 0.0, false, 0.0, 50 + i)
+				_add(out, 6, at + Vector3(0.28, y + 2.5, 0), Vector3(0.5, 0.3, 0.04), colors[3], 1.0, 0.15, false, 0.0, 50 + i)
+		"clock":
+			for k in 6:
+				_add(out, 5, Vector3(0, high + 0.5 + k * 0.7, 0), Vector3(2.6, 0.69, 2.6), colors[0], 0.7 + 0.07 * (k % 2), 0.0, false, 0.0, 50)
+			for k: float in [0.2, 2.6, 4.35]:
+				_add(out, 5, Vector3(0, high + k, 0), Vector3(2.9, 0.2, 2.9), colors[1], 0.95, 0.0, false, 0.0, 51)
+			for side in 4:
+				var o := Vector3(out_of(side).x, 0, out_of(side).y)
+				var a := Vector3(along(side).x, 0, along(side).y)
+				_add(out, 6, Vector3(0, high + 3.45, 0) + o * 1.31, _wide(side, 0.08, 1.3, 1.3), GLOW, 1.0, 0.75, false, 0.0, 52)
+				_add(out, 6, Vector3(0, high + 3.62, 0) + o * 1.37, _wide(side, 0.05, 0.44, 0.09), colors[2].darkened(0.4), 0.5, 0.0, false, 0.0, 53)
+				_add(out, 6, Vector3(0, high + 3.45, 0) + o * 1.37 + a * 0.16, _wide(side, 0.05, 0.09, 0.36), colors[2].darkened(0.4), 0.5, 0.0, false, 0.0, 53)
+				_add(out, 6, Vector3(0, high + 1.4, 0) + o * 1.31, _wide(side, 0.06, 1.0, 0.5), GLOW, 1.0, 0.6, false, 0.0, 52)
+			for k in 7:
+				_add(out, 5, Vector3(0, high + 4.7 + k * 0.42, 0), Vector3(3.0 - k * 0.42, 0.43, 3.0 - k * 0.42), colors[2], 0.68 + 0.04 * k, 0.0, false, 0.0, 54)
+			_add(out, 6, Vector3(0, high + 8.0, 0), Vector3(0.09, 1.1, 0.09), colors[1], 0.95, 0.0, false, 0.0, 55)
+			_add(out, 6, Vector3(0, high + 8.6, 0), Vector3(0.3, 0.3, 0.3), GLOW, 1.0, 1.0, false, 0.0, 55)
+
+
 ## What nobody asked for. Each raccoon has a few of his own.
 const QUIRKS := ["crooked window", "odd block", "mouse door", "door to nowhere", "stairs to nowhere", "patchwork", "too many lamps", "one short corner"]
 
@@ -716,6 +811,15 @@ static func _arcade(out: Array, plan: Dictionary, rng: RandomNumberGenerator) ->
 		var side := 0 if absf(way.x) > 0.5 else 1 # like a wall that looks along the way
 		var across := way.orthogonal()
 		var up := 2.5
+		if plan.get("line", "") != "": # trees or lamps along the street instead
+			for s: float in [-1.0, 1.0]:
+				var p := mid + across * s * reach
+				if plan.line == "lamps" or i % 2 == 1:
+					Garden.lamp_post(out, Vector3(p.x, 0, p.y), colors, i)
+				else:
+					_add(out, 0, Vector3(p.x, 0.16, p.y), Vector3(0.6, 0.32, 0.6), colors[1], 0.75, 0.0, false, 0.0, i)
+					Garden.tree(out, Vector3(p.x, 0.25, p.y), m.get("tree", "round"), 0.78, plan, false, rng, i * 1000)
+			continue
 		for s: float in [-1.0, 1.0]:
 			var p := mid + across * s * reach
 			_add(out, 0, Vector3(p.x, 0.12, p.y), Vector3(0.5, 0.24, 0.5), colors[1].darkened(0.2), 0.6, 0.0, false, 0.0, i)
@@ -735,7 +839,7 @@ static func _arcade(out: Array, plan: Dictionary, rng: RandomNumberGenerator) ->
 		if i % 2 == 0:
 			var lamp := up + 0.14 + (0.0 if m.opening == "square" else reach * 0.36)
 			_add(out, 6, Vector3(mid.x, lamp, mid.y), Vector3(0.24, 0.28, 0.24), GLOW, 1.0, 1.0, false, 0.0, i)
-	if m.roof in ["open", "gable", "barrel", "flat"]: # slats from arch to arch
+	if m.roof in ["open", "gable", "barrel", "flat"] and plan.get("line", "") == "": # slats from arch to arch
 		for i in all.size() - 1:
 			var a: Vector2 = all[i][0] - c
 			var b: Vector2 = all[i + 1][0] - c
@@ -787,12 +891,19 @@ static func is_sound(p: Variant) -> bool:
 	var rows := func(list: Variant, n: int) -> bool: return list is Array and list.all(func(r: Variant) -> bool: return r is Array and r.size() == n and r.all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)))
 	if p.get("kind") == "arcade":
 		return rows.call(p.get("arches"), 4) and (p.get("wide") is float or p.get("wide") is int) and p.wide > 1.0 and p.wide < 9.0
-	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("openings"), 2) or p.openings.is_empty() or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
-		return false
-	var loft: Variant = p.get("loft", {})
-	if not loft is Dictionary or (not loft.is_empty() and not (loft.has_all(["side", "stair"]) and int(loft.side) in [0, 1, 2, 3] and int(loft.stair) in [0, 1, 2, 3] and (int(loft.side) + int(loft.stair)) % 2 == 1)):
+	if p.get("kind") == "street":
+		return Streets.is_sound(p)
+	if not rows.call(p.get("openings"), 2) or p.openings.is_empty():
 		return false
 	if p.has("figure") and not (p.figure is Array and p.figure.size() <= FIGURE and p.get("dots") is Array and p.has_all(["dot", "dot3"])):
 		p.erase("figure")
 		p.erase("dots")
+	if p.get("kind") == "garden":
+		return Garden.is_sound(p)
+	p.rise = clampi(int(p.rise), 0, 3) if p.get("rise") is float or p.get("rise") is int else 0
+	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
+		return false
+	var loft: Variant = p.get("loft", {})
+	if not loft is Dictionary or (not loft.is_empty() and not (loft.has_all(["side", "stair"]) and int(loft.side) in [0, 1, 2, 3] and int(loft.stair) in [0, 1, 2, 3] and (int(loft.side) + int(loft.stair)) % 2 == 1)):
+		return false
 	return true

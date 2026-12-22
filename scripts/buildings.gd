@@ -6,7 +6,7 @@ extends Node3D
 ##    "phase": see PHASES, "stakes", "name", "for": what it is for, "born", "wished": by whom, "visits"}
 
 const PHASES := ["survey", "drawing", "work", "inspect", "open", "done"]
-const MOST := 40
+const MOST := 80
 const NOTE := 0.2              # metres that stay free beside a wall
 const ROPE := Color("ffcf4d")
 
@@ -160,6 +160,41 @@ func _is_rug(plot: Array) -> bool:
 	return plot[2] >= Ground.GAP
 
 
+## A garden on open ground. style: see Garden.STYLES, or what his manner says.
+func plan_garden(p: Dictionary, manner: Dictionary, rng: RandomNumberGenerator, style := "") -> Dictionary:
+	return {"kind": "garden", "area": p.area.duplicate(), "seed": rng.randi() % 1000000, "manner": manner.duplicate(true), "openings": openings_of(p), "quirks": [],
+		"style": style if style != "" else manner.garden, "grown": 0.0}
+
+
+## A table with the whole city on it, inside a building of his. False if there's no room for it.
+func put_model(b: Dictionary) -> bool:
+	var area := Blueprint.area_of(plan_of(b))
+	for i in 40:
+		var at := (area.get_center() + Vector2.from_angle(i * 2.4) * i * 0.07).snappedf(0.05)
+		var r := Rect2(at, Vector2.ZERO).grow(Town.Model.WIDE * 0.5)
+		if area.grow(-1.0).encloses(r) and _world.ground.is_free(r, 0.3) and _world.ground.keeps_ways_open(r, 30) and not _world.minds().any(func(m: CatMind) -> bool: return r.grow(0.8).has_point(m._here())):
+			b.model = [at.x, at.y]
+			_show(b)
+			return true
+	return false
+
+
+## Where the table with the city is, or nothing.
+func with_model() -> Dictionary:
+	for b in list:
+		if b.has("model") and b.phase == "done":
+			return b
+	return {}
+
+
+## Everything in a garden grows a little.
+func grow(b: Dictionary, much: float) -> void:
+	var before := int(b.plan.grown * 5.0)
+	b.plan.grown = minf(b.plan.grown + much, 1.0)
+	if int(b.plan.grown * 5.0) != before and b.phase == "done":
+		_show(b)
+
+
 ## Arches over a carpet that is there. Nothing if there's no room for them.
 func plan_arcade(h: Dictionary, manner: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var plan := {"kind": "arcade", "seed": rng.randi() % 1000000, "manner": manner.duplicate(true), "quirks": [], "wide": h.wide, "arches": []}
@@ -206,6 +241,11 @@ func could_stand(plan: Dictionary, less: Array) -> bool:
 		var out_there := p + (p - c).normalized().round() * 0.8
 		var door := ground.path(ground.nearest_free(out_there), ground.nearest_free(p - (p - c).normalized().round() * 2.2))
 		ok = not door.is_empty() and door[-1].distance_to(p) < 3.4 and ground.cut_off(area.grow(1.5), out_there).size() < 45
+	elif plan.kind == "garden": # from every way in one gets to every other
+		var c := Blueprint.area_of(plan).get_center()
+		var spots: Array = plan.openings.map(func(o: Array) -> Vector2: return ground.nearest_free(Vector2(o[0], o[1]) + (Vector2(o[0], o[1]) - c).normalized().round() * 0.8))
+		var inside := ground.nearest_free(Vector2(plan.openings[0][0], plan.openings[0][1]) - (Vector2(plan.openings[0][0], plan.openings[0][1]) - c).normalized().round() * 2.4)
+		ok = Blueprint.area_of(plan).has_point(inside) and spots.all(func(s: Vector2) -> bool: return s.is_finite() and not ground.path(s, inside).is_empty())
 	for r in more:
 		ground.remove(r)
 	for r in out:
@@ -329,6 +369,8 @@ func from_data(d: Variant) -> void:
 			b.phase = "done"
 		elif b.has("next") and b.phase == "done":
 			b.phase = "drawing"
+		if b.has("model") and not (b.model is Array and b.model.size() == 2 and b.model.all(func(v: Variant) -> bool: return v is float and is_finite(v)) and not b.plan.is_empty() and Blueprint.area_of(b.plan).has_point(Vector2(b.model[0], b.model[1]))):
+			b.erase("model")
 		b.merge({"name": "", "for": "", "born": 0.0, "visits": 0, "stakes": 0, "words": "", "building": ""})
 		list.append(b)
 		_note(b)
@@ -390,6 +432,10 @@ class Shown extends Node3D:
 			make_solid(b.plan)
 		elif b.has("next") and b.phase in ["work", "inspect", "open"] and b.step > gone:
 			make_solid(b.next)
+		if b.has("model") and not b.plan.is_empty():
+			var model := Town.Model.new(_of._world)
+			model.position = Vector3(b.model[0], 0, b.model[1]) - position
+			add_child(model)
 		if b.phase != "done":
 			site = Site.new()
 			add_child(site)
@@ -407,7 +453,7 @@ class Shown extends Node3D:
 		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		i.visibility_range_end = Tiles.FAR + 25.0
 		var area := Blueprint.area_of(Buildings.plan_of(b))
-		i.custom_aabb = AABB(Vector3(-area.size.x * 0.5 - 2.0, -0.1, -area.size.y * 0.5 - 2.0), Vector3(area.size.x + 4.0, 13.0, area.size.y + 4.0))
+		i.custom_aabb = AABB(Vector3(-area.size.x * 0.5 - 2.0, -0.1, -area.size.y * 0.5 - 2.0), Vector3(area.size.x + 4.0, 26.0, area.size.y + 4.0))
 		add_child(i)
 		return i
 
@@ -499,12 +545,23 @@ class Shown extends Node3D:
 		for r in Blueprint.solids(plan):
 			ground.add(r, false, Buildings.NOTE)
 			plots.append(r)
-		if plan.kind == "house":
+		if b.has("model"):
+			var r := Rect2(b.model[0], b.model[1], 0, 0).grow(Town.Model.WIDE * 0.5)
+			ground.add(r, false, Buildings.NOTE)
+			plots.append(r)
+		if plan.kind == "street":
+			for r in Streets.runs(plan):
+				ground.add(r, true, 0.3)
+				plots.append(r)
+		if plan.kind in ["house", "garden"]:
 			var p := Vector2(plan.openings[0][0], plan.openings[0][1])
 			_pockets = ground.cut_off(Blueprint.area_of(plan).grow(1.5), p + (p - Blueprint.area_of(plan).get_center()).normalized().round() * 0.8)
 			ground.close(_pockets)
 		_walls = StaticBody3D.new()
-		for row: Array in Blueprint.bodies(plan):
+		var all := Blueprint.bodies(plan)
+		if b.has("model"):
+			all.append([Vector3(b.model[0], Town.Model.HIGH * 0.5, b.model[1]) - position, Vector3(Town.Model.WIDE, Town.Model.HIGH, Town.Model.WIDE)])
+		for row: Array in all:
 			var shape := CollisionShape3D.new()
 			shape.shape = BoxShape3D.new()
 			shape.shape.size = row[1]
@@ -513,7 +570,7 @@ class Shown extends Node3D:
 		add_child(_walls)
 		# Whoever stood in a corner that is closed now steps out of it.
 		for m in _of._world.minds():
-			if m.doing != "up" and not m.in_bed and not ground.is_walkable(m._here()) and plan.kind == "house" and Blueprint.area_of(plan).grow(1.0).has_point(m._here()):
+			if m.doing != "up" and not m.in_bed and not ground.is_walkable(m._here()) and plan.kind in ["house", "garden"] and Blueprint.area_of(plan).grow(1.0).has_point(m._here()):
 				var free := ground.nearest_free(m._here())
 				if free.is_finite():
 					m.cat.position.x = free.x
@@ -632,6 +689,24 @@ class Site extends Node3D:
 						var long := s.size.x > s.size.y
 						var p := (s.position + s.size * (Vector2((i + 0.5) / 6.0, 0.5) if long else Vector2(0.5, (i + 0.5) / 6.0)) - c) * by
 						_sheet_lines.append(box(_sheet, Vector3(p.x, 0.03, p.y), Vector3(0.015, 0.012, s.size.y * by) if long else Vector3(s.size.x * by, 0.012, 0.015), Color("ffd98a"), 1.0))
+			elif _plan.kind == "garden": # a dot for each tree, a line for each hedge
+				var l := Garden.layout(_plan)
+				var ink := {Garden.PATH: Color("e8f0ff"), Garden.WATER: Color("8fd0ff"), Garden.HEDGE: Color("a8e8a0"), Garden.BED: Color("ffb8d0")}
+				for r: Array in Garden._runs(l, 30):
+					if ink.has(r[0]):
+						var a := Garden._run_area(l, r)
+						_sheet_lines.append(box(_sheet, Vector3(a.get_center().x * by, 0.03, a.get_center().y * by), Vector3(a.size.x * by - 0.004, 0.012, a.size.y * by - 0.012), ink[r[0]], 0.8))
+				for w: Rect2 in l.walls:
+					_sheet_lines.append(box(_sheet, Vector3(w.get_center().x * by, 0.03, w.get_center().y * by), Vector3(w.size.x * by + 0.01, 0.012, w.size.y * by + 0.01), ink[Garden.HEDGE], 0.9))
+				for t: Array in l.trees:
+					_sheet_lines.append(box(_sheet, Vector3(t[0].x * by, 0.045, t[0].y * by), Vector3(1.5 * by, 0.02, 1.5 * by), Color("7fd87a"), 1.0))
+			elif _plan.kind == "street":
+				for r in Streets.runs(_plan):
+					var p := (r.get_center() - Blueprint.area_of(_plan).get_center()) * by
+					for i in 12:
+						var along := Vector2((i + 0.5) / 12.0 - 0.5, 0.0) if r.size.x > r.size.y else Vector2(0.0, (i + 0.5) / 12.0 - 0.5)
+						var q := p + along * r.size * by
+						_sheet_lines.append(box(_sheet, Vector3(q.x, 0.03, q.y), Vector3(maxf(r.size.x * by * (0.07 if along.x != 0.0 else 1.0), 0.03), 0.012, maxf(r.size.y * by * (0.07 if along.y != 0.0 else 1.0), 0.03)), Color("e8f0ff"), 1.0))
 			else:
 				for a: Array in Blueprint.arches(_plan):
 					var p: Vector2 = (a[0] - Blueprint.area_of(_plan).get_center()) * by
@@ -671,6 +746,13 @@ class Site extends Node3D:
 			sign.position = Blueprint._at(_half, door, t - Blueprint.DOOR * 0.5 - 1.5, 0.0, 0.5)
 			var out := Blueprint.out_of(door)
 			sign.rotation.y = atan2(-out.x, -out.y)
+		elif _plan.kind == "garden":
+			for i in 4:
+				_cone(_corner(i) * 1.04)
+		elif _plan.kind == "street":
+			var r := Streets.runs(_plan)[-1]
+			for q: Vector2 in [r.position, r.end]:
+				_cone(Vector3(q.x, 0, q.y) - _s.position)
 		else:
 			for a: Array in Blueprint.arches(_plan):
 				for s: float in [-1.0, 1.0]:

@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## What belongs together in a conversation is worked out in exchange.gd, what stays of it in your_words.gd.
 
-const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station"
+const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|meadow|pond|fountain"
 const LOOKS := "big|bigger|huge|giant|small|little|tiny|tall|high|low|wide|long|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "leave", "play", "sleep", "make", "look up"]
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]

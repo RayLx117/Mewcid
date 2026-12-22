@@ -797,7 +797,7 @@ func save(wait := true) -> void:
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"pocket": pocket.map(_copy), "you": player.to_data() if player.has_method("to_data") else {}, "job": _copy(mind.job), "presents": presents.to_data(minds()),
-		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
+		"home_at": order.parts[0].area[0], "cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
 	if friend:
@@ -821,6 +821,41 @@ static func _copy(item: Dictionary) -> Dictionary:
 		if (v is Dictionary or v is Array) and not (key is String and key == "recipe"):
 			out[key] = v.duplicate(true)
 	return out
+
+
+## The world lives in the folder of the game, so whoever takes that folder along takes the world along. One from before
+## moves in (the old one stays where it is). If the folder can't be written to, nothing changes.
+static func live_beside(game: String) -> bool:
+	if folder != "user://world":
+		return false
+	var there := game.path_join("world")
+	if not FileAccess.file_exists(there.path_join("world.json")):
+		if DirAccess.make_dir_recursive_absolute(there) != OK:
+			return false
+		var trial := FileAccess.open(there.path_join("trial"), FileAccess.WRITE)
+		if trial == null:
+			return false
+		trial.close()
+		DirAccess.remove_absolute(there.path_join("trial"))
+		if not _copy_all(folder, there):
+			return false
+	folder = there
+	Sounds.folder = there.path_join("kept")
+	return true
+
+
+static func _copy_all(from: String, to: String) -> bool:
+	if not DirAccess.dir_exists_absolute(from):
+		return true
+	var ok := DirAccess.make_dir_recursive_absolute(to) == OK
+	for name in DirAccess.get_directories_at(from):
+		ok = _copy_all(from.path_join(name), to.path_join(name)) and ok
+	for name in DirAccess.get_files_at(from):
+		if name != "world.json":
+			ok = DirAccess.copy_absolute(from.path_join(name), to.path_join(name)) == OK and ok
+	if ok and FileAccess.file_exists(from.path_join("world.json")): # last, so half a move doesn't count
+		ok = DirAccess.copy_absolute(from.path_join("world.json"), to.path_join("world.json")) == OK
+	return ok
 
 
 func _wait_for_save() -> void:
@@ -873,6 +908,21 @@ func _read(path: String) -> Dictionary:
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return {}
 	return json.data if json.data.get("version") == VERSION and json.data.get("items") is Array else {}
+
+
+func _home_as_it_was() -> void:
+	var by := 8.5
+	for solid: Node3D in get_tree().get_nodes_in_group("solids"):
+		if solid.global_position.x < -12.0 and not solid is Computer:
+			var walk_over: bool = solid is Furniture and solid.kind == "rug"
+			var area: Rect2 = solid.ground_area()
+			if area.has_area():
+				ground.remove(area)
+			solid.position.x += by
+			if area.has_area():
+				ground.add(solid.ground_area(), walk_over)
+	order.parts[0].area[0] += by
+	order.parts[0].door[0] += by
 
 
 func _load() -> bool:
@@ -934,6 +984,8 @@ func _load() -> bool:
 		feelings = Feelings.newborn(rng)
 		feelings.from_data(data.get("feelings"))
 		order = Order.newborn(self, rng)
+		if not data.has("home_at"): # from when home was right beside the computer
+			_home_as_it_was()
 		order.from_data(data.get("order"))
 		kept = data.kept if data.get("kept") is Array else []
 		var worn: Array = data.wear if data.get("wear") is Array else []

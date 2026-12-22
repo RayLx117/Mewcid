@@ -19,6 +19,7 @@ var pace := 1.0
 var job := {}                 # what it is working on; saved with the world
 var doing := "rest"
 var with_pictures := true     # false in automatic checks
+var squeezed := 0             # times it had to squeeze out of a corner somebody had closed
 var rescues := 0              # times it had to be freed; should stay 0
 var given_up := 0
 
@@ -2231,8 +2232,9 @@ func _look_over(p: Dictionary) -> bool:
 
 ## Where the open ground around the computer begins, on the side it's coming from.
 func _nearest_gate(from: Vector2) -> Vector2:
-	var best := Vector2(0, Computer.PLAZA)
-	for gate: Vector2 in [Vector2(0, -Computer.PLAZA), Vector2(Computer.PLAZA, 0), Vector2(-Computer.PLAZA, 0)]:
+	var far := Town.LOBBY.size.x * 0.5
+	var best := Vector2(0, far)
+	for gate: Vector2 in [Vector2(0, -far), Vector2(far, 0), Vector2(-far, 0)]:
 		if gate.distance_to(from) < best.distance_to(from):
 			best = gate
 	return best
@@ -2884,6 +2886,13 @@ func _try_again(around := Vector2.INF) -> void:
 		var free := _world.ground.nearest_free(_here())
 		cat.position = Vector3(free.x, 0, free.y)
 		rescues += 1
+	elif _rounds == 0 or _rounds > 6: # built in? It squeezes out
+		var corner := _world.ground.pocket(_here())
+		if not corner.is_empty():
+			var out := _world.ground.way_out(_here(), corner)
+			if out.is_finite():
+				cat.position = Vector3(out.x, cat.position.y, out.y)
+				squeezed += 1
 	if doing == "wander" or doing == "rest" or doing == "avoid":
 		_rest()
 	elif _others().any(func(p: Vector2) -> bool: return _here().distance_to(p) < 2.0):

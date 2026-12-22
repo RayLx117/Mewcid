@@ -57,6 +57,8 @@ var _fringe := 1.0
 
 
 func _enter_tree() -> void:
+	if OS.has_feature("template") and DisplayServer.get_name() != "headless":
+		World.live_beside(OS.get_executable_path().get_base_dir())
 	PixelFont.put_everywhere()
 	_fit_the_words()
 	get_window().size_changed.connect(_fit_the_words)

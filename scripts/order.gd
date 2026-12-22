@@ -38,7 +38,7 @@ static func newborn(world: World, rng: RandomNumberGenerator) -> Order:
 	for key: String in o.eye:
 		o.eye[key] = clampf(o.eye[key] + rng.randfn(0.0, 0.42), -1.0, 1.0)
 	o.fence = ["low wall", "hedge", "posts", "stones"][rng.randi() % 4]
-	o.parts.append({"id": HOME, "name": "home", "kind": "home", "area": [-13.9, -13.1, 9.4, 10.6], "door": [-4.3, -4.4], "color": "8a7c92",
+	o.parts.append({"id": HOME, "name": "home", "kind": "home", "area": [-22.4, -13.1, 9.4, 10.6], "door": [-12.8, -4.4], "color": "8a7c92",
 			"why": "This was here when I woke up.", "born": 0.0, "looked": 0.0, "way": false})
 	return o
 
@@ -496,6 +496,16 @@ func _next_door(full: Dictionary, size: Vector2, rng: RandomNumberGenerator) -> 
 	return could[rng.randi() % could.size()] if not could.is_empty() else []
 
 
+## Open ground for the one who makes gardens.
+func start_garden(name: String, tiles: Vector2i, rng: RandomNumberGenerator) -> Dictionary:
+	var spot := find_plot(Vector2(tiles) * Halls.TILE, {}, {}, rng, true)
+	if spot.size.x <= 0.0:
+		return {}
+	var p := _add_part(spot, "garden", Color("7fa070"), "Nobody lives here. That's the idea.")
+	p.name = Gate.cut(name, 22)
+	return p
+
+
 func start_yard(rng: RandomNumberGenerator) -> Dictionary:
 	var spot := find_plot(Vector2.ONE * 5.0 * Halls.TILE, {}, {}, rng)
 	if spot.size.x <= 0.0:
@@ -562,8 +572,10 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := V
 
 
 ## A room somebody asked for, called after what it is for. The raccoon puts the walls around it.
-func start_room(what: String, rng: RandomNumberGenerator) -> Dictionary:
-	var spot := find_plot(Vector2(rng.randi_range(6, 7), rng.randi_range(6, 7)) * Halls.TILE, {}, {}, rng)
+func start_room(what: String, rng: RandomNumberGenerator, tiles := Vector2i.ZERO) -> Dictionary:
+	if tiles == Vector2i.ZERO:
+		tiles = Vector2i(rng.randi_range(6, 7), rng.randi_range(6, 7))
+	var spot := find_plot(Vector2(tiles) * Halls.TILE, {}, {}, rng)
 	if spot.size.x <= 0.0:
 		return {}
 	var p := _add_part(spot, "things", Color.from_ok_hsl(rng.randf(), 0.5, 0.62), "This room is for %s." % what)
@@ -585,20 +597,23 @@ static func _on_the_lines(c: Vector2, size: Vector2) -> Rect2:
 
 
 ## A loose plot: as near to the computer as there is room, but with a mind of its own about it.
-func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomNumberGenerator) -> Rect2:
-	var reach := 15.0
+func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomNumberGenerator, green := false) -> Rect2:
+	var reach := 25.0
 	for p in parts:
 		reach = maxf(reach, area(p).get_center().length() + 4.0)
 	for attempt in 14:
 		var best := Rect2()
 		var top := -INF
 		for i in 70:
-			var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(8.0, reach)
+			var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(Town.LOBBY.size.x * 0.5, reach)
+			if i % 2 == 1: # where a city would go on
+				var idea := Town.idea(_world, parts, size, rng)
+				c = idea if idea.is_finite() else c
 			var spot := _on_the_lines(c, size)
 			c = spot.get_center()
 			if not _plot_is_free(spot):
 				continue
-			var score := -c.length() * 0.16 + rng.randf() * 0.5
+			var score := -c.length() * 0.16 + rng.randf() * 0.5 + Town.fits(_world, parts, spot, _door_of(spot), green)
 			if not item.is_empty():
 				# On the side of the computer whose color it matches, and close to its relatives.
 				var side := posmod(roundi(atan2(c.x, c.y) / (PI * 0.5)), 4)
@@ -622,8 +637,10 @@ func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomN
 	return Rect2()
 
 
-## The door is on the side of the nearest way out from the computer.
-static func _door_of(spot: Rect2) -> Vector2:
+## The door is on the side of the nearest way out from the computer, or on the street.
+func _door_of(spot: Rect2) -> Vector2:
+	if Town.layout_of(_world) != "":
+		return Town.door_of(_world, spot)
 	var c := spot.get_center()
 	var at := Vector2(spot.position.x if c.x > 0.0 else spot.end.x, c.y) if absf(c.x) < absf(c.y) else Vector2(c.x, spot.position.y if c.y > 0.0 else spot.end.y)
 	return at + (at - c).normalized() * 0.5
@@ -639,6 +656,8 @@ func _plot_is_free(spot: Rect2, way_in := Vector2.INF) -> bool:
 	var lane := Halls.LANE.grow(-0.05)
 	if Rect2(lane.position.x, -1e4, lane.size.x, 2e4).intersects(spot) or Rect2(-1e4, lane.position.y, 2e4, lane.size.y).intersects(spot):
 		return false
+	if Town.LOBBY.intersects(spot):
+		return false
 	var before := _front(spot, way_in if way_in.is_finite() else _door_of(spot))
 	for p in parts:
 		if area(p).grow(MARGIN).intersects(spot) or area(p).intersects(before) or _front(area(p), door(p)).intersects(spot):
@@ -646,6 +665,8 @@ func _plot_is_free(spot: Rect2, way_in := Vector2.INF) -> bool:
 	for h in _world.halls.list:
 		if Halls._rects(h).any(func(r: Rect2) -> bool: return r.grow(-0.05).intersects(spot)):
 			return false
+	if Streets.is_on(_world, spot.grow(0.7)):
+		return false
 	# Old things may stand here from before there was any order, but not many, and no walls.
 	var taken := 0.0
 	for plot in _world.ground.plots_near(spot):
@@ -712,6 +733,8 @@ static func color_word(c: Color) -> String:
 
 ## What a part still lacks, as a kind of furniture, or "".
 func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
+	if p.kind == "garden": # everything in there is his
+		return ""
 	var n := members(p).size()
 	var builder := _has_a_builder()
 	if furnishings(p, "sign").is_empty() and (n >= 2 or p.kind != "things"):
@@ -889,6 +912,8 @@ func missing(p: Dictionary) -> Array:
 func bare() -> int:
 	var count := 0
 	for p in my_parts():
+		if p.kind == "garden":
+			continue
 		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and not _has_a_builder() and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
 	return count
 

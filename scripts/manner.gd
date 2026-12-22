@@ -9,8 +9,8 @@ const OPENINGS := ["square", "arch", "pointed", "round"]
 const PANES := ["none", "cross", "grid", "tall", "thing"]
 const CROWNS := ["none", "battlements", "finials", "ridge"]
 const COLUMNS := ["none", "row", "round"]
-const RANGES := {"high": [2.9, 4.4], "steep": [0.15, 1.1], "windows": [0.0, 1.0], "eaves": [0.0, 0.85], "plinth": [0.15, 0.7], "mix": [0.0, 1.0], "bands": [0.0, 3.0], "wide": [0.45, 2.6], "tall": [0.22, 1.4]}
-const LISTS := {"roof": ROOFS, "opening": OPENINGS, "pane": PANES, "crown": CROWNS, "columns": COLUMNS}
+const RANGES := {"high": [2.9, 4.4], "steep": [0.15, 1.1], "windows": [0.0, 1.0], "eaves": [0.0, 0.85], "plinth": [0.15, 0.7], "mix": [0.0, 1.0], "bands": [0.0, 3.0], "wide": [0.45, 2.6], "tall": [0.22, 1.4], "green": [0.0, 1.0]}
+const LISTS := {"roof": ROOFS, "opening": OPENINGS, "pane": PANES, "crown": CROWNS, "columns": COLUMNS, "garden": Garden.STYLES, "tree": Garden.TREES, "layout": Town.LAYOUTS, "paving": Streets.PAVINGS}
 
 ## What a word on a page means to somebody who builds: [words, what it changes, to what].
 const WORDS := [
@@ -44,6 +44,22 @@ const WORDS := [
 	["ornament\\w*|ornate|baroque|decorat\\w+|rococo", {"crown": "finials", "bands": 3.0}],
 	["steep", {"steep": 1.0}], ["plinth|raised|stilts|foundation", {"plinth": 0.6}],
 	["lattice|shoji|screen", {"pane": "grid"}],
+	["green roof|roof garden|living wall|vertical garden|ivy|climbing plants?|vines?|overgrown|sustainable|biophilic", {"green": 1.0}],
+	["formal garden|parterre|topiary|versailles|knot garden|baroque garden|hedges", {"garden": "parterre"}],
+	["landscape garden|english garden|park|parkland|meadow|woodland|lake|wildflowers?", {"garden": "wild", "green": 0.7}],
+	["zen garden|rock garden|dry landscape|karesansui|raked|moss garden|japanese garden", {"garden": "zen", "tree": "cloud"}],
+	["pond", {"garden": "wild"}],
+	["orchard|fruit trees?|cherry blossoms?|apple trees?", {"garden": "orchard", "tree": "blossom"}],
+	["plaza|piazza|town square|public square|market square|fountain", {"garden": "square"}],
+	["kitchen garden|vegetables?|allotment|raised beds?|vegetable garden", {"garden": "vegetables"}],
+	["maze|labyrinth", {"garden": "maze"}],
+	["cypress|cypresses|poplars?", {"tree": "poplar"}], ["pines?|firs?|spruces?|conifers?", {"tree": "cone"}], ["bonsai|juniper", {"tree": "cloud"}],
+	["boulevards?|avenues?|grand axis|tree-lined|haussmann\\w*", {"layout": "avenue"}],
+	["grid plan|street grid|city blocks?|gridiron|rectangular blocks", {"layout": "grid"}],
+	["radial|concentric|ring roads?|star fort|circular city|ideal city", {"layout": "rings"}],
+	["cobble\\w*|setts|old town", {"paving": "cobbles"}], ["mosaic|zellige|terrazzo|tessellat\\w+", {"paving": "mosaic"}], ["sunburst|radiating|compass rose|star-shaped", {"paving": "rays"}],
+	["concentric|circular plaza|amphitheat\\w+", {"paving": "rings"}], ["striped|bands of|piazza del campo|parquet", {"paving": "bands"}], ["chequered|checkered|checkerboard|tiled floor", {"paving": "checks"}],
+	["village green|garden city|hamlet|villages?|medieval town|clustered", {"layout": "village", "paving": "checks"}],
 ]
 const PAINTS := {"red": "a8504a", "blue": "5878a8", "green": "6a8f68", "yellow": "d8b860", "white": "dcdad4", "pink": "c88a9c", "orange": "cc8450", "purple": "80669a", "turquoise": "62a8a4", "gold": "c9a24e", "golden": "c9a24e", "black": "3c3e48", "gray": "85888f", "grey": "85888f", "brown": "7c5c44", "cream": "ddd0b4", "ochre": "c08c4a"}
 
@@ -54,7 +70,8 @@ static func born(rng: RandomNumberGenerator) -> Dictionary:
 	var m := {"name": "my own", "from": "", "high": rng.randf_range(3.0, 3.7), "roof": ROOFS[rng.randi() % 7], "steep": rng.randf_range(0.35, 0.85),
 		"wide": rng.randf_range(0.8, 1.6), "tall": rng.randf_range(0.3, 0.62), "bond": rng.randi() % 2, "opening": OPENINGS[rng.randi() % 3], "windows": rng.randf_range(0.35, 0.8),
 		"pane": PANES[rng.randi() % 5], "columns": COLUMNS[rng.randi() % 3], "eaves": rng.randf_range(0.2, 0.7), "bands": float(rng.randi() % 3),
-		"crown": CROWNS[rng.randi() % 4], "plinth": rng.randf_range(0.2, 0.45), "mix": rng.randf_range(0.2, 0.7), "colors": []}
+		"crown": CROWNS[rng.randi() % 4], "plinth": rng.randf_range(0.2, 0.45), "mix": rng.randf_range(0.2, 0.7), "colors": [],
+		"green": rng.randf_range(0.1, 0.8), "garden": Garden.STYLES[rng.randi() % 4], "tree": Garden.TREES[rng.randi() % 5], "layout": Town.LAYOUTS[rng.randi() % 4], "paving": Streets.PAVINGS[rng.randi() % Streets.PAVINGS.size()]}
 	for row: Array in [[0.0, 0.16, 0.68], [0.08, 0.2, 0.8], [0.45, 0.26, 0.5], [0.55, 0.42, 0.68]]:
 		m.colors.append(Color.from_ok_hsl(fposmod(hue + row[0], 1.0), row[1], row[2]).to_html(false))
 	return m
@@ -216,6 +233,7 @@ static func with(base: Dictionary, new: Dictionary, much: float, rng: RandomNumb
 static func is_sound(m: Variant) -> bool:
 	if not m is Dictionary or not m.get("colors") is Array or m.colors.size() != 4 or not m.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c)):
 		return false
+	m.merge({"green": 0.3, "garden": "wild", "tree": "round", "layout": "village"}) # from before he knew about gardens and cities
 	for field: String in LISTS:
 		if not LISTS[field].has(m.get(field)):
 			return false

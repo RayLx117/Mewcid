@@ -96,7 +96,7 @@ func worth_it(order: Order) -> Array:
 		var there := true
 		for id: int in [a, b]:
 			var p := order.part(id)
-			there = there and (id == TOWER or not p.is_empty())
+			there = there and (id == TOWER and _world.friend == null or not p.is_empty()) # with a builder around, streets lead to the middle
 			mine = mine or (not p.is_empty() and (Order.keeper_of(p) == order.whose or order.whose == "raccoon")) # carpets are his business
 		if there and mine:
 			top = walks[key]

@@ -193,13 +193,13 @@ func reachable(from: Vector2) -> int:
 
 ## A free spot of this size, as near to a place as possible. Vector2.INF if there is none.
 func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomNumberGenerator) -> Vector2:
-	for ring in 24:
+	for ring in 26:
 		for i in 10:
 			var reach := 1.5 + ring * 2.0
 			var spot := near + Vector2.from_angle(rng.randf() * TAU) * reach * rng.randf_range(0.6, 1.1)
 			spot = spot.snappedf(0.25)
 			var area := Rect2(spot - size * 0.5, size)
-			if not is_free(area):
+			if not is_free(area) or Town.LOBBY.intersects(area):
 				continue
 			var crowded := false
 			for p in avoid:
@@ -230,6 +230,38 @@ func path(from: Vector2, to: Vector2, around := Vector2.INF) -> PackedVector2Arr
 
 func is_walkable(p: Vector2) -> bool:
 	return not _grid.is_point_solid(_cell(p))
+
+
+## The cells of a corner that has no way out, if somebody stands in one. Empty in the open.
+func pocket(p: Vector2, most := 150) -> Dictionary:
+	var from := _cell(p)
+	var seen := {from: true}
+	var next: Array[Vector2i] = [from]
+	while not next.is_empty():
+		var c: Vector2i = next.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var o := c + d
+			if not seen.has(o) and _grid.region.has_point(o) and not _grid.is_point_solid(o):
+				if seen.size() >= most:
+					return {}
+				seen[o] = true
+				next.append(o)
+	return seen
+
+
+## The nearest spot outside of such a corner.
+func way_out(p: Vector2, corner: Dictionary) -> Vector2:
+	var best := Vector2.INF
+	var middle := _cell(p)
+	for r in range(1, 30):
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var c := middle + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and not corner.has(c) and _grid.region.has_point(c) and not _grid.is_point_solid(c) and Vector2(c).distance_to(Vector2(middle)) < best.distance_to(p) / CELL and pocket(Vector2(c) * CELL).is_empty():
+					best = Vector2(c) * CELL
+		if best.is_finite():
+			return best
+	return best
 
 
 func nearest_free(p: Vector2) -> Vector2:
