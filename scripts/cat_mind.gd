@@ -116,6 +116,7 @@ var _notice_timer := 0.0
 var _dream_timer := 0.0
 var _seat := 0           # of the computer
 var _desk: Surfing         # its time on the web, while it's there
+var _missing := ""         # somebody that belongs to a thing here, and isn't here yet
 var _errand := ""          # what it goes to the computer for, if it has something in mind
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
@@ -163,6 +164,8 @@ func begin(saved_job: Dictionary) -> void:
 	words = Words.new()
 	_world.add_child(words)
 	_world.life.did.connect(_something_happened)
+	_world.bonds.met.connect(_they_met)
+	_world.life.became.connect(_it_became)
 	if whose == "cat":
 		_world.mailbox.got.connect(_got_mail)
 	_world.presents.unpacked.connect(func(p: Dictionary) -> void:
@@ -522,6 +525,10 @@ func _choose() -> String:
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
+	if _missing != "" and not _world.strain.is_full and _rng.randf() < 0.5:
+		_about = _missing
+		_missing = ""
+		return "piece"
 	if _with_you.errand != "" and _can_surf() and _rng.randf() < 0.6: # a word you gave it
 		_errand = _with_you.errand
 		_with_you.errand = ""
@@ -586,8 +593,8 @@ func _choose() -> String:
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
-	# However much there is to do by now, you don't get lost in it.
-	for what: String in ["visit", "ask", "bring", "beside", "see"]:
+	# However much there is to do by now, you don't get lost in it. Neither does playing around.
+	for what: String in ["visit", "ask", "bring", "beside", "see", "act", "play"]:
 		if wishes.has(what):
 			var more: float = wishes[what] * clampf(sum / MUCH - 1.0, 0.0, 2.0)
 			wishes[what] += more
@@ -1822,6 +1829,64 @@ func _something_happened(item: Dictionary, rule: int) -> void:
 		var what: String = _world.live.latest.get(r.of, "")
 		feelings.feel("something far away moved %s" % Feelings.the(name), {"interest": 0.18, "company": 0.08}, "%s moved. %s%s. Far away, and I saw it here." % [Feelings.The(name), Senses._first(_world.live.name_of(r.of)), ": " + what if what != "" else ""])
 		feelings.say("it happened again.|there. somewhere.", "idea", 0.6)
+
+
+## Something it once let start over has gone on to the next thing it is.
+func _it_became(item: Dictionary, was: String) -> void:
+	if World.maker_of(item) != whose:
+		return
+	var name := World.name_of(item)
+	var b: Dictionary = item.becomes
+	item.happened = int(item.get("happened", 0)) + 1
+	item.care = 1.0
+	var grown: bool = b.stages[b.at] == b.own
+	if item.has("waiting"):
+		_ways.judged(item.waiting, b.whole.name, true)
+		item.erase("waiting")
+	if doing == "sleep":
+		return
+	if grown:
+		item.fondness = minf(item.fondness + 0.15, 1.0)
+	elif not senses.ready_for("something changed", 400.0):
+		return
+	feelings.feel("something became something else", {"joy": 0.2, "interest": 0.2, "calm": 0.08},
+			("%s is done. It's %s now. It was in there the whole time." if grown else ("It's %s again. It starts from the front. %s doesn't mind." if int(b.at) == 0 else "%s isn't that anymore. It's %s now.")) % ([Feelings.a(name), Feelings.The(was)] if int(b.at) == 0 and not grown else [Feelings.The(was), Feelings.a(name)]))
+	if _here().distance_to(World.spot_of(item)) < 14.0:
+		cat.hop = 0.8
+		feelings.say("it changed.|it isn't the same anymore. good.", "surprise", 0.7)
+
+
+## Two things that belong together have found each other.
+func _they_met(item: Dictionary, other: Dictionary) -> void:
+	if World.maker_of(item) != whose or not item.has("bond"):
+		return
+	item.happened = int(item.get("happened", 0)) + 1
+	var told := Senses._first(Bond.told(item.bond, Feelings.the(World.name_of(item))))
+	if item.has("waiting"):
+		_ways.judged(item.waiting, World.name_of(item), true)
+		item.erase("waiting")
+		item.fondness = minf(item.fondness + 0.2, 1.0)
+		other.fondness = minf(other.fondness + 0.15, 1.0)
+		if doing != "sleep":
+			feelings.feel("two things found each other", {"joy": 0.28, "pride": 0.2, "interest": 0.15}, "They found each other. %s. Nobody told them how." % told)
+	elif doing != "sleep" and _here().distance_to(World.spot_of(other)) < 10.0 and senses.ready_for("they met", 500.0):
+		feelings.feel("it watched two things that belong together", {"calm": 0.12, "joy": 0.08, "company": 0.05}, "%s. I watched it from the side.|%s. They do that by themselves now." % [told, told])
+
+
+## It knows who belongs with this one, and that one isn't here. That can be changed.
+func misses(item: Dictionary) -> void:
+	var who: String = item.bond["with"]
+	_ways.done["bond|" + World.name_of(item)] = [false, Time.get_unix_time_from_system()]
+	var known := Cards.named(who)
+	if known == "" and Cards.can_make(who):
+		known = who
+	feelings.feel("somebody is missing", {"interest": 0.22, "company": -0.05}, "%s. It said so on the page. There's nobody like that here. %s" % [Senses._first(Bond.told(item.bond, Feelings.the(World.name_of(item)))), "I could make one." if known != "" else "I don't even know what one looks like."])
+	if known != "":
+		var s := feelings._meet(known)
+		s.interest = maxf(s.interest, 0.85)
+		_missing = known
+	elif _with_you.errand == "":
+		_with_you.errand = who
 
 
 # --- Looking after things -------------------------------------------------------------------

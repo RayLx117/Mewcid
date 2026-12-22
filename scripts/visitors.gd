@@ -60,11 +60,9 @@ func come(item: Dictionary, what := "", about := "") -> bool:
 	if v.act.has("moves"):
 		v.act = Acting.made_of(Cards.of(about).get("doing", []), about.hash())
 	v.time = _rng.randf() * 10.0
-	var doing: Array = Cards.of(about).get("doing", [])
-	var tags := Cards.tags_of(about)
-	if doing.any(func(d: String) -> bool: return d in FLIERS) or "sky" in tags or Cards.of(about).get("plan", "") == "owl":
+	if flies(about):
 		v.over = 1.5
-	elif "swim" in doing or "sea" in tags:
+	elif "swim" in Cards.of(about).get("doing", []) or "sea" in Cards.tags_of(about):
 		v.over = 0.7
 	v.home = World.spot_of(item)
 	var recipe := Cards.recipe(about)
@@ -98,6 +96,10 @@ func come(item: Dictionary, what := "", about := "") -> bool:
 	if book.size() > KEPT:
 		book.erase(book.keys()[0])
 	return true
+
+
+static func flies(about: String) -> bool:
+	return Cards.of(about).get("doing", []).any(func(d: String) -> bool: return d in FLIERS) or "sky" in Cards.tags_of(about) or Cards.of(about).get("plan", "") == "owl"
 
 
 static func _up(p: Vector2, y: float) -> Vector3:

@@ -131,6 +131,8 @@ func question() -> String:
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
+		"become": return "What was %s before it was that?" % a
+		"bond": return "Who does %s belong with?" % a
 		"hear": return "What would %s sound like, if it was notes?" % a
 		"window": return "What does the sky look like at %s, right now?" % Feelings.the(about)
 		"paint": return "What if I lived in the colors of %s?" % a
@@ -171,6 +173,10 @@ func watch(delta: float) -> void:
 func outcome() -> Variant:
 	if way in ["voice", "tune", "hear", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present"]:
 		return true
+	if way == "become":
+		return null
+	if way == "bond":
+		return true if not _world.bonds.other_of(item).is_empty() else null
 	if seen > 0.3:
 		return true
 	var rules: Array = item.get("life", [])
@@ -195,6 +201,12 @@ func finish() -> void:
 	if worked == null:
 		item.waiting = way
 		_mind._ways.done[way + "|" + about] = [false, Time.get_unix_time_from_system()]
+		if way == "bond":
+			_mind.misses(item)
+			return
+		if way == "become":
+			_f.feel("it let something start over", {"interest": 0.25, "calm": 0.1}, "It's %s again. Later it will be %s. I can't hurry it. I tried." % [Feelings.a(World.name_of(item)), Feelings.a(about)])
+			return
 		_f.feel("it doesn't know yet if it worked", {"interest": 0.15}, "%s %s now, I think. I have to wait and see." % [name, it])
 		return
 	_mind._ways.judged(way, about, worked)
@@ -216,6 +228,7 @@ func finish() -> void:
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"count": note = "I built the numbers of %s. %s" % [Feelings.the(about), Chart.told(got.chart)]
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
+		"bond": note = "They found each other. %s. I only put it into their heads." % Senses._first(expect.replace("it ", Feelings.the(World.name_of(item)) + " ") if expect.begins_with("it ") else expect)
 		"hear": note = "I turned %s into notes. Higher is more. It was in there the whole time." % got.tune_name
 		"window": note = "There's a window to %s now. %s. I put my nose on it." % [Feelings.the(about), Senses._first(expect)]
 		"paint": note = "%s. I took them out of a picture. It feels different to stand there." % Senses._first(expect)

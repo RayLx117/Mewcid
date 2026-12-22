@@ -11,7 +11,7 @@ const KEPT := 1200
 static var mine := {}
 
 ## What it could do with some of them: name -> what pages said about it that can become part of
-## this world, see ways.gd. {"life", "needs", "at", "long", "law", "air", "chart", "cells", "file", "news", "solid", "flip"}, each only if it's known.
+## this world, see ways.gd. {"life", "needs", "at", "long", "law", "air", "chart", "cells", "file", "news", "solid", "flip", "bond", "stages", "word"}, each only if it's known.
 static var scraps := {}
 const SCRAPS_KEPT := 300
 
@@ -160,6 +160,12 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var word := Reader.word_elsewhere(text)
 	if not word.is_empty():
 		s.word = word
+	var stages := Becoming.in_text(Surfing.short_title(page.title), text)
+	if not stages.is_empty():
+		s.stages = stages
+	var bond := Bond.in_text(Surfing.short_title(page.title), text)
+	if not bond.is_empty():
+		s.bond = bond
 	var chart := Chart.in_page(page)
 	if not chart.is_empty():
 		s.chart = chart
@@ -195,6 +201,10 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if (s.has("long") and not (s.long is float and s.long > 0.0 and s.long < 1e6)) or (s.has("law") and not LawField.is_sound(s.law)):
 		return false
 	if (s.has("air") and not Air.is_sound(s.air)) or (s.has("chart") and not Chart.is_sound(s.chart)):
+		return false
+	if s.has("stages") and not Becoming.is_sound(s.stages):
+		return false
+	if s.has("bond") and not Bond.all_sound(s.bond):
 		return false
 	if s.has("word") and not (s.word is Array and s.word.size() == 2 and s.word.all(func(v: Variant) -> bool: return v is String and v.length() >= 2 and v.length() <= 24 and Gate.kind_words(v))):
 		return false

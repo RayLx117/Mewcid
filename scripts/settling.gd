@@ -221,7 +221,7 @@ func _loved() -> Dictionary:
 	var best := {}
 	for item in _m.mine():
 		if item.type == "piece" and item.fondness > 0.6 and item.has("recipe") and not item.has("was_once") and Vision.can_be_used(World.name_of(item)) \
-				and not ["unfinished", "making", "needs", "map", "law", "cells", "flip", "moves", "sky", "chart", "against", "for_you", "lifted", "life"].any(func(k: String) -> bool: return item.has(k)) \
+				and not ["unfinished", "making", "needs", "map", "law", "cells", "flip", "moves", "sky", "chart", "against", "for_you", "lifted", "life", "becomes", "bond"].any(func(k: String) -> bool: return item.has(k)) \
 				and (best.is_empty() or item.fondness + 0.1 * (int(item.id) % 7) > best.fondness + 0.1 * (int(best.id) % 7)):
 			best = item
 	return best

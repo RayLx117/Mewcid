@@ -21,6 +21,8 @@ const LIST := {
 	"voice": {"what": "find out what %s sounds like and give it that voice", "trick": "give a thing its real voice", "takes": "a free recording", "far": true},
 	"tune": {"what": "find a tune called something like %s and teach it", "trick": "teach a thing a tune", "takes": "notes somebody wrote down", "far": true},
 	"hear": {"what": "find out what %s would be as notes", "trick": "turn numbers and colors into notes", "takes": "numbers, colors or a movement from a page"},
+	"bond": {"what": "find out who %s belongs with, and bring them together", "trick": "let two things find each other", "takes": "what a page said about the two of them"},
+	"become": {"what": "let %s start over and become what it is, one step after the other", "trick": "let a thing grow up", "takes": "what a page said it was before"},
 	"shape": {"what": "build %s with its real shape", "trick": "build a thing with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
 	"swell": {"what": "build %s out of a picture of it", "trick": "make a picture round", "takes": "a picture it stands clear on", "makes": true},
 	"land": {"what": "build the ground where %s is", "trick": "build the ground of a faraway place", "takes": "how high the ground is there", "far": true, "makes": true},
@@ -80,6 +82,8 @@ func could(way: String, about: String) -> bool:
 		"voice": return Cards.can_make(about)
 		"guest": return Cards.can_make(about) and (s.has("news") or is_alive(about))
 		"tune": return about.length() > 2
+		"bond": return s.has("bond") and Cards.can_make(about)
+		"become": return s.has("stages") and Cards.can_make(about)
 		"hear": return s.has("chart") or s.has("paints") or s.has("moves")
 		"shape": return s.has("file") or shape_named(about) != ""
 		"swell": return s.has("solid")
@@ -99,7 +103,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "bond": 1.9, "become": 1.9, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -178,6 +182,12 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			var tile := ShapeReader.land_tile(s.at[0], s.at[1], 11)
 			_world.services.ask_file(tile[0], func(bytes: PackedByteArray) -> void:
 				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(bytes), tile[1], 150), about)), back))
+		"bond":
+			var all: Array = s.bond.duplicate()
+			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _at_hand(a) > _at_hand(b))
+			back.call({"bond": all[0].duplicate()})
+		"become":
+			back.call({"stages": s.stages.duplicate(true)})
 		"hear":
 			var from := "numbers" if s.has("chart") else ("movement" if s.has("moves") else "colors")
 			var notes := Tune.from_values(s.chart.rows.map(func(r: Array) -> float: return r[1])) if s.has("chart") else (Tune.from_moves(s.moves) if s.has("moves") else Tune.from_paints(s.paints))
@@ -205,6 +215,11 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"cells": s.cells.duplicate(true), "recipe": Automaton.board(about, s.cells)})
 		_:
 			back.call({})
+
+
+## The other one is here already, or could be made, or nobody here has ever seen one.
+func _at_hand(b: Dictionary) -> int:
+	return 2 if _world.items.any(func(i: Dictionary) -> bool: return i.type == "piece" and Bonds.is_one(i, b["with"])) else int(Cards.can_make(b["with"]))
 
 
 func _as_recipe(r: Dictionary) -> Dictionary:
@@ -378,6 +393,19 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		item.flip = got.flip.duplicate(true)
 		item.colors = got.flip.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))
 		expect = "it moves"
+	if got.has("stages"):
+		var b: Dictionary = got.stages.duplicate(true)
+		b.whole = item.recipe.duplicate(true)
+		b.colors = Design.colors_of(item.recipe).map(func(c: Color) -> String: return c.to_html(false))
+		b.whole.colors = b.colors
+		b.at = 0
+		b.next = Pastime.now() + Becoming.span(b)
+		item.becomes = b
+		_world.life.show_stage(item)
+		expect = "it's %s now, and then it has to wait" % Cards.a(World.name_of(item))
+	if got.has("bond"):
+		item.bond = got.bond.duplicate()
+		expect = Bond.told(got.bond)
 	if got.has("sky"):
 		item.sky = got.sky.duplicate(true)
 		expect = FarSky.told(got.sky, Time.get_unix_time_from_system())

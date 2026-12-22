@@ -65,6 +65,8 @@ static var _known := {}
 
 ## A rule of a thing began to do what it does: item, which rule.
 signal did(item: Dictionary, rule: int)
+## Something turned into the next thing it is: item, what it was.
+signal became(item: Dictionary, was: String)
 
 var world: World
 var bits: Array[Play.Toy] = []
@@ -241,6 +243,8 @@ class Living extends RefCounted:
 	var area := Rect2()
 	var air: Air                         # what's in the air over it
 	var air_much := 0.0
+	var felt := 0.0                      # somebody it belongs with is here
+	var felt_how := ""
 	var awake := 0.0                     # for what only moves while somebody is near
 	var field: LawField                  # where its own law holds
 	var cells: Automaton                 # what lives on it
@@ -299,7 +303,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky") or item.has("bond") or item.has("becomes")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -319,6 +323,10 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		out.append("The little squares follow their own rules.")
 	if item.has("sky"):
 		out.append("You can look through it: %s." % FarSky.told(item.sky, Time.get_unix_time_from_system()))
+	if item.has("becomes"):
+		out.append("It takes its time: %s." % Becoming.told(item.becomes))
+	if item.has("bond"):
+		out.append(Senses._first(Bond.told(item.bond)) + ".")
 	if item.has("moves"):
 		out.append("When somebody is near, %s." % Moves.told(item.moves))
 	if item.has("tune_name"):
@@ -363,6 +371,16 @@ func how_much(item: Dictionary, rule := 0) -> float:
 	return _living[int(item.id)].levels[rule] if _living.has(int(item.id)) else 0.0
 
 
+## Somebody it belongs with is here, see bonds.gd.
+func feels(item: Dictionary, how: String) -> void:
+	var id := int(item.id)
+	if not _living.has(id) and world.tiles.node_of(item):
+		_living[id] = Living.new(item, world.tiles.node_of(item))
+	if _living.has(id):
+		_living[id].felt = 1.0
+		_living[id].felt_how = how
+
+
 ## Something made a sound here.
 func heard(where: Vector2, who: int, step := 0) -> void:
 	if step < 3: # sounds that answer sounds die out
@@ -376,6 +394,8 @@ func _process(delta: float) -> void:
 	_sort -= delta
 	if _sort <= 0.0:
 		_sort = 0.5
+		if not world.away:
+			turn_over(Pastime.now())
 		_who_is_near()
 	var walkers := world.walkers()
 	for id: int in _living:
@@ -387,12 +407,44 @@ func _process(delta: float) -> void:
 	_move_bits(delta)
 
 
+## Whatever is on its way to being something else goes on with that, near or far, and while the game is closed.
+func turn_over(now: float) -> void:
+	for item: Dictionary in world.items:
+		if not item.has("becomes") or item.has("lifted") or item.has("unfinished") or now < item.becomes.next:
+			continue
+		var b: Dictionary = item.becomes
+		var was := World.name_of(item)
+		var span := Becoming.span(b)
+		var goes := 1 + mini(int((now - float(b.next)) / span), b.stages.size() * 2)
+		for i in goes:
+			_next_stage(b, now)
+		show_stage(item)
+		if World.name_of(item) != was:
+			became.emit(item, was)
+
+
+## The grown one stays for a while. Then it starts again.
+func _next_stage(b: Dictionary, now: float) -> void:
+	b.at = (int(b.at) + 1) % b.stages.size()
+	b.next = now + Becoming.span(b) * (3.0 if b.stages[b.at] == b.own else 1.0)
+
+
+func show_stage(item: Dictionary) -> void:
+	var recipe := Becoming.shape_at(item.becomes, int(item.becomes.at))
+	if recipe.is_empty(): # nobody knows what that looks like
+		return
+	world.change_shape(item, recipe)
+	feels(item, "friend")
+	if _living.has(int(item.id)):
+		_throw_bits(_living[int(item.id)])
+
+
 func _who_is_near() -> void:
 	var before := _living
 	_living = {}
 	for id: int in world.tiles.shown_ids():
 		var item := world.by_id(id)
-		if item.is_empty() or not (is_alive(item) or item.has("feast")) or _living.size() >= AWAKE:
+		if item.is_empty() or not (is_alive(item) or item.has("feast") or (before.has(id) and before[id].felt > 0.0)) or _living.size() >= AWAKE:
 			continue
 		var node := world.tiles.node_of(item)
 		_living[id] = before[id] if before.has(id) and before[id].node == node and is_same(before[id].item, item) else Living.new(item, node)
@@ -543,6 +595,16 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 		up += maxf(at.y, 0.0) * 0.45 * l.awake
 		turn.z -= at.x * 0.3 * l.awake
 		size.y *= 1.0 - maxf(-at.y, 0.0) * 0.22 * l.awake
+	if l.felt > 0.0:
+		l.felt = maxf(l.felt - delta / 3.5, 0.0)
+		var s := smoothstep(0.0, 0.4, l.felt)
+		match l.felt_how:
+			"chase": # it makes itself small
+				size *= Vector3(1.0 + 0.08 * s, 1.0 - 0.3 * s, 1.0 + 0.08 * s)
+				turn.z += sin(l.time * 31.0) * 0.02 * s
+			"visit": glow = Color(1.2, 1.1, 0.8, maxf(glow.a, 0.4 * s))
+			"live", "friend": turn.z += sin(l.time * 2.4) * 0.07 * s
+			"circle": size *= 1.0 + 0.04 * s * sin(l.time * 2.0)
 	if l.item.has("needs"):
 		size *= Vector3(1.0, lerpf(0.82, 1.0, well), 1.0)
 		if well < 0.35:

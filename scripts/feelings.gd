@@ -43,6 +43,7 @@ var habits := {}
 var _last_did := {}             # activity -> when, as an age
 ## How used it is to each feeling. One that has lasted for long moves it less, and it slides back sooner.
 var _used := {"joy": 0.0, "interest": 0.0, "pride": 0.0, "calm": 0.0}
+var _lately := {"joy": 0.0, "pride": 0.0, "interest": 0.0, "company": 0.0} # how much of it came in the last minutes
 ## How good it has become at things, 0 to 1.
 var practice := {}
 var obsession := ""             # the subject that won't let go of it, if there is one
@@ -102,6 +103,9 @@ func feel(cause: String, changes: Dictionary, note := "") -> void:
 			var room: float = 1.0 - now[key] if by > 0.0 else 1.0 + now[key]
 			if by * _used.get(key, 0.0) > 0.0:
 				by *= 1.0 - 0.6 * absf(_used[key])
+			if by > 0.0 and _lately.has(key): # the fifth nice thing in a row is only nice
+				by /= 1.0 + (2.4 if key == "joy" else 1.0) * _lately[key]
+				_lately[key] += by
 			now[key] = clampf(now[key] + by * minf(room, 1.0), -1.0, 1.0)
 		real[key] = snappedf(by, 0.01)
 		# What it lives through shapes who it is, very slowly.
@@ -158,6 +162,8 @@ func live(delta: float, effort: float) -> void:
 			now[key] = lerpf(home(key) - 0.6 * _used.get(key, 0.0), now[key], pow(0.5, delta / (NOW[key] * 60.0)))
 	for key: String in _used:
 		_used[key] = lerpf(clampf(now[key] - home(key), -1.0, 1.0), _used[key], pow(0.5, delta / USED_AFTER))
+	for key: String in _lately:
+		_lately[key] *= pow(0.5, delta / 700.0)
 	now.energy = clampf(now.energy - delta * (0.0002 + 0.0005 * effort if effort >= 0.0 else -0.0085), -1.0, 1.0)
 	for key: String in YOU:
 		if YOU[key] > 0.0:
@@ -175,9 +181,9 @@ func mood() -> String:
 	if asleep:
 		return "asleep"
 	var levels := {
-		"happy": now.joy, "proud": now.pride * 0.9, "curious": now.interest * 1.05,
+		"happy": now.joy - 0.3 * maxf(_used.joy, 0.0), "proud": now.pride * 0.9, "curious": now.interest * 1.05,
 		"sad": -now.joy * 1.25, "frustrated": -now.calm * 1.25, "scared": -now.safety * 1.6,
-		"lonely": -now.company * 0.9, "bored": -now.interest * 1.1, "tired": -now.energy * 0.9 - 0.1,
+		"lonely": -now.company * 0.9, "bored": -now.interest * 1.1, "tired": -now.energy * 0.8 - 0.14,
 		"peaceful": 0.22 + now.calm * 0.25,
 	}
 	levels[_mood] += 0.07 # moods don't flicker

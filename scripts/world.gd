@@ -27,6 +27,7 @@ var brain := Brain.new()
 var services := Services.new() # what has no page
 var live := LiveNumbers.new()
 var visitors := Visitors.new()
+var bonds := Bonds.new()     # who belongs with whom
 var playing := Playing.new(self)
 var wonder_about := ""    # something somebody said in passing, that one of them wants to look up
 var ways := Ways.new()       # everything that could come in
@@ -91,6 +92,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(life)
 	visitors.setup(self)
 	add_child(visitors)
+	bonds.setup(self)
+	add_child(bonds)
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -133,6 +136,17 @@ static func design_of(recipe: Dictionary) -> Design:
 			_designs.clear()
 		_designs[key] = Design.from_recipe(recipe)
 	return _designs[key]
+
+
+## A thing changes into another shape, on the same spot. The room it takes stays its own.
+func change_shape(item: Dictionary, recipe: Dictionary) -> void:
+	size_of(item) # the room it had
+	var design := design_of(recipe)
+	item.recipe = recipe
+	item.colors = Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false))
+	item.placed = design.order.size()
+	item.tall = design.height() + item.podium
+	tiles.refresh(item)
 
 
 ## Everything standing in an area, or partly in it.
@@ -786,6 +800,10 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("cells")
 	if item.has("moves") and not Moves.is_sound(item.moves):
 		item.erase("moves")
+	if item.has("becomes") and not Becoming.is_going(item.becomes):
+		item.erase("becomes")
+	if item.has("bond") and not Bond.is_sound(item.bond):
+		item.erase("bond")
 	if item.has("sky") and not FarSky.is_sound(item.sky):
 		item.erase("sky")
 	if item.has("flip") and not Flipbook.is_sound(item.flip):

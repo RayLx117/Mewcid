@@ -1072,7 +1072,7 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "stages": {"stages": ["egg", "snail"], "own": "snail", "days": 20.0, "because": "Snails hatch from eggs."}, "bond": [{"how": "chase", "with": "mushroom", "because": "Snails eat mushrooms."}], "law": {"gravity": 1.62}, "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
 		"chart": {"of": "Speed", "rows": [["snail", 0.05], ["cat", 48.0], ["horse", 88.0], ["falcon", 389.0]]}, "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
 	for page: Array in [["Firework", "Fireworks burst high in the air. A firework is launched from a tube. Fireworks explode in many colors.", "fireworks", "burst", "always"],
@@ -1148,6 +1148,54 @@ func _check_doors(number: int) -> void:
 		mind._try = null
 	var alive := world.items.filter(func(i: Dictionary) -> bool: return Life.is_alive(i))
 	_check(alive.size() >= 2, "%d things have a life of their own" % alive.size())
+	# What turns into what.
+	for t: Array in [["Butterfly", "Butterflies are insects. A butterfly's life cycle has four stages: egg, larva, pupa and adult. The pupa stage lasts for 10 days.", ["egg", "larva", "pupa", "butterfly"]], ["Frog", "The frog is an amphibian. Tadpoles hatch from eggs and grow into frogs after 12 weeks.", ["egg", "tadpole", "frog"]],
+			["Oak", "An acorn grows into an oak. An oak lives for 300 years.", ["acorn", "oak"]], ["Tulip", "The tulip is a flower. The bud becomes a flower.", ["bud", "tulip"]], ["Paris", "Paris became the capital. The village grew into a city.", []]]:
+		var b := Becoming.in_text(t[0], t[1])
+		_check(b.get("stages", []) == t[2] and (b.is_empty() or Becoming.is_sound(b)), "%s: %s" % [t[0], ", ".join(PackedStringArray(b.get("stages", ["nothing before it"])))], true)
+		if not b.is_empty():
+			var plan: String = {"Oak": "tree", "Frog": "frog", "Butterfly": "butterfly"}.get(t[0], "flower")
+			b.colors = ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"]
+			b.whole = BodyPlans.recipe(t[0], plan, b.colors)
+			for at in b.stages.size():
+				var shape := Becoming.shape_at(b, at)
+				_check(not shape.is_empty() and World.design_of(shape).problem == "" and World.design_of(shape).size.x <= World.design_of(b.whole).size.x + 4, "%s can stand there" % Becoming.name_at(b, at), true)
+	var growing := world.items.filter(func(i: Dictionary) -> bool: return i.has("becomes"))
+	_check(growing.size() == 1 and World.name_of(growing[0]) == "snail egg" and Becoming.is_going(JSON.parse_string(JSON.stringify(growing[0].becomes))), "a snail is an egg again")
+	if not growing.is_empty():
+		var room := World.area_of(growing[0])
+		mind.doing = "rest"
+		world.life.turn_over(float(growing[0].becomes.next) + 1.0)
+		_check(World.name_of(growing[0]) == "snail" and World.area_of(growing[0]) == room and world.ways.record.become.worked == 1, "and then it's a snail: %s" % mind.feelings.notes[-1].text)
+		world.life.turn_over(float(growing[0].becomes.next) + 1e6)
+		_check(growing[0].becomes.next > Pastime.now() and World.is_sound(growing[0]), "long absences do no harm", true)
+		growing[0].erase("becomes")
+	# Who belongs with whom.
+	for t: Array in [["Barn owl", "The barn owl is a bird. It feeds mainly on small mammals, especially mice and voles.", "chase", "mouse"], ["Honey bee", "Honey bees pollinate flowers all day.", "visit", "flower"], ["Moon", "The Moon orbits the Earth at 384,400 km.", "circle", "earth"], ["Mouse", "The mouse is small. Mice are eaten by owls and cats.", "flee", "owl"]]:
+		var b := Bond.in_text(t[0], t[1])
+		_check(Bond.all_sound(b) and b[0].how == t[2] and b[0]["with"] == t[3], "%s: %s" % [t[0], Bond.told(b[0]) if not b.is_empty() else "nobody"], true)
+	_check(Bond.in_text("Ship", "The ship was visited by tourists. It is not related to the boat.").is_empty() and Bond.in_text("Mouse", "People eat cheese in France.").is_empty(), "who isn't meant isn't meant", true)
+	var snails := world.items.filter(func(i: Dictionary) -> bool: return i.has("bond"))
+	_check(not snails.is_empty() and (mind._missing == "mushroom" or world.items.any(func(i: Dictionary) -> bool: return World.name_of(i) == "mushroom")), "it misses who belongs with it")
+	if not snails.is_empty():
+		var waited := 0
+		main.player.position = Vector3(World.spot_of(snails[0]).x + 3.0, 0, World.spot_of(snails[0]).y)
+		while world.bonds.times.is_empty() and waited < 260000:
+			mind.feelings.now.energy = 0.8
+			mind.tick(CatMind.STEP)
+			world.bonds.tick(CatMind.STEP)
+			if world.web.in_use != "":
+				world.web._process(CatMind.STEP)
+			waited += 1
+		_check(not world.bonds.times.is_empty(), "it made one, and they found each other after %d min" % (waited / 1200))
+		var most := 0
+		for i in 6000:
+			world.bonds.tick(CatMind.STEP)
+			most = maxi(most, world.bonds.all.size())
+			for s in world.bonds.all:
+				_check(s.position.is_finite() and s.here().distance_to(World.spot_of(s.home)) < 60.0, "small ones stay between them", true)
+		_check(most >= 1 and most <= Bonds.MOST and world.bonds.all.size() <= 1, "small ones come and go home again")
+		main.player.position = Vector3(30, 0, 30)
 	# A place it has no picture of can still bring something.
 	Cards.keep_scraps("Mars", {"law": {"gravity": 3.7}})
 	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(mind, "Mars").is_empty(), "a law can come from a place without a shape", true)
