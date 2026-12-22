@@ -302,6 +302,66 @@ static func colors(plan: String, text: String, seed_value: int) -> Array:
 	return out.map(func(c: Color) -> String: return c.to_html(false))
 
 
+static var _asked := {}
+
+static func _match(pattern: String, text: String) -> RegExMatch:
+	if not _asked.has(pattern):
+		_asked[pattern] = RegEx.create_from_string(pattern)
+	return _asked[pattern].search(text)
+
+
+static func _figure(s: String) -> float:
+	return float(s.replace(",", ""))
+
+
+## [latitude, longitude] if the text says where on Earth something is.
+static func place_in(text: String) -> Array:
+	var hit := _match("(\\d{1,2})°\\s?(?:(\\d{1,2})[′'’]\\s?)?(?:([\\d.]+)[″\"”]\\s?)?([NS])[,;\\s]+(\\d{1,3})°\\s?(?:(\\d{1,2})[′'’]\\s?)?(?:([\\d.]+)[″\"”]\\s?)?([EW])", text)
+	var out := []
+	if hit:
+		for i: int in [1, 5]:
+			var v := float(hit.get_string(i)) + float(hit.get_string(i + 1)) / 60.0 + float(hit.get_string(i + 2)) / 3600.0
+			out.append(-v if hit.get_string(i + 3) in ["S", "W"] else v)
+	else:
+		hit = _match("(\\d{1,2}\\.\\d+)°\\s?([NS])[,;\\s]+(\\d{1,3}\\.\\d+)°\\s?([EW])", text)
+		if hit:
+			out = [float(hit.get_string(1)) * (-1.0 if hit.get_string(2) == "S" else 1.0), float(hit.get_string(3)) * (-1.0 if hit.get_string(4) == "W" else 1.0)]
+	return out if out.size() == 2 and absf(out[0]) <= 90.0 and absf(out[1]) <= 180.0 else []
+
+
+## How long or tall something is, in metres, or 0.
+static func length_in(text: String) -> float:
+	const TO_METRES := {"mm": 0.001, "millimetre": 0.001, "millimeter": 0.001, "cm": 0.01, "centimetre": 0.01, "centimeter": 0.01, "m": 1.0, "metre": 1.0, "meter": 1.0, "ft": 0.3048, "feet": 0.3048, "foot": 0.3048, "in": 0.0254, "inch": 0.0254, "inche": 0.0254, "km": 1000.0, "kilometre": 1000.0, "kilometer": 1000.0}
+	const UNIT := "(mm|millimet(?:re|er)s?|cm|centimet(?:re|er)s?|km|kilomet(?:re|er)s?|m|met(?:re|er)s?|ft|feet|foot|inches|inch)"
+	const NUMBER := "(\\d[\\d,]*(?:\\.\\d+)?)"
+	var hit := _match("(?i)" + NUMBER + "[ -]?" + UNIT + "(?: \\([^)]{1,40}\\))? (?:long|tall|high|in (?:total )?(?:body )?(?:length|height))\\b", text)
+	if hit == null:
+		hit = _match("(?i)\\b(?:length|height)s? (?:of|is|was|reaches|:)? ?(?:about |up to |around |approximately |over |between )?" + NUMBER + " ?" + UNIT + "\\b", text)
+	if hit == null:
+		return 0.0
+	return _figure(hit.get_string(1)) * TO_METRES.get(hit.get_string(2).to_lower().trim_suffix("s"), 0.0)
+
+
+## How hard it pulls things down there, in metres per second per second, or 0.
+static func gravity_in(text: String) -> float:
+	var hit := _match("(?i)gravity[^.\\n]{0,60}?(\\d+(?:\\.\\d+)?) ?(m/s|m s|g\\b|times)", text)
+	if hit:
+		var v := float(hit.get_string(1)) * (1.0 if hit.get_string(2).to_lower().begins_with("m") else 9.81)
+		return v if v > 0.0 and v < 300.0 else 0.0
+	hit = _match("(?i)(one[- ](?:sixth|third|half|tenth)|1/6|1/3|1/2|\\d+(?:\\.\\d+)?%)(?: of| as)?[^.\\n]{0,30}gravity", text)
+	if hit == null:
+		return 0.0
+	var w := hit.get_string(1).to_lower().replace("-", " ")
+	return 9.81 * ({"one sixth": 1.0 / 6.0, "1/6": 1.0 / 6.0, "one third": 1.0 / 3.0, "1/3": 1.0 / 3.0, "one half": 0.5, "1/2": 0.5, "one tenth": 0.1}.get(w, float(w.trim_suffix("%")) / 100.0))
+
+
+## The first color a sentence names, or "".
+static func color_named(text: String) -> String:
+	_begin()
+	var hit := _colors.search(text)
+	return COLORS[hit.get_string(1).to_lower()] if hit else ""
+
+
 ## The six most telling colors of a picture.
 static func colors_of_picture(picture: Image) -> Array:
 	var small := picture.duplicate() as Image

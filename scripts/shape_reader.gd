@@ -1,0 +1,620 @@
+class_name ShapeReader
+extends RefCounted
+## Turns shapes from outside into cubes: 3D models (GLB, STL, OBJ), pictures of things, and the height of
+## the ground somewhere. Everything ends as a recipe like the ones the cat makes itself, so it can be built, drawn, moved
+## and brought to life like anything else.
+##
+## It reads the files itself instead of handing them to the engine: only points, triangles and colors are taken,
+## with limits on everything. Slow enough that it belongs on another thread.
+
+const WIDE := 23
+const TALL := 27
+const MOST_TRIANGLES := 90000
+const MOST_POINTS := 900000
+
+static var why_not := ""        # why the last one didn't work, in the cat's words
+
+
+# --- 3D models ------------------------------------------------------------------------------
+
+## bytes: the file. colors: six to use if it has none of its own.
+static func from_model(bytes: PackedByteArray, name: String, colors: Array) -> Dictionary:
+	why_not = ""
+	var soup := triangles_of(bytes)
+	if soup.is_empty() or soup.points.size() < 12:
+		if why_not == "":
+			why_not = "I couldn't read its shape."
+		return {}
+	return from_triangles(soup.points, soup.colors, name, colors)
+
+
+## {"points": three for every triangle, "colors": one for every triangle or none}. y is up.
+static func triangles_of(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < 84:
+		return {}
+	if bytes.decode_u32(0) == 0x46546C67:
+		return _glb(bytes)
+	if bytes.size() >= 84 + 50 * bytes.decode_u32(80) and bytes.decode_u32(80) > 0 and bytes.decode_u32(80) < 20000000:
+		return _stl(bytes)
+	var head := bytes.slice(0, 400).get_string_from_ascii()
+	if head.strip_edges().begins_with("solid"):
+		return _stl_text(bytes.get_string_from_ascii())
+	if head.contains("v "):
+		return _obj(bytes.get_string_from_ascii())
+	return {}
+
+
+static func _stl(bytes: PackedByteArray) -> Dictionary:
+	var count := bytes.decode_u32(80)
+	var points := PackedVector3Array()
+	var skip := maxi(ceili(float(count) / MOST_TRIANGLES), 1)
+	for i in range(0, count, skip):
+		var at := 84 + i * 50 + 12
+		for k in 3:
+			# Here z is up, and there is no color.
+			points.append(Vector3(bytes.decode_float(at), bytes.decode_float(at + 8), -bytes.decode_float(at + 4)))
+			at += 12
+	return {"points": points, "colors": PackedColorArray(), "thin": skip}
+
+
+static func _stl_text(text: String) -> Dictionary:
+	var points := PackedVector3Array()
+	for line in text.split("\n", false):
+		line = line.strip_edges()
+		if line.begins_with("vertex"):
+			var p := line.split(" ", false)
+			if p.size() == 4:
+				points.append(Vector3(float(p[1]), float(p[3]), -float(p[2])))
+		if points.size() >= MOST_TRIANGLES * 3:
+			break
+	points.resize(points.size() - points.size() % 3)
+	return {"points": points, "colors": PackedColorArray()}
+
+
+static func _obj(text: String) -> Dictionary:
+	var all := PackedVector3Array()
+	var points := PackedVector3Array()
+	for line in text.split("\n", false):
+		if line.begins_with("v "):
+			var p := line.split(" ", false)
+			if p.size() >= 4 and all.size() < MOST_POINTS:
+				all.append(Vector3(float(p[1]), float(p[2]), float(p[3])))
+		elif line.begins_with("f ") and points.size() < MOST_TRIANGLES * 3:
+			var face := PackedInt32Array()
+			for corner in line.strip_edges().substr(2).split(" ", false).slice(0, 32):
+				var n := int(corner.get_slice("/", 0))
+				face.append(n - 1 if n > 0 else all.size() + n)
+			if Array(face).any(func(n: int) -> bool: return n < 0 or n >= all.size()):
+				continue
+			for i in range(1, face.size() - 1):
+				points.append_array([all[face[0]], all[face[i]], all[face[i + 1]]])
+	return {"points": points, "colors": PackedColorArray()}
+
+
+# --- GLB ------------------------------------------------------------------------------------
+
+static func _glb(bytes: PackedByteArray) -> Dictionary:
+	var at := 12
+	var plan: Variant = null
+	var data := PackedByteArray()
+	while at + 8 <= bytes.size():
+		var length := bytes.decode_u32(at)
+		var kind := bytes.decode_u32(at + 4)
+		if at + 8 + length > bytes.size():
+			return {}
+		if kind == 0x4E4F534A and plan == null:
+			plan = Services.parse(bytes.slice(at + 8, at + 8 + length).get_string_from_utf8())
+		elif kind == 0x004E4942 and data.is_empty():
+			data = bytes.slice(at + 8, at + 8 + length)
+		at += 8 + length
+	if not plan is Dictionary or data.is_empty():
+		return {}
+	for needed: Variant in plan.get("extensionsRequired", []) if plan.get("extensionsRequired") is Array else []:
+		if str(needed).contains("draco") or str(needed).contains("meshopt"):
+			why_not = "It's folded up too tightly. I don't know how to unfold it."
+			return {}
+	var out := {"points": PackedVector3Array(), "colors": PackedColorArray()}
+	var total := 0
+	for m in _all(plan, "meshes"):
+		for p in _all(m, "primitives"):
+			total += int(_count_of(plan, p.get("indices", p.get("attributes", {}).get("POSITION") if p.get("attributes") is Dictionary else null))) / 3
+	out.skip = maxi(ceili(float(total) / MOST_TRIANGLES), 1)
+	out.pictures = {}
+	var scenes := _all(plan, "scenes")
+	var roots: Array = []
+	if not scenes.is_empty():
+		var first: Variant = scenes[clampi(int(_n(plan.get("scene"), 0)), 0, scenes.size() - 1)].get("nodes")
+		roots = first if first is Array else []
+	for n: Variant in roots:
+		_node(plan, data, int(_n(n, -1)), Transform3D.IDENTITY, 0, out)
+	return out
+
+
+static func _node(plan: Dictionary, data: PackedByteArray, index: int, over: Transform3D, deep: int, out: Dictionary) -> void:
+	var nodes := _all(plan, "nodes")
+	if index < 0 or index >= nodes.size() or deep > 24:
+		return
+	var n: Dictionary = nodes[index]
+	var here := Transform3D.IDENTITY
+	var m := _numbers(n.get("matrix"), 16)
+	if not m.is_empty():
+		here = Transform3D(Vector3(m[0], m[1], m[2]), Vector3(m[4], m[5], m[6]), Vector3(m[8], m[9], m[10]), Vector3(m[12], m[13], m[14]))
+	else:
+		var t := _numbers(n.get("translation"), 3)
+		var r := _numbers(n.get("rotation"), 4)
+		var s := _numbers(n.get("scale"), 3)
+		var turn := Basis.IDENTITY
+		if not r.is_empty() and absf(Quaternion(r[0], r[1], r[2], r[3]).length() - 1.0) < 0.1:
+			turn = Basis(Quaternion(r[0], r[1], r[2], r[3]).normalized())
+		here = Transform3D(turn * Basis.from_scale(Vector3(s[0], s[1], s[2]) if not s.is_empty() else Vector3.ONE), Vector3(t[0], t[1], t[2]) if not t.is_empty() else Vector3.ZERO)
+	here = over * here
+	var meshes := _all(plan, "meshes")
+	var mesh := int(_n(n.get("mesh"), -1))
+	if mesh >= 0 and mesh < meshes.size():
+		for p in _all(meshes[mesh], "primitives"):
+			_primitive(plan, data, p, here, out)
+	if n.get("children") is Array:
+		for c: Variant in n.children:
+			_node(plan, data, int(_n(c, -1)), here, deep + 1, out)
+
+
+static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, here: Transform3D, out: Dictionary) -> void:
+	if int(_n(p.get("mode"), 4)) != 4 or not p.get("attributes") is Dictionary or out.points.size() > MOST_TRIANGLES * 4:
+		return
+	var where := _column(plan, data, p.attributes.get("POSITION"), 3)
+	if where.is_empty():
+		return
+	var count := where.size() / 3
+	var order := PackedInt32Array()
+	if p.has("indices"):
+		for v in _column(plan, data, p.indices, 1):
+			order.append(int(v))
+	else:
+		for i in count:
+			order.append(i)
+	# What color is it?
+	var flat := Color(0.75, 0.75, 0.78)
+	var picture: Image = null
+	var materials := _all(plan, "materials")
+	var which := int(_n(p.get("material"), -1))
+	if which >= 0 and which < materials.size():
+		var look: Variant = materials[which].get("pbrMetallicRoughness")
+		flat = Color.WHITE
+		if look is Dictionary:
+			var c := _numbers(look.get("baseColorFactor"), 4)
+			if not c.is_empty():
+				flat = Color(c[0], c[1], c[2]).linear_to_srgb()
+			if look.get("baseColorTexture") is Dictionary:
+				picture = _picture(plan, data, int(_n(look.baseColorTexture.get("index"), -1)), out.pictures)
+	var spots := _column(plan, data, p.attributes.get("TEXCOORD_0"), 2) if picture else PackedFloat32Array()
+	for i in range(0, order.size() - 2, 3 * int(out.skip)):
+		var a := order[i]
+		var b := order[i + 1]
+		var c := order[i + 2]
+		if maxi(a, maxi(b, c)) >= count or mini(a, mini(b, c)) < 0:
+			continue
+		out.points.append(here * Vector3(where[a * 3], where[a * 3 + 1], where[a * 3 + 2]))
+		out.points.append(here * Vector3(where[b * 3], where[b * 3 + 1], where[b * 3 + 2]))
+		out.points.append(here * Vector3(where[c * 3], where[c * 3 + 1], where[c * 3 + 2]))
+		var color := flat
+		if picture and spots.size() == count * 2:
+			var uv := Vector2(spots[a * 2] + spots[b * 2] + spots[c * 2], spots[a * 2 + 1] + spots[b * 2 + 1] + spots[c * 2 + 1]) / 3.0
+			if uv.is_finite():
+				color = flat * picture.get_pixel(int(fposmod(uv.x, 1.0) * (picture.get_width() - 1)), int(fposmod(uv.y, 1.0) * (picture.get_height() - 1)))
+		out.colors.append(color)
+
+
+## A column of numbers: the points, their order, or where they are on a picture.
+static func _column(plan: Dictionary, data: PackedByteArray, index: Variant, wide: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var all := _all(plan, "accessors")
+	var i := int(_n(index, -1))
+	if i < 0 or i >= all.size():
+		return out
+	var a: Dictionary = all[i]
+	var views := _all(plan, "bufferViews")
+	var v := int(_n(a.get("bufferView"), -1))
+	var count := int(_n(a.get("count"), 0))
+	var kind := int(_n(a.get("componentType"), 0))
+	var size: int = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}.get(kind, 0)
+	if v < 0 or v >= views.size() or size == 0 or count <= 0 or count > MOST_POINTS * 3 or {"SCALAR": 1, "VEC2": 2, "VEC3": 3}.get(a.get("type"), 0) != wide:
+		return out
+	var from := int(_n(views[v].get("byteOffset"), 0)) + int(_n(a.get("byteOffset"), 0))
+	var step := int(_n(views[v].get("byteStride"), 0))
+	if step == 0:
+		step = size * wide
+	if from < 0 or step < size * wide or from + step * (count - 1) + size * wide > data.size():
+		return out
+	if kind == 5126 and step == size * wide:
+		return data.slice(from, from + count * step).to_float32_array()
+	var by := 1.0
+	if a.get("normalized") == true:
+		by = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}.get(kind, 1.0)
+	out.resize(count * wide)
+	for n in count:
+		for k in wide:
+			var at := from + n * step + k * size
+			var value := 0.0
+			match kind:
+				5120: value = data.decode_s8(at)
+				5121: value = data[at]
+				5122: value = data.decode_s16(at)
+				5123: value = data.decode_u16(at)
+				5125: value = data.decode_u32(at)
+				5126: value = data.decode_float(at)
+			out[n * wide + k] = value / by
+	return out
+
+
+static func _picture(plan: Dictionary, data: PackedByteArray, texture: int, had: Dictionary) -> Image:
+	if had.has(texture):
+		return had[texture]
+	had[texture] = null
+	var textures := _all(plan, "textures")
+	var images := _all(plan, "images")
+	var views := _all(plan, "bufferViews")
+	if texture < 0 or texture >= textures.size() or had.size() > 24:
+		return null
+	var source := int(_n(textures[texture].get("source"), -1))
+	var webp: Variant = textures[texture].get("extensions")
+	if webp is Dictionary and webp.get("EXT_texture_webp") is Dictionary:
+		source = int(_n(webp.EXT_texture_webp.get("source"), source))
+	if source < 0 or source >= images.size():
+		return null
+	var v := int(_n(images[source].get("bufferView"), -1))
+	if v < 0 or v >= views.size():
+		return null
+	var from := int(_n(views[v].get("byteOffset"), 0))
+	var picture := picture_from(data.slice(from, from + int(_n(views[v].get("byteLength"), 0))))
+	if picture:
+		picture.resize(mini(picture.get_width(), 128), mini(picture.get_height(), 128), Image.INTERPOLATE_TRILINEAR)
+	had[texture] = picture
+	return picture
+
+
+## Only the kinds of picture we know, and only of a sensible size.
+static func picture_from(bytes: PackedByteArray) -> Image:
+	if bytes.size() < 32:
+		return null
+	var picture := Image.new()
+	var error := ERR_FILE_UNRECOGNIZED
+	if bytes[0] == 0xFF and bytes[1] == 0xD8:
+		error = picture.load_jpg_from_buffer(bytes)
+	elif bytes[0] == 0x89 and bytes[1] == 0x50:
+		error = picture.load_png_from_buffer(bytes)
+	elif bytes.slice(8, 12).get_string_from_ascii() == "WEBP":
+		error = picture.load_webp_from_buffer(bytes)
+	if error != OK or picture.is_empty() or picture.get_width() > 8192 or picture.get_height() > 8192:
+		return null
+	picture.convert(Image.FORMAT_RGBA8)
+	return picture
+
+
+static func _all(d: Dictionary, key: String) -> Array:
+	var v: Variant = d.get(key)
+	return v.map(func(e: Variant) -> Dictionary: return e if e is Dictionary else {}) if v is Array else []
+
+
+static func _n(v: Variant, otherwise: float) -> float:
+	return v if v is float and is_finite(v) and absf(v) < 1e9 else otherwise
+
+
+static func _numbers(v: Variant, count: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if v is Array and v.size() == count and v.all(func(n: Variant) -> bool: return n is float and is_finite(n)):
+		out = PackedFloat32Array(v)
+	return out
+
+
+static func _count_of(plan: Dictionary, index: Variant) -> float:
+	var all: Variant = plan.get("accessors")
+	var i := int(_n(index, -1))
+	return _n(all[i].get("count"), 0) if all is Array and i >= 0 and i < all.size() and all[i] is Dictionary else 0.0
+
+
+# --- Into cubes -----------------------------------------------------------------------------
+
+static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array) -> Dictionary:
+	# Its real size, leaving out points that lie astray.
+	var box := AABB()
+	var begun := false
+	for p in points:
+		if p.is_finite() and p.length_squared() < 1e18:
+			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
+			begun = true
+	var longest := maxf(maxf(box.size.x, box.size.z) / WIDE, box.size.y / TALL)
+	if not begun or longest <= 0.0:
+		why_not = "There was nothing in it."
+		return {}
+	var middle := box.position + Vector3(box.size.x * 0.5, 0.0, box.size.z * 0.5)
+	# Flat ones, like maps, get their bumps made bigger. Otherwise there's nothing to see.
+	var by := Vector3.ONE / longest
+	if box.size.y > 0.0 and box.size.y * by.y < 6.0 and box.size.y < minf(box.size.x, box.size.z) * 0.3:
+		by.y = 6.0 / box.size.y
+	var sums := {}                 # cell -> [color, how much]
+	for i in range(0, points.size() - 2, 3):
+		var a := (points[i] - middle) * by
+		var b := (points[i + 1] - middle) * by
+		var c := (points[i + 2] - middle) * by
+		if not (a + b + c).is_finite():
+			continue
+		var tint := tints[i / 3] if i / 3 < tints.size() else Color(0, 0, 0, 0)
+		var along := ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.6)
+		var across := ceili(b.distance_to(c) / 0.6)
+		along = clampi(along, 1, 80)
+		for u in along + 1:
+			var one := a.lerp(b, float(u) / along)
+			var two := a.lerp(c, float(u) / along)
+			var steps := clampi(ceili(across * float(u) / along), 0, 80)
+			for v in steps + 1:
+				var cell := Vector3i(one.lerp(two, float(v) / maxf(steps, 1.0)).round())
+				if not sums.has(cell):
+					sums[cell] = [Color(0, 0, 0, 0), 0]
+				sums[cell][0] += tint
+				sums[cell][1] += 1
+	return _finished(sums, name, colors)
+
+
+## sums: cell -> [sum of colors, how many]. No alpha means no color of its own.
+static func _finished(sums: Dictionary, name: String, colors: Array) -> Dictionary:
+	if sums.size() < Design.MIN_CUBES:
+		why_not = "It came out as a speck."
+		return {}
+	var tinted: bool = sums.values()[0][0].a > 0.0
+	var seen: Array[Color] = []
+	var tones := {}
+	var top := 0
+	for c: Vector3i in sums:
+		top = maxi(top, c.y)
+		if tinted:
+			var t: Color = sums[c][0] / sums[c][1]
+			t.a = 1.0
+			tones[c] = t
+			seen.append(t)
+	var six := colors
+	var cells := {}
+	if tinted:
+		if seen.size() > 1500:
+			var fewer: Array[Color] = []
+			for i in range(0, seen.size(), seen.size() / 1200):
+				fewer.append(seen[i])
+			seen = fewer
+		var palette := Pixels.six_of(seen)
+		six = palette.map(func(c: Color) -> String: return c.to_html(false))
+		for c: Vector3i in tones:
+			cells[c] = Pixels._nearest(tones[c], palette)
+	else: # bands, from the ground up
+		for c: Vector3i in sums:
+			cells[c] = clampi(int(float(c.y) / (top + 1) * 4.0), 0, 3)
+	_fill_inside(cells)
+	var out := Design.settled(cells, name, six)
+	if out.is_empty():
+		why_not = "It wouldn't stand up."
+	return out
+
+
+## Whatever can't be reached from outside is solid.
+static func _fill_inside(cells: Dictionary) -> void:
+	var low := Vector3i.MAX
+	var high := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = Vector3i(mini(low.x, c.x), mini(low.y, c.y), mini(low.z, c.z))
+		high = Vector3i(maxi(high.x, c.x), maxi(high.y, c.y), maxi(high.z, c.z))
+	low -= Vector3i.ONE
+	high += Vector3i.ONE
+	var open := {low: true}
+	var todo: Array[Vector3i] = [low]
+	while not todo.is_empty():
+		var at: Vector3i = todo.pop_back()
+		for dir in Design.DIRECTIONS:
+			var n := at + dir
+			if n.x < low.x or n.y < low.y or n.z < low.z or n.x > high.x or n.y > high.y or n.z > high.z or open.has(n) or cells.has(n):
+				continue
+			open[n] = true
+			todo.append(n)
+	var inside := []
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			for z in range(low.z, high.z + 1):
+				var c := Vector3i(x, y, z)
+				if not open.has(c) and not cells.has(c):
+					inside.append(c)
+	if cells.size() + inside.size() < Design.MAX_CUBES: # hollow is fine too
+		for c: Vector3i in inside:
+			cells[c] = 3
+
+
+# --- Pictures -------------------------------------------------------------------------------
+
+## A picture of a thing, blown up like a cushion. It has to stand clear of what's behind it.
+static func from_picture(picture: Image, name: String) -> Dictionary:
+	why_not = "I can't tell what's the thing and what's behind it."
+	if picture == null or picture.get_width() < 24 or picture.get_height() < 24:
+		return {}
+	var small := picture.duplicate() as Image
+	small.convert(Image.FORMAT_RGBA8)
+	var shape := float(small.get_height()) / small.get_width()
+	var h := 46 if shape >= 1.0 else maxi(roundi(46 * shape), 12)
+	var w := maxi(roundi(h / shape), 12)
+	small.resize(w, h, Image.INTERPOLATE_TRILINEAR)
+	# What's behind is whatever the edge is mostly made of.
+	var edge: Array[Color] = []
+	for x in w:
+		edge.append_array([small.get_pixel(x, 0), small.get_pixel(x, h - 1)])
+	for y in h:
+		edge.append_array([small.get_pixel(0, y), small.get_pixel(w - 1, y)])
+	var clear := edge.filter(func(c: Color) -> bool: return c.a < 0.4).size() > edge.size() / 2
+	var behind := Pixels.six_of(edge)
+	var counts := [0, 0, 0, 0, 0, 0]
+	for c in edge:
+		counts[Pixels._nearest(c, behind)] += 1
+	var backs := range(6).filter(func(i: int) -> bool: return counts[i] > edge.size() * 0.16).map(func(i: int) -> Color: return behind[i])
+	var there := {}
+	for y in h:
+		for x in w:
+			var c := small.get_pixel(x, y)
+			if (c.a > 0.5) if clear else backs.all(func(b: Color) -> bool: return Pixels._far(c, b) > 0.035):
+				there[Vector2i(x, y)] = true
+	there = _biggest_blob(there)
+	var share := float(there.size()) / (w * h)
+	var touching := 0
+	for p: Vector2i in there:
+		touching += int(p.x == 0 or p.y == 0 or p.x == w - 1 or p.y == h - 1)
+	if share < 0.07 or share > 0.8 or touching > (w + h) * 0.5:
+		return {}
+	why_not = ""
+	# How far each spot is from the edge says how thick it is there.
+	var deep := {}
+	var ring: Array = there.keys().filter(func(p: Vector2i) -> bool: return [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(d: Vector2i) -> bool: return not there.has(p + d)))
+	for p: Vector2i in ring:
+		deep[p] = 1.0
+	var step := 1.0
+	while not ring.is_empty():
+		step += 1.0
+		var next := []
+		for p: Vector2i in ring:
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if there.has(p + d) and not deep.has(p + d):
+					deep[p + d] = step
+					next.append(p + d)
+		ring = next
+	var low := Vector2i.MAX
+	var high := Vector2i.MIN
+	for p: Vector2i in there:
+		low = Vector2i(mini(low.x, p.x), mini(low.y, p.y))
+		high = Vector2i(maxi(high.x, p.x), maxi(high.y, p.y))
+	var size := high - low + Vector2i.ONE
+	var by := maxf(float(size.x) / WIDE, float(size.y) / TALL)
+	var sums := {}
+	var most := minf(step / by, 7.0)
+	for y in range(0, ceili(size.y / by)):
+		for x in range(0, ceili(size.x / by)):
+			var p := low + Vector2i(int((x + 0.5) * by), int((y + 0.5) * by))
+			if not there.has(p):
+				continue
+			var d := minf(deep[p] / by, most)
+			var thick := roundi(sqrt(maxf(most * most - (most - d) * (most - d), 0.0)) * 0.8)
+			var tint := small.get_pixel(p.x, p.y)
+			tint.a = 1.0
+			for z in range(-thick, thick + 1):
+				# Mirrored, because it is looked at from its front, which is -z.
+				sums[Vector3i(int(size.x / by * 0.5) - x, int(size.y / by) - y, z)] = [tint, 1]
+	return _finished(sums, name, [])
+
+
+static func _biggest_blob(there: Dictionary) -> Dictionary:
+	var best := {}
+	var seen := {}
+	for p: Vector2i in there:
+		if seen.has(p):
+			continue
+		var blob := {p: true}
+		seen[p] = true
+		var todo := [p]
+		while not todo.is_empty():
+			var at: Vector2i = todo.pop_back()
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if there.has(at + d) and not seen.has(at + d):
+					seen[at + d] = true
+					blob[at + d] = true
+					todo.append(at + d)
+		if blob.size() > best.size():
+			best = blob
+	return best
+
+
+## A picture as a wall one can feel: what's bright stands out.
+static func relief_of(picture: Image, name: String) -> Dictionary:
+	why_not = ""
+	if picture == null or picture.get_width() < 24 or picture.get_height() < 24:
+		why_not = "The picture was too small."
+		return {}
+	var small := picture.duplicate() as Image
+	small.convert(Image.FORMAT_RGB8)
+	var shape := float(small.get_height()) / small.get_width()
+	var w := WIDE if shape < 1.0 else maxi(int(24.0 / shape), 9)
+	var h := clampi(roundi(w * shape), 9, 24)
+	small.resize(w, h, Image.INTERPOLATE_TRILINEAR)
+	var least := 1.0
+	var most := 0.0
+	for y in h:
+		for x in w:
+			var l := small.get_pixel(x, y).get_luminance()
+			least = minf(least, l)
+			most = maxf(most, l)
+	if most - least < 0.12:
+		why_not = "It was the same everywhere. There's nothing to feel."
+		return {}
+	var sums := {}
+	for y in h:
+		for x in w:
+			var c := small.get_pixel(x, y)
+			var out := roundi((c.get_luminance() - least) / (most - least) * 4.0)
+			for z in range(-out, 3):
+				sums[Vector3i((w - 1) / 2 - x, h - 1 - y, z)] = [c, 1]
+	return _finished(sums, name, [])
+
+
+# --- Land -----------------------------------------------------------------------------------
+
+## heights: rows of metres above the sea, from north to south.
+static func land_of(heights: Array, name: String) -> Dictionary:
+	why_not = ""
+	var least := INF
+	var most := -INF
+	for row: PackedFloat32Array in heights:
+		for v in row:
+			least = minf(least, v)
+			most = maxf(most, v)
+	if not is_finite(least) or most - least < 3.0:
+		why_not = "It's completely flat there."
+		return {}
+	var n := heights.size()
+	var side := 25
+	var sums := {}
+	var cells := {}
+	var tall := clampf(4.0 + (most - least) / 160.0, 4.0, 15.0)
+	for x in side:
+		for z in side:
+			# Averaged over its square.
+			var sum := 0.0
+			var count := 0
+			for i in range(int(float(x) * n / side), maxi(int(float(x + 1) * n / side), int(float(x) * n / side) + 1)):
+				for k in range(int(float(z) * n / side), maxi(int(float(z + 1) * n / side), int(float(z) * n / side) + 1)):
+					sum += heights[k][i]
+					count += 1
+			var high := sum / count
+			var up := roundi((high - least) / (most - least) * tall)
+			for y in up + 1:
+				# Sea, shore, green, brown, rock, snow.
+				var level := (high - maxf(least, 0.0)) / maxf(most - maxf(least, 0.0), 1.0)
+				var tone := 0 if high < 1.0 else (1 if level < 0.06 else (2 if level < 0.42 else (3 if level < 0.7 else (4 if level < 0.88 or most < 1200.0 else 5))))
+				cells[Vector3i(x - side / 2, y, z - side / 2)] = tone if y == up else (3 if y > 0 else 4)
+			sums[Vector2i(x, z)] = high
+	return Design.settled(cells, name, ["4a7cc8", "e2cf9a", "6f9f5e", "8a6a4c", "7c7a86", "ece8f0"])
+
+
+## One of the free height pictures: metres = red * 256 + green + blue / 256 - 32768.
+static func heights_from(picture: Image, middle: Vector2, wide: int) -> Array:
+	var out := []
+	if picture == null or picture.get_width() != 256 or picture.get_height() != 256:
+		return out
+	var left := clampi(int(middle.x) - wide / 2, 0, 256 - wide)
+	var top := clampi(int(middle.y) - wide / 2, 0, 256 - wide)
+	for y in wide:
+		var row := PackedFloat32Array()
+		for x in wide:
+			var c := picture.get_pixel(left + x, top + y)
+			row.append(c.r8 * 256.0 + c.g8 + c.b8 / 256.0 - 32768.0)
+		out.append(row)
+	return out
+
+
+## Which of those pictures shows a place, and where on it: [address, pixel].
+static func land_tile(latitude: float, longitude: float, zoom := 10) -> Array:
+	latitude = clampf(latitude, -84.0, 84.0)
+	var n := pow(2.0, zoom)
+	var x := (longitude + 180.0) / 360.0 * n
+	var r := deg_to_rad(latitude)
+	var y := (1.0 - log(tan(r) + 1.0 / cos(r)) / PI) * 0.5 * n
+	return ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png" % [zoom, int(x), int(y)], Vector2(fposmod(x, 1.0), fposmod(y, 1.0)) * 256.0]

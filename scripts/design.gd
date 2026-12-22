@@ -12,6 +12,8 @@ extends RefCounted
 ## Colours 0-3 are the main ones, 4 and 5 the accents. "colors" in the recipe may name all
 ## six, fitting the subject; they are nudged to match this world.
 
+## Or, for shapes from outside: "cubes": rows of cubes, packed into one text, see packed().
+
 const CUBE := 0.1 # metres
 const MAX_SIZE := Vector3i(25, 30, 25)
 const MIN_CUBES := 12
@@ -28,6 +30,10 @@ var problem := ""               # empty if it can be built
 static func from_recipe(recipe: Dictionary) -> Design:
 	var d := Design.new()
 	d.title = str(recipe.get("name", "thing")).left(40)
+	if recipe.get("cubes") is String: # something from outside, cube by cube
+		d.cells = unpacked(recipe.cubes)
+		d._finish()
+		return d
 	var parts: Variant = recipe.get("parts")
 	if not parts is Array or parts.is_empty() or parts.size() > 80:
 		d.problem = "has no usable parts"
@@ -46,10 +52,85 @@ static func from_recipe(recipe: Dictionary) -> Design:
 	return d
 
 
+## Rows of cubes along x, five numbers each: x, y, z, how many, color.
+static func packed(from: Dictionary) -> String:
+	var bytes := PackedByteArray()
+	var keys: Array = from.keys()
+	keys.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.x < b.x if a.y == b.y and a.z == b.z else (a.z < b.z if a.y == b.y else a.y < b.y))
+	var last := Vector3i.MAX
+	for c: Vector3i in keys:
+		var n := bytes.size()
+		if n > 0 and c == last + Vector3i.RIGHT and bytes[n - 1] == from[c] and bytes[n - 2] < 255:
+			bytes[n - 2] += 1
+		else:
+			bytes.append_array([c.x + 64, c.y + 64, c.z + 64, 1, from[c]])
+		last = c
+	return Marshalls.raw_to_base64(bytes)
+
+
+static func unpacked(text: String) -> Dictionary:
+	var out := {}
+	if text.length() > 60000:
+		return out
+	var bytes := Marshalls.base64_to_raw(text)
+	for i in range(0, bytes.size() - 4, 5):
+		for k in mini(bytes[i + 3], MAX_SIZE.x * 2):
+			out[Vector3i(bytes[i] - 64 + k, bytes[i + 1] - 64, bytes[i + 2] - 64)] = mini(bytes[i + 4], 5)
+		if out.size() > MAX_CUBES * 2:
+			break
+	return out
+
+
+## Makes loose cubes into something that stands here: right size, one piece, steady. Returns a recipe, or
+## an empty one if nothing helps.
+static func settled(from: Dictionary, name: String, colors: Array) -> Dictionary:
+	var d := Design.new()
+	d.cells = from.duplicate()
+	for attempt in 5:
+		d.order.clear()
+		d.problem = ""
+		var lowest := 999
+		for c: Vector3i in d.cells:
+			lowest = mini(lowest, c.y)
+		var moved := {}
+		for c: Vector3i in d.cells:
+			moved[c - Vector3i(0, lowest, 0)] = d.cells[c]
+		d.cells = moved
+		d._finish()
+		match d.problem:
+			"":
+				return {"name": name, "cubes": packed(d.cells), "colors": colors}
+			"has pieces floating in the air":
+				d._drop_crumbs()
+				for part: Dictionary in d._stalks():
+					d._add_part(part, 1.0)
+			"would fall over":
+				d._add_part(d._foot(), 1.0)
+			_:
+				break
+	return {}
+
+
+## Loose bits too small to matter.
+func _drop_crumbs() -> void:
+	var seen := {}
+	for c: Vector3i in cells.keys():
+		if seen.has(c) or not cells.has(c):
+			continue
+		var group: Array[Vector3i] = [c]
+		seen[c] = true
+		_spread(group, seen)
+		if group.size() < maxi(cells.size() / 60, 3) and not group.any(func(g: Vector3i) -> bool: return g.y == low.y):
+			for g in group:
+				cells.erase(g)
+
+
 ## The same recipe, put right where it can be: shrunk until it fits, loose pieces held by a thin
 ## stalk, and a foot under anything that would fall over.
 static func mended(recipe: Dictionary) -> Dictionary:
 	var fixed := recipe.duplicate(true)
+	if fixed.has("cubes"):
+		return fixed
 	for attempt in 6:
 		var d := from_recipe(fixed)
 		if d.problem == "" or d.cells.is_empty():

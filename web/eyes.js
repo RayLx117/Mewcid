@@ -77,12 +77,26 @@
     if (tiles.length > 200) break;
   }
 
+  // Things on it that could be more than something to look at: where it is on Earth, where it tells its
+  // news, shapes and sounds it offers, and text laid out letter by letter.
   const meta = n => document.querySelector(`meta[name="${n}"],meta[property="${n}"]`)?.content;
   const html = document.documentElement;
+  const number = s => { const n = parseFloat(s); return isFinite(n) ? n : null; };
+  const geo = document.querySelector('.geo')?.textContent.split(/[;,]/) || meta('geo.position')?.split(/[;,]/) || meta('ICBM')?.split(/[;,]/) || [meta('place:location:latitude'), meta('place:location:longitude')];
+  const place = geo.length === 2 && number(geo[0]) !== null && number(geo[1]) !== null ? [number(geo[0]), number(geo[1])] : null;
+  const feeds = [...document.querySelectorAll('link[rel~=alternate][type*="rss"],link[rel~=alternate][type*="atom"]')].slice(0, 2).map(l => l.href);
+  const files = [];
+  for (const el of document.querySelectorAll('a[href],audio[src],audio source[src]')) {
+    if (files.length >= 12) break;
+    const to = el.href || el.src || '', end = to.split(/[?#]/)[0].toLowerCase();
+    const kind = /\.(glb|stl|obj)$/.test(end) ? 'shape' : /\.(ogg|oga|mp3|wav)$/.test(end) ? 'sound' : '';
+    if (kind && !end.includes('/wiki/')) files.push({ kind, to: to.slice(0, 500), words: clean(el.innerText || el.title, 80) });
+  }
+  const code = [...document.querySelectorAll('pre,textarea[readonly],.rle code')].filter(el => onScreen(box(el))).slice(0, 3).map(el => (el.value || el.innerText || '').slice(0, 5000));
   window.sendIpcMessage(JSON.stringify({
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles
+    things, pictures, text, tiles, place, feeds, files, code
   }));
 })();

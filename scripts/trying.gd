@@ -1,0 +1,185 @@
+class_name Trying
+extends RefCounted
+## One attempt to bring something from out there into this world. It wonders whether it can be done, finds
+## what it takes, does it, and looks at what happens. The ways are in ways.gd, the walking in cat_mind.gd.
+
+const PATIENCE := 45.0           # seconds it waits for an answer from far away
+
+var way := ""
+var about := ""
+var got := {}
+var answered := false
+var asked := false
+var item := {}
+var expect := ""
+var seen := 0.0                  # the most it has done while being watched
+var waited := 0.0
+var others: Array = []           # [way, about] it could also have picked
+
+var _mind: CatMind
+var _f: Feelings
+var _world: World
+
+
+## Something worth trying with something it's into, or null.
+static func pick(mind: CatMind) -> Trying:
+	var f := mind.feelings
+	var ways := mind._world.ways
+	var full: bool = mind._world.strain.is_full and mind._made_room <= 0
+	var names: Array = f.subjects.keys().filter(func(n: String) -> bool: return f.subjects[n].interest > 0.35)
+	names.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
+	names = names.slice(0, 7)
+	if f.obsession != "" and not names.has(f.obsession):
+		names.append(f.obsession)
+	var all := []
+	for name: String in names:
+		for w in ways.possible(name):
+			if full and (Ways.LIST[w].has("makes") or thing_about(mind._world, name).is_empty()) and w != "pace":
+				continue
+			var pull: float = ways.pull(w) * (f.subjects[name].interest + 0.15) * (2.5 if name == f.obsession else 1.0) * mind._rng.randf_range(0.5, 1.5)
+			all.append([pull, w, name])
+	if all.is_empty():
+		return null
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var t := Trying.new()
+	t._mind = mind
+	t._f = f
+	t._world = mind._world
+	t.way = all[0][1]
+	t.about = all[0][2]
+	t.others = all.slice(0, 8).map(func(a: Array) -> Array: return [a[1], a[2]])
+	return t
+
+
+## The newest thing it made that is about something, if there is one it finished.
+static func thing_about(world: World, name: String) -> Dictionary:
+	for i in range(world.items.size() - 1, -1, -1):
+		var it := world.items[i]
+		if it.type == "piece" and not it.has("unfinished") and World.name_of(it) == name:
+			return it
+	return {}
+
+
+## The small model may have a better idea than instinct. It chooses from what is possible.
+func think_it_over() -> void:
+	if others.size() < 2 or not _world.brain.is_there():
+		return
+	var w := PackedStringArray()
+	for i in others.size():
+		var r: Dictionary = _world.ways.record.get(others[i][0], {"tried": 0, "worked": 0})
+		w.append("%d. %s (tried %d times before, worked %d times)" % [i, Ways.LIST[others[i][0]].what % Feelings.a(others[i][1]), r.tried, r.worked])
+	_world.brain.ask(Brain.who(_f, "cat", "You try things out to see if they can be done in your world. Answer only with the form."),
+		"You could try one of these now:\n" + "\n".join(w) + "\nWhich one can't you stop thinking about?",
+		{"type": "object", "additionalProperties": false, "required": ["n"], "properties": {"n": {"type": "integer", "minimum": 0, "maximum": others.size() - 1}}},
+		func(answer: Dictionary) -> void:
+			if not asked and answer.get("n") is float and int(answer.n) >= 0 and int(answer.n) < others.size():
+				way = others[int(answer.n)][0]
+				about = others[int(answer.n)][1])
+
+
+func is_far() -> bool:
+	return Ways.LIST[way].has("far")
+
+
+## What it types into the search box while it looks for this.
+func search_words() -> String:
+	return about + {"voice": " sound", "tune": " tune", "shape": " shape", "land": " mountains map", "wire": " today"}.get(way, "")
+
+
+func question() -> String:
+	var a := Feelings.a(about)
+	match way:
+		"behave":
+			var s := Cards.scraps_of(about)
+			return "It says %s. Could mine do that?" % (Life.describe(s.life[0]) if s.has("life") else "it needs to be looked after")
+		"borrow": return "What if %s did what something else does?" % a
+		"wire": return "Could %s feel something that happens far away?" % a
+		"voice": return "What does %s sound like?" % a
+		"tune": return "Is there a tune about %s?" % a
+		"shape", "swell": return "What shape is %s really?" % a
+		"land": return "What does the ground look like, where %s is?" % a
+		"law": return "What would falling be like at %s?" % Feelings.the(about)
+		"pace": return "How long is %s, if I walk it?" % a
+	return "Would %s work here?" % a
+
+
+func begin() -> void:
+	asked = true
+	_f.ask(question(), "try:" + about, 0)
+	_world.ways.fetch(way, about, _mind._rng, func(found: Dictionary) -> void:
+		got = found
+		answered = true)
+
+
+## It found what it takes. Is there a thing to put it on already?
+func needs_new_thing() -> bool:
+	return got.has("recipe") or (way != "pace" and thing_about(_world, about).is_empty())
+
+
+## Puts it on, and says what should happen now.
+func put_on(thing: Dictionary) -> void:
+	item = thing
+	expect = _world.ways.put(way, thing, got)
+	thing.tried = way
+
+
+## Watching. Some things can't be hurried: then it only has to look as if it could work.
+func watch(delta: float) -> void:
+	waited += delta
+	if not _mind.with_pictures: # nothing lives by itself in a check
+		_world.life.live_alone(item, delta)
+	seen = maxf(seen, _world.life.liveliness(item))
+
+
+## Returns true if it worked, false if not, null if only time will tell.
+func outcome() -> Variant:
+	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid"]:
+		return true
+	if seen > 0.3:
+		return true
+	var rules: Array = item.get("life", [])
+	if not rules.is_empty() and rules[-1].when in ["live", "event", "every", "dark", "light", "windy", "rainy", "loud", "alone"]:
+		return null
+	return item.has("needs")
+
+
+func failed(why: String) -> void:
+	_world.ways.judged(way, about, false)
+	_f.settle("try:" + about, 0)
+	_f.feel("it couldn't be done", {"calm": -0.08, "interest": -0.06}, "%s %s|I wanted to %s. %s" % [question(), why, Ways.LIST[way].what % Feelings.a(about), why])
+	var s := _f._meet(about)
+	s.interest = maxf(s.interest - 0.12, 0.05)
+
+
+func finish() -> void:
+	var worked: Variant = outcome()
+	_f.settle("try:" + about, 0)
+	var it := expect.trim_prefix("it ")
+	var name := Feelings.The(World.name_of(item))
+	if worked == null:
+		item.waiting = way
+		_world.ways.done[way + "|" + about] = [false, Time.get_unix_time_from_system()]
+		_f.feel("it doesn't know yet if it worked", {"interest": 0.15}, "%s %s now, I think. I have to wait and see." % [name, it])
+		return
+	_world.ways.judged(way, about, worked)
+	if not worked:
+		_f.feel("it didn't work", {"calm": -0.12, "pride": -0.1}, "%s should have moved. It didn't.|Nothing happened with %s." % [name, Feelings.the(World.name_of(item))])
+		return
+	item.fondness = minf(item.fondness + 0.2, 1.0)
+	item.care = 1.0
+	_mind.cat.hop = 1.0
+	_world.computer.wonder = 0.7
+	var note := "It works. %s: %s." % [name, expect]
+	match way:
+		"borrow": note = "%s does what %s does now: %s." % [name, Feelings.a(got.from), expect]
+		"voice": note = "So that's what %s sounds like." % Feelings.a(about)
+		"tune": note = "%s knows \"%s\" now. Somebody wrote that down once." % [name, got.tune_name]
+		"shape": note = "That is the real shape of %s. Somebody measured it." % Feelings.the(about)
+		"swell": note = "I made %s round. It was only a picture before." % Feelings.the(about)
+		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
+		"law": note = "Next to %s things fall %s. Come and jump." % [Feelings.the(about), "slowly" if got.law.gravity < 9.0 else "hard"]
+		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about
+	_f.feel("it made something from out there work here", {"pride": 0.28, "joy": 0.22, "interest": 0.12}, note)
+	_f.say("it works.|it really does it.|look. look.", "happy", 0.82)
+	var s := _f._meet(about)
+	s.interest = minf(s.interest + 0.12, 1.0)

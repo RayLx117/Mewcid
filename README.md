@@ -51,6 +51,7 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 |---|---|
 | WASD or arrows | Walk |
 | Shift | Run |
+| Space | Jump. In some corners you jump much higher |
 | Mouse | Look around |
 | E | Read the notebook, or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
 | F3 | Show every feeling, and why |

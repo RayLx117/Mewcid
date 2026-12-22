@@ -37,6 +37,29 @@ func is_there() -> bool:
 	return on and (pretend.is_valid() or state == "awake")
 
 
+## Who is thinking. The same model thinks for everyone, so this is where they differ.
+const SELF := {
+	"cat": "You are a small rainbow cat who lives in a quiet world made of soft blocks. In the middle stands a computer with the real internet. You are in your own world, honest, easily absorbed by one odd detail, not chatty.",
+	"raccoon": "You are a small raccoon in many colors who lives in a quiet world made of soft blocks, together with a cat. In the middle stands a computer with the real internet. You are quick, curious with your hands, a bit cheeky, and you love finding things.",
+}
+
+static func who(f: Feelings, kind: String, doing: String) -> String:
+	var w := PackedStringArray([SELF[kind]])
+	for row: Array in [["open", "You love strange new things.", "You like what you already know."], ["bold", "You are bold.", "You are careful."], ["patient", "You stay with one thing for long.", "You get bored quickly."], ["playful", "You love games and puzzles.", "You take things seriously."], ["tidy", "You like order.", "You like a mess."]]:
+		var v: float = f.who[row[0]]
+		if absf(v) > 0.2:
+			w.append(row[1] if v > 0.0 else row[2])
+	w.append("Right now you feel %s." % f.mood())
+	var likes: Array = f.subjects.keys()
+	likes.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
+	if not likes.is_empty():
+		w.append("On your mind lately: %s." % ", ".join(PackedStringArray(likes.slice(0, 5))))
+	if f.obsession != "":
+		w.append("You can't stop thinking about %s." % Feelings.plural(f.obsession))
+	w.append(doing)
+	return " ".join(w)
+
+
 ## In words, for the menu.
 func how_it_is() -> String:
 	match state:

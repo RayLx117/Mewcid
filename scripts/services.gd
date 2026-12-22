@@ -1,0 +1,389 @@
+class_name Services
+extends Node
+## Everything out there that has no page to look at, but does give answers: numbers, sounds, shapes, tunes, the
+## height of the ground. An animal only says what it needs. Where that is asked is written down here:
+## well-known, free, public places that need no account.
+##
+## An answer is only ever data. It has a size limit, is read for the few fields we expect, and the rest is
+## thrown away. Slow and polite: one question at a time, a pause between them, a daily limit for each place, and a longer
+## and longer rest for whoever says they're busy. What was found is kept, so nothing is asked twice.
+## Nothing about you or this computer is sent, only the question.
+
+const WHO := "VirtualPet/1.0 (Godot game; asks one thing at a time)"
+const APART := 1.2              # seconds between questions
+const A_DAY := 600              # for each place
+const PATIENCE := 15.0
+const MOST := 14 * 1024 * 1024  # bytes in one answer
+const KEEP_DAYS := 30.0
+const KEEP_BYTES := 150 * 1024 * 1024
+
+## need: [address with {0}, {1}... for the parts of the question, days an answer stays good]
+const LINES := {
+	"weather": ["https://api.open-meteo.com/v1/forecast?current=temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&latitude={0}&longitude={1}", 0.0],
+	"sea": ["https://marine-api.open-meteo.com/v1/marine?current=wave_height,sea_level_height_msl&latitude={0}&longitude={1}", 0.0],
+	"where": ["https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name={0}", 30.0],
+	"shaking": ["https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", 0.0],
+	"sunstorm": ["https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json", 0.0],
+	"station": ["https://api.wheretheiss.at/v1/satellites/25544", 0.0],
+	"seen": ["https://api.inaturalist.org/v1/observations?order_by=created_at&per_page=10&quality_grade=research&taxon_name={0}", 0.0],
+	"edits": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=recentchanges&rcnamespace=0&rctype=edit%7Cnew&rcshow=!bot&rclimit=25&rcprop=title%7Cids", 0.0],
+	"sound": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=filetype%3Aaudio%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
+	"recording": ["https://api.openverse.org/v1/audio/?license=cc0,by,by-sa&page_size=12&q={0}", 30.0],
+	"tunes": ["https://thesession.org/tunes/search?format=json&q={0}", 30.0],
+	"tune": ["https://thesession.org/tunes/{0}?format=json", 30.0],
+}
+## Files only come from these corners.
+const FILES := [
+	"https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/",
+	"https://upload.wikimedia.org/wikipedia/commons/",
+	"https://cdn.freesound.org/previews/",
+	"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/",
+]
+const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public domain|pd|cc[ -]by([ -]sa)?([ -][\\d.]+)?|by|by-sa|pdm|no restrictions)"
+
+## Automatic checks never touch the internet. They can put answers here: need -> func(about) -> Dictionary, "file" -> func(address) -> PackedByteArray.
+static var pretend := false
+static var pretended := {}
+static var folder := "user://found"
+
+var web: Web                    # its switch is the switch for all of the internet
+var trouble := ""               # why the last question got no answer
+
+var _waiting: Array = []        # [need or "file" or "feed", about or address, callback]
+var _busy := false
+var _http := HTTPRequest.new()
+var _next_at := 0.0
+var _rest := {}                 # host -> [quiet until, how long next time]
+var _asked := {}                # host -> how often today
+var _day := ""
+static var _free: RegEx
+
+
+func _ready() -> void:
+	_http.max_redirects = 0     # an answer from somewhere else is no answer
+	_http.timeout = PATIENCE
+	_http.body_size_limit = MOST
+	_http.use_threads = true
+	add_child(_http)
+	# Some networks only let programs out through a proxy.
+	var proxy := OS.get_environment("HTTPS_PROXY").trim_prefix("http://").trim_suffix("/")
+	if proxy.get_slice_count(":") == 2 and not proxy.contains("@"):
+		_http.set_https_proxy(proxy.get_slice(":", 0), int(proxy.get_slice(":", 1)))
+	if not pretend:
+		DirAccess.make_dir_recursive_absolute(folder)
+		WorkerThreadPool.add_task(_clear_old)
+
+
+## done gets what came back, always, sooner or later: empty if there was no answer.
+## about: the parts of the question, with commas in between where there are more.
+func ask(need: String, about: String, done: Callable) -> void:
+	if pretend:
+		done.call(pretended[need].call(about) if pretended.has(need) else {})
+	elif _waiting.size() > 40:
+		done.call({})
+	else:
+		_waiting.append([need, about, done])
+
+
+## The bytes of a file from one of the known corners, or empty.
+func ask_file(address: String, done: Callable) -> void:
+	if pretend:
+		done.call(pretended["file"].call(address) if pretended.has("file") else PackedByteArray())
+	elif not FILES.any(func(f: String) -> bool: return address.begins_with(f)) or address.contains(".."):
+		done.call(PackedByteArray())
+	else:
+		_waiting.append(["file", address, done])
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() * 0.001
+
+
+func _process(_delta: float) -> void:
+	if _busy or _waiting.is_empty() or _now() < _next_at:
+		return
+	var today := Time.get_date_string_from_system()
+	if today != _day:
+		_day = today
+		_asked = {}
+	_busy = true
+	var row: Array = _waiting.pop_front()
+	if row[0] == "file":
+		await _fetch_file(row[1], row[2])
+	else:
+		await _fetch(row[0], row[1], row[2])
+	_busy = false
+
+
+static func address_of(need: String, about: String) -> String:
+	var out: String = LINES[need][0] if LINES.has(need) else ""
+	if need == "news":
+		return about
+	if out.contains("{1}"):
+		var parts := about.split(",")
+		if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
+			return ""
+		return out.replace("{0}", parts[0]).replace("{1}", parts[1])
+	return out.replace("{0}", about.left(80).uri_encode())
+
+
+func _fetch(need: String, about: String, done: Callable) -> void:
+	var address := address_of(need, about)
+	var days: float = LINES[need][1] if LINES.has(need) else 0.0
+	# News comes from wherever an animal liked to read, so it has to be somewhere it may go.
+	if address == "" or (need == "news" and (web == null or not web.may_go(address))):
+		_give(done, {})
+		return
+	var kept := _kept(address, days)
+	if not kept.is_empty():
+		var before: Variant = parse(kept.get_string_from_utf8())
+		if before is Dictionary:
+			_give(done, before)
+			return
+	var body := await _bring(address, "application/rss+xml, application/atom+xml" if need == "news" else "application/json")
+	var found := {}
+	if need == "news":
+		found = news_from(body)
+	elif not body.is_empty():
+		found = read(need, parse(body.get_string_from_utf8()))
+	if days > 0.0 and not found.is_empty():
+		_keep(address, JSON.stringify(found).to_utf8_buffer())
+	_give(done, found)
+
+
+func _fetch_file(address: String, done: Callable) -> void:
+	var bytes := _kept(address, KEEP_DAYS)
+	if bytes.is_empty():
+		bytes = await _bring(address, "*/*")
+		if not bytes.is_empty():
+			_keep(address, bytes)
+	_give(done, bytes)
+
+
+func _give(done: Callable, what: Variant) -> void:
+	if done.is_valid():
+		done.call(what)
+
+
+func _bring(address: String, kinds: String) -> PackedByteArray:
+	var host := Page.host_of(address)
+	if web and not web.on:
+		trouble = "the internet is switched off"
+		return PackedByteArray()
+	if _now() < _rest.get(host, [0.0])[0]:
+		return PackedByteArray()
+	if _asked.get(host, 0) >= A_DAY:
+		trouble = "that's enough for one day"
+		return PackedByteArray()
+	_asked[host] = _asked.get(host, 0) + 1
+	_next_at = _now() + APART
+	if _http.request(address, ["User-Agent: " + WHO, "Accept: " + kinds]) != OK:
+		trouble = "couldn't ask"
+		return PackedByteArray()
+	var r: Array = await _http.request_completed
+	_next_at = _now() + APART
+	var code: int = r[1]
+	if r[0] == HTTPRequest.RESULT_SUCCESS and code == 200:
+		trouble = ""
+		_rest.erase(host)
+		return r[3]
+	var pause: float = _rest.get(host, [0.0, 90.0])[1]
+	if code in [429, 500, 502, 503]:
+		# Asked too much, or they're busy. Leave them alone, longer each time.
+		trouble = "they need a rest"
+		for header: String in r[2]:
+			if header.to_lower().begins_with("retry-after:"):
+				pause = maxf(pause, float(header.get_slice(":", 1).strip_edges()))
+		_rest[host] = [_now() + pause, minf(pause * 3.0, 21600.0)]
+	elif code in [401, 403, 410]: # they'd rather not
+		trouble = "they don't want to"
+		_rest[host] = [_now() + 21600.0, 21600.0]
+	elif code == 0:
+		trouble = "nobody answers"
+		_rest[host] = [_now() + pause, minf(pause * 2.0, 3600.0)]
+	else:
+		trouble = "nothing there"
+	return PackedByteArray()
+
+
+# --- Reading the answers --------------------------------------------------------------------
+# Only what we expect is taken, and only if it is what we expect. Numbers may come as text.
+
+## Like JSON.parse_string, but quiet when it's nonsense.
+static func parse(text: String) -> Variant:
+	var json := JSON.new()
+	return json.data if json.parse(text) == OK else null
+
+
+static func number(v: Variant) -> float:
+	if v is float or v is int:
+		return float(v) if is_finite(v) else NAN
+	return float(v) if v is String and v.is_valid_float() else NAN
+
+
+static func words(v: Variant, most := 120) -> String:
+	return Gate.plain(v).left(most) if v is String else ""
+
+
+static func _dict(v: Variant, key: String) -> Dictionary:
+	return v[key] if v is Dictionary and v.get(key) is Dictionary else {}
+
+
+static func _list(v: Variant, key: String) -> Array:
+	return v[key].filter(func(e: Variant) -> bool: return e is Dictionary) if v is Dictionary and v.get(key) is Array else []
+
+
+static func read(need: String, said: Variant) -> Dictionary:
+	var out := {}
+	match need:
+		"weather", "sea":
+			var now := _dict(said, "current")
+			for row: Array in [["wind", "wind_speed_10m"], ["rain", "precipitation"], ["heat", "temperature_2m"], ["clouds", "cloud_cover"], ["from", "wind_direction_10m"], ["waves", "wave_height"], ["tide", "sea_level_height_msl"]]:
+				var n := number(now.get(row[1]))
+				if not is_nan(n):
+					out[row[0]] = n
+		"where":
+			for p: Dictionary in _list(said, "results"):
+				if not is_nan(number(p.get("latitude"))) and not is_nan(number(p.get("longitude"))) and p.get("name") is String:
+					return {"name": words(p.name, 40), "at": [number(p.latitude), number(p.longitude)]}
+		"shaking":
+			var things := []
+			for f in _list(said, "features"):
+				var about := _dict(f, "properties")
+				if f.get("id") is String and not is_nan(number(about.get("mag"))):
+					things.append([f.id, words(about.get("place"))])
+			return {"things": things} if not things.is_empty() else {}
+		"sunstorm":
+			# A table with its names on top, or a list of rows that each say their names.
+			if said is Array and not said.is_empty():
+				var last: Variant = said[-1]
+				var n := NAN
+				if last is Dictionary:
+					n = number(last.get("Kp", last.get("kp_index", last.get("kp"))))
+				elif last is Array and last.size() > 1:
+					n = number(last[1])
+				if not is_nan(n):
+					return {"sunstorm": n}
+		"station":
+			if said is Dictionary:
+				var at := Vector2(number(said.get("latitude")), number(said.get("longitude")))
+				if at.is_finite():
+					return {"at": [at.x, at.y]}
+		"seen":
+			var things := []
+			for o in _list(said, "results"):
+				if not is_nan(number(o.get("id"))):
+					things.append([str(int(number(o.id))), words(o.get("place_guess"))])
+			return {"things": things} if not things.is_empty() else {}
+		"edits":
+			var things := []
+			for e in _list(_dict(said, "query"), "recentchanges"):
+				if e.get("title") is String and not is_nan(number(e.get("revid"))):
+					things.append([str(int(number(e.revid))), words(e.title) if Gate.kind_words(e.title) else ""])
+			return {"things": things} if not things.is_empty() else {}
+		"sound":
+			var all := []
+			for p in _list(_dict(said, "query"), "pages"):
+				for i in _list(p, "imageinfo"):
+					var more := _dict(i, "extmetadata")
+					all.append(_sound(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size"))))
+			return _sounds(all)
+		"recording":
+			var all := []
+			for a in _list(said, "results"):
+				all.append(_sound(a.get("title"), a.get("url"), a.get("license"), a.get("creator"), 0.0))
+			return _sounds(all)
+		"tunes":
+			var all := []
+			for t in _list(said, "tunes"):
+				if not is_nan(number(t.get("id"))) and Gate.kind_words(words(t.get("name"))):
+					all.append([str(int(number(t.id))), words(t.get("name"), 60)])
+			return {"tunes": all.slice(0, 12)} if not all.is_empty() else {}
+		"tune":
+			for s in _list(said, "settings"):
+				if s.get("abc") is String and s.abc.length() < 6000:
+					return {"name": words(said.get("name"), 60), "abc": s.abc, "key": words(s.get("key"), 12), "type": words(said.get("type"), 20)}
+	return out
+
+
+static func _sound(title: Variant, url: Variant, license: Variant, by: Variant, size: float) -> Dictionary:
+	if _free == null:
+		_free = RegEx.create_from_string(FREE)
+	if not title is String or not url is String or not license is String or _free.search(license.strip_edges()) == null or not Gate.kind_words(title) or size > MOST:
+		return {}
+	if not FILES.any(func(f: String) -> bool: return url.begins_with(f)) or not url.get_slice("?", 0).get_extension().to_lower() in ["ogg", "oga", "mp3", "wav"]:
+		return {}
+	var who := RegEx.create_from_string("<[^>]*>").sub(by, "", true) if by is String else ""
+	return {"name": words(title.trim_prefix("File:").get_basename().replace("_", " "), 60), "address": url, "credit": ("%s, %s" % [words(who, 50), license.left(20)]).trim_prefix(", ")}
+
+
+static func _sounds(all: Array) -> Dictionary:
+	all = all.filter(func(s: Dictionary) -> bool: return not s.is_empty())
+	return {"sounds": all} if not all.is_empty() else {}
+
+
+## What's new on a site, from its own list of news (RSS or Atom).
+static func news_from(body: PackedByteArray) -> Dictionary:
+	if body.is_empty() or body.size() > 2 * 1024 * 1024:
+		return {}
+	var x := XMLParser.new()
+	if x.open_buffer(body) != OK:
+		return {}
+	var things := []
+	var inside := false
+	var tag := ""
+	var one := {}
+	while x.read() == OK and things.size() < 30:
+		match x.get_node_type():
+			XMLParser.NODE_ELEMENT:
+				tag = x.get_node_name().to_lower()
+				if tag in ["item", "entry"]:
+					inside = true
+					one = {}
+				if x.is_empty():
+					tag = ""
+			XMLParser.NODE_TEXT, XMLParser.NODE_CDATA:
+				var said := x.get_node_name() if x.get_node_type() == XMLParser.NODE_CDATA else x.get_node_data()
+				if inside and tag in ["title", "guid", "id", "link"] and said.strip_edges() != "":
+					one[tag] = one.get(tag, "") + said.strip_edges()
+			XMLParser.NODE_ELEMENT_END:
+				if x.get_node_name().to_lower() in ["item", "entry"]:
+					inside = false
+					var id: String = one.get("guid", one.get("id", one.get("link", one.get("title", ""))))
+					if id != "":
+						things.append([id.left(200), words(one.get("title")) if Gate.kind_words(one.get("title", "")) else ""])
+				tag = ""
+	return {"things": things} if not things.is_empty() else {}
+
+
+# --- Keeping -------------------------------------------------------------------------------
+
+static func _path(key: String) -> String:
+	return folder.path_join(key.sha256_text().left(32))
+
+
+static func _kept(key: String, days: float) -> PackedByteArray:
+	var path := _path(key)
+	if days <= 0.0 or not FileAccess.file_exists(path) or Time.get_unix_time_from_system() - FileAccess.get_modified_time(path) > days * 86400.0:
+		return PackedByteArray()
+	return FileAccess.get_file_as_bytes(path)
+
+
+static func _keep(key: String, bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(_path(key), FileAccess.WRITE)
+	if file:
+		file.store_buffer(bytes)
+
+
+## Old answers go, and more if there are too many.
+static func _clear_old() -> void:
+	var all := []
+	for name in DirAccess.get_files_at(folder):
+		var path := folder.path_join(name)
+		all.append([FileAccess.get_modified_time(path), FileAccess.get_size(path), path])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var sum := 0
+	for row: Array in all:
+		sum += row[1]
+		if sum > KEEP_BYTES or Time.get_unix_time_from_system() - row[0] > KEEP_DAYS * 86400.0:
+			DirAccess.remove_absolute(row[2])

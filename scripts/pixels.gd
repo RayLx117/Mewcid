@@ -44,6 +44,10 @@ static func _palette(p: Image) -> Array:
 	for y in p.get_height():
 		for x in p.get_width():
 			all.append(p.get_pixel(x, y))
+	return six_of(all)
+
+
+static func six_of(all: Array[Color]) -> Array:
 	var middle := Color(0, 0, 0)
 	for c in all:
 		middle += c / all.size()

@@ -37,7 +37,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "WASD  walk      Shift  run      Mouse  look\nE  read, or use the computer      F  filter on/off\nClick the world, or press H or Esc, to go back")
+	_label(box, "WASD  walk      Shift  run      Space  jump      Mouse  look\nE  read, or use the computer      F  filter on/off\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -61,6 +61,20 @@ func _ready() -> void:
 			main.apply_settings())
 		_sliders[key] = s
 
+	_label(grid, "Sound")
+	var loud := HSlider.new()
+	loud.custom_minimum_size = Vector2(130, 0)
+	loud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	loud.focus_mode = Control.FOCUS_NONE
+	loud.max_value = 1.0
+	loud.step = 0.01
+	loud.value = 0.7
+	grid.add_child(loud)
+	_label(grid, "")
+	loud.value_changed.connect(func(v: float) -> void:
+		main.world.sounds.volume = v
+		main.world.sounds.cube(main.player.position))
+
 	# The web, and the small model that thinks. It runs on this computer and sends nothing anywhere.
 	var web := _tick(box, "Internet")
 	web.toggled.connect(func(on: bool) -> void: main.world.web.on = on)
@@ -76,6 +90,7 @@ func _ready() -> void:
 	var how := _label(line, "")
 	visibility_changed.connect(func() -> void:
 		if visible:
+			loud.set_value_no_signal(main.world.sounds.volume)
 			web.set_pressed_no_signal(main.world.web.on)
 			web.text = "Internet" if Web.exists() else "Internet (this copy has no browser in it)"
 			brain.set_pressed_no_signal(main.world.brain.on)

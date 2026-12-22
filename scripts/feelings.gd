@@ -37,6 +37,7 @@ var habits := {}
 ## How good it has become at things, 0 to 1.
 var practice := {}
 ## Questions it carries around: {"q": text, "about": what, "step": n, "born": age}
+var obsession := ""
 var wonders: Array = []
 ## The latest causes: {"age": seconds, "cause": text, "changes": {}}
 var reasons: Array = []
@@ -211,6 +212,8 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
 		"arrange": (1.1 + 2.2 * untidy) * (1.0 + 0.8 * who.tidy + 0.3 * up.call(-now.calm)) * rested,
 		"browse": 3.2 * (1.0 + 0.4 * who.open + 0.9 * up.call(-now.interest) + 0.3 * now.interest) * (0.4 + rested * 0.6),
+		"try": 3.4 * (1.0 + 0.5 * who.open + 0.7 * now.interest + 0.3 * now.pride) * rested,
+		"tend": 0.0,
 		"sleep": 14.0 * up.call(-now.energy - 0.45),
 		"visit": 0.0,
 		"avoid": 0.0,
@@ -338,6 +341,21 @@ func spark(subject: String, amount: float) -> String:
 	return chosen
 
 
+## The one thing it can't leave alone, if there is one. It lasts until there's nothing left to try or it wears off.
+func obsess(left_to_try: Callable) -> void:
+	if obsession != "" and (not subjects.has(obsession) or subjects[obsession].interest < 0.3 or not left_to_try.call(obsession)):
+		write("I think I'm done with %s for now." % plural(obsession))
+		obsession = ""
+	if obsession != "":
+		subjects[obsession].interest = maxf(subjects[obsession].interest, 0.55 * subjects[obsession].interest + 0.3)
+		return
+	for name: String in subjects:
+		if subjects[name].interest > 0.8 and left_to_try.call(name):
+			obsession = name
+			feel("it can't stop thinking about %s" % plural(name), {"interest": 0.25}, "%s. %s. I can't think about anything else.|I keep thinking about %s. What else can it do?" % [plural(name).left(1).to_upper() + plural(name).substr(1), plural(name).left(1).to_upper() + plural(name).substr(1), a(name)])
+			return
+
+
 func _meet(name: String, base := 0.5) -> Dictionary:
 	if not subjects.has(name):
 		subjects[name] = {"interest": base, "base": base, "fondness": 0.0, "made": 0}
@@ -437,7 +455,7 @@ static func plural(name: String) -> String:
 
 # --- Saving --------------------------------------------------------------------------------
 
-const _SAVED := ["now", "who", "you", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
+const _SAVED := ["obsession", "now", "who", "you", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
 
 
 func to_data() -> Dictionary:
@@ -473,5 +491,7 @@ func from_data(d: Variant) -> void:
 		if d.get(key) is Array:
 			var needed: Array = {"wonders": ["q", "about", "step"], "reasons": ["age", "cause", "changes"], "notes": ["age", "text", "mood"]}[key]
 			set(key, d[key].filter(func(e: Variant) -> bool: return e is Dictionary and e.has_all(needed)))
+	if d.get("obsession") is String and subjects.has(d.obsession):
+		obsession = d.obsession
 	if d.get("age") is float and is_finite(d.age):
 		age = maxf(d.age, 0.0)

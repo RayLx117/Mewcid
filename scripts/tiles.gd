@@ -80,6 +80,10 @@ func node_of(item: Dictionary) -> Node3D:
 	return _nodes.get(int(item.id))
 
 
+func shown_ids() -> Array:
+	return _nodes.keys()
+
+
 func shown() -> int:
 	return _nodes.size()
 

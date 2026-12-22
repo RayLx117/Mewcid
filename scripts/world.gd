@@ -22,6 +22,11 @@ var known := {} # what the cat has learned from its experiments, see play.gd
 var feelings: Feelings
 var web := Web.new()      # the real one
 var brain := Brain.new()
+var services := Services.new() # what has no page
+var live := LiveNumbers.new()
+var ways := Ways.new()       # everything that could come in
+var life := Life.new()
+var sounds := Sounds.new()
 var days := Days.new()
 var places_online := {}   # pages it has been to: address -> {"address", "title", "liking", "visits", "last"}
 var finds := {}           # pictures it saw there, in its own squares: id -> {"recipe", "why", "liking"}
@@ -59,8 +64,18 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(strain)
 	add_child(web)
 	add_child(brain)
+	services.web = web
+	add_child(services)
+	live.setup(self)
+	add_child(live)
+	add_child(sounds)
+	ways.setup(self)
+	add_child(ways)
+	life.setup(self)
+	add_child(life)
 	if not _load():
 		Cards.from_data(null)
+		Cards.scraps_from_data(null)
 		rng.randomize()
 		style = Sketch.random_style(rng)
 		feelings = Feelings.newborn(rng)
@@ -105,6 +120,16 @@ func items_in(area: Rect2) -> Array[Dictionary]:
 				if area_of(item).intersects(area, true):
 					out.append(item)
 	return out
+
+
+## Everyone who walks around here.
+func walkers() -> Array[Vector2]:
+	return [Vector2(player.position.x, player.position.z), Vector2(cat.position.x, cat.position.z)]
+
+
+## How hard things are pulled down at a place, in metres per second per second. Some things here bring their own.
+func gravity_at(p: Vector2) -> float:
+	return life.gravity_at(p)
 
 
 func by_id(id: int) -> Dictionary:
@@ -375,7 +400,7 @@ func _load_web(data: Dictionary) -> void:
 	if data.get("finds") is Dictionary:
 		for k: String in data.finds:
 			var f: Variant = data.finds[k]
-			if f is Dictionary and f.get("recipe") is Dictionary and f.recipe.get("name") is String and f.recipe.get("parts") is Array and f.get("why") is String:
+			if f is Dictionary and f.get("recipe") is Dictionary and f.recipe.get("name") is String and (f.recipe.get("parts") is Array or f.recipe.get("cubes") is String) and f.get("why") is String:
 				finds[k] = f
 	if data.get("words_read") is Dictionary:
 		for w: String in data.words_read:
@@ -426,7 +451,7 @@ func save(wait := true) -> void:
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
-		"known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
+		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x, player.position.z, player.rotation.y],
@@ -501,8 +526,13 @@ func _load() -> bool:
 			continue
 		style = data.style
 		Cards.from_data(data.get("cards"))
+		Cards.scraps_from_data(data.get("scraps"))
+		ways.from_data(data.get("ways"))
+		if data.get("sound") is float:
+			sounds.volume = data.sound
 		days.from_data(data.get("days"))
 		_load_web(data)
+		live.from_data(data.get("live"))
 		rng.seed = int(data.seed)
 		rng.state = str(data.state).to_int()
 		known = data.known if data.get("known") is Dictionary else {}
@@ -570,6 +600,18 @@ static func is_sound(item: Variant) -> bool:
 	for key: String in ["turn", "care", "fondness", "placed"]:
 		if not (item.get(key) is float or item.get(key) is int):
 			return false
+	if item.has("life") and not Life.is_sound(item.life):
+		item.erase("life")
+	if item.has("needs") and not Life.needs_are_sound(item.needs):
+		item.erase("needs")
+	if item.has("tune") and not Tune.is_sound(item.tune):
+		item.erase("tune")
+	if item.has("cells") and not Automaton.is_sound(item.cells):
+		item.erase("cells")
+	if item.has("voice") and not item.voice is String:
+		item.erase("voice")
+	if item.has("law") and not (item.law is Dictionary and item.law.get("gravity") is float and item.law.gravity > 0.0 and item.law.gravity < 300.0):
+		item.erase("law")
 	match item.get("type"):
 		"piece", "drawing":
 			if not item.get("recipe") is Dictionary or not item.get("colors") is Array or item.colors.size() < 6 or not item.has("seed"):

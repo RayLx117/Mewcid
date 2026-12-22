@@ -16,6 +16,11 @@ var pictures: Array[Dictionary] = []   # {"words", "at", "to"}
 var text: Array[Dictionary] = []       # {"words", "at", "big"}
 var tiles: Array[Dictionary] = []      # {"letter", "how": -1 empty, 0 not in it, 1 elsewhere, 2 right, "at": Vector2}
 
+var place: Array = []                  # [latitude, longitude], if it's about a place on Earth
+var feeds: Array[String] = []          # where it tells what's new
+var files: Array[Dictionary] = []      # {"kind": shape|sound, "to", "words"}
+var code: Array[String] = []           # text that is laid out letter by letter
+
 
 ## The page in a message from the browser, or null if it isn't one.
 static func from_message(message: String) -> Page:
@@ -45,6 +50,18 @@ static func from_message(message: String) -> Page:
 		for t: Variant in tiles_in.slice(0, 200):
 			if t is Array and t.size() == 4 and t[0] is String and t[0].length() <= 1:
 				p.tiles.append({"letter": t[0], "how": clampi(int(_number(t[1])), -1, 2), "at": Vector2(_number(t[2]), _number(t[3]))})
+	var at: Variant = d.get("place")
+	if at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) <= 90.0 and absf(at[1]) <= 180.0:
+		p.place = at
+	for t: Dictionary in _list(d, "files", 12):
+		if t.get("kind") in ["shape", "sound"] and _words(t.get("to"), 500).begins_with("https://"):
+			p.files.append({"kind": t.kind, "to": _words(t.to, 500), "words": _words(t.get("words"), 80)})
+	for key: String in ["feeds", "code"]:
+		var list: Variant = d.get(key)
+		if list is Array:
+			for v: Variant in list.slice(0, 4):
+				if v is String and (key == "code" or v.begins_with("https://")):
+					(p.code if key == "code" else p.feeds).append(v.left(5000 if key == "code" else 400))
 	return p
 
 

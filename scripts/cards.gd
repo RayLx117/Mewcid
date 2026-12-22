@@ -10,6 +10,11 @@ const KEPT := 1200
 ## What it found itself in this world: name -> card.
 static var mine := {}
 
+## What it could do with some of them: name -> what pages said about it that can become part of
+## this world, see ways.gd. {"life", "needs", "at", "long", "gravity", "cells", "file", "news", "solid"}, each only if it's known.
+static var scraps := {}
+const SCRAPS_KEPT := 300
+
 static var _cache := {}
 static var _by_title := {}     # small letters -> name
 
@@ -109,6 +114,71 @@ static func learn(card: Dictionary) -> void:
 	_by_title.clear()
 	if mine.size() > KEPT:
 		mine.erase(mine.keys()[0])
+
+
+static func scraps_of(name: String) -> Dictionary:
+	return scraps.get(name, {})
+
+
+## Keeps whatever a page says about a thing that could be done here. Newer things add to older ones.
+static func gather(name: String, page: Page, text: String) -> void:
+	var s: Dictionary = scraps_of(name).duplicate()
+	var life := Life.from_text(text)
+	if not life.is_empty():
+		var had: Array = s.get("life", [])
+		for r: Dictionary in life:
+			had = had.filter(func(o: Dictionary) -> bool: return o["do"] != r["do"])
+			had.append(r)
+		s.life = had.slice(-Life.MOST_RULES)
+	var needs := Life.needs_from(text)
+	if not needs.is_empty():
+		s.needs = needs
+	var at := page.place if not page.place.is_empty() else Reader.place_in(text)
+	if not at.is_empty():
+		s.at = at
+	for row: Array in [["long", Reader.length_in(text)], ["gravity", Reader.gravity_in(text)]]:
+		if row[1] > 0.0:
+			s[row[0]] = row[1]
+	var cells := Automaton.from_text("\n".join(PackedStringArray(page.code)) + "\n" + text)
+	if not cells.is_empty():
+		s.cells = cells
+	for f in page.files:
+		if f.kind == "shape":
+			s.file = f.to
+	if not page.feeds.is_empty():
+		s.news = page.feeds[0]
+	keep_scraps(name, s)
+
+
+static func keep_scraps(name: String, s: Dictionary) -> void:
+	if s.is_empty() or not scraps_are_sound(s):
+		return
+	scraps.erase(name)
+	scraps[name] = s
+	if scraps.size() > SCRAPS_KEPT:
+		scraps.erase(scraps.keys()[0])
+
+
+static func scraps_are_sound(s: Variant) -> bool:
+	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)):
+		return false
+	if s.has("at") and not (s.at is Array and s.at.size() == 2 and s.at.all(func(v: Variant) -> bool: return v is float) and absf(s.at[0]) <= 90.0 and absf(s.at[1]) <= 180.0):
+		return false
+	for key: String in ["long", "gravity"]:
+		if s.has(key) and not (s[key] is float and s[key] > 0.0 and s[key] < 1e6):
+			return false
+	for key: String in ["file", "news"]:
+		if s.has(key) and not (s[key] is String and s[key].begins_with("https://") and s[key].length() < 500):
+			return false
+	return not s.has("solid") or (s.solid is Dictionary and s.solid.get("cubes") is String and s.solid.get("colors") is Array and s.solid.colors.size() == 6 and s.solid.get("name") is String)
+
+
+static func scraps_from_data(data: Variant) -> void:
+	scraps = {}
+	if data is Dictionary:
+		for name: String in data:
+			if scraps_are_sound(data[name]):
+				scraps[name] = data[name]
 
 
 ## Takes only cards that make sense from a save.

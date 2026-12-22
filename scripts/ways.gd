@@ -1,0 +1,316 @@
+class_name Ways
+extends Node
+## The gateways: every way something from out there can become part of this world. Nothing here says
+## what will come in. An animal that can't stop thinking about something looks at these, picks one it
+## hasn't tried on it yet, finds what it needs, puts it on a thing, and watches whether it works. What worked and what didn't is remembered.
+##
+## Everything goes through the same three steps:
+##   possible()  could this be tried with this subject?
+##   fetch()     find what it takes: from what was read, or by asking out there
+##   put()       make it part of a thing
+
+const DAYS_TO_FORGET := 5.0      # after this it might try again what didn't work
+
+## what: in the animal's words. far: it has to look for it first. makes: it becomes a new thing,
+## otherwise it goes on one that's there.
+const LIST := {
+	"behave": {"what": "make %s do what it really does", "takes": "what a page said it does"},
+	"borrow": {"what": "make %s do what something else does", "takes": "what a page said about another thing"},
+	"wire": {"what": "tie %s to something real that is happening right now", "takes": "a number or a kind of event from out there", "far": true},
+	"voice": {"what": "find out what %s sounds like and give it that voice", "takes": "a free recording", "far": true},
+	"tune": {"what": "find a tune called something like %s and teach it", "takes": "notes somebody wrote down", "far": true},
+	"shape": {"what": "build %s with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
+	"swell": {"what": "build %s out of a picture of it", "takes": "a picture it stands clear on", "makes": true},
+	"land": {"what": "build the ground where %s is", "takes": "how high the ground is there", "far": true, "makes": true},
+	"law": {"what": "make things fall around %s like they fall there", "takes": "how hard it pulls"},
+	"pace": {"what": "walk how long %s really is", "takes": "how long a page said it is"},
+	"grid": {"what": "let %s live by its rules on a board", "takes": "the rules of a cell game", "makes": true},
+}
+
+## What an event out there could do to a thing here. Nobody says it has to be these.
+const LIKELY := {"quake": ["shake", "scatter"], "wind": ["sway", "turn", "sing"], "rain": ["sing", "bounce"], "heat": ["warm", "glow"], "waves": ["float", "sway"], "tide": ["float", "pulse"], "sunstorm": ["glow", "warm"],
+	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing"], "news": ["scatter", "sing"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"]}
+
+var record := {}               # way -> {"tried", "worked"}
+var done := {}                 # "way|about" -> [worked, when (unix)]
+var why_not := ""              # in the animal's words
+
+var _world: World
+static var _shapes := {}       # small letters -> address, see data/shapes.txt
+
+
+func setup(world: World) -> void:
+	_world = world
+
+
+# --- What could be done ---------------------------------------------------------------------
+
+func possible(about: String) -> Array[String]:
+	var out: Array[String] = []
+	for way: String in LIST:
+		if could(way, about) and not was_done(way, about):
+			out.append(way)
+	return out
+
+
+func was_done(way: String, about: String) -> bool:
+	var before: Array = done.get(way + "|" + about, [])
+	if before.is_empty() or way in ["wire", "borrow"]: # there is always another one of those
+		return not before.is_empty() and before[1] > Time.get_unix_time_from_system() - 1800.0
+	return before[0] or before[1] > Time.get_unix_time_from_system() - DAYS_TO_FORGET * 86400.0
+
+
+func could(way: String, about: String) -> bool:
+	var s := Cards.scraps_of(about)
+	if LIST[way].has("far") and not _world.web.on:
+		return false
+	match way:
+		"behave": return s.has("life") or s.has("needs")
+		"borrow": return Cards.scraps.size() > 1 and not _others_life(about).is_empty()
+		"voice": return Cards.can_make(about)
+		"tune": return about.length() > 2
+		"shape": return s.has("file") or shape_named(about) != ""
+		"swell": return s.has("solid")
+		"land": return s.has("at")
+		"law": return s.has("gravity")
+		"pace": return s.has("long")
+		"grid": return s.has("cells")
+	return Cards.can_make(about)
+
+
+## How curious it is about trying one: what it never tried, what worked before, and what fits.
+func pull(way: String) -> float:
+	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8}[way]
+	return fits * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
+
+
+## The same in words, for the small model.
+func told(ways: Array[String], about: String) -> String:
+	var w := PackedStringArray()
+	for i in ways.size():
+		var r: Dictionary = record.get(ways[i], {"tried": 0, "worked": 0})
+		w.append("%d. %s (from %s; %s)" % [i, LIST[ways[i]].what % Feelings.a(about), LIST[ways[i]].takes, "never tried" if r.tried == 0 else "tried %d times, worked %d times" % [r.tried, r.worked]])
+	return "\n".join(w)
+
+
+func judged(way: String, about: String, worked: bool) -> void:
+	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
+	r.tried += 1
+	r.worked += int(worked)
+	record[way] = r
+	done[way + "|" + about] = [worked, Time.get_unix_time_from_system()]
+	if done.size() > 1500:
+		done.erase(done.keys()[0])
+
+
+# --- Finding what it takes --------------------------------------------------------------------
+
+## back gets what it takes, or an empty dictionary, and then why_not says what went wrong.
+func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callable) -> void:
+	why_not = "I couldn't find anything."
+	var s := Cards.scraps_of(about)
+	var title: String = Cards.of(about).get("title", about)
+	match way:
+		"behave":
+			back.call({"life": s.get("life", []), "needs": s.get("needs", {})})
+		"borrow":
+			var other := _others_life(about)
+			var from: String = other.keys()[rng.randi() % other.size()]
+			back.call({"life": [other[from][rng.randi() % other[from].size()]], "from": from})
+		"wire":
+			_find_wire(about, title, rng, back)
+		"voice":
+			_find_voice(title, 0, back)
+		"tune":
+			_world.services.ask("tunes", title, func(found: Dictionary) -> void:
+				if found.is_empty():
+					why_not = "Nobody has made a tune about %s. Or I didn't find it." % Feelings.a(about)
+					back.call({})
+					return
+				var pick: Array = found.tunes[rng.randi() % mini(found.tunes.size(), 5)]
+				_world.services.ask("tune", pick[0], func(t: Dictionary) -> void:
+					var notes := Tune.from_abc(t.get("abc", ""), t.get("key", ""))
+					back.call({} if notes.is_empty() else {"tune": notes, "tune_name": pick[1], "life": [{"when": "touch", "do": "sing"}]})))
+		"shape":
+			var address: String = s.get("file", shape_named(about))
+			_world.services.ask_file(address, func(bytes: PackedByteArray) -> void:
+				if bytes.is_empty():
+					why_not = "The shape was gone when I got there."
+					back.call({})
+					return
+				var colors: Array = Cards.of(about).get("colors", SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false)))
+				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.from_model(bytes, about, colors)), back))
+		"swell":
+			back.call({"recipe": s.solid.duplicate(true)})
+		"land":
+			var tile := ShapeReader.land_tile(s.at[0], s.at[1], 11)
+			_world.services.ask_file(tile[0], func(bytes: PackedByteArray) -> void:
+				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(bytes), tile[1], 150), about)), back))
+		"law":
+			back.call({"law": {"gravity": s.gravity}})
+		"pace":
+			back.call({"long": s.long})
+		"grid":
+			back.call({"cells": s.cells.duplicate(true), "recipe": Automaton.board(about, s.cells)})
+		_:
+			back.call({})
+
+
+func _as_recipe(r: Dictionary) -> Dictionary:
+	if r.is_empty() and ShapeReader.why_not != "":
+		why_not = ShapeReader.why_not
+	return {} if r.is_empty() else {"recipe": r}
+
+
+## Slow things happen on another thread, except in checks.
+func _aside(work: Callable, back: Callable) -> void:
+	if Services.pretend:
+		back.call(work.call())
+		return
+	WorkerThreadPool.add_task(func() -> void:
+		var out: Variant = work.call()
+		(func() -> void:
+			if back.is_valid():
+				back.call(out)).call_deferred())
+
+
+## The life of all the others, for borrowing.
+func _others_life(about: String) -> Dictionary:
+	var out := {}
+	for name: String in Cards.scraps:
+		if name != about and Cards.scraps[name].has("life"):
+			out[name] = Cards.scraps[name].life
+	return out
+
+
+## Something real for it to hang on. If it's alive, others of its kind out there. If it's a place,
+## the weather there. Otherwise anything at all.
+func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: Callable) -> void:
+	var s := Cards.scraps_of(about)
+	var keys: Array[String] = []
+	var tags := Cards.tags_of(about)
+	if tags.any(func(t: String) -> bool: return t in ["animal", "plant", "sea", "bird", "insect", "fish", "alive", "garden", "forest"]):
+		keys.append_array(["seen@" + title.replace("@", ""), "seen@" + title.replace("@", "")])
+	if s.has("at"):
+		var where := "%s,%.2f,%.2f" % [title.replace(",", "").replace("@", ""), s.at[0], s.at[1]]
+		for b: String in ["wind", "heat", "rain", "waves", "clouds", "station"]:
+			keys.append(b + "@" + where)
+	if s.has("news"):
+		keys.append_array(["news@" + s.news, "news@" + s.news])
+	if keys.is_empty() or rng.randf() < 0.35:
+		keys = []
+		keys.append_array(["quake", "sunstorm", "edit", "hour"])
+		keys.append_array(["wind", "rain", "station", "heat"])
+		for n: String in _world.live.all_near():
+			keys.append(n)
+	var of := keys[rng.randi() % keys.size()]
+	var deeds: Array = LIKELY.get(LiveNumbers.base(of), ["pulse"])
+	var deed: String = deeds[rng.randi() % deeds.size()] if rng.randf() < 0.7 else ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "fold", "sing"][rng.randi() % 9]
+	var rule := {"when": "event" if LiveNumbers.EVENTS.has(LiveNumbers.base(of)) else "live", "of": of, "do": deed}
+	_world.live.want(of)
+	back.call({"life": [rule]})
+
+
+func _find_voice(title: String, step: int, back: Callable) -> void:
+	var need: String = ["sound", "recording"][step]
+	_world.services.ask(need, title, func(found: Dictionary) -> void:
+		if found.is_empty():
+			if step == 0:
+				_find_voice(title, 1, back)
+			else:
+				why_not = "Nobody has recorded one. Maybe it's silent."
+				back.call({})
+			return
+		var pick: Dictionary = found.sounds[0]
+		for s: Dictionary in found.sounds: # one that says its name, if there is one
+			if s.name.containsn(title):
+				pick = s
+				break
+		_world.services.ask_file(pick.address, func(bytes: PackedByteArray) -> void:
+			_aside(func() -> Dictionary:
+				var sound := Sounds.from_recording(bytes)
+				return {"sound": sound, "credit": pick.credit} if sound else {}, func(got: Dictionary) -> void:
+				if got.is_empty():
+					why_not = "There was a recording, but I couldn't hear anything in it."
+				else:
+					got.life = [{"when": "touch", "do": "sing"}]
+				back.call(got))))
+
+
+# --- Making it part of a thing ----------------------------------------------------------------
+
+## Changes the thing. Returns what it expects to happen now, in words.
+func put(way: String, item: Dictionary, got: Dictionary) -> String:
+	var name := World.name_of(item)
+	var expect := ""
+	if got.has("life"):
+		var rules: Array = item.get("life", []).duplicate(true)
+		for r: Dictionary in got.life:
+			rules = rules.filter(func(o: Dictionary) -> bool: return o["do"] != r["do"])
+			if rules.size() >= Life.MOST_RULES:
+				rules.pop_front()
+			rules.append(r.duplicate())
+		if not rules.is_empty():
+			item.life = rules
+			expect = Life.describe(rules[-1], "it", _world.live)
+	if not got.get("needs", {}).is_empty():
+		item.needs = got.needs.duplicate()
+		item.needs.last = Time.get_unix_time_from_system()
+		expect = "it needs me to %s it every %s" % [item.needs.care, Life.span_words(item.needs.every)] if expect == "" else expect
+	if got.has("sound"):
+		item.voice = _world.sounds.keep(got.sound)
+		item.credit = got.get("credit", "")
+		expect = "it makes its own sound"
+	if got.has("tune"):
+		item.tune = got.tune
+		item.tune_name = got.get("tune_name", "")
+		expect = "it knows \"%s\"" % got.get("tune_name", "a tune")
+	if got.has("law"):
+		item.law = got.law.duplicate()
+		expect = "things fall %s around it" % ("slower" if got.law.gravity < 9.0 else "harder")
+	if got.has("cells"):
+		item.cells = got.cells.duplicate(true)
+		expect = "it lives by its rules"
+	_world.life.changed(item)
+	return expect
+
+
+# --- Shapes somebody shares --------------------------------------------------------------------
+
+## NASA lets everyone use its models. The list of them came with the game, the shapes stay out there.
+static func shape_named(name: String) -> String:
+	if _shapes.is_empty():
+		for line in FileAccess.get_file_as_string("res://data/shapes.txt").split("\n", false):
+			if line.contains("|"):
+				_shapes[line.get_slice("|", 0)] = Services.FILES[0] + line.get_slice("|", 1).uri_encode().replace("%2F", "/")
+	name = name.to_lower()
+	if name.length() < 3:
+		return ""
+	if _shapes.has(name):
+		return _shapes[name]
+	for key: String in _shapes:
+		if (" " + key + " ").contains(" " + name + " ") or (key.length() > 4 and (" " + name + " ").contains(" " + key + " ")):
+			return _shapes[key]
+	return ""
+
+
+# --- Saving --------------------------------------------------------------------------------------
+
+func to_data() -> Dictionary:
+	return {"record": record.duplicate(true), "done": done.duplicate(true)}
+
+
+func from_data(d: Variant) -> void:
+	if not d is Dictionary:
+		return
+	if d.get("record") is Dictionary:
+		for way: String in d.record:
+			var r: Variant = d.record[way]
+			if LIST.has(way) and r is Dictionary and r.get("tried") is float and r.get("worked") is float:
+				record[way] = {"tried": int(r.tried), "worked": int(r.worked)}
+	if d.get("done") is Dictionary:
+		for key: String in d.done:
+			var v: Variant = d.done[key]
+			if v is Array and v.size() == 2 and v[0] is bool and v[1] is float:
+				done[key] = v

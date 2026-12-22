@@ -1,0 +1,600 @@
+class_name Life
+extends Node3D
+## Gives things a life of their own. Whatever comes in from outside can bring some: a page that says
+## "they glow at night" can end in something here that glows at night. A life is a few rules, and
+## a rule is always the same: WHEN something is so, DO something, BECAUSE of the sentence it came from.
+##
+## Rules are only data, put together from the few words below. What they add up to nobody
+## decided beforehand. They can hang on live numbers from far away (see live_numbers.gd), on each other (one
+## thing sings, another dances to it), and on being looked after.
+
+const MOST_RULES := 4
+const AWAKE := 60             # things near you that live at the same time; the rest waits
+const BITS := 24              # small loose cubes lying around at once
+const FIELD := 4.5            # metres around a thing with a gravity of its own
+const LISTENS := 7.0          # metres a sound carries for things that listen
+
+## When. The patterns find it in a sentence.
+const WHENS := {
+	"touch": "\\b(?:when|if|once|after|by) (?:it is |they are |it's |being |gently |lightly )*(?:touch|disturb|squeez|press|poke|tap|bump|handl|shak|struck|hit)\\w*|\\bto the touch\\b|\\bsensitive to touch",
+	"near": "\\b(?:when|if|as|whenever) [\\w ]{0,30}(?:approach|come close|comes close|gets? (?:too )?close|near(?:by|s)|walks? (?:past|by))|\\bwhen alarmed|\\bwhen threatened|\\bwhen startled|\\bin response to (?:movement|people|visitors)",
+	"dark": "\\b(?:at|by|during the|in the|every) (?:night|dark|darkness|dusk|evening)\\b|\\bnocturnal|\\bafter (?:dark|sunset)|\\bwhen it (?:gets|is) dark|\\bin the moonlight",
+	"light": "\\b(?:during the|by|in the) (?:day|daytime|sun|sunlight|morning|daylight)\\b|\\bdiurnal|\\bat (?:dawn|sunrise)|\\bwhen the sun|\\bin (?:bright|full|direct) (?:sun|sunlight|light)",
+	"windy": "\\b(?:in|by|with|when|on) (?:the |a |strong |light |gentle )*(?:wind|breeze|gust)|\\bwind-(?:powered|driven|blown)|\\bpowered by (?:the )?wind",
+	"rainy": "\\b(?:in|after|when|during|before) (?:the |it |heavy |a )*(?:rain|storm|shower)",
+	"every": "\\bevery (?:(?:about|approximately|roughly|around|few) )*[\\d.,]*\\s*(?:to \\d+ |or so )?(?:second|minute|hour|day|week)s?\\b|\\b(?:hourly|daily|once an hour|once a day|once a minute)\\b",
+	"loud": "\\b(?:when|if|to|in time (?:to|with)) (?:it hears |they hear |the |there is |a |loud )*(?:music|sound|noise|clap|song|rhythm|drum)",
+	"alone": "\\bwhen (?:it is |they are |left )*alone|\\bwhen (?:no one|nobody) is",
+	"always": "",
+}
+## Do. The same: words that mean it.
+const DEEDS := {
+	"turn": "\\b(?:rotat\\w+|spin(?:s|ning)?|revolv\\w+|whirl\\w*|twirl\\w*|turns? (?:around|round|slowly|on|in circles)|orbit(?:s|ing))\\b",
+	"sway": "\\b(?:sway(?:s|ing)?|swing(?:s|ing)?|oscillat\\w+|rock(?:s|ing) (?:back|from|gently)|wav(?:es|ing) (?:in|its|their)|wobbl\\w+|undulat\\w+)\\b",
+	"bounce": "\\b(?:bounc\\w+|jump(?:s|ing)?|leap(?:s|ing)?|hop(?:s|ping)?|danc(?:es|ing|e))\\b",
+	"float": "\\b(?:float(?:s|ing)?|hover(?:s|ing)?|levitat\\w+|drift(?:s|ing)?|glid(?:es|ing|e)|buoyan\\w+|soar(?:s|ing)?)\\b",
+	"shake": "\\b(?:vibrat\\w+|shak(?:es|ing|e)|trembl\\w+|shiver\\w*|rattl\\w+|quiver\\w*|rumbl\\w+)\\b",
+	"pulse": "\\b(?:puls(?:es|ing|ate|ates|ating)|throb\\w*|beat(?:s|ing) (?:about|up|at|\\d)|expand(?:s|ing)? and contract\\w*|breath(?:es|ing)|inflat\\w+|puff(?:s|ing)? up)\\b",
+	"glow": "\\b(?:glow(?:s|ing)?|luminesc\\w+|biolumin\\w+|fluoresc\\w+|phosphoresc\\w+|shin(?:es|ing|e)|light(?:s|ing)? up|emit(?:s|ting)? (?:a |its own |their own )?\\w* ?light|flash(?:es|ing)|flicker\\w*|sparkl\\w+|twinkl\\w+|illuminat\\w+|lit)\\b",
+	"fold": "\\b(?:fold(?:s|ing)? (?:up|its|their|inward|together)|curl(?:s|ing)? (?:up|into)|roll(?:s|ing)? (?:up|into)|clos(?:es|e|ing) (?:its|their|up|at|when|in)|shrink(?:s|ing)?|retract\\w*|withdraw(?:s|ing)?|hid(?:es|ing|e) (?:in|its|when|under|by)|droop\\w*)\\b",
+	"grow": "\\b(?:grow(?:s|ing)?(?! up in)|sprout\\w*|germinat\\w+|bloom(?:s|ing)?|blossom\\w*|ripen\\w*|ris(?:es|ing) (?:in|when|slowly|overnight|until)|swell(?:s|ing)?|accumulat\\w+|matur(?:es|ing|e))\\b",
+	"sing": "\\b(?:sing(?:s|ing)?|chirp\\w*|hum(?:s|ming)?|ring(?:s|ing)?|buzz\\w*|whistl\\w+|croak\\w*|tick(?:s|ing)|chim(?:es|ing|e)|call(?:s|ing) (?:is|at|to|can|are|out)|hoot\\w*|purr\\w*|squeak\\w*|make(?:s)? (?:a |an )?[\\w ,-]{0,24}(?:sound|noise|tone)|produc(?:es|ing|e) (?:a |an )?[\\w ,-]{0,24}(?:sound|sounds|tone|tones|note|notes))\\b",
+	"scatter": "\\b(?:scatter\\w*|shed(?:s|ding)?|drop(?:s|ping)? (?:its|their|seeds|leaves|petals)|erupt\\w*|spray(?:s|ing)?|burst(?:s|ing)?|releas(?:es|ing) (?:its|their|a|seeds|spores)|spew\\w*|fling\\w*|sprinkl\\w+|pop(?:s|ping)? open)\\b",
+	"pull": "\\b(?:attract(?:s|ing)?|magnet(?:ic|s|ism)?|pull(?:s|ing)? (?:in|toward|objects|things)|suck(?:s|ing)? (?:in|up)|gather(?:s|ing)? (?:up|around))\\b",
+	"push": "\\b(?:repel(?:s|ling)?|blow(?:s|ing)? (?:away|out|air|at)|push(?:es|ing)? (?:away|out|aside)|propel\\w*|fan(?:s|ning) )\\b",
+	"look": "\\b(?:turn(?:s|ing)? (?:toward|to face|to follow)|follow(?:s|ing)? the (?:sun|movement|light)|fac(?:es|ing) (?:the sun|the viewer)|track(?:s|ing)? the sun|watch(?:es|ing)? (?:over|people|visitors))\\b",
+	"warm": "\\b(?:chang(?:es|ing|e) colou?rs?|colou?r[- ]chang\\w+|turn(?:s|ing)? (?:red|blue|green|yellow|orange|pink|purple|white|gold)|iridescen\\w+)\\b",
+}
+## What someone can do for a thing that needs it.
+const CARES := {
+	"water": "\\bwater(?:ed|ing)?\\b(?! (?:level|vapou?r|temperature))|\\bkeep (?:it |them |the soil |the \\w+ )?(?:moist|wet|damp)",
+	"feed": "\\bfeed(?:ing)? (?:it|them|the|your)\\b|\\bfed (?:every|daily|once|twice|regularly)\\b|\\bneeds? (?:to be fed|food|feeding)",
+	"wind up": "\\bw(?:ind|ound|inding)(?: (?:it|them|the \\w+))? up\\b|\\b(?:wound|winding) (?:daily|once|every|regularly|by hand)",
+	"stir": "\\bstir(?:red|ring)?\\b(?: (?:it|them|the \\w+|well|every|occasionally|regularly|daily|often))",
+	"brush": "\\bbrush(?:ed|ing)? (?:it|them|the|daily|regularly|every|weekly)\\b",
+	"trim": "\\b(?:prun(?:e|ed|ing)|trim(?:med|ming)?)\\b(?: (?:it|them|the|back|regularly|every))?",
+	"polish": "\\bpolish(?:ed|ing)?\\b(?: (?:it|them|the|regularly|every|with))",
+	"turn over": "\\bturn(?:ed|ing)? (?:it |them |the \\w+ )?over\\b(?: (?:every|daily|regularly|once))",
+	"keep company": "\\b(?:needs?|requires?|enjoys?|loves?) (?:a lot of |much |constant |regular |social )*(?:company|companionship|attention|affection|interaction)",
+}
+const NOT_SO := "\\b(?:population|compan(?:y|ies)|econom\\w+|cit(?:y|ies)|markets?|industr\\w+|sales|demand|membership|not|never|cannot|can't|don't|doesn't|unlike|rarely|without|no longer|unable|used to|if only)\\b"
+const NUMBERS := {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12}
+const SECONDS := {"second": 1.0, "minute": 60.0, "hour": 3600.0, "day": 86400.0, "week": 604800.0}
+
+static var _known := {}
+
+## A rule of a thing began to do what it does: item, which rule.
+signal did(item: Dictionary, rule: int)
+
+var world: World
+var bits: Array[Play.Toy] = []
+
+var _living := {}             # id -> Living
+var _sort := 0.0
+var _heard: Array = []        # sounds of the last moment: [where, who made it, how many steps it is from the first]
+
+
+# --- Rules --------------------------------------------------------------------------------
+
+static func is_sound(rules: Variant) -> bool:
+	if not rules is Array or rules.size() > MOST_RULES:
+		return false
+	for r: Variant in rules:
+		if not r is Dictionary or not (WHENS.has(r.get("when")) or r.get("when") in ["live", "event"]) or not DEEDS.has(r.get("do")):
+			return false
+		for key: String in ["much", "every", "hz"]:
+			if r.has(key) and not ((r[key] is float or r[key] is int) and is_finite(r[key])):
+				return false
+		for key: String in ["of", "because", "color"]:
+			if r.has(key) and (not r[key] is String or r[key].length() > 240):
+				return false
+		if r.when in ["live", "event"] and not r.has("of"):
+			return false
+		if r.has("color") and not Color.html_is_valid(r.color):
+			return false
+	return true
+
+
+static func needs_are_sound(n: Variant) -> bool:
+	return n is Dictionary and CARES.has(n.get("care")) and (n.get("every") is float or n.get("every") is int) and n.every >= 60.0 and (n.get("last") is float or n.get("last") is int) and n.get("because") is String
+
+
+static func _find(pattern: String, text: String) -> RegExMatch:
+	if not _known.has(pattern):
+		_known[pattern] = RegEx.create_from_string("(?i)" + pattern)
+	return _known[pattern].search(text)
+
+
+static func sentences(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in text.split("\n", false):
+		out.append_array(Reader.sentences(line))
+	return out
+
+
+## What a text says something does, as rules. At most a few, the ones with a "when" first.
+static func from_text(text: String) -> Array:
+	var found := []
+	for s in sentences(text):
+		if s.length() < 14 or s.length() > 300 or _find(NOT_SO, s) or not Gate.kind_words(s):
+			continue
+		for deed: String in DEEDS:
+			var hit := _find(DEEDS[deed], s)
+			if hit == null:
+				continue
+			var rule := {"when": "always", "do": deed, "because": s.left(220)}
+			for when: String in WHENS:
+				var at := _find(WHENS[when], s) if when != "always" else null
+				if at:
+					rule.when = when
+					if when == "every":
+						rule.every = clampf(span_in(at.get_string()), 2.0, 604800.0)
+					break
+			var often := beat_in(s)
+			if often > 0.0 and deed in ["pulse", "sing", "shake", "bounce", "sway", "glow"]:
+				rule.hz = often
+			var color := Reader.color_named(s)
+			if color != "" and deed in ["glow", "warm"]:
+				rule.color = color
+			found.append([(2.0 if rule.when != "always" else 0.0) + (1.0 if rule.has("hz") else 0.0) - 0.004 * hit.get_start() - 0.01 * found.size(), rule])
+			break # one sentence, one rule
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var out := []
+	var had := {}
+	for f: Array in found:
+		var deed: String = f[1]["do"]
+		if had.has(deed): # another sentence about the same: it may say how often, or what color
+			for more: String in ["hz", "color"]:
+				if f[1].has(more) and not had[deed].has(more):
+					had[deed][more] = f[1][more]
+		elif out.size() < 3:
+			had[deed] = f[1]
+			out.append(f[1])
+	return out
+
+
+## What a text says a thing needs, or nothing: {"care", "every" in seconds, "last", "because"}.
+static func needs_from(text: String) -> Dictionary:
+	for s in sentences(text):
+		if s.length() > 300 or not Gate.kind_words(s):
+			continue
+		for care: String in CARES:
+			if _find(CARES[care], s):
+				# It has to be something one does again and again, or is told to do.
+				var span := span_in(s)
+				if span > 0.0 or _find("\\b(?:regular|needs?|should|must|require|often|keep|always|frequent)\\w*", s) or _find("^" + care, s):
+					return {"care": care, "every": clampf(span if span > 0.0 else 86400.0, 600.0, 604800.0), "last": Time.get_unix_time_from_system(), "because": s.left(220)}
+	return {}
+
+
+## "every 90 minutes" is 5400 seconds. 0 if there is no span of time in it.
+static func span_in(s: String) -> float:
+	var hit := _find("\\bevery (?:(?:about|approximately|roughly|around) )*(few |other |[\\d.,]+ ?|one |two |three |four |five |six |seven |eight |nine |ten |twelve )?(?:to \\d+ |or so )?(second|minute|hour|day|week)", s)
+	if hit:
+		var many := hit.get_string(1).strip_edges().to_lower()
+		var n := 1.0
+		if many == "few": n = 3.0
+		elif many == "other": n = 2.0
+		elif NUMBERS.has(many): n = NUMBERS[many]
+		elif many != "": n = maxf(float(many.replace(",", "")), 0.1)
+		return n * SECONDS[hit.get_string(2).to_lower()]
+	if _find("\\b(?:hourly|once an hour)\\b", s): return 3600.0
+	if _find("\\b(?:daily|once a day|each day)\\b", s): return 86400.0
+	if _find("\\b(?:twice a day)\\b", s): return 43200.0
+	if _find("\\b(?:weekly|once a week)\\b", s): return 604800.0
+	return 0.0
+
+
+## "beats 600 times per minute" is 10 in a second. 0 if nothing in it says how often.
+static func beat_in(s: String) -> float:
+	var hit := _find("([\\d][\\d.,]*) ?(?:to [\\d.,]+ |(?:-|–)[\\d.,]+ )?(?:times|beats|wingbeats|flaps|cycles|strokes|flashes|chirps|vibrations|oscillations|pulses|revolutions|rotations|turns)? ?(?:per|a|each|every|/) ?(second|minute|hour)", s)
+	if hit:
+		return float(hit.get_string(1).replace(",", "")) / SECONDS[hit.get_string(2).to_lower()]
+	hit = _find("([\\d][\\d.,]*) ?(k?)hz\\b", s)
+	if hit:
+		return float(hit.get_string(1).replace(",", "")) * (1000.0 if hit.get_string(2) != "" else 1.0)
+	return 0.0
+
+
+## A rule in the cat's words: "it glows when it's dark".
+static func describe(r: Dictionary, name := "it", live: LiveNumbers = null) -> String:
+	var deed: String = {"turn": "turns", "sway": "sways", "bounce": "bounces", "float": "floats", "shake": "shakes", "pulse": "swells and shrinks", "glow": "glows", "fold": "folds up", "grow": "grows", "sing": "makes a sound",
+		"scatter": "throws bits around", "pull": "pulls things in", "push": "blows things away", "look": "turns to whoever is near", "warm": "changes color"}[r["do"]]
+	match r.when:
+		"touch": deed += " when someone touches it"
+		"near": deed += " when someone comes close"
+		"dark": deed += " in the dark"
+		"light": deed += " by day"
+		"windy": deed += " when it's windy" + (" " + live.where_of("wind") if live else "")
+		"rainy": deed += " when it rains" + (" " + live.where_of("rain") if live else "")
+		"every": deed += " every " + span_words(r.get("every", 60.0))
+		"loud": deed += " when it hears something"
+		"alone": deed += " when nobody is there"
+		"live": deed += " with " + (live.name_of(r.of) if live else r.of)
+		"event": deed += " each time " + (live.name_of(r.of) if live else r.of)
+	return "%s %s" % [name, deed]
+
+
+static func span_words(s: float) -> String:
+	for unit: String in ["week", "day", "hour", "minute"]:
+		if s >= SECONDS[unit] * 0.999:
+			var n := snappedf(s / SECONDS[unit], 0.1)
+			return unit if n == 1.0 else "%s %ss" % [str(n).trim_suffix(".0"), unit]
+	return "%d seconds" % roundi(s)
+
+
+# --- Living -------------------------------------------------------------------------------
+
+## One thing that is alive right now, because someone could see it.
+class Living extends RefCounted:
+	var item: Dictionary
+	var node: Node3D
+	var levels := PackedFloat32Array()   # how much each rule is going, 0 to 1
+	var kicks := PackedFloat32Array()    # for things that happen once and fade
+	var last := []                       # which beat each rule was on
+	var touched := 0.0
+	var note_at := 0.0
+	var time := 0.0
+	var spin := 0.0
+	var deaf := 0.0
+	var area := Rect2()
+	var field: Area3D                    # where its own gravity holds
+	var cells: Automaton                 # what lives on it
+	var board: MultiMeshInstance3D
+	var cell_time := 0.0
+
+	func _init(of: Dictionary, with: Node3D) -> void:
+		item = of
+		node = with
+		levels.resize(MOST_RULES)
+		kicks.resize(MOST_RULES)
+		last.resize(MOST_RULES)
+		area = World.area_of(of)
+		time = float(int(of.get("seed", 0)) % 100)
+
+	func let_go() -> void:
+		if is_instance_valid(field):
+			field.queue_free()
+		if is_instance_valid(board):
+			board.queue_free()
+
+
+func setup(the_world: World) -> void:
+	world = the_world
+	var ground := StaticBody3D.new() # for loose things to land on
+	ground.collision_layer = Play.LAYER
+	ground.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	ground.add_child(shape)
+	add_child(ground)
+
+
+func living_count() -> int:
+	return _living.size()
+
+
+## Someone touched it: you walked into it, or an animal put a paw on it.
+func touch(item: Dictionary) -> void:
+	if _living.has(int(item.id)):
+		var l: Living = _living[int(item.id)]
+		if l.touched <= 0.0:
+			l.touched = 1.0
+			for i in item.get("life", []).size():
+				if item.life[i].when == "touch":
+					_kick(l, i)
+
+
+static func is_alive(item: Dictionary) -> bool:
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells")
+
+
+## Something was put on it or taken off.
+func changed(item: Dictionary) -> void:
+	var id := int(item.get("id", 0))
+	if _living.has(id):
+		_living[id].let_go()
+		_living.erase(id)
+		_sort = 0.0
+
+
+func liveliness(item: Dictionary) -> float:
+	var most := 0.0
+	for i in item.get("life", []).size():
+		most = maxf(most, how_much(item, i))
+	return most
+
+
+func gravity_at(p: Vector2) -> float:
+	for id: int in _living:
+		var l: Living = _living[id]
+		if l.item.has("law") and p.distance_to(l.area.get_center()) < FIELD:
+			return l.item.law.gravity
+	return 9.81
+
+
+## How much a thing is doing right now, 0 to 1. For the cat, who checks whether it worked.
+func how_much(item: Dictionary, rule := 0) -> float:
+	return _living[int(item.id)].levels[rule] if _living.has(int(item.id)) else 0.0
+
+
+## Something made a sound here.
+func heard(where: Vector2, who: int, step := 0) -> void:
+	if step < 3: # sounds that answer sounds die out
+		_heard.append([where, who, step])
+
+
+func _process(delta: float) -> void:
+	if world == null or world.player == null:
+		return
+	delta = minf(delta, 0.1)
+	_sort -= delta
+	if _sort <= 0.0:
+		_sort = 0.5
+		_who_is_near()
+	var walkers := world.walkers()
+	for id: int in _living:
+		_live(_living[id], delta, walkers)
+	_heard.clear()
+	_move_bits(delta)
+
+
+func _who_is_near() -> void:
+	var before := _living
+	_living = {}
+	for id: int in world.tiles.shown_ids():
+		var item := world.by_id(id)
+		if item.is_empty() or not is_alive(item) or _living.size() >= AWAKE:
+			continue
+		var node := world.tiles.node_of(item)
+		_living[id] = before[id] if before.has(id) and before[id].node == node and is_same(before[id].item, item) else Living.new(item, node)
+	for id: int in before:
+		if _living.get(id) != before[id]:
+			before[id].let_go()
+			if not _living.has(id) and is_instance_valid(before[id].node) and before[id].node is VoxelPiece:
+				before[id].node.still()
+
+
+## Runs a thing without anyone looking, for checks.
+func wake_for_checks(item: Dictionary) -> void:
+	_living[int(item.id)] = Living.new(item, world.tiles.node_of(item))
+	_sort = INF
+
+
+## Without pictures nothing is shown, so nothing lives. Then whoever watches a thing keeps it going.
+func live_alone(item: Dictionary, delta: float) -> void:
+	if not _living.has(int(item.id)):
+		wake_for_checks(item)
+		touch(item)
+	_live(_living[int(item.id)], delta, world.walkers())
+
+
+func live_for_checks(seconds: float) -> void:
+	for i in int(seconds * 20.0):
+		for id: int in _living:
+			_live(_living[id], 0.05, world.walkers())
+		_heard.clear()
+
+
+func _kick(l: Living, i: int) -> void:
+	l.kicks[i] = 1.0
+
+
+func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
+	l.time += delta
+	l.touched = maxf(l.touched - delta * 0.35, 0.0)
+	l.deaf = maxf(l.deaf - delta, 0.0)
+	var closest := INF
+	var who := Vector2.ZERO
+	for w in walkers:
+		var d := w.distance_to(w.clamp(l.area.position, l.area.end))
+		if d < closest:
+			closest = d
+			who = w
+	if closest < 0.42:
+		touch(l.item)
+	var rules: Array = l.item.get("life", [])
+	var up := 0.0
+	var turn := Vector3.ZERO
+	var size := Vector3.ONE
+	var glow := Color(0, 0, 0, 0)
+	var now := Time.get_unix_time_from_system()
+	var well := wellbeing(l.item, now)
+	for i in mini(rules.size(), MOST_RULES):
+		var r: Dictionary = rules[i]
+		var want := 0.0
+		match r.when:
+			"always": want = 1.0
+			"near": want = smoothstep(4.0, 2.0, closest)
+			"alone": want = smoothstep(3.0, 6.0, closest)
+			"dark": want = LiveNumbers.darkness()
+			"light": want = 1.0 - LiveNumbers.darkness()
+			"windy": want = world.live.level("wind")
+			"rainy": want = world.live.level("rain")
+			"live": want = world.live.level(r.of)
+			"every":
+				var turn_no := int(now / maxf(r.get("every", 60.0), 2.0))
+				if l.last[i] != null and l.last[i] != turn_no:
+					_kick(l, i)
+				l.last[i] = turn_no
+			"event":
+				var count := world.live.count_of(r.of)
+				if l.last[i] != null and l.last[i] != count:
+					_kick(l, i)
+				l.last[i] = count
+			"loud":
+				if l.deaf <= 0.0:
+					for h: Array in _heard:
+						if h[1] != int(l.item.id) and h[0].distance_to(l.area.get_center()) < LISTENS:
+							_kick(l, i)
+							l.deaf = 0.3
+							if r["do"] == "sing":
+								l.deaf = 1.6
+								_sound(l, r, h[2] + 1)
+							break
+		l.kicks[i] = maxf(l.kicks[i] - delta / (3.0 if r.when != "loud" else 0.7), 0.0)
+		want = maxf(want, smoothstep(0.0, 0.5, l.kicks[i])) * clampf(r.get("much", 1.0), 0.0, 1.5) * lerpf(0.25, 1.0, well)
+		var before := l.levels[i]
+		l.levels[i] = lerpf(before, want, 1.0 - exp(-(7.0 if want > before else 2.5) * delta))
+		var s := l.levels[i]
+		var begins := before < 0.5 and s >= 0.5
+		if begins and not r.when in ["always", "touch", "near"]:
+			did.emit(l.item, i)
+		if s < 0.01 and not begins:
+			continue
+		var hz := clampf(r.get("hz", 0.0), 0.0, 7.0) # faster than this nobody sees
+		var t := l.time
+		match r["do"]:
+			"turn": l.spin += delta * 1.5 * s
+			"sway": turn.z += sin(t * TAU * (hz if hz > 0.0 else 0.35)) * 0.16 * s
+			"bounce": up += absf(sin(t * PI * (hz if hz > 0.0 else 1.1))) * 0.32 * s
+			"float": up += (0.4 + sin(t * 1.1) * 0.09) * s
+			"shake":
+				var beat := floorf(t * 22.0)
+				turn += Vector3(sin(beat * 12.9), 0, sin(beat * 7.7)) * 0.035 * s
+			"pulse": size *= 1.0 + 0.13 * s * sin(t * TAU * (hz if hz > 0.0 else 0.5))
+			"glow":
+				var c := Color(r.get("color", "ffe9a8"))
+				var flick := 1.0 if hz <= 0.0 else 0.5 + 0.5 * sin(t * TAU * hz)
+				glow = Color(c.r * 1.9, c.g * 1.9, c.b * 1.9, maxf(glow.a, 0.62 * s * flick))
+			"warm":
+				var c := Color(r.color) if r.has("color") else Color.from_ok_hsl(fposmod(t * 0.03, 1.0), 0.8, 0.65)
+				glow = Color(c.r, c.g, c.b, maxf(glow.a, 0.55 * s))
+			"fold": size *= Vector3(1.0 - 0.35 * s, 1.0 - 0.6 * s, 1.0 - 0.35 * s)
+			"look":
+				if closest < 9.0:
+					var to := who - l.area.get_center()
+					var facing := wrapf(atan2(-to.x, -to.y) - l.node.rotation.y, -PI, PI) if l.node else 0.0
+					l.spin = lerp_angle(l.spin, facing * s, 1.0 - exp(-2.0 * delta))
+			"sing":
+				if r.when != "loud" and (begins or t > l.note_at):
+					l.note_at = t + (clampf(1.0 / hz, 0.25, 8.0) if hz > 0.0 else 2.5 + 2.5 * absf(sin(t * 3.7)))
+					_sound(l, r, 0)
+			"scatter":
+				if begins or (s > 0.5 and int(t * 0.35) != int((t - delta) * 0.35)):
+					_throw_bits(l)
+			"pull", "push": _wind(l, s if r["do"] == "push" else -s)
+	if l.item.has("law"):
+		_keep_field(l)
+	if l.item.has("cells"):
+		_live_cells(l, delta, closest)
+	if l.item.has("needs"):
+		size *= Vector3(1.0, lerpf(0.82, 1.0, well), 1.0)
+		if well < 0.35:
+			glow = Color(0.45, 0.42, 0.4, 0.4 * (1.0 - well)) if glow.a < 0.2 else glow
+	if rules.any(func(r: Dictionary) -> bool: return r["do"] == "grow"):
+		# Slowly, and only while it's doing well. That is real time: come back tomorrow.
+		var grown: float = l.item.get("grown", 0.0)
+		l.item.grown = minf(grown + delta * well / (6.0 * 3600.0), 1.0)
+		size *= lerpf(0.45, 1.15, smoothstep(0.0, 1.0, l.item.grown))
+	if l.node is VoxelPiece:
+		l.node.move_like(Vector3(0, up, 0), Basis.from_euler(turn + Vector3(0, l.spin, 0)).scaled(size), glow)
+	elif l.node is CanvasBoard:
+		l.node.vivid = maxf(l.node.vivid, glow.a * 1.6)
+
+
+## 1 when it has all it needs, falling to 0 when nobody looks after it for too long.
+static func wellbeing(item: Dictionary, now: float) -> float:
+	if not item.has("needs"):
+		return 1.0
+	var late: float = (now - float(item.needs.last)) / float(item.needs.every)
+	return clampf(1.0 - (late - 1.0) / 1.5, 0.0, 1.0)
+
+
+# --- Laws and cells -------------------------------------------------------------------------
+
+## Loose things near it fall the way they fall where it comes from. You jump that way too.
+func _keep_field(l: Living) -> void:
+	if l.field:
+		return
+	l.field = Area3D.new()
+	l.field.collision_layer = 0
+	l.field.collision_mask = Play.LAYER
+	l.field.gravity_space_override = Area3D.SPACE_OVERRIDE_REPLACE
+	l.field.gravity = l.item.law.gravity
+	l.field.position = Vector3(l.area.get_center().x, 0, l.area.get_center().y)
+	var shape := CollisionShape3D.new()
+	shape.shape = CylinderShape3D.new()
+	shape.shape.radius = FIELD
+	shape.shape.height = 16.0
+	l.field.add_child(shape)
+	add_child(l.field)
+
+
+func _live_cells(l: Living, delta: float, closest: float) -> void:
+	if l.cells == null:
+		l.cells = Automaton.new(l.item.cells, int(l.item.get("seed", 1)))
+	l.cell_time -= delta
+	if l.cell_time > 0.0 or closest > 12.0:
+		return
+	l.cell_time = 0.45
+	if not l.cells.step() or l.cells.age > 400: # nothing new will come of this. Shake the board.
+		l.cells = Automaton.new(l.item.cells if l.item.cells.start != "" and randf() < 0.5 else {"b": l.item.cells.b, "s": l.item.cells.s, "start": ""}, randi())
+	if VoxelPiece.skip_meshes or l.node == null:
+		return
+	if l.board == null:
+		l.board = MultiMeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3.ONE * Design.CUBE * 0.96
+		l.board.multimesh = MultiMesh.new()
+		l.board.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		l.board.multimesh.use_colors = true
+		l.board.multimesh.mesh = mesh
+		l.board.multimesh.instance_count = Automaton.WIDE * Automaton.WIDE
+		l.board.layers = SoftThing.BODY_LAYERS
+		l.board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := ShaderMaterial.new()
+		mat.shader = SoftThing.PAINT_SHADER
+		mat.set_shader_parameter("cube_colors", true)
+		l.board.material_override = mat
+		l.node.add_child(l.board)
+	var tall: float = l.item.get("tall", 0.4) - l.item.get("podium", 0.0) + Design.CUBE * 0.5
+	var n := 0
+	for i in l.cells.cells.size():
+		if l.cells.cells[i] == 1:
+			var x := i % Automaton.WIDE
+			var y := i / Automaton.WIDE
+			l.board.multimesh.set_instance_transform(n, Transform3D(Basis.IDENTITY, Vector3((x - (Automaton.WIDE - 1) * 0.5) * Design.CUBE, tall, (y - (Automaton.WIDE - 1) * 0.5) * Design.CUBE)))
+			l.board.multimesh.set_instance_color(n, Color(l.item.colors[(x / 6 + y / 6) % 3]))
+			n += 1
+	l.board.multimesh.visible_instance_count = n
+
+
+# --- Sounds and loose bits ------------------------------------------------------------------
+
+func _sound(l: Living, r: Dictionary, step: int) -> void:
+	var at := Vector3(l.item.at[0], 0.9, l.item.at[1])
+	world.sounds.sing(at, l.item, r.get("hz", 0.0))
+	heard(Vector2(at.x, at.z), int(l.item.id), step)
+
+
+func _throw_bits(l: Living) -> void:
+	if VoxelPiece.skip_meshes or not l.item.has("colors"):
+		return
+	for i in 3:
+		if bits.size() >= BITS:
+			bits.pop_front().queue_free()
+		var color: String = l.item.colors[randi() % 6]
+		var bit := Play.Toy.new(false, Vector3.ONE * randf_range(0.09, 0.15), [color, []], randf() * 90.0)
+		bit.mass = 0.15
+		bit.position = Vector3(l.item.at[0], minf(l.item.get("tall", 1.0), 2.4) + 0.2, l.item.at[1])
+		add_child(bit)
+		bit.linear_velocity = Vector3(randf_range(-1.6, 1.6), randf_range(2.0, 3.6), randf_range(-1.6, 1.6))
+		bit.set_meta("born", Time.get_ticks_msec())
+		bits.append(bit)
+
+
+func _wind(l: Living, how: float) -> void:
+	var from := Vector3(l.item.at[0], 0.3, l.item.at[1])
+	for bit in bits:
+		var away := bit.position - from
+		if away.length() < 5.0 and away.length() > 0.5:
+			bit.sleeping = false
+			bit.apply_central_force(away.normalized() * how * bit.mass * 7.0)
+
+
+func _move_bits(_delta: float) -> void:
+	for bit: Play.Toy in bits.duplicate():
+		if (Time.get_ticks_msec() - int(bit.get_meta("born"))) * 0.001 > 90.0:
+			bits.erase(bit)
+			bit.queue_free()

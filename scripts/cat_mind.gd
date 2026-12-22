@@ -90,6 +90,9 @@ var _desk: Surfing         # its time on the web, while it's there
 var _errand := ""          # what it goes to the computer for, if it has something in mind
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
+var _try: Trying           # what it is trying to bring in, see trying.gd
+var tried := 0
+var tended := 0
 var _found := ""           # a picture it saw and wants to make its own, see World.finds
 var pages_read := 0
 var puzzles := 0
@@ -108,6 +111,7 @@ func begin(saved_job: Dictionary) -> void:
 	_world.add_child(thought)
 	words = Words.new()
 	_world.add_child(words)
+	_world.life.did.connect(_something_happened)
 	feelings.spoke.connect(_speak)
 	if not _world.ground.is_walkable(_here()): # it was in bed
 		var free := _world.ground.nearest_free(_here())
@@ -160,6 +164,7 @@ func tick(delta: float) -> void:
 	_day_timer -= delta
 	if _day_timer <= 0.0:
 		_day_timer = 20.0
+		feelings.obsess(func(name: String) -> bool: return not _world.ways.possible(name).is_empty())
 		if _world.days.turn(feelings):
 			_new_day()
 	_notice_timer -= delta
@@ -167,6 +172,7 @@ func tick(delta: float) -> void:
 		_notice_timer = 0.25
 		senses.notice(0.25, cat, _player, _world.items_in(Rect2(_flat(_player.position), Vector2.ZERO).grow(5.0)), doing in ["work", "draw"], with_pictures)
 		_look = feelings.look()
+		_player.gravity = _world.gravity_at(_flat(_player.position))
 		if senses.startled:
 			cat.hop = 1.0 # even a bold cat jumps
 		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":
@@ -196,6 +202,10 @@ func tick(delta: float) -> void:
 		_play.tick(delta)
 	if doing == "act":
 		_act_out(delta)
+	if doing == "check" and _try:
+		_try.watch(delta)
+	if doing in ["give", "tend"] and fposmod(_timer, 0.7) < delta:
+		cat.tap()
 	if doing == "climb_in" or doing == "climb_out":
 		_climb = minf(_climb + delta / 1.3, 1.0)
 		var t := smoothstep(0.0, 1.0, _climb if doing == "climb_in" else 1.0 - _climb)
@@ -232,7 +242,7 @@ func _next() -> void:
 		"tap_go": _get_up_on_it()
 		"tap_up": _start_at_the_keys()
 		"tap": _get_down()
-		"tap_down": _rest()
+		"tap_down": _wait_for_it() if _try else _rest()
 		"bed_go": _climb_in()
 		"climb_in": _fall_asleep()
 		"sleep": _wake_up()
@@ -262,6 +272,13 @@ func _next() -> void:
 		"consider": _is_it_better()
 		"apart_go": _start_taking_apart()
 		"apart": _take_apart()
+		"try_wait": _wait_for_it()
+		"give_go": _be("give", 3.0)
+		"give": _put_it_on()
+		"check": _see_if_it_worked()
+		"measure_go": _measured()
+		"tend_go": _be("tend", 4.0)
+		"tend": _tended_it()
 		"act_go": _be("act", _rng.randf_range(11.0, 20.0))
 		"act": _stop_acting()
 
@@ -299,6 +316,8 @@ func _mutter() -> void:
 # --- Choosing ------------------------------------------------------------------------------
 
 func _decide() -> void:
+	if not job.has("tried"):
+		_try = null # whatever came of it, that's over
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
@@ -311,6 +330,16 @@ func _decide() -> void:
 		feelings.feel("doing the same thing too often", {"interest": -0.2})
 	feelings.did(what)
 	match what:
+		"try":
+			_try = Trying.pick(self)
+			if _try == null:
+				_rest()
+			else:
+				_ponder(what)
+		"tend":
+			_old = _neediest()
+			doing = "tend_go"
+			_go(_in_front_of(_old))
 		"wander":
 			doing = "wander"
 			var near := _here()
@@ -366,10 +395,18 @@ func _choose() -> String:
 		# This is as much as the computer can carry. It lives with what it has, and changes that.
 		for more: String in ["piece", "drawing", "furniture"]:
 			wishes[more] = 0.0
-		wishes.arrange = wishes.arrange * 3.0 + 1.5
+		wishes.arrange = wishes.arrange * 3.0 + 4.0
+		wishes.browse *= 0.6
 		wishes.revisit *= 1.5
 	if not _can_surf():
 		wishes.browse = 0.0
+	if Trying.pick(self) == null:
+		wishes.try = 0.0
+	elif feelings.obsession != "":
+		wishes.try *= 1.8
+	var needy := _neediest()
+	if not needy.is_empty():
+		wishes.tend = 9.0 * (1.0 + 0.5 * feelings.who.kind)
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
@@ -431,6 +468,11 @@ func _ponder(what: String) -> void:
 			shapes = [_shape(Cards.recipe(_idea.name))]
 		"furniture":
 			shapes = [_sign("home")]
+		"try":
+			_idea.name = _try.about
+			_idea.try_way = _try.way
+			shapes = [_shape(Cards.recipe(_try.about)) if Cards.can_make(_try.about) else _sign("?")]
+			_try.think_it_over()
 	_about = ""
 	_think_of(shapes)
 	_decided = false
@@ -465,6 +507,9 @@ func _made_up_its_mind() -> void:
 			return
 		"act":
 			_start_act()
+			return
+		"try":
+			_go_and_try()
 			return
 		"furniture": _plan_furniture()
 		"drawing": _plan_drawing()
@@ -530,7 +575,11 @@ func _at_the_keys(delta: float) -> void:
 
 func _start_at_the_keys() -> void:
 	_be("tap", 60.0)
+	if _try:
+		_try.begin()
 	_desk = Surfing.new(self, _errand)
+	if _try: # it has a plan, so it doesn't get lost in there
+		_desk._most = 2
 	_errand = ""
 
 
@@ -672,6 +721,11 @@ func _in_front_of(item: Dictionary) -> Vector2:
 func _remember() -> void:
 	thought.forget()
 	var name := World.name_of(_old)
+	if Life.is_alive(_old):
+		_world.life.touch(_old)
+	if int(_old.get("happened", 0)) > int(_old.get("noticed", 0)):
+		_old.noticed = _old.happened
+		_old.fondness = minf(_old.fondness + 0.05, 1.0)
 	if _old.type == "furniture":
 		feelings.feel("it checked on %s" % Feelings.the(name), {"calm": 0.1})
 	elif _old.fondness > 0.45:
@@ -1017,6 +1071,7 @@ func _land() -> void:
 	if job.type == "piece":
 		batch = clampi(ceili(_total() / 170.0), 1, 12)
 	job.placed = mini(int(job.placed) + batch, _total())
+	_world.sounds.cube(_to)
 	if job.type == "piece":
 		_node.place(job.placed)
 		if _site:
@@ -1131,6 +1186,9 @@ func _finish() -> void:
 	_node = null
 	_world.keep(item, node)
 	_after_adding(item)
+	if _try and item.has("tried") and item.type == "piece":
+		_watch(item)
+		return
 	_rest()
 
 
@@ -1175,6 +1233,10 @@ func _drop_job() -> void:
 func _give_up() -> void:
 	given_up += 1
 	thought.forget()
+	if doing in ["give_go", "tend_go", "measure_go"]:
+		_try = null
+		_rest()
+		return
 	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"]:
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
@@ -1208,6 +1270,176 @@ func _leave_ruin() -> void:
 	job = {}
 	_node = null
 	_world.keep(item, node)
+	_rest()
+
+
+# --- Trying things from out there -----------------------------------------------------------
+
+func _go_and_try() -> void:
+	if _try.is_far() and _can_surf():
+		_errand = _try.search_words()
+		_seat = _rng.randi() % 4
+		doing = "tap_go"
+		_go(_flat(_world.computer.seat(_seat, 3.5).origin))
+	else:
+		_wait_for_it()
+
+
+## It has asked. Now it needs an answer, and then something to put it on.
+func _wait_for_it() -> void:
+	if not _try.asked:
+		_try.begin()
+	if not _try.answered:
+		doing = "try_wait"
+		_timer = 0.5
+		_try.waited += 0.5
+		if _try.waited > Trying.PATIENCE:
+			_no_luck("Nobody answered.")
+		return
+	_try.waited = 0.0
+	if _try.got.is_empty():
+		_no_luck(_world.ways.why_not)
+		return
+	tried += 1
+	if _try.way == "pace":
+		_start_measuring()
+		return
+	if not _try.needs_new_thing():
+		thought.forget()
+		_old = Trying.thing_about(_world, _try.about)
+		doing = "give_go"
+		_go(_in_front_of(_old))
+		return
+	_idea = {"what": "piece", "recipe": _try.got.recipe if _try.got.has("recipe") else Cards.recipe(_try.about, _rng), "why": _try.question()}
+	_plan_piece()
+	if job.is_empty(): # no room for it here
+		_try = null
+		thought.forget()
+		_rest()
+		return
+	_try.put_on(job)
+	_go_to_work()
+
+
+func _no_luck(why: String) -> void:
+	_try.failed(why)
+	_try = null
+	thought.forget()
+	_rest()
+
+
+func _put_it_on() -> void:
+	if not _try or _world.by_id(int(_old.id)).is_empty():
+		_try = null
+		_rest()
+		return
+	_try.put_on(_old)
+	cat.hop = 0.6
+	_watch(_old)
+
+
+## A step back, a poke, and then it only looks.
+func _watch(item: Dictionary) -> void:
+	_old = item
+	_try.item = item
+	if _try.expect == "": # the world was closed in between
+		_try.expect = "it's different"
+	_be("check", _rng.randf_range(7.0, 11.0))
+	_world.life.touch(item)
+	if item.has("voice") or item.has("tune"):
+		_world.sounds.sing(Vector3(item.at[0], 0.9, item.at[1]), item)
+
+
+func _see_if_it_worked() -> void:
+	if _try:
+		_try.finish()
+	_try = null
+	_rest()
+
+
+## How long is a whale? It walks it.
+func _start_measuring() -> void:
+	var long: float = _try.got.long
+	thought.forget()
+	if long < 1.2 or long > 90.0:
+		_measured()
+		return
+	for i in 24:
+		var there := _here() + Vector2.from_angle(_rng.randf() * TAU) * long
+		if _world.ground.is_walkable(there) and not _world.ground.path(_here(), there).is_empty():
+			doing = "measure_go"
+			_go(there)
+			return
+	_no_luck("There isn't enough room to walk it.")
+
+
+func _measured() -> void:
+	var long: float = _try.got.long
+	var name := Feelings.a(_try.about)
+	_world.ways.judged("pace", _try.about, true)
+	feelings.settle("try:" + _try.about, 0)
+	cat.hop = 0.8
+	var note := "I walked how long %s is. It took %d steps." % [name, roundi(long / 0.42)]
+	if long < 1.2:
+		note = "%s is %s long. That is less than one of me." % [Senses._first(name), "%d cm" % roundi(long * 100.0)]
+	elif long > 90.0:
+		note = "%s is %s long. I would have to walk until tomorrow." % [Senses._first(name), "%d m" % roundi(long) if long < 3000.0 else "%d km" % roundi(long / 1000.0)]
+	feelings.feel("it found out how long %s is" % name, {"interest": 0.2, "joy": 0.12}, note)
+	_try = null
+	_rest()
+
+
+## Something it once tied to the world out there has moved.
+func _something_happened(item: Dictionary, rule: int) -> void:
+	item.happened = int(item.get("happened", 0)) + 1
+	var r: Dictionary = item.life[rule]
+	var name := World.name_of(item)
+	if item.has("waiting"):
+		_world.ways.judged(item.waiting, name, true)
+		item.erase("waiting")
+		item.fondness = minf(item.fondness + 0.2, 1.0)
+		if doing != "sleep":
+			feelings.feel("it worked after all", {"pride": 0.25, "joy": 0.2, "interest": 0.1}, "It works! %s." % Senses._first(Life.describe(r, Feelings.the(name), _world.live)))
+	elif doing != "sleep" and r.when == "event" and _here().distance_to(World.spot_of(item)) < 9.0 and senses.ready_for("it happened", 240.0):
+		var what: String = _world.live.latest.get(r.of, "")
+		feelings.feel("something far away moved %s" % Feelings.the(name), {"interest": 0.18, "company": 0.08}, "%s moved. %s%s. Far away, and I saw it here." % [Feelings.The(name), Senses._first(_world.live.name_of(r.of)), ": " + what if what != "" else ""])
+		feelings.say("it happened again.|there. somewhere.", "idea", 0.6)
+
+
+# --- Looking after things -------------------------------------------------------------------
+
+## What needs it most right now, or nothing.
+func _neediest() -> Dictionary:
+	var best := {}
+	var most := 0.85
+	var now := Time.get_unix_time_from_system()
+	for item in _world.items:
+		if item.has("needs"):
+			var late: float = (now - item.needs.last) / item.needs.every
+			if late > most:
+				most = late
+				best = item
+	return best
+
+
+func _tended_it() -> void:
+	var now := Time.get_unix_time_from_system()
+	if not _old.has("needs") or _world.by_id(int(_old.id)).is_empty():
+		_rest()
+		return
+	var name := Feelings.the(World.name_of(_old))
+	var was := Life.wellbeing(_old, now)
+	_old.needs.last = now
+	_old.care = minf(_old.care + 0.3, 1.0)
+	_old.fondness = minf(_old.fondness + 0.06, 1.0)
+	tended += 1
+	var care: String = _old.needs.care
+	var done: String = {"water": "watered", "feed": "fed", "wind up": "wound up", "stir": "stirred", "brush": "brushed", "trim": "trimmed", "polish": "polished", "turn over": "turned over", "keep company": "sat with"}[care]
+	_world.life.touch(_old)
+	if was < 0.45:
+		feelings.feel("it had forgotten %s" % name, {"joy": -0.12, "calm": -0.05, "pride": -0.06}, "I forgot to %s %s. It looked small. I said sorry." % [care, name])
+	else:
+		feelings.feel("it looked after %s" % name, {"calm": 0.14, "joy": 0.08, "company": 0.05}, "I %s %s.|%s needed me. I %s it." % [done, name, Senses._first(name), done] if senses.ready_for("wrote about caring", 400.0) else "")
 	_rest()
 
 
@@ -1832,7 +2064,7 @@ func _show(delta: float) -> void:
 		look = Vector3(_hold.item.at[0], 0.9, _hold.item.at[1])
 	elif doing in ["consider", "apart"] and not _hold.is_empty():
 		look = Vector3(_hold.item.at[0], 1.0, _hold.item.at[1])
-	elif doing == "revisit" and not _old.is_empty():
+	elif doing in ["revisit", "give", "check", "tend"] and not _old.is_empty():
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
 		look = _player.position + Vector3(0, 1.5, 0) # one quick look: did you see that?
@@ -1850,6 +2082,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart"] and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend"] and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

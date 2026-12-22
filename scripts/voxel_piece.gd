@@ -15,7 +15,8 @@ var _mesh := ArrayMesh.new()
 var _recent_mesh := ArrayMesh.new()
 var _baked := 0
 var _body := StaticBody3D.new()
-
+var _moving := Node3D.new()   # what you see of it; it can move while the solid part stays put
+var _moved := false
 
 var _ready_made := {}
 
@@ -37,8 +38,9 @@ static func prepare(from: Design, colors: Array[Color], paint_seed: int, count: 
 func _ready() -> void:
 	var half := Vector3(design.size) * Design.CUBE * 0.5
 	bounds = AABB(Vector3(-half.x, 0, -half.z), half * 2.0)
+	add_child(_moving)
 	for mesh: ArrayMesh in [_mesh, _recent_mesh]:
-		var mi := _add_mesh(self, Vector3.ZERO, mesh, BODY_LAYERS)
+		var mi := _add_mesh(_moving, Vector3.ZERO, mesh, BODY_LAYERS)
 		mi.material_override.set_shader_parameter("cube_colors", true)
 		mi.material_override.set_shader_parameter("seed", _seed)
 	add_child(_body)
@@ -56,6 +58,22 @@ func place(count: int) -> void:
 		_recent_mesh.clear_surfaces()
 		if placed > _baked:
 			_recent_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, build_mesh(_baked, placed))
+
+
+## Something it does of its own, see life.gd. glow: a color, and how much of it.
+func move_like(at: Vector3, turned: Basis, glow: Color) -> void:
+	if not _moved: # it needs more room now
+		_moved = true
+		var wide := maxf(maxf(bounds.size.x, bounds.size.z) * 1.45, 0.3)
+		bounds = AABB(Vector3(-wide * 0.5, 0, -wide * 0.5), Vector3(wide, bounds.size.y * 1.15 + 0.5, wide))
+	_moving.transform = Transform3D(turned, at)
+	_set_on_meshes("tint", glow)
+
+
+func still() -> void:
+	if _moved:
+		_moving.transform = Transform3D.IDENTITY
+		_set_on_meshes("tint", Color(0, 0, 0, 0))
 
 
 ## Middle of a cube, in this node's space.
