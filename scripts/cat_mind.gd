@@ -175,7 +175,7 @@ func tick(delta: float) -> void:
 		_notice_timer = 0.25
 		senses.notice(0.25, cat, _player, _world.items_in(Rect2(_flat(_player.position), Vector2.ZERO).grow(5.0)), doing in ["work", "draw"], with_pictures)
 		_look = feelings.look()
-		_player.gravity = _world.gravity_at(_flat(_player.position))
+		_player.field = _world.life.field_at(_flat(_player.position))
 		if senses.startled:
 			cat.hop = 1.0 # even a bold cat jumps
 		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":

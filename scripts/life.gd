@@ -11,7 +11,6 @@ extends Node3D
 const MOST_RULES := 4
 const AWAKE := 60             # things near you that live at the same time; the rest waits
 const BITS := 24              # small loose cubes lying around at once
-const FIELD := 4.5            # metres around a thing with a gravity of its own
 const LISTENS := 7.0          # metres a sound carries for things that listen
 
 ## When. The patterns find it in a sentence.
@@ -238,7 +237,7 @@ class Living extends RefCounted:
 	var spin := 0.0
 	var deaf := 0.0
 	var area := Rect2()
-	var field: Area3D                    # where its own gravity holds
+	var field: LawField                  # where its own law holds
 	var cells: Automaton                 # what lives on it
 	var board: MultiMeshInstance3D
 	var cell_time := 0.0
@@ -300,7 +299,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		var well := wellbeing(item, Time.get_unix_time_from_system())
 		out.append("%s it every %s. %s" % [str(item.needs.care).capitalize(), span_words(item.needs.every), "It's doing well." if well > 0.75 else ("It could use some now." if well > 0.35 else "It isn't well.")])
 	if item.has("law"):
-		out.append("Things fall %s next to it." % ("slowly" if item.law.gravity < 9.0 else ("hard" if item.law.gravity > 10.6 else "as always")))
+		var rule := LawField.told(item.law)
+		out.append("Next to it, %s." % rule)
 	if item.has("cells"):
 		out.append("The little squares follow their own rules.")
 	if item.has("tune_name"):
@@ -331,12 +331,13 @@ func liveliness(item: Dictionary) -> float:
 	return most
 
 
-func gravity_at(p: Vector2) -> float:
+## The corner of the world with a law of its own that this spot lies in, or null.
+func field_at(p: Vector2) -> LawField:
 	for id: int in _living:
 		var l: Living = _living[id]
-		if l.item.has("law") and p.distance_to(l.area.get_center()) < FIELD:
-			return l.item.law.gravity
-	return 9.81
+		if l.field and p.distance_to(l.area.get_center()) < LawField.WIDE:
+			return l.field
+	return null
 
 
 ## How much a thing is doing right now, 0 to 1. For the cat, who checks whether it worked.
@@ -531,21 +532,12 @@ static func wellbeing(item: Dictionary, now: float) -> float:
 
 # --- Laws and cells -------------------------------------------------------------------------
 
-## Loose things near it fall the way they fall where it comes from. You jump that way too.
+## Loose things near it move the way they do where it comes from. You too.
 func _keep_field(l: Living) -> void:
 	if l.field:
 		return
-	l.field = Area3D.new()
-	l.field.collision_layer = 0
-	l.field.collision_mask = Play.LAYER
-	l.field.gravity_space_override = Area3D.SPACE_OVERRIDE_REPLACE
-	l.field.gravity = l.item.law.gravity
+	l.field = LawField.new(l.item.law, int(l.item.get("seed", 0)))
 	l.field.position = Vector3(l.area.get_center().x, 0, l.area.get_center().y)
-	var shape := CollisionShape3D.new()
-	shape.shape = CylinderShape3D.new()
-	shape.shape.radius = FIELD
-	shape.shape.height = 16.0
-	l.field.add_child(shape)
 	add_child(l.field)
 
 

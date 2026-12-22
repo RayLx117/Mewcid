@@ -133,7 +133,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A 3D shape | Rebuilt in cubes | Free model collections (Poly Haven, NASA, museums) |
 | A sound | A voice for a thing, notes to play with | Free sound collections |
 | A tune in writing | Played by things in the world | Folk tune collections, pages with notes |
-| A number with a unit | Physics: weight, bounce, gravity, speed, size in one corner of the world | Any page: "gravity on the moon is 1.62 m/s2" |
+| A number with a unit | Physics in one corner of the world: pull, wind, thick air, bounce (built), size (built) | Any page: "gravity on the moon is 1.62 m/s2" |
 | A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |
 | Something happening right now | A tremble, a visitor, a flicker | Live streams of events |
 | A pattern with rules | Cubes that live by these rules | Collections of such patterns |
@@ -141,6 +141,9 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | The shape of a place | A small landscape | Open height maps |
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
+
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, voices, tunes, real shapes, blown-up
+pictures, land, laws, walking out how big something is, living patterns, flip-books, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
   my world? It tries one, looks at what came of it, writes it down, tries another, combines two. Failing is part of it.
@@ -411,7 +414,7 @@ rebuilding the cat.
 - **Looks fine for building this for yourself, but not for selling as it stands.** A sold version should work fully
   without Gemini: its own ideas and designs first, with an AI on the player's computer as an extra. Your
   key must never be inside a copy that other people get. We build with that in mind from the start.
-- Wikipedia text and most pictures need credit. The game will keep a credits list automatically.
+- Wikipedia text and most pictures need credit. What it uses is named on the thing itself, and all sources are in `data/CREDITS.md`.
 - Your key stays on your computer, outside the project, and never goes to GitHub.
 
 ## 9. Build order
@@ -426,7 +429,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** (built, except trying it on a real PC) | The big computer with a real browser, the small thinking model, days and daily hobbies, understanding cards, wandering from page to page | You can stand at the screen and follow what it does on the real web, next day it comes back to its hobby, and things nobody prepared turn up in its world |
-| **5a. Doorways** | One format for finds, the small language for behavior, live numbers and wires, numbers with units into physics, shapes, sounds, tunes, patterns, moving pictures; obsessions that become projects | It reads about something, gets obsessed, and over some days brings it into the world in several ways that differ in kind, some of which failed |
+| **5a. Doorways** (built, except trying the live sources on a real PC) | One format for finds, the small language for behavior, live numbers and wires, numbers with units into physics, shapes, sounds, tunes, patterns, moving pictures; obsessions that become projects | It reads about something, gets obsessed, and over some days brings it into the world in several ways that differ in kind, some of which failed |
 | **5b. It isn't alone** | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
 | **5c. Anything can sprout** | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |

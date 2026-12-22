@@ -22,7 +22,7 @@ const LIST := {
 	"shape": {"what": "build %s with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
 	"swell": {"what": "build %s out of a picture of it", "takes": "a picture it stands clear on", "makes": true},
 	"land": {"what": "build the ground where %s is", "takes": "how high the ground is there", "far": true, "makes": true},
-	"law": {"what": "make things fall around %s like they fall there", "takes": "how hard it pulls"},
+	"law": {"what": "make things move around %s like they move there", "takes": "how it is there: the pull, the wind, the air"},
 	"pace": {"what": "walk how long %s really is", "takes": "how long a page said it is"},
 	"flip": {"what": "draw %s so that it moves", "takes": "watching it move on a page", "makes": true},
 	"present": {"what": "make something of %s, which you gave me", "takes": "a file from you"},
@@ -74,7 +74,7 @@ func could(way: String, about: String) -> bool:
 		"shape": return s.has("file") or shape_named(about) != ""
 		"swell": return s.has("solid")
 		"land": return s.has("at")
-		"law": return s.has("gravity")
+		"law": return s.has("law")
 		"pace": return s.has("long")
 		"grid": return s.has("cells")
 		"flip": return s.has("flip")
@@ -152,7 +152,7 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			_world.services.ask_file(tile[0], func(bytes: PackedByteArray) -> void:
 				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(bytes), tile[1], 150), about)), back))
 		"law":
-			back.call({"law": {"gravity": s.gravity}})
+			back.call({"law": s.law.duplicate()})
 		"pace":
 			back.call({"long": s.long})
 		"flip":
@@ -274,7 +274,7 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		expect = "it knows \"%s\"" % got.get("tune_name", "a tune")
 	if got.has("law"):
 		item.law = got.law.duplicate()
-		expect = "things fall %s around it" % ("slower" if got.law.gravity < 9.0 else "harder")
+		expect = "around it, " + LawField.told(got.law)
 	if got.has("flip"):
 		item.flip = got.flip.duplicate(true)
 		item.colors = got.flip.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))

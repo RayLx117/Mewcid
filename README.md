@@ -62,6 +62,9 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 A sculpture takes the cat a few minutes. **Cat's pace** in the menu speeds it up if you want to see more, and
 **Start a new world** begins again (the old world is kept as a file). **Copy settings** puts the current slider values on the clipboard.
 
+Drop a picture, a sound, some words or a 3D model on the window and it's a **present** for the cat. In the menu you can also open a
+**mailbox**, so your own programs can tell the cat things. Where everything comes from is in [data/CREDITS.md](data/CREDITS.md).
+
 ## How it works
 
 **Things** (the cat, sculptures) are plain white models turned into soft blocks:

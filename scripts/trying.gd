@@ -122,7 +122,7 @@ func question() -> String:
 		"tune": return "Is there a tune about %s?" % a
 		"shape", "swell": return "What shape is %s really?" % a
 		"land": return "What does the ground look like, where %s is?" % a
-		"law": return "What would falling be like at %s?" % Feelings.the(about)
+		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
 		"pace": return "How long is %s, if I walk it?" % a
@@ -203,7 +203,7 @@ func finish() -> void:
 		"shape": note = "That is the real shape of %s. Somebody measured it." % Feelings.the(about)
 		"swell": note = "I made %s round. It was only a picture before." % Feelings.the(about)
 		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
-		"law": note = "Next to %s things fall %s now, like at %s. Come and jump." % [Feelings.the(World.name_of(item)), "slowly" if got.law.gravity < 9.0 else "hard", Feelings.the(about)]
+		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"flip": note = "%s moves. I drew it more than once." % Feelings.The(about)
 		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]
 		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about

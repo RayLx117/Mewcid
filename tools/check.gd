@@ -642,6 +642,11 @@ func _check_reading_lives() -> void:
 	_check(Reader.length_in("born in 1950") == 0.0, "a year is no length", true)
 	_check(absf(Reader.gravity_in("Surface gravity 1.62 m/s2") - 1.62) < 0.01, "gravity", true)
 	_check(absf(Reader.gravity_in("The gravity on Mars is about 38% of Earth, about one third gravity") - 3.27) < 0.5, "gravity in words", true)
+	var law := LawField.in_text("Winds on Neptune reach 2,100 km/h. Gravity is 11.15 m/s2.")
+	_check(absf(law.get("wind", 0.0) - 583.4) < 1.0 and absf(law.get("gravity", 0.0) - 11.15) < 0.01 and LawField.is_sound(law), "wind and pull: %s" % LawField.told(law), true)
+	law = LawField.in_text("Rubber is elastic. A good rubber ball bounces back to 80% of its height. Drop it in honey and nothing happens. Honey is slow.")
+	_check(law.get("bounce", 0.0) == 0.8 and law.get("thick", 0.0) == 0.95, "bounce and honey: %s" % LawField.told(law), true)
+	_check(LawField.in_text("The wind was strong. She bought a rubber duck for 5 dollars.").is_empty(), "nothing said, nothing taken", true)
 	var game := Automaton.from_text("x = 3, y = 3, rule = B3/S23\nbob$2bo$3o!")
 	_check(game.get("start", "").count("1") == 5, "the first cells of a cell game are read", true)
 	var a := Automaton.new(game, 1)
@@ -766,7 +771,7 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "gravity": 1.62, "cells": Automaton.from_text("B36/S23"),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "law": {"gravity": 1.62}, "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
 	Cards.keep_scraps("teapot", {"life": Life.from_text("It sings every 5 seconds.")})
 	_check(Cards.scraps.size() == 2, "what could be done is kept")
@@ -816,7 +821,7 @@ func _check_doors(number: int) -> void:
 	var alive := world.items.filter(func(i: Dictionary) -> bool: return Life.is_alive(i))
 	_check(alive.size() >= 2, "%d things have a life of their own" % alive.size())
 	# A place it has no picture of can still bring something.
-	Cards.keep_scraps("Mars", {"gravity": 3.7})
+	Cards.keep_scraps("Mars", {"law": {"gravity": 3.7}})
 	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(world, "Mars").is_empty(), "a law can come from a place without a shape", true)
 	# Presents from you.
 	for present: Array in [["my_cat.png", hills()], ["song.wav", whistle()], ["Toy.STL", pyramid()], ["words.txt", "It spins when touched.".to_utf8_buffer()], ["virus.exe", pyramid()], ["bad.png", "nothing".to_utf8_buffer()]]:

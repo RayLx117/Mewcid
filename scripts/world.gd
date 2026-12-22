@@ -131,11 +131,6 @@ func walkers() -> Array[Vector2]:
 	return [Vector2(player.position.x, player.position.z), Vector2(cat.position.x, cat.position.z)]
 
 
-## How hard things are pulled down at a place, in metres per second per second. Some things here bring their own.
-func gravity_at(p: Vector2) -> float:
-	return life.gravity_at(p)
-
-
 func by_id(id: int) -> Dictionary:
 	return _by_id.get(id, {})
 
@@ -619,7 +614,7 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("flip")
 	if item.has("voice") and not item.voice is String:
 		item.erase("voice")
-	if item.has("law") and not (item.law is Dictionary and item.law.get("gravity") is float and item.law.gravity > 0.0 and item.law.gravity < 300.0):
+	if item.has("law") and not LawField.is_sound(item.law):
 		item.erase("law")
 	match item.get("type"):
 		"piece", "drawing":

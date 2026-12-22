@@ -69,9 +69,11 @@ func anchor() -> Vector3:
 ## keeping the colours they are known for.
 static func harmonize(c: Color) -> Color:
 	var s := c.ok_hsl_s
-	var l := clampf(c.ok_hsl_l, 0.3, 0.9)
-	if s < 0.1: # never plain gray, always a slight warm or cool cast
-		return Color.from_ok_hsl(0.12 if l > 0.6 else 0.72, 0.16, l)
+	var l := clampf(c.ok_hsl_l, 0.3, 0.88)
+	if s < 0.1:
+		# Nothing here is plain gray: light ones turn to sand, then rose and lilac, and dark ones to night blue.
+		var t := (l - 0.3) / 0.58
+		return Color.from_ok_hsl(fposmod(lerpf(0.72, 1.17, t), 1.0), lerpf(0.42, 0.55, t), lerpf(l, 0.3 + t * 0.5, 0.8))
 	return Color.from_ok_hsl(c.ok_hsl_h, clampf(s, 0.38, 0.82), l)
 
 
