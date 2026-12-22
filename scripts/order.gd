@@ -744,9 +744,13 @@ func from_data(data: Variant) -> void:
 				parts[0].way = p.get("way", false) == true
 				if p.has("floor"):
 					parts[0].floor = p.floor
+				if p.has("paints"):
+					parts[0].paints = p.paints
 	for p in parts:
 		if p.kind == "yard":
 			_world.ground.add(area(p).grow(-0.8), true, 0.3)
+		if p.has("paints") and not Cards.paints_are_sound(p.paints):
+			p.erase("paints")
 		if p.has("floor") and not Flooring.is_sound(p.floor):
 			p.erase("floor")
 		elif p.has("floor"):

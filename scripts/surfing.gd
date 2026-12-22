@@ -913,6 +913,9 @@ func _take_in() -> void:
 					_mind._imagining.saw_art(piece, title, _liking)
 				if name != "" and not Cards.scraps_of(name).has("solid"):
 					_swell(piece, name)
+				var paints := Reader.colors_of_picture(piece)
+				if Cards.paints_are_sound(paints) and _liking > 0.6 and title.length() > 2:
+					Cards.keep_scraps(name if name != "" else title, Cards.scraps_of(name if name != "" else title).merged({"paints": paints}, true))
 				var called := name if name != "" else picture_name(pick.words, title)
 				find = _world.keep_find(Pixels.recipe_from(piece, called), "I saw this on \"%s\". This is how I remember it." % title, _liking)
 				if name != "" and Cards.of(name).has("colors"):
@@ -949,7 +952,10 @@ static func _some_of(all: Array, most: int) -> Array:
 
 ## If the thing stands clear in the picture, it could be built round. That takes a moment, so it's worked out on the side.
 static func _swell(picture: Image, name: String) -> void:
-	var work := func() -> Dictionary: return ShapeReader.from_picture(picture, name)
+	var work := func() -> Dictionary:
+		var solid := ShapeReader.from_picture(picture, name)
+		# If nothing stands clear in it, the light parts can still be made to stick out.
+		return solid if not solid.is_empty() else ShapeReader.relief_of(picture, name)
 	var keep := func(solid: Dictionary) -> void:
 		if not solid.is_empty():
 			var s := Cards.scraps_of(name).duplicate()

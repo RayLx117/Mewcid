@@ -1106,6 +1106,8 @@ func _plan_furniture() -> void:
 			continue
 		# Everything that marks out one part has the same color.
 		item.color = FURNITURE_COLORS[hash(str(p.id)) % FURNITURE_COLORS.size()]
+		if p.has("paints"):
+			item.color = Flooring.from_paints(p.paints)[1][hash(item.kind) % 6]
 		if item.kind == "sign":
 			item.text = p.name
 		var place := order.furnish_spot(item, p, _not_on(), _rng)
@@ -1631,7 +1633,10 @@ func _wait_for_it() -> void:
 		return
 	if not _try.needs_new_thing():
 		thought.forget()
-		_old = Trying.thing_for(self, _try.about)
+		_old = Trying.thing_for(self, _try.about) if _try.way != "paint" else _ways.place_to_paint(self)
+		if _old.is_empty():
+			_no_luck("I have no place yet that could wear them.")
+			return
 		doing = "give_go"
 		_go(_in_front_of(_old))
 		return

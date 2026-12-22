@@ -276,6 +276,14 @@ static func _quiet(c: Color, darker: float) -> Color:
 	return Color.from_ok_hsl(h.ok_hsl_h, h.ok_hsl_s * 0.62, clampf(h.ok_hsl_l * 0.72 - darker, 0.12, 0.62))
 
 
+## Six for a floor and six for what stands on it, out of the colors of a picture.
+static func from_paints(paints: Array) -> Array:
+	var floor_too := [_quiet(Color(str(paints[0])), 0.3), _quiet(Color(str(paints[1])), 0.18)]
+	for i in range(2, 6):
+		floor_too.append(_quiet(Color(str(paints[i])), 0.02))
+	return [floor_too.map(func(c: Color) -> String: return c.to_html(false)), paints.map(func(c: Variant) -> String: return _quiet(Color(str(c)), -0.04).to_html(false))]
+
+
 static func _paints(tint: Color, things: Array) -> Array[Color]:
 	var out: Array[Color] = [_quiet(tint, 0.32), _quiet(tint, 0.2)]
 	for item: Dictionary in things:

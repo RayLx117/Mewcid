@@ -131,6 +131,7 @@ func question() -> String:
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
+		"paint": return "What if I lived in the colors of %s?" % a
 		"moves": return "Can %s learn to move like that?" % a
 		"pace": return "How long is %s, if I walk it?" % a
 	return "Would %s work here?" % a
@@ -146,7 +147,7 @@ func begin() -> void:
 
 ## It found what it takes. Is there a thing to put it on already?
 func needs_new_thing() -> bool:
-	return got.has("recipe") or (way != "pace" and thing_for(_mind, about).is_empty())
+	return got.has("recipe") or (not way in ["pace", "paint"] and thing_for(_mind, about).is_empty())
 
 
 ## Puts it on, and says what should happen now.
@@ -166,7 +167,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "moves", "air", "count", "present"]:
+	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "air", "count", "present"]:
 		return true
 	if seen > 0.3:
 		return true
@@ -213,6 +214,7 @@ func finish() -> void:
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"count": note = "I built the numbers of %s. %s" % [Feelings.the(about), Chart.told(got.chart)]
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
+		"paint": note = "%s. I took them out of a picture. It feels different to stand there." % Senses._first(expect)
 		"moves": note = "%s knows how to move now. %s." % [name, Senses._first(expect)]
 		"flip": note = "%s moves. I drew it more than once." % Feelings.The(about)
 		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]

@@ -180,8 +180,12 @@ static func keep_scraps(name: String, s: Dictionary) -> void:
 		scraps.erase(scraps.keys()[0])
 
 
+static func paints_are_sound(c: Variant) -> bool:
+	return c is Array and c.size() == 6 and c.all(func(v: Variant) -> bool: return v is String and Color.html_is_valid(v))
+
+
 static func scraps_are_sound(s: Variant) -> bool:
-	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)) or (s.has("flip") and not Flipbook.is_sound(s.flip)) or (s.has("moves") and not Moves.is_sound(s.moves)):
+	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)) or (s.has("flip") and not Flipbook.is_sound(s.flip)) or (s.has("moves") and not Moves.is_sound(s.moves)) or (s.has("paints") and not paints_are_sound(s.paints)):
 		return false
 	if s.has("at") and not (s.at is Array and s.at.size() == 2 and s.at.all(func(v: Variant) -> bool: return v is float) and absf(s.at[0]) <= 90.0 and absf(s.at[1]) <= 180.0):
 		return false

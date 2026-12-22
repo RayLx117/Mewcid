@@ -29,6 +29,7 @@ const LIST := {
 	"pace": {"what": "walk how long %s really is", "trick": "walk how long something really is", "takes": "how long a page said it is"},
 	"flip": {"what": "draw %s so that it moves", "trick": "draw a thing so that it moves", "takes": "watching it move on a page", "makes": true},
 	"moves": {"what": "teach %s to move the way I saw it", "trick": "teach a thing a movement from a page", "takes": "watching it move on a page"},
+	"paint": {"what": "paint one of my places in the colors of %s", "trick": "paint a place in the colors of a picture", "takes": "a picture I liked"},
 	"present": {"what": "make something of %s, which you gave me", "trick": "make something out of a present", "takes": "a file from you"},
 	"grid": {"what": "let %s live by its rules on a board", "trick": "make little squares that live by rules", "takes": "the rules of a cell game", "makes": true},
 }
@@ -87,6 +88,7 @@ func could(way: String, about: String) -> bool:
 		"grid": return s.has("cells")
 		"flip": return s.has("flip")
 		"moves": return s.has("moves")
+		"paint": return s.has("paints")
 		"present": return false # only when you bring one
 	return Cards.can_make(about)
 
@@ -94,7 +96,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.7, "flip": 1.4, "moves": 1.7, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.7, "flip": 1.4, "moves": 1.7, "paint": 1.3, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -183,6 +185,8 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"long": s.long})
 		"flip":
 			back.call({"recipe": Flipbook.recipe(s.flip, about), "flip": s.flip.duplicate(true)})
+		"paint":
+			back.call({"paints": s.paints.duplicate()})
 		"moves":
 			back.call({"moves": s.moves.duplicate(true)})
 		"grid":
@@ -288,6 +292,41 @@ func _find_voice(title: String, step: int, back: Callable) -> void:
 
 # --- Making it part of a thing ----------------------------------------------------------------
 
+## Something that stands in one of its places, one it likes and that hasn't been painted yet.
+func place_to_paint(mind: CatMind) -> Dictionary:
+	var best := {}
+	var top := 0.0
+	for p in mind._order.my_parts():
+		var there := _things_of(p)
+		if there.is_empty() or (there.size() < 2 and not p.has("floor")): # a sign alone is no room
+			continue
+		var pull := (there.size() + 1.0) * mind._rng.randf_range(0.3, 1.0) * (0.25 if p.has("paints") else 1.0)
+		if pull > top:
+			top = pull
+			best = there[0]
+	return best
+
+
+func _things_of(p: Dictionary) -> Array[Dictionary]:
+	return _world.items_in(Order.area(p).grow(1.0)).filter(func(i: Dictionary) -> bool: return i.type == "furniture" and i.has("color") and int(i.get("part", -1)) == int(p.id))
+
+
+## The whole place wears the colors now: floor, walls, furniture. The things it made stay as they are.
+func _paint(item: Dictionary, paints: Array) -> String:
+	var p: Dictionary = _world.order.part(int(item.get("part", -1)))
+	if p.is_empty():
+		return "it looks the same"
+	p.paints = paints.duplicate()
+	var two := Flooring.from_paints(paints)
+	for i in _things_of(p):
+		i.color = two[1][hash(i.kind) % 6]
+		_world.tiles.refresh(i)
+	if p.has("floor"):
+		p.floor.colors = two[0]
+		_world.floors.lay_all(p.floor, Order.door(p))
+	return "\"%s\" has its colors now" % p.name
+
+
 ## Changes the thing. Returns what it expects to happen now, in words.
 func put(way: String, item: Dictionary, got: Dictionary) -> String:
 	var name := World.name_of(item)
@@ -327,6 +366,8 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		item.flip = got.flip.duplicate(true)
 		item.colors = got.flip.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))
 		expect = "it moves"
+	if got.has("paints"):
+		expect = _paint(item, got.paints)
 	if got.has("moves"):
 		item.moves = got.moves.duplicate(true)
 		expect = Moves.told(got.moves)

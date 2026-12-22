@@ -128,7 +128,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | What is found | What it can become here | Where from |
 |---|---|---|
 | Words about a thing | An understanding card: shape, colors, movement (built) | Any page |
-| A picture | A drawing in its own squares (built); a relief, a floor, the colors of a room | Any page |
+| A picture | A drawing in its own squares, a floor (built); **a relief** where the light parts stick out, **the colors of a whole place** (built) | Any page |
 | A picture somebody made | A way of drawing: where the strokes go, how long, how dark, the colors (built) | Any page about art |
 | What a picture shows, in words | A small scene to walk around (built) | Any page |
 | A list of numbers | A row of towers, each exactly as tall as its number (built) | Any page with a table |
@@ -148,7 +148,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, voices, tunes, real shapes, blown-up
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into

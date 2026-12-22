@@ -167,6 +167,8 @@ func _plan() -> void:
 			things.append({"recipe": find.recipe, "fondness": find.get("liking", 0.3) - 0.6, "colors": find.recipe.get("colors", [])})
 	var old: Dictionary = _part.get("floor", {})
 	_part.floor = Flooring.plan(Order.area(_part), Color(str(_part.color)), things, _m._order.eye, _m._rng, "" if old.is_empty() else old.how + old.of)
+	if _part.has("paints"):
+		_part.floor.colors = Flooring.from_paints(_part.paints)[0]
 	_part.floor.since = _f().age
 
 

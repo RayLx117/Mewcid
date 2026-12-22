@@ -976,7 +976,7 @@ func _check_doors(number: int) -> void:
 	Cards.keep_scraps("snail", some)
 	_check(Cards.scraps_of("snail").has("flip") and Flipbook.from_samples([film[0], film[0], film[0], film[0]]).is_empty(), "what moves is seen, what doesn't isn't", true)
 	for way: String in Ways.LIST:
-		if way == "present":
+		if way in ["present", "paint"]: # those need you, or a place that is lived in
 			continue
 		_check(world.ways.could(way, "snail"), "%s could be tried" % way, true)
 		while not mind.job.is_empty():
@@ -1236,6 +1236,15 @@ func _check_lived(number: int) -> void:
 		for what: String in (who._settling.counts if who else {}):
 			both[what] = both.get(what, 0) + who._settling.counts[what]
 	_check(both.get("extend", 0) + both.get("finish", 0) >= 1, "old things were taken up again: %s" % [both])
+	# A picture it liked, for a whole place.
+	Cards.keep_scraps("Water Lilies", {"paints": ["2c5a8c", "5f9160", "d6a0c8", "8cc0d8", "30406a", "e8d8b0"]})
+	var spot := world.ways.place_to_paint(main.mind)
+	_check(world.ways.could("paint", "Water Lilies") and not spot.is_empty(), "there is a place to paint", true)
+	if not spot.is_empty():
+		var said := world.ways.put("paint", spot, {"paints": Cards.scraps_of("Water Lilies").paints})
+		var painted := world.order.part(int(spot.part))
+		var wears: Array = Flooring.from_paints(painted.paints)[1]
+		_check(world.ways._things_of(painted).all(func(i: Dictionary) -> bool: return i.color in wears) and (not painted.has("floor") or Flooring.is_sound(painted.floor)), "%s" % said)
 	_check(world.items.size() > 45 and world.items.size() < 160, "%d things after 5 hours" % world.items.size())
 	_check(world.items.all(func(i: Dictionary) -> bool: return World.is_sound(i)), "all of them sound")
 	# Nothing stands in anything else.
