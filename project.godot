@@ -20,10 +20,6 @@ environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 
 [shader_globals]
 
-block_px={
-"type": "float",
-"value": 10.0
-}
 block_soft={
 "type": "float",
 "value": 0.35
@@ -48,7 +44,11 @@ brightness={
 "type": "float",
 "value": 1.0
 }
-block_origin={
-"type": "vec2",
-"value": Vector2(0, 0)
+dull_color={
+"type": "float",
+"value": 0.3
+}
+dull_light={
+"type": "float",
+"value": 0.5
 }

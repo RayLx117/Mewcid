@@ -1,16 +1,14 @@
-// Glossy checkered floor. The reflection is a mirrored view of the cat that has been
-// through the same block filter.
+// Glossy checkered floor. It reflects solid things here; soft_draw.gdshader adds the
+// reflections of soft things on top.
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 
-uniform sampler2D mirror_blocks : filter_linear, repeat_disable;
 uniform sampler2D mirror_mask : filter_nearest, repeat_disable;
 uniform float filter_on = 1.0;
 uniform float reflection = 0.6;
 uniform float tile_size = 1.7;
-uniform vec3 backdrop : source_color = vec3(0.09, 0.133, 0.222);
 
 varying vec3 world_pos;
 
@@ -48,15 +46,16 @@ void fragment() {
 	vec3 col = mix(vec3(0.008, 0.012, 0.024), tile, light_tile);
 
 	float d = length(world_pos - CAMERA_POSITION_WORLD);
-	col = mix(col, backdrop, smoothstep(9.0, 25.0, d) * 0.96);
+	col = mix(col, BACKDROP, smoothstep(10.0, 38.0, d) * 0.97);
 
-	vec2 pixel = vec2(FRAGCOORD.x, VIEWPORT_SIZE.y - FRAGCOORD.y);
-	vec4 cat;
-	if (filter_on > 0.5) {
-		cat = sample_blocks(mirror_blocks, pixel);
-		cat.rgb *= brightness;
-	} else {
-		cat = vec4(texture(mirror_mask, pixel / VIEWPORT_SIZE).r > 0.0001 ? 1.0 : 0.0);
+	vec2 uv = vec2(FRAGCOORD.x, VIEWPORT_SIZE.y - FRAGCOORD.y) / VIEWPORT_SIZE;
+	vec3 m = textureLod(mirror_mask, uv, 0.0).rgb;
+	int thing = mask_id(m);
+	if (thing == SOLID_ID) {
+		vec3 seen = mix(to_linear(mask_color(m)), BACKDROP, haze(m.r * MASK_DEPTH_RANGE));
+		col = mix(col, seen, reflection);
+	} else if (thing > 0 && filter_on < 0.5) {
+		col = mix(col, vec3(0.7), reflection * 0.8);
 	}
-	ALBEDO = col * (1.0 - cat.a * reflection) + cat.rgb * reflection;
+	ALBEDO = col;
 }

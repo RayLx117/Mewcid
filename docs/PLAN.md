@@ -8,11 +8,12 @@ bored, gets sad, changes its mind, and slowly turns an empty world into its own.
 
 **Color is how much the cat cares.**
 
-- The cat is always in full color.
-- What it is working on, or loves, glows with the same moving patches.
-- Things it has lost interest in slowly fade to gray.
-- Podiums, walls and floors are plain gray. They were never the point.
-- If it returns to an old piece, the color comes back.
+Every *thing* has the soft color squares, on a scale from dull to bright:
+
+- The cat, what it is working on, and what it loves are bright and glowing.
+- Things it has lost interest in fade: grayer, darker, softer colors, but never fully plain.
+- If it returns to an old piece, the brightness comes back.
+- The **environment** (ground, walls, podiums) has no squares. It is the place, not a thing in it.
 
 Nobody has to explain this to the player. You can look across the world and see what
 mattered to it.
@@ -247,7 +248,7 @@ Each step ends with something you can open and judge. The riskiest things come f
 
 | Step | What gets built | It's done when |
 |---|---|---|
-| **1. Walk in** | First-person view. The filter works on many objects at once, plus plain gray ones. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
+| **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
 | **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
 | **3. It feels** | Thinking pose and the blurry idea shape, all the feeling scales with causes, moods, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
@@ -267,8 +268,8 @@ prove that every world turns out different, and none gets stuck.
 
 ## 10. What could go wrong
 
-- **The filter is built around one cat.** All blocks are sized from its distance. A whole world needs
-  blocks sized by each object's distance. This is the biggest technical unknown, so it is step 1.
+- **Up to 62 soft things can be drawn at once.** Each now has its own block size, which was the biggest
+  unknown and works. A full world will need far things merged or skipped; we handle that in step 2.
 - **AI sculptures may look like lumps.** We test this early in step 5 with about 30 subjects before
   building on it. Fallbacks: let it correct its own design once, or use more found objects.
 - **Wandering from idea to idea is not proven yet.** Wikipedia's limits stopped the first test. It gets

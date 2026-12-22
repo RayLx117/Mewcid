@@ -1,37 +1,29 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="main"]
+[ext_resource type="Script" path="res://scripts/block_filter.gd" id="block_filter"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="player"]
+[ext_resource type="Script" path="res://scripts/player_body.gd" id="player_body"]
 [ext_resource type="Script" path="res://scripts/cat.gd" id="cat"]
+[ext_resource type="Script" path="res://scripts/cat_stroll.gd" id="stroll"]
+[ext_resource type="Script" path="res://scripts/solid.gd" id="solid"]
+[ext_resource type="Script" path="res://scripts/sculpture.gd" id="sculpture"]
 [ext_resource type="Script" path="res://scripts/panel.gd" id="panel"]
 [ext_resource type="Shader" path="res://shaders/floor.gdshader" id="floor"]
-[ext_resource type="Shader" path="res://shaders/filter.gdshader" id="filter"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
 [ext_resource type="Shader" path="res://shaders/screen_finish.gdshader" id="finish"]
-[ext_resource type="Shader" path="res://shaders/blocks.gdshader" id="blocks"]
 
 [sub_resource type="Environment" id="env_main"]
 background_mode = 1
 background_color = Color(0.09, 0.133, 0.222, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.35, 0.4, 0.7, 1)
-ambient_light_energy = 0.5
 glow_enabled = true
 glow_intensity = 0.5
 glow_bloom = 0.12
 glow_blend_mode = 0
 glow_hdr_threshold = 0.8
 
-[sub_resource type="Environment" id="env_mask"]
-background_mode = 1
-background_color = Color(0, 0, 0, 1)
-
-[sub_resource type="ShaderMaterial" id="blocks_mat"]
-shader = ExtResource("blocks")
-
-[sub_resource type="ShaderMaterial" id="mirror_blocks_mat"]
-shader = ExtResource("blocks")
-
 [sub_resource type="PlaneMesh" id="plane"]
-size = Vector2(160, 160)
+size = Vector2(240, 240)
 
 [sub_resource type="ShaderMaterial" id="floor_mat"]
 shader = ExtResource("floor")
@@ -39,24 +31,15 @@ shader = ExtResource("floor")
 [sub_resource type="QuadMesh" id="quad"]
 size = Vector2(2, 2)
 
-[sub_resource type="ShaderMaterial" id="overlay_mat"]
-render_priority = -100
-shader = ExtResource("filter")
+[sub_resource type="ShaderMaterial" id="backdrop_mat"]
+shader = ExtResource("backdrop")
 
 [sub_resource type="ShaderMaterial" id="finish_mat"]
 shader = ExtResource("finish")
 
-[sub_resource type="StandardMaterial3D" id="plain"]
-albedo_color = Color(0.2, 0.23, 0.36, 1)
-roughness = 0.7
-
-[sub_resource type="BoxMesh" id="pillar"]
-material = SubResource("plain")
-size = Vector3(0.7, 3.2, 0.7)
-
-[sub_resource type="BoxMesh" id="crate"]
-material = SubResource("plain")
-size = Vector3(1.1, 0.8, 1.1)
+[sub_resource type="CapsuleShape3D" id="player_shape"]
+radius = 0.32
+height = 1.7
 
 [node name="Main" type="Node3D"]
 script = ExtResource("main")
@@ -64,71 +47,178 @@ script = ExtResource("main")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("env_main")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-50, 35, 0)
-light_energy = 0.7
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0.4, 0, 5)
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("player")
 
-[node name="Floor" type="MeshInstance3D" parent="."]
-material_override = SubResource("floor_mat")
-mesh = SubResource("plane")
+[node name="Shape" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.86, 0)
+shape = SubResource("player_shape")
 
-[node name="Pillar" type="MeshInstance3D" parent="."]
-position = Vector3(3.2, 1.6, -3)
-mesh = SubResource("pillar")
+[node name="Camera" type="Camera3D" parent="Player"]
+position = Vector3(0, 1.5, 0)
+fov = 62.0
+near = 0.08
+far = 200.0
+current = true
 
-[node name="Crate" type="MeshInstance3D" parent="."]
-position = Vector3(-3.4, 0.4, 2.5)
-mesh = SubResource("crate")
+[node name="Backdrop" type="MeshInstance3D" parent="Player/Camera"]
+material_override = SubResource("backdrop_mat")
+cast_shadow = 0
+extra_cull_margin = 16384.0
+mesh = SubResource("quad")
+
+[node name="Body" type="Node3D" parent="Player"]
+script = ExtResource("player_body")
 
 [node name="Cat" type="Node3D" parent="."]
 rotation_degrees = Vector3(0, 148, 0)
 script = ExtResource("cat")
 
-[node name="Camera" type="Camera3D" parent="."]
-position = Vector3(0, 1.3, 6)
-fov = 24.0
-far = 200.0
-current = true
+[node name="Stroll" type="Node" parent="Cat"]
+script = ExtResource("stroll")
 
-[node name="Filter" type="MeshInstance3D" parent="Camera"]
-material_override = SubResource("overlay_mat")
-cast_shadow = 0
-extra_cull_margin = 16384.0
-mesh = SubResource("quad")
+[node name="Floor" type="MeshInstance3D" parent="."]
+material_override = SubResource("floor_mat")
+mesh = SubResource("plane")
 
-[node name="PaintView" type="SubViewport" parent="."]
-use_hdr_2d = true
-render_target_update_mode = 4
+[node name="Environment" type="Node3D" parent="."]
 
-[node name="Camera" type="Camera3D" parent="PaintView"]
-environment = SubResource("env_mask")
-current = true
+[node name="BackWall" type="StaticBody3D" parent="Environment"]
+position = Vector3(0, 0, -8)
+script = ExtResource("solid")
+size = Vector3(13, 3.6, 0.4)
+shade = 0.22
 
-[node name="BlocksView" type="SubViewport" parent="."]
-disable_3d = true
-transparent_bg = true
-use_hdr_2d = true
-render_target_update_mode = 4
+[node name="LeftWall" type="StaticBody3D" parent="Environment"]
+position = Vector3(-8, 0, -3.2)
+script = ExtResource("solid")
+size = Vector3(0.4, 3.6, 10)
+shade = 0.22
 
-[node name="Rect" type="ColorRect" parent="BlocksView"]
-material = SubResource("blocks_mat")
+[node name="PodiumBright" type="StaticBody3D" parent="Environment"]
+position = Vector3(-3.4, 0, -5.6)
+script = ExtResource("solid")
+size = Vector3(1.3, 0.9, 1.3)
+shade = 0.6
 
-[node name="MirrorView" type="SubViewport" parent="."]
-use_hdr_2d = true
-render_target_update_mode = 4
+[node name="PodiumMiddle" type="StaticBody3D" parent="Environment"]
+position = Vector3(0, 0, -5.6)
+script = ExtResource("solid")
+size = Vector3(1.3, 0.9, 1.3)
+shade = 0.6
 
-[node name="Camera" type="Camera3D" parent="MirrorView"]
-environment = SubResource("env_mask")
-current = true
+[node name="PodiumDull" type="StaticBody3D" parent="Environment"]
+position = Vector3(3.4, 0, -5.6)
+script = ExtResource("solid")
+size = Vector3(1.3, 0.9, 1.3)
+shade = 0.6
 
-[node name="MirrorBlocksView" type="SubViewport" parent="."]
-disable_3d = true
-transparent_bg = true
-use_hdr_2d = true
-render_target_update_mode = 4
+[node name="PodiumFish" type="StaticBody3D" parent="Environment"]
+position = Vector3(-6, 0, 0.6)
+script = ExtResource("solid")
+size = Vector3(1.6, 0.6, 1.1)
+shade = 0.6
 
-[node name="Rect" type="ColorRect" parent="MirrorBlocksView"]
-material = SubResource("mirror_blocks_mat")
+[node name="PodiumBeside" type="StaticBody3D" parent="Environment"]
+position = Vector3(3.6, 0, 1.2)
+script = ExtResource("solid")
+size = Vector3(1.1, 0.75, 1.1)
+shade = 0.6
+
+[node name="ArchLeft" type="StaticBody3D" parent="Environment"]
+position = Vector3(9.4, 0, -5)
+script = ExtResource("solid")
+size = Vector3(0.8, 3.8, 0.8)
+shade = 0.4
+
+[node name="ArchRight" type="StaticBody3D" parent="Environment"]
+position = Vector3(9.4, 0, -1)
+script = ExtResource("solid")
+size = Vector3(0.8, 3.8, 0.8)
+shade = 0.4
+
+[node name="ArchTop" type="StaticBody3D" parent="Environment"]
+position = Vector3(9.4, 3.8, -3)
+script = ExtResource("solid")
+size = Vector3(0.8, 0.7, 4.8)
+shade = 0.4
+
+[node name="Step" type="StaticBody3D" parent="Environment"]
+position = Vector3(6.3, 0, 8)
+script = ExtResource("solid")
+size = Vector3(3, 0.35, 2)
+shade = 0.35
+
+[node name="Things" type="Node3D" parent="."]
+
+[node name="Bright" type="Node3D" parent="Things"]
+position = Vector3(-3.4, 0.9, -5.6)
+rotation_degrees = Vector3(0, 20, 0)
+script = ExtResource("sculpture")
+kind = "mushroom"
+paint_seed = 1
+height = 1.2
+vivid = 1.0
+
+[node name="Middle" type="Node3D" parent="Things"]
+position = Vector3(0, 0.9, -5.6)
+rotation_degrees = Vector3(0, 20, 0)
+script = ExtResource("sculpture")
+kind = "mushroom"
+paint_seed = 1
+height = 1.2
+vivid = 0.5
+
+[node name="Dull" type="Node3D" parent="Things"]
+position = Vector3(3.4, 0.9, -5.6)
+rotation_degrees = Vector3(0, 20, 0)
+script = ExtResource("sculpture")
+kind = "mushroom"
+paint_seed = 1
+height = 1.2
+vivid = 0.0
+
+[node name="Fish" type="Node3D" parent="Things"]
+position = Vector3(-6, 0.6, 0.6)
+rotation_degrees = Vector3(0, 70, 0)
+script = ExtResource("sculpture")
+kind = "fish"
+paint_seed = 5
+height = 1.3
+vivid = 0.75
+
+[node name="Beside" type="Node3D" parent="Things"]
+position = Vector3(3.6, 0.75, 1.2)
+rotation_degrees = Vector3(0, -25, 0)
+script = ExtResource("sculpture")
+kind = "lighthouse"
+paint_seed = 3
+height = 1.3
+vivid = 1.0
+
+[node name="Far" type="Node3D" parent="Things"]
+position = Vector3(24, 0, -9)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("sculpture")
+kind = "lighthouse"
+paint_seed = 8
+height = 7.0
+vivid = 1.0
+
+[node name="Forgotten" type="Node3D" parent="Things"]
+position = Vector3(16, 0, 3)
+rotation_degrees = Vector3(0, 40, 0)
+script = ExtResource("sculpture")
+kind = "fish"
+paint_seed = 2
+height = 2.2
+vivid = 0.1
+
+[node name="BlockFilter" type="Node" parent="."]
+script = ExtResource("block_filter")
 
 [node name="Finish" type="CanvasLayer" parent="."]
 
@@ -140,5 +230,6 @@ anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="Panel" type="CanvasLayer" parent="."]
+visible = false
 layer = 2
 script = ExtResource("panel")

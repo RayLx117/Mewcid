@@ -5,10 +5,12 @@ const SLIDERS := [
 	["block_size", "Block size", 0.02, 0.12],
 	["block_soft", "Block softness", 0.0, 1.0],
 	["shift_speed", "Shift speed", 0.0, 4.0],
-	["move_boost", "Faster when walking", 0.0, 3.0],
+	["move_boost", "Faster when cat walks", 0.0, 3.0],
 	["color_drift", "Color change", 0.0, 1.5],
 	["patch_wander", "Patch movement", 0.0, 0.2],
 	["brightness", "Brightness", 0.4, 1.6],
+	["dull_color", "Dull things: color", 0.0, 1.0],
+	["dull_light", "Dull things: brightness", 0.1, 1.0],
 	["rim", "Edge light", 0.0, 1.0],
 	["glow", "Glow", 0.0, 2.0],
 	["reflection", "Floor reflection", 0.0, 1.0],
@@ -32,7 +34,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "F  filter on/off      H  hide this panel\nWASD  walk      E  auto-walk\nDrag  look around      Wheel  zoom")
+	_label(box, "WASD  walk      Shift  run      Mouse  look\nF  filter on/off\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3

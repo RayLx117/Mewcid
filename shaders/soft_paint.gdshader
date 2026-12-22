@@ -1,13 +1,14 @@
-// Put this on the model. The normal camera sees plain glowing white (filter off);
+// Put this on soft things. The normal camera sees them plain white to gray (filter off);
 // the hidden cameras see it painted with overlapping, slowly shifting patches.
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 
-const uint LAYER_WHITE = 4u; // see scripts/main.gd
 const int MAX_PATCHES = 14;
 
+instance uniform float vivid : hint_range(0.0, 1.0) = 1.0;
+instance uniform int thing_id = 0;
 uniform bool dark = false; // pupils
 // From mesh space to this part's paint box, where each side is at -1 or 1.
 uniform mat4 to_paint = mat4(1.0);
@@ -75,9 +76,9 @@ void fragment() {
 	float shade = 0.96 + 0.06 * n.y;
 	if ((CAMERA_VISIBLE_LAYERS & LAYER_WHITE) != 0u) {
 		float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-		ALBEDO = dark ? vec3(0.03) : vec3(mix(0.62, 1.15, facing));
+		ALBEDO = dark ? vec3(0.03) : vec3(mix(0.62, 1.15, facing)) * mix(0.3, 1.0, vivid);
 	} else {
 		vec3 col = patch_count == 0 ? base_color : paint() * shade;
-		ALBEDO = pack_mask(view_dist, col);
+		ALBEDO = pack_mask(view_dist, apply_vivid(col, vivid), thing_id);
 	}
 }

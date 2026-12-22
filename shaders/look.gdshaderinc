@@ -1,19 +1,24 @@
 // Shared by all the Mewcid shaders.
 //
-// How the look is made:
-//  1. cat.gdshader paints colour patches onto the model, seen only by hidden cameras.
-//  2. blocks.gdshader averages that picture into a small one: one pixel per block.
-//  3. filter.gdshader draws those blocks over the scene with soft edges.
-// Averaging means blocks fade in and out as the model moves; they never pop.
+// Soft things (the cat, sculptures) are made in three steps:
+//  1. soft_paint.gdshader paints colour patches on the model, seen only by hidden cameras.
+//  2. blocks.gdshader averages that picture into blocks. Every thing has its own grid, sized
+//     by its distance and pinned to it, in one shared picture (the atlas).
+//  3. soft_draw.gdshader draws each thing's blocks over the scene with soft edges.
+// The environment (walls, podiums, floor) has no squares: see solid.gdshader, floor.gdshader.
 
-global uniform float block_px;     // size of a block on screen, in pixels
-global uniform vec2 block_origin;  // the grid is pinned here, so it follows the cat
 global uniform float block_soft;   // 0 crisp block edges, 1 fully blurred
 global uniform float fx_time;      // background lines and floor
 global uniform float shift_time;   // colour patches
 global uniform float brightness;
+global uniform float dull_color;   // how much colour the dullest things keep
+global uniform float dull_light;   // how bright the dullest things are
 
+const uint LAYER_WHITE = 4u;        // see scripts/block_filter.gd
+const uint LAYER_MIRROR_ONLY = 16u;
 const float MASK_DEPTH_RANGE = 100.0;
+const int SOLID_ID = 63;            // marks solid things in the mirrored picture
+const vec3 BACKDROP = vec3(0.0085, 0.0162, 0.0405);
 
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -39,32 +44,53 @@ vec3 turn_hue(vec3 c, float angle) {
 	return c * co + cross(k, c) * s + k * dot(k, c) * (1.0 - co);
 }
 
-// The mask stores r = distance, g and b = a 7-7-7 bit colour (exact in half floats).
-vec3 pack_mask(float dist, vec3 srgb) {
-	vec3 q = floor(clamp(srgb, 0.0, 1.0) * 127.0 + 0.5);
-	float hi = floor(q.b / 8.0);
-	return vec3(dist / MASK_DEPTH_RANGE, (q.r * 16.0 + hi) / 2048.0, (q.g * 8.0 + q.b - hi * 8.0) / 2048.0);
+// vivid 1 is full glowing colour, 0 is a faded, darker gray that still has a little colour.
+vec3 apply_vivid(vec3 c, float vivid) {
+	float light = dot(c, vec3(0.3, 0.55, 0.15));
+	vec3 gray = vec3(mix(0.62, light, 0.55)) * vec3(0.97, 0.99, 1.06);
+	return mix(gray, c, mix(dull_color, 1.0, vivid)) * mix(dull_light, 1.0, vivid);
 }
 
-vec3 unpack_mask_color(vec3 m) {
-	float a = floor(m.g * 2048.0 + 0.5);
-	float b = floor(m.b * 2048.0 + 0.5);
-	float r = floor(a / 16.0);
-	float g = floor(b / 8.0);
-	return vec3(r, g, (a - r * 16.0) * 8.0 + b - g * 8.0) / 127.0;
+// Far things sink into the background colour.
+float haze(float dist) {
+	return smoothstep(22.0, 70.0, dist) * 0.9;
 }
 
-// Grid index of the top-left block in the small picture.
-vec2 first_block() {
-	return floor(-block_origin / block_px);
+// The hidden pictures store r = distance, and in g and b a 6-6-6 bit colour plus a 6-bit
+// id saying which thing it is. Each channel carries 12 bits as a half-float bit pattern,
+// spaced three apart so that a rounding error of one can't change the value.
+float bits_to_half(uint n) {
+	return unpackHalf2x16(n * 3u + 1537u).x;
 }
 
-// Soft-edged lookup of the block picture. Returns premultiplied colour and coverage.
-vec4 sample_blocks(sampler2D blocks, vec2 pixel) {
-	vec2 size = vec2(textureSize(blocks, 0));
-	vec2 p = (pixel - block_origin) / block_px - first_block() - 0.5;
+uint half_to_bits(float x) {
+	return (max(packHalf2x16(vec2(x, 0.0)) & 0xFFFFu, 1536u) - 1536u) / 3u;
+}
+
+vec3 pack_mask(float dist, vec3 srgb, int id) {
+	uvec3 q = uvec3(clamp(srgb, 0.0, 1.0) * 63.0 + 0.5);
+	return vec3(dist / MASK_DEPTH_RANGE, bits_to_half((q.r << 6u) | q.g), bits_to_half((q.b << 6u) | uint(id)));
+}
+
+int mask_id(vec3 m) {
+	return m.r > 0.0 ? int(half_to_bits(m.b) & 63u) : 0;
+}
+
+vec3 mask_color(vec3 m) {
+	uint rg = half_to_bits(m.g);
+	return vec3(uvec3(rg >> 6u, rg & 63u, half_to_bits(m.b) >> 6u)) / 63.0;
+}
+
+// Soft-edged lookup of one thing's blocks. Returns premultiplied colour and coverage.
+// grid: xy = where the grid is pinned (pixels), z = block size (pixels)
+// cell: xy = corner in the atlas, zw = size; first: grid index of the corner block
+vec4 sample_blocks(sampler2D atlas, vec2 pixel, vec4 grid, vec4 cell, vec2 first) {
+	vec2 p = (pixel - grid.xy) / grid.z - first - 0.5;
+	if (p.x < 0.0 || p.y < 0.0 || p.x > cell.z - 1.0 || p.y > cell.w - 1.0) {
+		return vec4(0.0);
+	}
 	vec2 f = fract(p);
-	float s = max(0.5 * block_soft, 0.6 / block_px);
+	float s = max(0.5 * block_soft, 0.6 / grid.z);
 	f = smoothstep(vec2(0.5 - s), vec2(0.5 + s), f);
-	return textureLod(blocks, (floor(p) + f + 0.5) / size, 0.0);
+	return textureLod(atlas, (cell.xy + floor(p) + f + 0.5) / vec2(textureSize(atlas, 0)), 0.0);
 }

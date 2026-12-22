@@ -5,6 +5,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_dis
 #include "res://shaders/look.gdshaderinc"
 
 uniform vec2 size = vec2(0.3, 0.13);
+instance uniform float vivid = 1.0;
 uniform sampler2D mask_tex : filter_nearest, repeat_disable;
 
 varying flat float visible_amount;
@@ -33,6 +34,6 @@ void fragment() {
 	vec2 soft = max(vec2(0.022) / shown_size, fwidth(p));
 	vec2 border = smoothstep(vec2(0.0), soft, 1.0 - abs(p));
 	float pupil = smoothstep(0.66 + soft.x * 0.5, 0.66 - soft.x * 0.5, abs(p.x));
-	ALBEDO = mix(vec3(0.78, 0.77, 0.76), vec3(0.045, 0.042, 0.04), pupil);
+	ALBEDO = mix(vec3(0.78, 0.77, 0.76), vec3(0.045, 0.042, 0.04), pupil) * mix(0.3, 1.0, vivid);
 	ALPHA = border.x * border.y * visible_amount;
 }

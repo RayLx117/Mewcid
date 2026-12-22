@@ -1,19 +1,20 @@
 extends SceneTree
-## Saves pictures of the test scene, for checking the look without playing it.
+## Saves pictures of the world, for checking the look without playing it.
 ## godot --path . --fixed-fps 30 --script tools/capture.gd -- <output folder> [shot ...]
 
+# at: where you stand, yaw: which way you face, look: up or down. Angles in degrees.
 const SHOTS := {
 	"default": {},
-	"panel": {"panel": true},
 	"white": {"filter": false},
-	"front": {"yaw": -0.5},
-	"side": {"yaw": 1.0},
-	"back": {"yaw": 2.75, "pitch": 0.25},
-	"far": {"zoom": 24.0},
-	"near": {"zoom": 5.0},
-	"walk": {"walk": true, "frames": 70},
+	"menu": {"menu": true},
+	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
+	"near_cat": {"at": Vector3(0.6, 0, 1.75), "yaw": 15.0},
+	"scale": {"at": Vector3(0, 0, -1.6), "yaw": 0.0, "look": -4.0},
+	"near_thing": {"at": Vector3(-3.3, 0, -4.2), "yaw": 0.0, "look": -8.0},
+	"behind_podium": {"at": Vector3(-3.4, 0, -7.3), "yaw": 200.0, "look": -8.0},
+	"far": {"at": Vector3(-6, 0, 6), "yaw": -65.0},
+	"down": {"at": Vector3(0.4, 0, 5), "look": -62.0},
 	"later": {"frames": 150},
-	"hidden": {"yaw": 2.32, "pitch": 0.1, "zoom": 11.0},
 }
 
 
@@ -29,12 +30,12 @@ func _run() -> void:
 		var main: Node3D = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
 		await process_frame
-		main.yaw = o.get("yaw", main.yaw)
-		main.pitch = o.get("pitch", main.pitch)
-		main.zoom = o.get("zoom", main.zoom)
-		main.auto_walk = o.get("walk", false)
+		main.player.position = o.get("at", main.player.position)
+		main.player.rotation_degrees.y = o.get("yaw", main.player.rotation_degrees.y)
+		main.player.pitch = deg_to_rad(o.get("look", 0.0))
+		main.get_node("Cat/Stroll").active = false
 		main.set_filter(o.get("filter", true))
-		main.get_node("Panel").visible = o.get("panel", false)
+		main.show_menu(o.get("menu", false))
 		for i in o.get("frames", 12):
 			await process_frame
 		await RenderingServer.frame_post_draw
