@@ -85,6 +85,11 @@ static func look(source: String) -> Dictionary:
 			return _no("this can't be used: %s" % _line(source, t.at))
 		if t.kind == "text" and i > 0 and solid[i - 1].kind == "word" and solid[i - 1].at + before.length() == t.at: # r"..."
 			return _no("this can't be used: %s" % _line(source, t.at))
+		# """ and ''' could hide something: where such a text ends isn't the same for everybody who reads it.
+		if t.kind == "text" and i > 0 and solid[i - 1].kind == "text":
+			return _no("write \"text\" on one line, and # for remarks. This can't be used: %s" % _line(source, t.at))
+		if t.text == "static" and after == "var": # that would run before anybody looks after it
+			return _no("this can't be used: %s" % _line(source, t.at))
 		if t.kind != "word":
 			continue
 		if t.text == "func" and solid[i + 1].kind == "word" and _is_at_start(source, t.at):
@@ -152,7 +157,7 @@ static func _kit_names() -> Array:
 
 static func _read(source: String) -> Array:
 	if _token == null:
-		_token = RegEx.create_from_string("(?<skip>[ \\t]+|#[^\\n]*|\\\\\\n)|(?<line>\\n)|(?<text>\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')|(?<number>0x[0-9a-fA-F_]+|0b[01_]+|\\d[\\d_]*(?:\\.(?!\\.)[\\d_]*)?(?:[eE][+-]?\\d+)?|\\.\\d+(?:[eE][+-]?\\d+)?)|(?<word>[A-Za-z_][A-Za-z0-9_]*)|(?<sign>->|:=|==|!=|<=|>=|\\*\\*=?|\\+=|-=|\\*=|/=|%=|&&|\\|\\||<<|>>|\\.\\.|[-+*/%<>=!&|^~.,:;()\\[\\]{}])")
+		_token = RegEx.create_from_string("(?<skip>[ \\t]+|#[^\\n]*|\\\\\\n)|(?<line>\\n)|(?<text>\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')|(?<number>0x[0-9a-fA-F_]+|0b[01_]+|\\d[\\d_]*(?:\\.(?!\\.)[\\d_]*)?(?:[eE][+-]?\\d+)?|\\.\\d+(?:[eE][+-]?\\d+)?)|(?<word>[A-Za-z_][A-Za-z0-9_]*)|(?<sign>->|:=|==|!=|<=|>=|\\*\\*=?|\\+=|-=|\\*=|/=|%=|&&|\\|\\||<<|>>|\\.\\.|[-+*/%<>=!&|^~.,:;()\\[\\]{}])")
 	var out := []
 	var at := 0
 	for hit in _token.search_all(source):
