@@ -226,6 +226,12 @@ is already here. This one makes new ones, while the game runs.
 7. Then it's something they can do: they do it again when they feel like it, get tired of it, and the other one learns it by watching. You can do it, too (G).
    Every ability is a file, and works in every world on this computer.
 
+**It runs on the real internet, too.** An ability can use what they read about a thing (real length, colors, a list of numbers, where it is, how the wind
+is there) and what goes on out there right now: the wind, the tide, the moon, an earthquake somewhere. The first kite flew on the real wind, and nobody had told
+the session to do that.
+
+**You can wish for something yourself**, in your own words, on the same page of the menu. They notice that you asked, and want to try it as well.
+
 **Safe:** a new script goes through a strict gate first (`ability_guard.gd`). It can only count, remember, and use the building blocks in `kit.gd`. It can't
 reach files, the internet, other programs, or the rest of the game, because it can't even name them. The session can only read and write in its folder, and has no
 commands and no web. Whatever an ability moves goes back afterwards. If the whole game ever stops while one runs, that one is put aside and sent for repair.

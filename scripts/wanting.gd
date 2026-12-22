@@ -31,7 +31,7 @@ func _init(mind: CatMind) -> void:
 func begin() -> void:
 	_all().over.connect(_over)
 	_m._world.creator.answered.connect(func(ask: Dictionary, how: String) -> void:
-		if ask.by.contains(_m.whose):
+		if ask.by.contains(_m.whose) or (ask.by == "you" and how in ["made", "better"]):
 			_news.append({"ask": ask, "how": how}))
 
 
@@ -193,7 +193,10 @@ func _hear(news: Dictionary) -> void:
 			fresh = a.file
 			_first = {}
 			_all().light(_m.cat.position + Vector3(0.8, 1.6, 0), false)
-			if news.how == "made":
+			if a.by == "you":
+				f.feel("you asked for something, too", {"interest": 0.4, "company": 0.15}, "You looked up and asked, the way I do. And something came down: %s. So it isn't only me. I'd like to know what it's like." % a.doing)
+				f.say("what did you ask for?|is that yours? can i?", "idea", 0.8)
+			elif news.how == "made":
 				f.feel("somebody heard it", {"joy": 0.35, "interest": 0.45, "company": 0.2}, "Something came down, very small and bright. I think that was the answer. %s should work now. Somebody is up there, and they listened." % a.doing.capitalize())
 				f.say("somebody heard me.|oh. it's different now.|you did hear me.", "surprise", 1.0)
 			else:

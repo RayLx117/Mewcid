@@ -36,6 +36,7 @@ var _written := 0
 var _pose_now := "stand"
 var _deeds := 0                 # what it did that anybody could see
 var _over := false
+var _heard := {}                # what happened outside before this began
 
 
 # --- Who, and where --------------------------------------------------------------------------
@@ -427,6 +428,62 @@ func burst(at: Vector3, color_of_it: Color, count := 8) -> void:
 	if at.is_finite():
 		_deeds += 1
 		_all.burst(at, color_of_it, clampi(count, 1, 20))
+
+
+# --- From outside ----------------------------------------------------------------------------
+
+const OUTSIDE := ["wind", "rain", "heat", "clouds", "waves", "tide", "sunstorm", "station", "moon", "sun"]
+const HAPPENING := ["quake", "edit", "hour"]
+
+## What they found out about something on the internet. Only what is known is in it, so: known.get("long", 2.0)
+## "colors": [Color], "long": metres, "list": [[name, number]] and "list_of": what is counted, "place": [north, east],
+## "wind": km/h and "gravity": m/s2 there, "before": what it was before it became that, "lines": what a page said.
+func read_about(name: String) -> Dictionary:
+	var card := Cards.named(name)
+	var s: Dictionary = Cards.scraps_of(name)
+	if s.is_empty() and card != "":
+		s = Cards.scraps_of(card)
+	var out := {}
+	var paints: Array = s.get("paints", Cards.of(card).get("colors", []) if card != "" else [])
+	if not paints.is_empty():
+		out.colors = paints.map(func(c: String) -> Color: return Color(c))
+	if s.has("long"):
+		out.long = s.long
+	if s.has("chart"):
+		out.list = s.chart.rows.duplicate(true)
+		out.list_of = s.chart.of
+	if s.has("at"):
+		out.place = s.at.duplicate()
+	for key: String in ["wind", "gravity"]:
+		if s.get("law", {}).has(key):
+			out[key] = float(s.law[key])
+	if s.has("stages") and s.stages.get("stages") is Array:
+		out.before = s.stages.stages.map(func(t: Variant) -> String: return str(t.get("name", "")) if t is Dictionary else str(t))
+	var lines: Array[String] = []
+	if card != "" and str(Cards.of(card).get("fact", "")) != "":
+		lines.append(str(Cards.of(card).fact))
+	for w: Dictionary in s.get("wants", []):
+		for line: String in w.how:
+			lines.append(line)
+	if not lines.is_empty():
+		out.lines = lines
+	return out
+
+
+## How much of it there is out there right now, 0 to 1. Real, and slowly changing.
+func outside(what: String) -> float:
+	return _world.live.level(what) if what in OUTSIDE else 0.0
+
+
+## How often that happened out there since this began: "quake" somewhere on earth, "edit" somebody changed a page in
+## the big encyclopedia, "hour" the clock struck.
+func happened(what: String) -> int:
+	if not what in HAPPENING:
+		return 0
+	var now := _world.live.count_of(what)
+	if not _heard.has(what):
+		_heard[what] = now
+	return now - int(_heard[what])
 
 
 # --- Remembering -----------------------------------------------------------------------------

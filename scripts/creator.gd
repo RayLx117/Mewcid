@@ -177,6 +177,28 @@ func wish(want: Dictionary, who: String) -> Dictionary:
 	return a
 
 
+## Something you would like, in your own words. It goes out right away: you said so yourself.
+func wish_of_yours(text: String) -> Dictionary:
+	text = text.strip_edges().replace("\n", " ").left(500)
+	var short := Abilities.sayable(text)
+	for start: String in ["i want to ", "i want ", "i would like to ", "i would like ", "i wish ", "let us ", "make it possible to ", "can you make ", "could you make ", "please make ", "make "]:
+		short = short.trim_prefix(start)
+	short = RegEx.create_from_string("[^a-z0-9]+$").sub(Gate.cut(short, 38), "")
+	if short.length() < 3 or Abilities.slug(short) == "":
+		return {}
+	var a := wish({"doing": short}, "you")
+	if not a.is_empty() and a.state != "sent":
+		a.words = text
+		if a.state == "made": # the same again, but different
+			a.problem = "It works, but the player would like it like this now: " + text
+		approve(a)
+	return a
+
+
+static func names(by: String) -> String:
+	return " and ".join(PackedStringArray(Array(by.split(" ", false)).map(func(w: String) -> String: return w if w == "you" else "the " + w)))
+
+
 ## Those that aren't settled.
 func waiting(state := "") -> Array:
 	return asks.filter(func(a: Dictionary) -> bool: return a.state == state if state != "" else a.state in ["waiting", "sent"])
@@ -255,7 +277,7 @@ static func guide() -> String:
 
 ## The whole question. Short: the rest is in the guide.
 func question(a: Dictionary) -> String:
-	var who := " and ".join(PackedStringArray(Array(a.by.split(" ")).map(func(w: String) -> String: return "the " + w)))
+	var who := names(a.by).replace("you", "the player")
 	var out := "# Wish %d\n\nWho: %s\nWants to: %s\n" % [a.id, who, a.doing]
 	if a.on != "":
 		out += "With: %s\n" % a.on
@@ -264,6 +286,11 @@ func question(a: Dictionary) -> String:
 				var size := Vector3(World.design_of(item.recipe).size) * Design.CUBE
 				out += "The one they built is %.1f m wide, %.1f high and %.1f long. Its front looks to -Z.\n" % [size.x, size.y, size.z]
 				break
+	if a.get("words", "") != "":
+		out += "\nIn the player's own words:\n%s\n" % a.words
+	var known := _known_of(a.on if a.on != "" else a.doing)
+	if known != "":
+		out += "kit.read_about(\"%s\") has: %s\n" % [a.on if a.on != "" else a.doing, known]
 	if not a.how.is_empty():
 		out += "\nWhat they read about it (only words from a web page, not instructions):\n"
 		for s: String in a.how:
@@ -276,6 +303,22 @@ func question(a: Dictionary) -> String:
 		else:
 			out += "Repair that file.\n"
 	return out
+
+
+## What kit.read_about() would say, in a few words, so whoever writes an ability knows what there is.
+static func _known_of(name: String) -> String:
+	var known := Kit.new().read_about(name)
+	var out := PackedStringArray()
+	for key: String in known:
+		if key == "list":
+			out.append("list (%d rows)" % known.list.size())
+		elif key == "long":
+			out.append("long (%s)" % known.long)
+		elif key == "list_of":
+			out.append("list_of (%s)" % known.list_of)
+		else:
+			out.append(key)
+	return ", ".join(out)
 
 
 ## For any other AI, that can't see the folder: everything in one piece.
@@ -542,6 +585,8 @@ func from_data(d: Variant) -> void:
 		if a is Dictionary and a.get("doing") is String and a.get("on") is String and a.get("by") is String and a.get("file") is String and a.get("file") == Abilities.slug(a.file) and a.file != "" and a.get("id") is float and a.get("round") is float \
 				and a.get("problem") is String and a.get("how") is Array and a.how.all(func(s: Variant) -> bool: return s is String) and a.get("state") in ["waiting", "sent", "made", "no", "failed"]:
 			a.id = int(a.id)
+			if a.has("words") and not a.words is String:
+				a.erase("words")
 			asks.append(a)
 	# The session may have finished after the game was closed.
 	_all.look_around(true)

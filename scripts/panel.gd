@@ -231,6 +231,21 @@ func _creator_page(box: VBoxContainer) -> void:
 	most.step = 1.0
 	most.drag_ended.connect(func(_c: bool) -> void: creator.keep())
 	_gap(box)
+	_wrapped(box, "Is there something you would like to do here? Say it in your own words.")
+	var yours := HBoxContainer.new()
+	yours.add_theme_constant_override("separation", 14)
+	box.add_child(yours)
+	var wish := LineEdit.new()
+	wish.custom_minimum_size.x = WIDE - 90
+	wish.max_length = 500
+	wish.placeholder_text = "a swing we can sit on"
+	yours.add_child(wish)
+	var ask := func() -> void:
+		if not creator.wish_of_yours(wish.text).is_empty():
+			wish.text = ""
+	wish.text_submitted.connect(func(_t: String) -> void: ask.call())
+	_small(yours, "Ask", ask)
+	_gap(box)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
 	box.add_child(list)
@@ -256,7 +271,7 @@ func _wish_row(list: VBoxContainer, a: Dictionary) -> void:
 	var one := VBoxContainer.new()
 	list.add_child(one)
 	_label(one, "%s%s" % [a.doing, "  with a " + a.on if a.on != "" and not a.doing.contains(a.on) else ""], 16, 1.0)
-	_wrapped(one, "the %s   -   %s%s" % [a.by.replace(" ", " and the "), SAID[a.state], ":  " + a.problem.left(160) if a.problem != "" else ""])
+	_wrapped(one, "%s   -   %s%s" % [Creator.names(a.by), SAID[a.state], ":  " + a.problem.left(160) if a.problem != "" else ""])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	one.add_child(row)

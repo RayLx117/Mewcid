@@ -92,6 +92,11 @@ Being heard and seen
 - `feel({"joy": 0.2})` joy calm interest energy pride company safety, -0.3 to 0.3
 - `note(half_steps, at, loud := 0.6)`, `knock(at, hard := 0.5)`, `burst(at, color, count := 8)`
 
+From the real internet (use it where it fits: this world lives on it)
+- `read_about(name) -> Dictionary` what they found out about something; only what is known is in it, so always `.get(key, otherwise)`: `colors` [Color], `long` real metres, `list` [[name, number]] with `list_of`, `place` [north, east], `wind` km/h, `gravity` m/s2, `before` stages it goes through, `lines` sentences
+- `outside(what) -> float` 0 to 1, right now: "wind" "rain" "heat" "clouds" "waves" "tide" "sunstorm" "station" (the space station overhead) "moon" (how full) "sun" (day). A kite flies on the real wind, a boat rises with the real tide
+- `happened(what) -> int` how often since you first asked: "quake" (somewhere on earth) "edit" (somebody changed an encyclopedia page) "hour"
+
 Remembering
 - `remember(key, value)`, `recall(key, otherwise)` numbers, words, lists; kept when the game closes. Good for getting better at it
 - `chance() -> float` 0 to 1, `between(a, b) -> float`

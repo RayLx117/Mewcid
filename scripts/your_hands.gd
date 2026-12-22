@@ -576,7 +576,7 @@ func _asked() -> String:
 		return "W A S D   steer            G   enough"
 	if question.is_empty():
 		var a := _petition()
-		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [a.by.replace(" ", " and the "), a.doing] if not a.is_empty() else ""
+		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [Creator.names(a.by).trim_prefix("the "), a.doing] if not a.is_empty() else ""
 	match question.kind:
 		"yes": return "Y   yes            N   no"
 		"pick":

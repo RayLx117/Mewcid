@@ -2231,6 +2231,26 @@ func _check_wishes(number: int) -> void:
 		world.abilities.tick(run, 0.3)
 	var stood := world.abilities.standing.size()
 	_check(stood >= 4 and world.ground.reachable(mind._here()) > 1000, "what was built stays, and every way is open (%d parts)" % stood)
+	# What they read, and what goes on out there right now, is there for whatever gets made.
+	Cards.keep_scraps("whale", {"long": 25.0, "at": [64.1, -21.9], "chart": {"of": "Length", "rows": [["Blue whale", 30.0], ["Orca", 8.0], ["Sperm whale", 16.0], ["Beluga", 5.0]]}})
+	why = world.abilities.take_in("measuring", "extends Ability\nconst ABOUT := {\"doing\": \"measuring\", \"on\": [], \"long\": 30}\nfunc tick(_delta: float) -> bool:\n\tvar known := kit.read_about(\"whale\")\n\tvar rows: Array = known.get(\"list\", [])\n\tvar long: float = known.get(\"long\", 2.0)\n\tkit.remember(\"found\", [long, rows.size(), kit.outside(\"moon\"), kit.outside(\"wind\"), kit.happened(\"hour\"), kit.read_about(\"nothing at all\").size()])\n\tkit.tap()\n\treturn kit.time() > 1.5\n")
+	_check(why == "", "something that uses the internet comes in %s" % why)
+	run = world.abilities.begin("measuring", "you")
+	while world.abilities.runs.has(run):
+		world.abilities.tick(run, 0.3)
+	var found: Array = world.abilities.recall("measuring", "found", [])
+	_check(found.size() == 6 and found[0] == 25.0 and found[1] == 4 and found[2] >= 0.0 and found[2] <= 1.0 and found[4] == 0 and found[5] == 0, "it knows what they read, and what goes on out there: %s" % [found])
+	# You can wish for something, too.
+	asks.clear()
+	asks.append({})
+	var yours := world.creator.wish_of_yours("I want a swing that we can both sit on, please!")
+	_check(yours.get("doing") == "a swing that we can both sit on" or yours.get("doing", "").begins_with("a swing"), "your wish has a short name: %s" % yours.get("doing"))
+	await _frames(4)
+	_check(asks.size() > 1 and world.creator.question(asks[1]).contains("both sit on, please!") and world.creator.question(asks[1]).contains("the player"), "what you wish for goes out in your own words")
+	_check(world.creator.wish_of_yours("?!").is_empty(), "nothing isn't a wish")
+	world.creator.asks.erase(yours)
+	world.abilities.library.erase(yours.get("file", ""))
+	DirAccess.remove_absolute(world.abilities.file_of(yours.get("file", "nothing")))
 	# All of that is still there tomorrow.
 	world.save()
 	var skills := mind._wanting.skills.duplicate(true)
