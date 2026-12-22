@@ -1,0 +1,267 @@
+class_name Settling
+extends RefCounted
+## How a world gets lived in. An animal lays floors in the places it likes, goes far out to begin again where nobody
+## has been, takes up what it once gave up on, and builds on to old things it loves.
+
+const KINDS := ["floor", "leave", "finish", "extend"]
+const STATES := ["leave"]                      # standing somewhere
+const GOING := ["floor_go", "floor", "leave_go"]
+const SPEED := 9.0                             # tiles a second
+const ADDS := ["on top", "on top", "all over", "all over", "with wings", "on wheels", "on legs", "tower"]
+
+var counts := {}              # what it has done so far, for the checks
+
+var _m: CatMind
+var _since := {}
+var _part := {}
+var _order: Array = []        # tiles, in the order they're laid
+var _done := 0.0
+var _hums := 0
+
+
+func _init(mind: CatMind) -> void:
+	_m = mind
+
+
+func _f() -> Feelings:
+	return _m.feelings
+
+
+func _ago(kind: String) -> float:
+	return _f().age - _since.get(kind, 0.0)
+
+
+func wish(w: Dictionary) -> void:
+	var f := _f()
+	var up := func(v: float) -> float: return maxf(v, 0.0)
+	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
+		w.floor = (5.0 if _begun(_bare_place()) else 2.4) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
+	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
+		w.finish = 1.7 * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
+	if _ago("extend") > 1300.0 and not _loved().is_empty():
+		w.extend = 1.6 * up.call(0.6 + 0.6 * f.now.interest + 0.3 * f.who.playful)
+	# It needs a change: everything here is known, or somebody hurt it, or it simply wonders what is out there.
+	if _ago("leave") > 9000.0 and _m._order.my_parts().size() >= 5 and not _m._world.strain.is_full and not _m._around_player(8.0):
+		w.leave = 1.4 * up.call(0.35 + 0.5 * f.who.open - 0.5 * f.now.interest + 0.5 * f.you.hurt + 0.4 * f.them.hurt)
+
+
+## False if it comes to nothing.
+func start(what: String) -> bool:
+	_since[what] = _f().age
+	match what:
+		"floor":
+			_part = _bare_place()
+			if _part.is_empty():
+				return false
+			if not _begun(_part):
+				_plan()
+			_order = Flooring.order_of(_part.floor, Order.door(_part))
+			_m._world.floors.hold(_part.floor)
+			_go("floor_go", Order.door(_part))
+		"leave":
+			_part = _m._order.start_far(_m._rng)
+			if _part.is_empty():
+				return false
+			_go("leave_go", Order.door(_part))
+		"finish": return _take_up_again(_ruin())
+		"extend": return _build_on(_loved())
+	counts[what] = counts.get(what, 0) + 1
+	return true
+
+
+func _go(state: String, to: Vector2) -> void:
+	_m.doing = state
+	_m._go(_m._world.ground.nearest_free(to))
+
+
+func next(doing: String) -> void:
+	match doing:
+		"floor_go":
+			_done = _part.floor.laid
+			_follow()
+		"floor":
+			if _done >= _order.size():
+				_floor_is_done()
+			else:
+				_follow()
+		"leave_go":
+			_m._be("leave", _m._rng.randf_range(9.0, 16.0))
+			_f().feel("it went where nobody has been", {"interest": 0.45, "calm": 0.25, "safety": -0.08}, "I walked until the tower was small. Nobody has been here. I'm starting again from here.")
+		_:
+			_m._rest()
+
+
+## The tiles come down around it while it walks along with them.
+func tick(delta: float) -> void:
+	if _m.doing != "floor" or _part.is_empty():
+		return
+	var before := int(_done)
+	_done = minf(_done + delta * SPEED * _m._look.walk, _order.size())
+	for i in range(before, int(_done)):
+		_m._world.floors.lay(_part.floor, _order[i])
+	_part.floor.laid = int(_done)
+	_hums += int(_done) - before
+	if _hums > 12:
+		_hums = 0
+		var at := Flooring.spot_of(Flooring.tile_at(_part.floor, _order[mini(int(_done), _order.size() - 1)]))
+		_m._world.sounds.cube(Vector3(at.x, 0.0, at.y))
+
+
+func to_data() -> Dictionary:
+	return _since.duplicate()
+
+
+func from_data(d: Variant) -> void:
+	if d is Dictionary:
+		for kind: String in KINDS:
+			if d.get(kind) is float and is_finite(d[kind]):
+				_since[kind] = d[kind]
+
+
+func look_at() -> Vector3:
+	if _m.doing == "leave":
+		var a := _f().age * 0.35
+		return _m.cat.position + Vector3(cos(a) * 9.0, 1.0, sin(a) * 9.0)
+	return Vector3.INF
+
+
+# --- Floors --------------------------------------------------------------------------------
+
+func _begun(p: Dictionary) -> bool:
+	return p.has("floor") and int(p.floor.laid) < Flooring.size_of(p.floor)
+
+
+## The place that should get a floor next: one it began, or the one it loves most that has none. If all have one,
+## maybe one it is tired of.
+func _bare_place() -> Dictionary:
+	var best := {}
+	var top := 0.0
+	for p in _m._order.my_parts():
+		if _begun(p):
+			return p
+		if p.kind == "yard" or (p.has("floor") and _f().age - p.floor.get("since", 0.0) < 16000.0):
+			continue
+		var things := _m._order.members(p)
+		if things.size() < 3 and p.kind != "home":
+			continue
+		var love := 0.6
+		for item in things:
+			love += item.fondness
+		if p.has("floor"):
+			love *= 0.25
+		if love > top:
+			top = love
+			best = p
+	return best
+
+
+func _plan() -> void:
+	var things: Array = _m._order.members(_part).filter(func(i: Dictionary) -> bool: return not i.has("unfinished"))
+	things.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.fondness > b.fondness)
+	things = things.slice(0, 4)
+	# A picture it saw out there can lie on the ground as well as hang on a wall.
+	var finds: Array = _m._world.finds.values()
+	if not finds.is_empty():
+		var find: Dictionary = finds[_m._rng.randi() % finds.size()]
+		if find.get("recipe") is Dictionary and find.recipe.has("name"):
+			things.append({"recipe": find.recipe, "fondness": find.get("liking", 0.3) - 0.6, "colors": find.recipe.get("colors", [])})
+	var old: Dictionary = _part.get("floor", {})
+	_part.floor = Flooring.plan(Order.area(_part), Color(str(_part.color)), things, _m._order.eye, _m._rng, "" if old.is_empty() else old.how + old.of)
+	_part.floor.since = _f().age
+
+
+func _follow() -> void:
+	_m.doing = "floor"
+	var ahead := mini(int(_done) + 40, _order.size() - 1)
+	_m._go(_m._world.ground.nearest_free(Flooring.spot_of(Flooring.tile_at(_part.floor, _order[ahead]))))
+
+
+func _floor_is_done() -> void:
+	var f := _f()
+	_part.floor.laid = _order.size()
+	f.feel("it laid a floor", {"pride": 0.25, "calm": 0.2, "joy": 0.12}, "\"%s\" has a floor now. %s" % [_part.name, Flooring.told(_part.floor)])
+	if f.now.joy > 0.3:
+		f.say("don't step on the lines.|look down.", "happy", 0.4)
+	_m._rest()
+
+
+# --- Old things ----------------------------------------------------------------------------
+
+func _ruin() -> Dictionary:
+	for item in _m.mine():
+		if item.has("unfinished") and item.type == "piece" and not item.has("lifted") and _f().age - item.get("left_at", -1e6) > 2400.0 and _f().subjects.get(World.name_of(item), {}).get("fondness", 0.0) > -0.6:
+			return item
+	return {}
+
+
+## It knows more now than it did then.
+func _take_up_again(item: Dictionary) -> bool:
+	if item.is_empty() or not _make_job_of(item, item.recipe, int(item.placed)):
+		return false
+	counts.finish = counts.get("finish", 0) + 1
+	item.erase("unfinished")
+	item.hope = 0.85
+	item.again = true
+	_f().feel("it took up something it had given up on", {"pride": 0.12, "interest": 0.2}, "I left %s like that a long time ago. I think I know now how it goes on." % Cards.the(World.name_of(item)))
+	_m._go_to_work()
+	return true
+
+
+func _loved() -> Dictionary:
+	var best := {}
+	for item in _m.mine():
+		if item.type == "piece" and item.fondness > 0.6 and item.has("recipe") and not item.has("was_once") and Vision.can_be_used(World.name_of(item)) \
+				and not ["unfinished", "making", "needs", "map", "law", "cells", "flip", "chart", "against", "for_you", "lifted", "life"].any(func(k: String) -> bool: return item.has(k)) \
+				and (best.is_empty() or item.fondness + 0.1 * (int(item.id) % 7) > best.fondness + 0.1 * (int(best.id) % 7)):
+			best = item
+	return best
+
+
+## It was finished. Then it looked at it again.
+func _build_on(item: Dictionary) -> bool:
+	if item.is_empty():
+		return false
+	var was := World.name_of(item)
+	var how: String = ADDS[_m._rng.randi() % ADDS.size()]
+	var v := {"base": was, "how": how}
+	if Vision.HOWS[how].two:
+		var others: Array = _m._imagining.on_its_mind(8).filter(func(n: String) -> bool: return n != was and Vision.can_be_used(n))
+		if others.is_empty():
+			return false
+		v.with = others[_m._rng.randi() % others.size()]
+	var name := Vision.learn(v)
+	if name == "":
+		return false
+	var recipe := Cards.recipe(name)
+	var cubes := World.design_of(recipe).order.size()
+	if not _make_job_of(item, recipe, cubes * 2 / 5):
+		return false
+	counts.extend = counts.get("extend", 0) + 1
+	item.was_once = was
+	item.hope = 0.8
+	item.colors = Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false))
+	_f()._meet(name)
+	_f().feel("it built on to something it loves", {"interest": 0.25, "joy": 0.1}, "%s was finished. Then I looked at it again. %s" % [Senses._first(Cards.the(was)), Vision.question(v)])
+	_m._go_to_work()
+	return true
+
+
+## Something that stands there becomes what it's working on. False if it no longer fits where it is.
+func _make_job_of(item: Dictionary, recipe: Dictionary, placed: int) -> bool:
+	var trial := item.duplicate()
+	trial.recipe = recipe
+	var ground: Ground = _m._world.ground
+	var old := World.area_of(item)
+	ground.remove(old)
+	var fits := ground.is_free(World.area_of(trial)) and ground.keeps_ways_open(World.area_of(trial))
+	ground.add(old)
+	if not fits or _m._others().any(func(p: Vector2) -> bool: return World.area_of(trial).grow(0.6).has_point(p)):
+		return false
+	_m._world.forget(item)
+	item.recipe = recipe
+	item.placed = placed
+	_m.job = item
+	_m._world.reserve(item)
+	_m._count = 0
+	_m._open_site()
+	return true

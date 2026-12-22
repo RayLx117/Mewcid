@@ -37,6 +37,7 @@ var _known: Array = []          # names it compares with
 var _guess := ["", 0.0]
 var _said_guess := ""
 var _hour_at := -1e6
+var made_alone := -1          # the best thing it made while you were gone. It wants you to know
 var _bring_soon := false
 var _botched := 0              # presents that didn't come out right. The second one it gives you anyway
 
@@ -58,6 +59,15 @@ func _ago(kind: String) -> float:
 	return _f().age - _since.get(kind, -1e6)
 
 
+## What it made while you were gone, once.
+func show_what_it_made() -> Dictionary:
+	var item: Dictionary = _m._world.by_id(made_alone) if made_alone >= 0 else {}
+	made_alone = -1
+	if not item.is_empty():
+		_f().feel("it told you what it made while you were gone", {"company": 0.2, "pride": 0.15, "you.missing": -0.3}, "I told %s about %s. It's from when nobody was here." % [_f().your_name(), Cards.the(World.name_of(item))])
+	return item
+
+
 func you_are_busy() -> bool:
 	var hands := _hands()
 	return hands != null and hands.is_busy()
@@ -77,6 +87,8 @@ func wish(w: Dictionary) -> void:
 	if for_you != "" and _ago("bring") > 1200.0 and (not _m.job.has("recipe") or World.name_of(_m.job) != for_you): # that came to nothing
 		for_you = ""
 	var near: bool = _m.senses.unheard < 20.0 and _m.senses.distance < 14.0
+	if made_alone >= 0 and _m.senses.distance < 40.0 and _f().you.warmth > -0.2:
+		w.visit = w.get("visit", 0.0) + 5.0
 	if _bring_soon and near: # it still has to tell you
 		w.bring = 30.0
 		return
@@ -697,7 +709,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored}
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone}
 
 
 func from_data(d: Variant) -> void:
@@ -716,3 +728,5 @@ func from_data(d: Variant) -> void:
 		colors_next = d.colors
 	if d.get("ignored") is float:
 		ignored = clampi(int(d.ignored), 0, 10)
+	if d.get("made_alone") is float:
+		made_alone = int(d.made_alone)

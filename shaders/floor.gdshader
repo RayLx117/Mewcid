@@ -10,6 +10,8 @@ uniform float filter_on = 1.0;
 uniform float reflection = 0.6;
 uniform float floor_light = 0.8;
 uniform float tile_size = 1.7;
+// What the animals laid in their places, a quarter of a tile per dot. See scripts/flooring.gd.
+uniform sampler2D laid_floors : filter_linear_mipmap, repeat_disable;
 
 varying vec3 world_pos;
 
@@ -45,6 +47,22 @@ void fragment() {
 	float sheen = smoothstep(0.35, 0.65, fract(f.x * 0.6 + f.y * 0.5 + h * 3.0));
 	tile *= floor_light * mix(0.55, 1.0, sheen) * mix(0.75, 1.0, hash12(id + 31.0));
 	vec3 col = mix(vec3(0.008, 0.012, 0.024), tile, light_tile);
+
+	// Smaller tiles, four in a row to each big one, with thin dark lines between them.
+	vec2 s = world_pos.xz / (tile_size * 0.25) + vec2(1.4, 0.8);
+	vec2 sw = max(fwidth(s), vec2(1e-4));
+	vec2 seam = floor(s + 0.5);
+	vec2 at = (seam + clamp((s - seam) / sw, -0.5, 0.5) + 256.0) / 512.0;
+	vec4 laid = textureGrad(laid_floors, at, dFdx(s) / 512.0, dFdy(s) / 512.0);
+	if (laid.a > 0.004) {
+		vec2 edge = min(fract(s), 1.0 - fract(s));
+		float line = 1.0 - smoothstep(0.035, 0.035 + max(sw.x, sw.y), min(edge.x, edge.y));
+		line *= 1.0 - smoothstep(0.12, 0.4, max(sw.x, sw.y));
+		vec2 sid = floor(s);
+		float one = mix(0.86, 1.06, hash12(sid + 77.0)) * mix(0.9, 1.05, sheen);
+		vec3 stone = to_linear(laid.rgb / laid.a) * one * (floor_light / 0.8);
+		col = mix(col, stone * (1.0 - 0.6 * line), laid.a);
+	}
 
 	float d = length(world_pos - CAMERA_POSITION_WORLD);
 	col = mix(col, BACKDROP, smoothstep(10.0, 38.0, d) * 0.97);

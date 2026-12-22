@@ -440,7 +440,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **6. It imagines** (built, the model itself still untested on a real PC) | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** (built) | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** (built) | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
-| **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
+| **9. It lives on** (built) | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
 | **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
 Steps 3 and 4 come before the internet because everything later leans on them: feelings decide *what* it does,
@@ -574,6 +574,15 @@ and hiding things, racing, a drawing half each, being awake at night)
 - A game only the two of you know, that grew out of something you both did by accident
 - It keeps a place for the things you made, or carries one to its bed
 - It notices when you come at another hour than usual
+
+**For step 9, it lives on**
+- *Built:* every place gets a floor of its own, laid tile by tile, with a picture, a web rule (cells), a tune or a pattern in it, in
+  the colors of what stands there; some places become rooms with walls, windows and pillars, others stay open and get lights
+- *Built:* now and then one of them walks far out and begins again where nobody has been; it takes up things it had given up on, and
+  builds on to old things it loves
+- *Built:* life while the game is closed: they live through up to an hour of it in a few seconds, you read along, and the best thing made
+  in that time gets shown to you
+- *Still open:* roofs and second floors, hills, a place that is only for one evening, moving house for good, ruins kept as ruins on purpose
 
 **For later**
 - Weather and seasons that come from its feelings; day and night

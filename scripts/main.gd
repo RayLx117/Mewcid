@@ -48,6 +48,7 @@ var _fringe := 1.0
 
 func _ready() -> void:
 	floor_mat.set_shader_parameter("mirror_mask", filter.mirrored_picture())
+	floor_mat.set_shader_parameter("laid_floors", world.floors.texture)
 	cat.set_mask(filter.painted_picture())
 	world.setup(player, cat, mind)
 	hands = YourHands.new()
@@ -56,6 +57,13 @@ func _ready() -> void:
 	apply_settings()
 	set_filter(true)
 	show_menu(false)
+	if world.away:
+		var time := Away.new(self, world.gone_for)
+		time.over.connect(func() -> void:
+			VoxelPiece.skip_meshes = false
+			if get_tree().current_scene == self:
+				get_tree().reload_current_scene())
+		add_child(time)
 
 
 func set_filter(on: bool) -> void:

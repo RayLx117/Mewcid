@@ -4,7 +4,7 @@ extends StaticBody3D
 ## Furnishings in the quiet look: clean edges, one muted colour, faint squares, no glow.
 ## See shaders/solid.gdshader.
 
-@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks", "notebook", "sign", "low wall", "hedge", "posts", "stones") var kind := "bench":
+@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks", "notebook", "sign", "low wall", "hedge", "posts", "stones", "wall", "window", "pillar", "lights") var kind := "bench":
 	set(value):
 		kind = value
 		_rebuild()
@@ -93,6 +93,35 @@ const PARTS := {
 		[Vector3(0, 0.22, 0), Vector3(0.66, 0.44, 0.52), 0.7],
 		[Vector3(0.05, 0.54, 0.02), Vector3(0.44, 0.22, 0.38), 0.9],
 		[Vector3(0.0, 0.72, 0.0), Vector3(0.24, 0.14, 0.24), 1.05],
+	],
+	"wall": [
+		[Vector3(0, 1.2, 0), Vector3(3.0, 2.4, 0.2), 0.5],
+		[Vector3(0, 0.12, 0), Vector3(3.08, 0.24, 0.28), 0.4],
+		[Vector3(0, 2.44, 0), Vector3(3.12, 0.1, 0.32), 0.8],
+	],
+	"window": [
+		[Vector3(0, 0.42, 0), Vector3(3.0, 0.84, 0.2), 0.5],
+		[Vector3(-1.12, 1.42, 0), Vector3(0.76, 1.16, 0.2), 0.5],
+		[Vector3(1.12, 1.42, 0), Vector3(0.76, 1.16, 0.2), 0.5],
+		[Vector3(0, 2.2, 0), Vector3(3.0, 0.4, 0.2), 0.5],
+		[Vector3(0, 0.88, 0), Vector3(1.6, 0.08, 0.36), 0.9],
+		[Vector3(0, 1.42, 0), Vector3(0.06, 1.16, 0.08), 0.8],
+		[Vector3(0, 2.44, 0), Vector3(3.12, 0.1, 0.32), 0.8],
+	],
+	"pillar": [
+		[Vector3(0, 0.14, 0), Vector3(0.6, 0.28, 0.6), 0.45],
+		[Vector3(0, 1.35, 0), Vector3(0.34, 2.2, 0.34), 0.7],
+		[Vector3(0, 2.5, 0), Vector3(0.56, 0.12, 0.56), 0.9],
+		[Vector3(0, 2.72, 0), Vector3(0.26, 0.26, 0.26), 2.0],
+	],
+	"lights": [
+		[Vector3(-1.5, 1.15, 0), Vector3(0.1, 2.3, 0.1), 0.5],
+		[Vector3(1.5, 1.15, 0), Vector3(0.1, 2.3, 0.1), 0.5],
+		[Vector3(0, 2.2, 0), Vector3(2.9, 0.03, 0.03), 0.6],
+		[Vector3(-1.05, 2.02, 0), Vector3(0.14, 0.2, 0.14), 2.0],
+		[Vector3(-0.35, 1.94, 0), Vector3(0.14, 0.2, 0.14), 2.0],
+		[Vector3(0.35, 1.94, 0), Vector3(0.14, 0.2, 0.14), 2.0],
+		[Vector3(1.05, 2.02, 0), Vector3(0.14, 0.2, 0.14), 2.0],
 	],
 	"notebook": [
 		[Vector3(0, 0.03, 0), Vector3(0.5, 0.06, 0.4), 0.4],

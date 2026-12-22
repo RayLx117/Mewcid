@@ -43,6 +43,7 @@ const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public d
 
 ## Automatic checks never touch the internet. They can put answers here: need -> func(about) -> Dictionary, "file" -> func(address) -> PackedByteArray.
 static var pretend := false
+var asleep := false             # while hours go by in seconds nobody asks the web anything
 static var pretended := {}
 static var folder := "user://found"
 
@@ -77,6 +78,9 @@ func _ready() -> void:
 ## done gets what came back, always, sooner or later: empty if there was no answer.
 ## about: the parts of the question, with commas in between where there are more.
 func ask(need: String, about: String, done: Callable) -> void:
+	if asleep:
+		done.call({})
+		return
 	if pretend:
 		done.call(pretended[need].call(about) if pretended.has(need) else {})
 	elif _waiting.size() > 40:
@@ -87,6 +91,9 @@ func ask(need: String, about: String, done: Callable) -> void:
 
 ## The bytes of a file from one of the known corners, or empty.
 func ask_file(address: String, done: Callable) -> void:
+	if asleep:
+		done.call(PackedByteArray())
+		return
 	if pretend:
 		done.call(pretended["file"].call(address) if pretended.has("file") else PackedByteArray())
 	elif not FILES.any(func(f: String) -> bool: return address.begins_with(f)) or address.contains(".."):

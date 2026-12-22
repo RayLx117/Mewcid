@@ -16,6 +16,7 @@ var rng := RandomNumberGenerator.new()
 var style := {}
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
+var floors := Flooring.new() # what they laid on the ground
 var strain := Strain.new()
 var kept: Array = []      # what it took apart, remembered in a few words each
 var known := {} # what the cat has learned from its experiments, see play.gd
@@ -39,6 +40,10 @@ var mind: CatMind
 var friend: CatMind       # the raccoon's, once he's here
 var his_style := {}       # how he draws
 static var alone := false # for checks that are only about the cat
+static var lives_on := true # while the game is closed
+var gone_for := 0.0       # hours the game was closed
+var you_were := Vector3.INF # where you stood, while you aren't there
+var away := false         # they're living through the time you missed, see away.gd
 var computer: Computer
 
 var _by_id := {}
@@ -91,11 +96,13 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		order = Order.newborn(self, rng)
 		feelings.write("I woke up here. It's empty. I could put something in it.")
 		mind.begin({})
-	brain.wake()
+	if not away:
+		brain.wake()
 	save()
 
 
 func _process(delta: float) -> void:
+	floors.update(delta)
 	_since_save += delta
 	if _since_save > SAVE_EVERY:
 		save(false)
@@ -184,6 +191,8 @@ func arrive(saved := {}) -> void:
 	his._imagining.from_data(saved.get("repertoire"))
 	his._with_you = WithYou.new(his)
 	his._with_you.from_data(saved.get("you_are"))
+	his._settling = Settling.new(his)
+	his._settling.from_data(saved.get("settled"))
 	his._known = saved.known if saved.get("known") is Dictionary else {}
 	his_style = saved.style if saved.get("style") is Dictionary else Sketch.random_style(rng)
 	body.add_child(his)
@@ -559,17 +568,17 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
-		"player": [player.position.x, player.position.z, player.rotation.y],
+		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -639,6 +648,11 @@ func _load() -> bool:
 				DirAccess.copy_absolute(_file(copy), _file(copy) + ".damaged")
 			continue
 		style = data.style
+		gone_for = (Time.get_unix_time_from_system() - float(data.saved_at)) / 3600.0 if data.get("saved_at") is float else 0.0
+		away = lives_on and gone_for > 0.5
+		if away:
+			mind.with_pictures = false
+			VoxelPiece.skip_meshes = true
 		Cards.from_data(data.get("cards"))
 		Pastime.from_data(data.get("pastimes"))
 		Show.from_data(data.get("shows"))
@@ -648,6 +662,8 @@ func _load() -> bool:
 		mind._imagining.from_data(data.get("repertoire"))
 		mind._with_you = WithYou.new(mind)
 		mind._with_you.from_data(data.get("you_are"))
+		mind._settling = Settling.new(mind)
+		mind._settling.from_data(data.get("settled"))
 		Cards.scraps_from_data(data.get("scraps"))
 		ways.from_data(data.get("ways"))
 		if data.get("sound") is float:

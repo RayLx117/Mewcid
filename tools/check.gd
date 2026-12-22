@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -19,6 +19,7 @@ func _run() -> void:
 	var part := args[2] if args.size() > 2 else ""
 	World.folder = FOLDER + part + str(number)
 	Services.pretend = true
+	World.lives_on = false
 	World.alone = true
 	Web.stand_in = func() -> Control: return StandInBrowser.new()
 	_clear_folder()
@@ -49,6 +50,8 @@ func _run() -> void:
 		await _check_visions(number)
 	if part in ["", "you"]:
 		await _check_you(number)
+	if part in ["", "lived"]:
+		await _check_lived(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "two"]:
@@ -1073,6 +1076,89 @@ func _check_pastimes(number: int) -> void:
 	_check(main.mind._practice.record.size() == had and main.mind._practice.under_way().size() == under and Pastime.known.size() >= 2, "it goes on after coming back")
 	Pastime.ahead = 0.0
 	await _close_world(main)
+
+
+## A world left running for hours: does it look lived in, does nobody get stuck, and does life go on while the game is closed?
+func _check_lived(number: int) -> void:
+	seed(number)
+	World.alone = false
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	main.mind.with_pictures = false
+	var you := RandomNumberGenerator.new()
+	you.seed = number
+	var last := {}
+	var longest := {}
+	for i in 5 * 72000:
+		for who: CatMind in [main.mind, world.friend]:
+			if who == null:
+				continue
+			who.set_process(false)
+			who.tick(CatMind.STEP)
+			var l: Array = last.get(who.whose, ["", 0])
+			last[who.whose] = [who.doing, l[1] + 1 if l[0] == who.doing else 0]
+			if l[1] * CatMind.STEP > longest.get(who.whose, [0.0, ""])[0]:
+				longest[who.whose] = [l[1] * CatMind.STEP, l[0]]
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		if i % 6000 == 0: # you come and go, and stand in the way
+			var at: Vector2 = main.mind._here() if you.randf() < 0.3 else world.ground.random_place(Vector2.ZERO, 24.0, you)
+			main.player.position = Vector3(at.x, 0, at.y)
+	for who: String in longest:
+		_check(longest[who][0] < 420.0, "the %s never did one thing for longer than %.0f s (%s)" % [who, longest[who][0], longest[who][1]])
+	var parts := world.order.parts
+	var laid := parts.filter(func(p: Dictionary) -> bool: return p.has("floor") and int(p.floor.laid) == Flooring.size_of(p.floor))
+	_check(laid.size() >= 3, "%d places have floors: %s" % [laid.size(), ", ".join(PackedStringArray(laid.map(func(p: Dictionary) -> String: return "%s (%s %s)" % [p.name, p.floor.how, p.floor.of])))])
+	_check(parts.all(func(p: Dictionary) -> bool: return not p.has("floor") or Flooring.is_sound(p.floor)), "floors are sound")
+	var both := {}
+	for who: CatMind in [main.mind, world.friend]:
+		for what: String in (who._settling.counts if who else {}):
+			both[what] = both.get(what, 0) + who._settling.counts[what]
+	_check(both.get("extend", 0) + both.get("finish", 0) >= 1, "old things were taken up again: %s" % [both])
+	_check(world.items.size() > 45 and world.items.size() < 160, "%d things after 5 hours" % world.items.size())
+	_check(world.items.all(func(i: Dictionary) -> bool: return World.is_sound(i)), "all of them sound")
+	# Nothing stands in anything else.
+	var inside := 0
+	for a in world.items.size():
+		for b in range(a + 1, world.items.size()):
+			var one := world.items[a]
+			var two := world.items[b]
+			if one.get("kind") != "rug" and two.get("kind") != "rug" and World.area_of(one).grow(-0.12).intersects(World.area_of(two).grow(-0.12)):
+				inside += 1
+	_check(inside == 0, "%d things stand in each other" % inside)
+	var before := world.items.size()
+	var age: float = world.feelings.age
+	world.save()
+	await _close_world(main)
+	# Fourteen hours later.
+	var file := FileAccess.open(World.folder.path_join("world.json"), FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(file.get_as_text())
+	data.saved_at -= 14.0 * 3600.0
+	file = FileAccess.open(World.folder.path_join("world.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	World.lives_on = true
+	main = _open_world()
+	var time: Away = main.get_children().filter(func(n: Node) -> bool: return n is Away)[0]
+	var done := [false]
+	time.over.connect(func() -> void: done[0] = true)
+	var began := Time.get_ticks_msec()
+	while not done[0] and Time.get_ticks_msec() - began < 90000:
+		await process_frame
+	_check(done[0], "lived through %.0f minutes in %.0f s" % [time.lived * CatMind.STEP / 60.0, (Time.get_ticks_msec() - began) / 1000.0])
+	World.lives_on = false
+	VoxelPiece.skip_meshes = true
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	world = main.world
+	_check(not world.away and world.items.size() > before and world.feelings.age > age + 2000.0, "%d new things while nobody was there" % (world.items.size() - before))
+	_check(main.player.position.length() < 200.0, "you are where you were")
+	var made: int = main.mind._with_you.made_alone
+	_check(made < 0 or not world.by_id(made).is_empty(), "it has something to show you: %s" % (World.name_of(world.by_id(made)) if made >= 0 else "nothing this time"))
+	await _close_world(main)
+	World.alone = true
 
 
 ## A calm visitor: walks after the cat, stops a few steps away.

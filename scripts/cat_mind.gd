@@ -37,6 +37,7 @@ var _company: Company         # how it is with the other one
 var _imagining: Imagining     # its own ideas
 var _practice: Practice       # what it does again and again, because it read about it
 var _with_you: WithYou        # how it is with you
+var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
 var _timer := 2.0
@@ -140,6 +141,8 @@ func begin(saved_job: Dictionary) -> void:
 		_imagining = Imagining.new(self)
 	if _with_you == null:
 		_with_you = WithYou.new(self)
+	if _settling == null:
+		_settling = Settling.new(self)
 	if _practice == null:
 		_practice = Practice.new(self)
 	thought = Thought.new()
@@ -247,6 +250,7 @@ func tick(delta: float) -> void:
 			_lay_stones(1.3)
 	_company.tick(delta)
 	_with_you.tick(delta)
+	_settling.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
 	if _flight > 0.0:
@@ -357,6 +361,8 @@ func _next() -> void:
 				_company.next(doing)
 			elif WithYou.STATES.has(doing) or WithYou.GOING.has(doing):
 				_with_you.next(doing)
+			elif Settling.STATES.has(doing) or Settling.GOING.has(doing):
+				_settling.next(doing)
 
 
 func _be(what: String, seconds := 0.0) -> void:
@@ -415,6 +421,10 @@ func _decide() -> void:
 		return
 	if WithYou.KINDS.has(what):
 		if not _with_you.start(what):
+			_rest()
+		return
+	if Settling.KINDS.has(what):
+		if not _settling.start(what):
 			_rest()
 		return
 	match what:
@@ -515,7 +525,8 @@ func _choose() -> String:
 	_practice.wish(wishes)
 	_imagining.wish(wishes)
 	_with_you.wish(wishes)
-	if Trying.pick(self) == null:
+	_settling.wish(wishes)
+	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
 		wishes.try *= 1.8
@@ -698,7 +709,7 @@ func _one_of_mine(name: String) -> Dictionary:
 # What it does there is in surfing.gd.
 
 func _can_surf() -> bool:
-	return _world.web.is_there() and _world.web.in_use == ""
+	return not _world.away and _world.web.is_there() and _world.web.in_use == ""
 
 
 func _get_up_on_it() -> void:
@@ -838,7 +849,12 @@ func _sit_with_you() -> void:
 	_think_of([_sign("you")])
 	cat.pose = Vector4(0, 0, 0, 0.16)
 	_side_look = Vector2.from_angle(_rng.randf() * TAU) * 5.0
-	if feelings.you.missing > 0.3:
+	var alone := _with_you.show_what_it_made()
+	if not alone.is_empty():
+		_think_of([_shape_of(alone)])
+		var it := Cards.a(World.name_of(alone))
+		feelings.say("i made " + it + ". you weren't here.|you were gone. i made " + it + ".", "plain", 1.0)
+	elif feelings.you.missing > 0.3:
 		feelings.say("you were gone.", "plain", 0.6 + 0.4 * feelings.you.missing)
 	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
 		feelings.say("what are you, exactly?|you're very tall.", "plain", 0.8)
@@ -1508,7 +1524,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -1536,6 +1552,7 @@ func _give_up() -> void:
 func _leave_ruin() -> void:
 	job.care = 0.12
 	job.unfinished = true
+	job.left_at = feelings.age
 	_made_room = maxi(_made_room - 1, 0)
 	var item := job
 	var node := _node
@@ -2556,6 +2573,8 @@ func _show(delta: float) -> void:
 		look = _company.look_at()
 	elif WithYou.STATES.has(doing):
 		look = _with_you.look_at()
+	elif Settling.STATES.has(doing):
+		look = _settling.look_at()
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
 		look = _player.position + Vector3(0, 1.5, 0) # one quick look: did you see that?
 	elif doing == "act" and _act.get("stare", false):
@@ -2572,6 +2591,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES + Settling.STATES and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

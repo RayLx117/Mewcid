@@ -75,6 +75,9 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 A sculpture takes the cat a few minutes. **Cat's pace** in the menu speeds it up if you want to see more, and
 **Start a new world** begins again (the old world is kept as a file). **Copy settings** puts the current slider values on the clipboard.
 
+**Life goes on while the game is closed.** If you were gone for more than half an hour, they first live through some of the time you
+missed. It takes a few seconds, you can read along, and any key lets you in right away.
+
 What they believe about you comes only from what you do and answer in the game. It stays in the world file on your computer, you can read
 it in the notebook, and the number keys rub it out again.
 
@@ -123,6 +126,8 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/company.gd` | What the cat and the raccoon do with each other |
 | `scripts/your_hands.gd` | What you do yourself: building, drawing, answering |
 | `scripts/with_you.gd` | How they take you: watching, guessing, asking, what they believe about you, presents |
+| `scripts/settling.gd`, `flooring.gd` | How a world gets lived in: floors, faraway places, old things taken up again |
+| `scripts/away.gd` | Life while the game is closed |
 | `scripts/guess.gd` | Compares what you make with the outlines of things it knows |
 | `scripts/days.gd` | Days, habits and hobbies |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |

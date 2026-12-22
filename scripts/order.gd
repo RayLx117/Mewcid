@@ -11,6 +11,8 @@ const JOIN := 0.46            # how alike things must be to share a part
 const LANE_ROOM := 1.7        # from the middle of the ways out from the computer
 const HOME := 0               # the part that was here from the start
 const TRIES := 34
+const EDGES := ["wall", "window", "lights"]
+const FURTHEST := 100.0       # metres from the computer
 
 ## What makes things belong together, to this cat.
 var sorting := {"subject": 0.9, "color": 0.3, "kind": 0.3, "feeling": 0.2}
@@ -182,7 +184,9 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 	for p in own:
 		if p.kind == "things":
 			var fits := belongs(item, p)
-			if fits >= enough:
+			if p.get("far", false) and _f().age - p.born < 7000.0 and rng.randf() < 0.65: # that's where it lives now
+				ranked.append([2.0, p])
+			elif fits >= enough:
 				ranked.append([fits, p])
 	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var full := {}
@@ -376,6 +380,31 @@ func start_place(name: String, rng: RandomNumberGenerator) -> Dictionary:
 	return p
 
 
+## Somewhere nobody has been, well past everything else. It doesn't lay a way there and tells nobody.
+func start_far(rng: RandomNumberGenerator) -> Dictionary:
+	var size := Vector2.ONE * snappedf(rng.randf_range(10.0, 12.5), 0.5)
+	var best := Rect2()
+	var top := 0.0
+	for i in 60:
+		var c := (Vector2.from_angle(rng.randf() * TAU) * (reach() + rng.randf_range(12.0, 24.0))).snappedf(0.5)
+		var spot := Rect2(c - size * 0.5, size)
+		if c.length() > FURTHEST or not _plot_is_free(spot):
+			continue
+		var lonely := INF
+		for p in parts:
+			lonely = minf(lonely, area(p).get_center().distance_to(c))
+		if lonely > maxf(top, 22.0):
+			top = lonely
+			best = spot
+	if best.size.x <= 0.0:
+		return {}
+	var p := _add_part(best, "things", Color.from_ok_hsl(rng.randf(), 0.45, 0.6), "Nobody has been out here. I can start again.")
+	p.name = ["far out", "elsewhere", "the other place", "away from it all"][rng.randi() % 4]
+	p.far = true
+	p.way = true
+	return p
+
+
 func _add_part(spot: Rect2, kind: String, color: Color, why: String) -> Dictionary:
 	var id := 1
 	for p in parts:
@@ -508,14 +537,31 @@ func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 		return "sign"
 	if p.kind == "home":
 		return ""
-	if n >= 3 or p.kind == "yard":
+	if p.get("far", false) and n >= 1: # it stays the night out there
+		for need: String in ["bed", "lamp"]:
+			if furnishings(p, need).is_empty():
+				return need
+	if is_room(p):
+		var walls := furnishings(p, "wall").size() + furnishings(p, "window").size()
+		if n >= 3 and walls < 5:
+			return "window" if (walls + int(p.id)) % 2 == 1 else "wall"
+		if n >= 4 and furnishings(p, "pillar").size() < 2:
+			return "pillar"
+	elif n >= 3 or p.kind == "yard":
 		if furnishings(p, fence).size() < (6 if fence == "posts" or fence == "stones" else 4):
 			return fence
+		if n >= 5 and furnishings(p, "lights").size() < 2:
+			return "lights"
 	if n >= 3 and furnishings(p, "lamp").is_empty():
 		return "lamp"
 	if n >= 4 and furnishings(p, "bench").is_empty():
 		return "bench"
 	return ["stool", "blocks", "shelf", "rug", "bed"][rng.randi() % 5] if n >= 5 and furnishings(p).size() < 9 else ""
+
+
+## Some places want walls around them, others want to stay open. That depends on who made them, and a little on the place.
+func is_room(p: Dictionary) -> bool:
+	return p.kind == "things" and 0.45 * eye.edge - 0.35 * eye.room - 0.25 * eye.view + 0.27 + (hash("%s %s" % [p.id, whose]) % 100 - 50) * 0.016 > 0.0
 
 
 ## Where a furnishing goes: signs by the door, fences along the edge, the rest inside.
@@ -531,13 +577,17 @@ func furnish_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumb
 		for d: float in [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3.2, -3.2]:
 			for back: float in [0.1, 0.6, -0.4]:
 				rows.append([door(p) + along * d - out * back, door(p) + along * d + out * 9.0])
-	elif item.kind == fence:
+	elif item.kind == "pillar":
+		for d: float in [1.9, -1.9, 2.2, -2.2, 2.6, -2.6]:
+			for back: float in [0.6, 0.9, 0.3]:
+				rows.append([door(p) + along * d - out * back, door(p) + along * d + out * 9.0])
+	elif item.kind == fence or item.kind in EDGES:
 		var half := room.size * 0.5
 		for i in 40:
 			var side := Vector2.from_angle((rng.randi() % 4) * PI * 0.5).snappedf(1.0)
 			if side == out and rng.randf() < 0.6:
 				continue
-			var edge: Vector2 = c + side * (half - Vector2.ONE * 0.2) + Vector2(-side.y, side.x) * half * [-0.8, -0.35, 0.0, 0.35, 0.8][rng.randi() % 5]
+			var edge: Vector2 = c + side * (half - Vector2.ONE * 0.2) + Vector2(-side.y, side.x) * half * ([-0.8, -0.35, 0.0, 0.35, 0.8][rng.randi() % 5] if item.kind == fence else [-0.66, -0.62, 0.0, 0.62, 0.66][rng.randi() % 5])
 			if edge.distance_to(door(p)) > 2.4:
 				rows.append([edge, edge + side * 9.0])
 	else:
@@ -573,7 +623,7 @@ func missing(p: Dictionary) -> Array:
 func bare() -> int:
 	var count := 0
 	for p in my_parts():
-		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and furnishings(p, fence).size() < 3)
+		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
 	return count
 
 
@@ -692,6 +742,12 @@ func from_data(data: Variant) -> void:
 				parts.append(p)
 			elif p is Dictionary and int(p.get("id", -1)) == HOME:
 				parts[0].way = p.get("way", false) == true
+				if p.has("floor"):
+					parts[0].floor = p.floor
 	for p in parts:
 		if p.kind == "yard":
 			_world.ground.add(area(p).grow(-0.8), true, 0.3)
+		if p.has("floor") and not Flooring.is_sound(p.floor):
+			p.erase("floor")
+		elif p.has("floor"):
+			_world.floors.lay_all(p.floor, door(p))
