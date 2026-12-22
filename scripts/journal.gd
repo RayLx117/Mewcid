@@ -205,6 +205,10 @@ func about_you_page(w: WithYou) -> String:
 		out.append("")
 		for a: Array in w.answers.slice(-4):
 			out.append("I asked: \"%s\"  You said: %s." % a)
+	var words := w.heard.in_the_notebook()
+	if not words.is_empty():
+		out.append("")
+		out.append_array(words)
 	var fur := w._m.petting.told()
 	if not fur.is_empty():
 		out.append("")

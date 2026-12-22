@@ -633,6 +633,8 @@ func what_i_see(can: Array[Dictionary]) -> String:
 	w.append("YOU CAN CLICK:")
 	for i in mini(can.size(), 34):
 		w.append("%d. %s %s" % [i, can[i].kind, can[i].words.left(60)])
+	if _goal != "" and not _goal.begins_with("https://") and pages < 4:
+		w.append("YOU CAME HERE TO FIND OUT: what \"%s\" is" % _goal)
 	if not _done.is_empty():
 		w.append("LATELY YOU: " + "; ".join(PackedStringArray(_done.slice(-5))))
 	w.append("You've seen %d pages, there is %s below. What do you do? \"liking\" is how much this page pulls you, 0 to 10. \"n\" is the number to click or type in, \"words\" is what you type or search for. \"idea\" is something you'd now like to make or do yourself, a few words, or empty." % [pages, "more" if not _page.at_the_end() else "nothing more"])
@@ -688,6 +690,13 @@ func instinct() -> Dictionary:
 	for t in can: # a game that's waiting to begin
 		if t.kind == "button" and _word_in(LETS_PLAY, t.words.strip_edges()) and (pages <= 1 or _rng.randf() < 0.9):
 			return {"do": "click", "thing": t}
+	if _goal != "" and pages < 4 and _page.host() == Page.host_of(Web.HOME): # it came to find something out, and here is where that might stand
+		var there := {}
+		for t in can:
+			if t.kind == "link" and t.words.containsn(_goal) and not _seen.has(page_key(t.to)) and (there.is_empty() or (t.words.to_lower().begins_with(_goal.to_lower()) and not there.words.to_lower().begins_with(_goal.to_lower()))):
+				there = t
+		if not there.is_empty():
+			return {"do": "click", "thing": there}
 	var bored := 1.0 - _liking
 	if _rng.randf() < 0.16 * bored * bored + (0.03 * pages if best.get("liking", 0.0) > 0.7 else 0.0):
 		return {"do": "leave"}
@@ -708,6 +717,7 @@ func instinct() -> Dictionary:
 		for name: String in _f.subjects:
 			if t.words.containsn(name):
 				pull += 0.6 * _f.subjects[name].interest
+		pull += 0.9 * float(_goal != "" and pages < 4 and t.words.containsn(_goal)) # that's what it came for
 		pull -= 0.7 * float(_seen.has(page_key(t.to)))
 		pull -= 0.25 * float(t.words.length() < 4) + 0.2 * float(t.words.length() > 60)
 		# Links in the middle of what it's reading, and on pictures, pull more than the ones along the edge.
@@ -980,6 +990,7 @@ func _take_in() -> void:
 		return
 	var title := short_title(_page.title)
 	_world.remember_page(title, _page.address, _liking, _name)
+	_mind._with_you.heard.read(_page, "\n".join(PackedStringArray(_lines.keys())))
 	_about_the_shelf(title)
 	_about_what_it_was_shown(title)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):

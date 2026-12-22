@@ -642,7 +642,7 @@ func _plot_is_free(spot: Rect2, way_in := Vector2.INF) -> bool:
 
 ## A part is called after what its things have in common. Returns true if the name changed.
 func rename(p: Dictionary, things: Array = []) -> bool:
-	if p.kind != "things":
+	if p.kind != "things" or p.has("word"): # it's called after a word of yours, whatever is in it
 		return false
 	if things.is_empty():
 		things = members(p)

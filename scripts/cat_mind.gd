@@ -574,8 +574,7 @@ func _choose() -> String:
 		if _about != "":
 			return "piece"
 	if _with_you.errand != "" and _can_surf() and _rng.randf() < 0.6: # a word you gave it
-		_errand = _with_you.errand
-		_with_you.errand = ""
+		_errand = _with_you.heads_out()
 		return "browse"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
@@ -874,6 +873,7 @@ func _leave_desk() -> void:
 	cat.typing = 0.0
 	if _desk:
 		_desk.leave()
+		_with_you.heard.comes_back(_desk.path.size())
 	_desk = null
 
 
@@ -1351,6 +1351,7 @@ func _settle_on(item: Dictionary, place: Dictionary) -> void:
 		item.here = place.why
 	if place.new:
 		var p := _order.part(place.part)
+		_with_you.heard.name_a_place(p)
 		feelings.feel("it started a new place", {"interest": 0.25, "joy": 0.1}, "I'm starting a place over here. I'll call it \"%s\". %s" % [p.name, p.why])
 
 

@@ -6,9 +6,9 @@ extends RefCounted
 ## It never has to. How easily it asks grows with what you are to it, and it may be wrong about you. Everything it
 ## believes stands in the back of the notebook, where you can take it out. The walking is in cat_mind.gd.
 
-const KINDS := ["beside", "see", "ask", "bring", "read_along"]
-const STATES := ["beside", "see", "ask", "bring", "read_along"]
-const GOING := ["beside_go", "see_go", "ask_go", "bring_go", "read_along_go"]
+const KINDS := ["beside", "see", "ask", "bring", "read_along", "tell"]
+const STATES := ["beside", "see", "ask", "bring", "read_along", "tell"]
+const GOING := ["beside_go", "see_go", "ask_go", "bring_go", "read_along_go", "tell_go"]
 const SURE := 0.4               # how much something has to look like a thing to say its name
 const PATIENCE := 24.0          # seconds it waits for an answer
 const MOST_BELIEFS := 40
@@ -25,6 +25,7 @@ var for_you := ""               # it's making this for you
 var errand := ""                # a word from you it wants to look up
 var hoped := {}                 # {"name", "until"}: it asked for a picture of this
 var colors_next := ""           # the family you chose for its next thing
+var heard: YourWords            # what stays of what you say
 
 var _m: CatMind
 var _since := {}
@@ -41,11 +42,13 @@ var made_alone := -1          # the best thing it made while you were gone. It w
 var _bring_soon := false
 var reading := ""              # something it loves, that you have on your screen right now
 var _reading_at := -1e6
+var _recall := {}              # something from another day it wants to ask you about: {"about", "says"}
 var _botched := 0              # presents that didn't come out right. The second one it gives you anyway
 
 
 func _init(mind: CatMind) -> void:
 	_m = mind
+	heard = YourWords.new(mind)
 
 
 func _f() -> Feelings:
@@ -99,6 +102,11 @@ func wish(w: Dictionary) -> void:
 		w.beside = 16.0 * up.call(0.35 + 0.6 * f.you.curiosity + 0.6 * f.you.warmth + 0.3 * f.who.open + 0.3 * f.now.interest - f.you.hurt)
 	if reading != "" and is_reading() and _ago("read_along") > 240.0:
 		w.read_along = 14.0 * up.call(0.4 + 0.5 * f.you.warmth + 0.4 * f.you.curiosity + 0.3 * f.now.interest - f.you.hurt)
+	if _m.senses.distance < 45.0 and not _m._world.away and not _m._world.player.seated:
+		if heard.has_news(): # you wanted to know
+			w.tell = 20.0 * clampf(0.6 + comfort(), 0.2, 1.0)
+		elif near and comfort() > 0.1 and heard.to_recall() != "": # once in a while
+			w.tell = 2.2 * up.call(0.3 + comfort())
 	var new := unseen()
 	if not new.is_empty():
 		w.see = 12.0 / maxf(World.spot_of(new).distance_to(_m._here()) / 26.0, 1.0) * up.call(0.5 + f.you.curiosity + 0.4 * f.you.warmth + 0.3 * f.now.interest)
@@ -112,17 +120,39 @@ func wish(w: Dictionary) -> void:
 
 ## Even in the middle of its work, what you are doing over there can be too interesting. Not always.
 func tempted() -> bool:
+	if heard.waiting.has(errand) and _m._can_surf() and _m._rng.randf() < 0.3 + 0.4 * comfort(): # you asked, and it wants to know now
+		_m.go_surfing(heads_out())
+		return true
 	var w := {}
 	wish(w)
-	for what: String in ["beside", "see", "ask", "read_along"] if _q_next.has("item") else ["beside", "see", "read_along"]:
+	for what: String in ["tell", "beside", "see", "ask", "read_along"] if _q_next.has("item") else ["tell", "beside", "see", "read_along"]:
 		if w.has(what) and _m._rng.randf() < clampf(w[what] / 22.0, 0.0, 0.75) and start(what):
 			return true
 	return false
 
 
+## Off to the computer, for the word it has in its head.
+func heads_out() -> String:
+	var word := errand
+	errand = ""
+	heard.sets_out(word)
+	return word
+
+
 func start(what: String) -> bool:
 	_since[what] = _f().age
 	match what:
+		"tell":
+			if not heard.has_news():
+				var about := heard.to_recall()
+				if about == "":
+					return false
+				_think_of_a_question(about)
+			# The cat calls over from where it is. The raccoon has to see your face.
+			if _m.senses.sees and _m.senses.distance < 9.0 and _m._rng.randf() < (0.65 if _m.whose == "cat" else 0.3):
+				_tell_you()
+			else:
+				_go("tell_go", _m._beside_you())
 		"beside":
 			_guess = ["", 0.0]
 			_said_guess = ""
@@ -184,6 +214,14 @@ func next(doing: String) -> void:
 		"ask_go": _ask()
 		"ask": _no_answer()
 		"bring_go": _give()
+		"tell_go":
+			if _m._around_player(6.0):
+				_tell_you()
+			else: # you walked off. It still knows it later
+				_m._rest()
+		"tell":
+			_m.thought.forget()
+			_m._rest()
 		"bring":
 			_m.cat.pose = Vector4.ZERO
 			_m._rest()
@@ -268,6 +306,45 @@ func _read_along_with_you() -> void:
 				"I stood next to you and we read about %s. You scroll at a good speed.|We looked at the same page, you and I. It was about %s.".replace("%s", Feelings.plural(reading)))
 	reading = ""
 	_m._rest()
+
+
+# --- Talking about it ------------------------------------------------------------------------
+
+## What it read for you, or something from another day.
+func _tell_you() -> void:
+	var t := _m.talking
+	var f := _f()
+	_m.looks_at_you = 9.0
+	if heard.has_news():
+		var n: Dictionary = heard.news[0]
+		var says := heard.telling(n)
+		_m._think_of([_m._shape(Cards.recipe(n.word)) if Cards.can_make(n.word) else _m._sign("you")])
+		t.speak(says[0], "idea")
+		t._later(Feelings._freshest(says[1], f.said), "idea" if n.found else "surprise", "nothing", n.word, 2.6, {"kind": "told"})
+		heard.has_told(n)
+	elif not _recall.is_empty():
+		_m._think_of([_m._shape(Cards.recipe(_recall.about)) if Cards.can_make(_recall.about) else _m._sign("?")])
+		heard.began_about(_recall.about)
+		f.feel("it asked about something from before", {"company": 0.1, "you.curiosity": 0.1}, "%s and I talked about %s %s. I asked again. I wanted to know what happened to it." % [Senses._first(f.your_name()), Cards.plural(_recall.about), YourWords.day_words(int(heard.talks[_recall.about].day)) if heard.talks.has(_recall.about) else "before"])
+		t._later(Feelings._freshest(_recall.says, f.said), "idea", "nothing", _recall.about, 0.2, {"kind": "recall"}, "still")
+	_recall = {}
+	_m._be("tell", _m._rng.randf_range(11.0, 18.0)) # long enough for an answer
+
+
+func _think_of_a_question(about: String) -> void:
+	_recall = {"about": about, "says": heard.ask_again(about)}
+	var brain: Brain = _m._world.brain
+	if not brain.is_there():
+		return
+	var mine := _recall
+	var t: Dictionary = heard.talks[about]
+	brain.ask(Brain.who(_f(), _m.whose, "Some days ago you talked with the one who visits you, and it's still in your head. Never ask for anything private. Answer only with the form."),
+		"You talked about \"%s\" (%s).%s Ask them one short question about it that can be answered with yes or no, at most 10 words, small letters. The word \"%s\" has to be in it." % [about, {"i like": "they like it", "make": "they wanted one from you", "look up": "they wanted to know about it"}.get(t.kind, "it came up"), " You read: " + t.lines[0] if not t.lines.is_empty() else "", about],
+		{"type": "object", "additionalProperties": false, "required": ["question"], "properties": {"question": {"type": "string", "maxLength": 80}}},
+		func(answer: Dictionary) -> void:
+			var says := Talking.sayable(str(answer.get("question", "")))
+			if says.contains(about) and says.ends_with("?") and Reader._match(PRIVATE, says) == null:
+				mine.says = says)
 
 
 # --- What you make --------------------------------------------------------------------------
@@ -404,7 +481,7 @@ func name_it(item: Dictionary, name: String) -> void:
 		believe("likes:" + name, 1.0, 0.3)
 		var s := _f()._meet(name)
 		s.interest = clampf(s.interest + 0.25, 0.0, 1.0)
-	errand = name # and what does everybody else say it is?
+	heard.wants(name) # and what does everybody else say it is?
 
 
 # --- Asking --------------------------------------------------------------------------------
@@ -571,7 +648,7 @@ func answered(q: Dictionary, a: Variant) -> void:
 			note = "%s chose the colors. I wouldn't have." % who
 		"word":
 			said = str(a)
-			errand = said
+			heard.wants(said)
 			note = "%s gave me a word: \"%s\". I'm going to find out where it leads." % [who, said]
 		"belief":
 			said = "yes" if a else "no"
@@ -695,6 +772,8 @@ func forget_you() -> void:
 	beliefs = {}
 	answers = []
 	hoped = {}
+	heard.forget()
+	_m.talking.forget()
 
 
 # --- Giving back ----------------------------------------------------------------------------
@@ -702,6 +781,7 @@ func forget_you() -> void:
 ## Called when it plans something: the colors you chose, or the ones it thinks are yours.
 func dress(item: Dictionary) -> void:
 	var family := ""
+	heard.dress(item)
 	if for_you != "" and item.has("recipe") and World.name_of(item) == for_you:
 		item.for_you = true
 		var who := _f().your_name()
@@ -726,6 +806,7 @@ func dress(item: Dictionary) -> void:
 ## It finished something. If that was for you, it comes to get you.
 func finished(item: Dictionary) -> void:
 	if not item.has("for_you"):
+		heard.finished(item)
 		return
 	for_you = ""
 	if item.get("score", 0.5) < 0.3 and _botched < 1:
@@ -771,7 +852,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone}
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -792,3 +873,4 @@ func from_data(d: Variant) -> void:
 		ignored = clampi(int(d.ignored), 0, 10)
 	if d.get("made_alone") is float:
 		made_alone = int(d.made_alone)
+	heard.from_data(d.get("heard"))

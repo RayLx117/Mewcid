@@ -101,6 +101,9 @@ func listener(text: String) -> CatMind:
 			continue
 		if m == to and far < HEARD or (words.contains(m.whose) and not words.contains("the " + m.whose)):
 			return m
+		# Whoever you were just talking with is the one you mean, even if the other stands closer.
+		if m.talking.now.is_open():
+			far = far * 0.2 - m.talking.now.turn * 1e-4
 		if far < near:
 			near = far
 			best = m
@@ -142,16 +145,22 @@ func _answers_a_question(text: String, m: CatMind) -> bool:
 					hands.answer(i)
 					return true
 		"word":
+			if Exchange._is(Exchange.DONT_KNOW, said.rstrip("?!., ")):
+				hands.answer(false)
+				return true
 			var word := YourHands.clean_word(text)
-			if word != "" and not word.contains(" "):
+			if word.contains(" "): # "it's a boat"
+				word = m.talking._thing_in(said).get_slice(" ", m.talking._thing_in(said).get_slice_count(" ") - 1)
+			if word != "" and not word.contains(" ") and not YourWords.is_rude(word):
 				hands.answer(word)
 				return true
 	return false
 
 
-## Something one of them said. Only while you two are talking; the rest stands above their heads.
+## Something one of them said. Only what it says to you, or while you two are talking; the rest stands above their heads.
 func heard(whose: String, text: String) -> void:
-	if _time - _talked < 45.0:
+	var to_you: bool = main.world.minds().any(func(m: CatMind) -> bool: return m.whose == whose and m.talking.is_speaking)
+	if to_you or _time - _talked < 45.0:
 		_put(whose, text)
 
 

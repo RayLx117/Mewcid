@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -56,9 +56,11 @@ func _run() -> void:
 		await _check_you(number)
 		await _check_petting(number)
 	if part in ["", "hands"]:
-		_check_understanding()
 		await _check_keys(number)
 		await _check_carrying(number)
+	if part in ["", "talk"]:
+		_check_understanding()
+		await _check_talking(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -145,6 +147,215 @@ func _check_understanding() -> void:
 	mind.free()
 	_check(not PlayerBody.is_sound({"where": "hand", "spot": [0.0, 9.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}) and PlayerBody.is_sound({"where": "foot", "spot": [0.0, 0.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}), "only wears what makes sense", true)
 	print("ok    understands you, or knows that it doesn't")
+
+
+## Words between you: what belongs together, what comes back days later, what it finds out for you, and what it never keeps.
+func _check_talking(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	Days.ahead = 0
+	World.alone = false
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	if world.friend == null:
+		world.arrive()
+	var cat: CatMind = main.mind
+	var other: CatMind = world.friend
+	main.panel.visible = false
+	for m: CatMind in [cat, other]:
+		m.with_pictures = false
+		m.set_process(false)
+		m.use_rng_seed(number)
+		m.feelings.you.trust = 0.6
+		m.feelings.you.warmth = 0.6
+	other.cat.position = cat.cat.position + Vector3(40, 0, 0)
+	var t := cat.talking
+	var heard := cat._with_you.heard
+	var near := func(m: CatMind) -> void: main.player.position = m.cat.position + Vector3(1.6, 0, 0)
+	# You say something, and it has a few seconds. Returns what it answered.
+	var say := func(m: CatMind, text: String) -> String:
+		m._stand_still()
+		m._be("rest", 60.0)
+		near.call(m)
+		main.chat.say(text)
+		var said := m.talking.lines.size()
+		for i in 90:
+			m.talking.tick(CatMind.STEP)
+			m.feelings.live(CatMind.STEP, 0.0)
+		return m.talking.lines[-1][1] if said > 0 and m.talking.lines[-1][0] == "it" else ""
+	# What you say next belongs to it. The words are nothing special, so it has to work with any.
+	Cards.from_data(null)
+	for name: String in ["owl", "whale", "teapot"]:
+		cat.feelings._meet(name).interest = 0.9
+		cat.feelings._meet(name).fondness = 0.4
+		say.call(cat, "do you like %ss?" % name)
+		_check(t.now.is_open() and t.now.about == name, "you two are at %ss: %s" % [name, t.now.about], true)
+		for row: Array in [["why?", "why"], ["really?", "really"], ["me too", "too"], ["tell me more", "more"], ["what?", "again"], ["no", "no"], ["can you make one?", "make"], ["a blue one", "change"], ["bigger", "change"], ["what is it?", "what is"], ["they are so fast", "listens"], ["look it up", "look up"]]:
+			var got: Dictionary = t.now.belongs(row[0], t.understand(row[0]))
+			_check(got.kind == row[1] and got.about == name, "\"%s\" after %ss: %s" % [row[0], name, got], true)
+			var answer: String = say.call(cat, row[0])
+			_check(answer != "" or row[1] in ["again"], "and says something to \"%s\"" % row[0], true)
+			t.now.goes_on("%ss. yes." % name, name, "like")
+	_check(t.now.belongs("i love trains", t.understand("i love trains")).about.begins_with("train"), "something else is something else", true)
+	t.now.forget()
+	_check(t.now.belongs("no", t.understand("no")).kind == "no" and t.now.belongs("a blue one", t.understand("a blue one")).kind != "change", "alone it means nothing", true)
+	for i in 30: # at some point it feels like it
+		cat._with_you.colors_next = ""
+		cat._about = ""
+		t.now.goes_on("okay. i'll make a whale.", "whale", "make", "make")
+		say.call(cat, "a blue one")
+		if cat._with_you.colors_next != "":
+			break
+	_check(cat._with_you.colors_next == "tide" and cat._about == "whale", "a blue one, then: %s, %s" % [cat._about, cat._with_you.colors_next])
+	cat._about = ""
+	print("ok    what you say next belongs to it")
+	# You explain a word it doesn't know, and it can make that now.
+	say.call(cat, "i saw a grumblewort")
+	_check(t.now.asked == "what is" and heard.waiting.has("grumblewort"), "it asks what that is, and will look: %s" % t.now.says)
+	var said: String = say.call(cat, "it's a kind of whale")
+	_check(Cards.can_make("grumblewort") and heard.yours.has("grumblewort") and Vision.can_be_used("grumblewort"), "you explained it: %s" % said)
+	# It looks something up for you, and comes to tell you. One word is on the web, one isn't.
+	for m: CatMind in [cat, other]:
+		var o: CatMind = other if m == cat else cat
+		o.cat.position = m.cat.position + Vector3(45, 0, 0)
+		for word: String in ["fly agaric", "blorptang"]:
+			m._stand_still()
+			m.job = {}
+			m._presents.clear()
+			m._with_you.heard.waiting.clear()
+			m._with_you.errand = ""
+			m.feelings.now.energy = 0.8
+			say.call(m, "look up %s" % word)
+			_check(m._with_you.errand == word, "has something to look up: %s" % m._with_you.errand, true)
+			var before: int = m._with_you.heard.told
+			var lines := []
+			var note := func(whose: String, text: String) -> void:
+				if whose == m.whose and m.talking.is_speaking:
+					lines.append(text)
+			world.somebody_said.connect(note)
+			m._be("rest", 0.1)
+			var steps := 0
+			while steps < 120000 and (m._with_you.heard.told == before or m.talking._wait >= 0.0):
+				m.tick(CatMind.STEP)
+				if world.web.is_busy():
+					world.web._process(CatMind.STEP)
+				if not main.hands.question.is_empty():
+					main.hands.answer(false)
+				if m.senses.distance > 20.0:
+					main.player.position = m.cat.position + Vector3(6, 0, 0)
+				steps += 1
+			world.somebody_said.disconnect(note)
+			_check(m._with_you.heard.told > before, "the %s came to tell you about \"%s\" after %.0f min: %s" % [m.whose, word, steps / 1200.0, lines.slice(-2)])
+			var in_log: Array = main.chat._lines.map(func(l: Dictionary) -> String: return l.label.text)
+			_check(not lines.is_empty() and in_log.any(func(l: String) -> bool: return l.contains(lines[-1])), "it stands in the chat", true)
+			if word == "fly agaric":
+				_check(YourWords.is_from(m.talking.now.says, StandInBrowser.THINGS[word][1]), "it says what really stood there: %s" % m.talking.now.says)
+				_check(m.talking.now.about == word and m.talking.now.is_open(), "and you can ask on", true)
+			else:
+				_check(m._with_you.heard.yours.get(word, {}).get("why") == "nobody" and Cards.can_make(word), "nobody knows it, so the %s decided what it is" % m.whose)
+	# A word you use all the time. It hears how you use it.
+	for text: String in ["snazzy!", "this is so snazzy", "very snazzy hat", "that owl is snazzy", "so snazzy today"]:
+		say.call(cat, text)
+	_check(heard.yours.has("snazzy") and heard.yours.snazzy.how == "how", "your word is its word: %s" % [heard.yours.get("snazzy")])
+	var used := 0
+	for i in 60:
+		heard._used_at = -1e6
+		used += int(heard.flavored("okay.", "happy", "").contains("snazzy") or heard.flavored("okay.", "happy", "") != "okay.")
+	_check(used > 5, "it uses your words now and then: %d of 60" % used)
+	var thing := {"type": "piece", "recipe": {"name": "blorptang"}, "why": "x"}
+	heard.dress(thing)
+	_check(thing.why.contains("blorptang") and thing.why.contains("Nobody"), "it knows why it makes that: %s" % thing.why)
+	var place := {"kind": "things", "name": "odd"}
+	for i in 40:
+		heard.name_a_place(place)
+	_check(place.has("word") and place.name.contains(place.word) and not cat._order.rename(place, [thing]), "a place is called \"%s\", and stays that" % place.name)
+	# Days later.
+	t.now.forget()
+	say.call(cat, "i really like whales")
+	Days.ahead += 3
+	cat.senses._quiet.clear()
+	said = say.call(cat, "i really like whales")
+	_check(said.contains("whales") and said.contains("again"), "it noticed: %s" % said)
+	Days.ahead += 2
+	heard.news.clear()
+	cat._stand_still()
+	cat.cat.position = Vector3(world.ground.nearest_free(Vector2(3, 9)).x, 0, world.ground.nearest_free(Vector2(3, 9)).y) # back to where the world is
+	near.call(cat)
+	var about := heard.to_recall()
+	_check(about != "" and cat._with_you.start("tell"), "it wants to come back to %s" % about)
+	var way := ""
+	for i in 1500:
+		cat.tick(CatMind.STEP)
+		way += "" if way.ends_with(cat.doing) else " " + cat.doing
+		if t.now.asked == "still":
+			break
+	if t.now.asked != "still":
+		print("      it was at: ", way, " ", cat.senses.distance, " ", cat._with_you._recall, " ", t.lines.slice(-2))
+	about = t.now.about # by then it may be something else
+	_check(t.now.asked == "still" and heard.to_recall() == "", "asks once, not all day: %s" % t.now.says)
+	said = say.call(cat, "yes!")
+	_check(cat._with_you.beliefs.has("likes:" + about) and cat._with_you.beliefs["likes:" + about].v > 0.0, "and hears your answer: %s" % said)
+	# The other one hears you two, and seldom says something.
+	other.cat.position = cat.cat.position + Vector3(3, 0, 1)
+	other.feelings._meet("owl").interest = 0.9
+	var joined := 0
+	for i in 60:
+		other.senses._quiet.clear()
+		other._be("rest", 60.0)
+		other.talking._wait = -1.0
+		other.talking.overheard("like", "owl")
+		joined += int(other.talking._wait >= 0.0)
+	_check(joined > 3 and joined < 40, "the raccoon joined in %d of 60 times" % joined)
+	other.talking._wait = -1.0
+	# What is private.
+	_check(say.call(cat, "my name is Zelda").contains("zelda") and heard.called == "zelda" and not heard.may_look_up("zelda") and not heard.wants("zelda"), "it knows your name, and the tower doesn't")
+	var words := heard.counted.size()
+	for text: String in ["my address is Elmstreet something", "i live in Quarkville", "my password is hunterino", "write me at bob@example.com", "my mom is called Gertrudis", "yesterday i met Bartholomew there", "that is bullshittery fuckery"]:
+		cat._with_you.errand = ""
+		heard.waiting.clear()
+		for i in 3:
+			say.call(cat, text + ".".repeat(i))
+		_check(heard.waiting.is_empty() and cat._with_you.errand == "", "\"%s\" isn't looked up: %s" % [text, heard.waiting], true)
+	var kept := JSON.stringify(heard.to_data()).to_lower()
+	for word: String in ["elmstreet", "quarkville", "hunterino", "example", "gertrudis", "fuck"]:
+		_check(not kept.contains(word), "\"%s\" isn't kept" % word, true)
+	_check(not kept.contains("i really like") and words > 0, "it keeps words, never sentences", true)
+	# With the model.
+	Brain.pretend = func(_who: String, asked: String) -> Dictionary:
+		if asked.contains("Which ONE"):
+			return {"which": 0.0, "say": "it's red with white dots, like someone counted them"}
+		if asked.contains("Their words are an answer"):
+			return {"understood": true, "say": "because the wings make no sound", "tone": "idea", "do": "nothing", "about": "owl"}
+		return {"understood": true, "say": "owls. yes.", "tone": "plain", "do": "nothing", "about": "owl"}
+	say.call(cat, "do you like owls")
+	_check(say.call(cat, "why?") == "because the wings make no sound", "the model hears what it's about, too: %s" % t.now.says)
+	var n := {"word": "fly agaric", "lines": ["The fly agaric is a red mushroom with white dots."], "found": true, "own": "", "day": 0}
+	heard._find_words_for(n)
+	_check(n.own.begins_with("it's red"), "and tells it in its own words", true)
+	Brain.pretend = func(_who: String, _asked: String) -> Dictionary: return {"which": 0.0, "say": "bananas are cheap in winter"}
+	n.own = ""
+	heard._find_words_for(n)
+	_check(n.own == "", "but only what stood there", true)
+	Brain.pretend = Callable()
+	# Tomorrow, with nonsense, and rubbed out.
+	var data: Variant = JSON.parse_string(JSON.stringify(heard.to_data()))
+	var copy := YourWords.new(cat)
+	copy.from_data(data)
+	_check(JSON.parse_string(JSON.stringify(copy.to_data())) == data, "it still knows all that tomorrow")
+	for nonsense: Variant in [null, 5, [], {"called": 3, "counted": [], "yours": {"x": 1, "good": {"how": "bad"}}, "talks": {"owl": {"kind": []}}, "news": [1, {}, {"word": "owl", "found": 1}], "waiting": {"gun": 1, "<b>": 2, "owl": "x"}, "recalled": "never"}, {"yours": {"fuck": {"how": "thing", "why": "often", "used": INF}}}]:
+		copy = YourWords.new(cat)
+		copy.from_data(nonsense)
+		_check(copy.yours.is_empty() and copy.news.is_empty() and copy.called == "", "nonsense isn't remembered", true)
+	var page: String = main.get_node("Journal").about_you_page(cat._with_you)
+	_check(page.contains("zelda") and page.contains("whale") and page.contains("snazzy"), "it's all in the notebook")
+	cat._with_you.forget_you()
+	kept = JSON.stringify(cat._with_you.to_data()) + JSON.stringify(cat.feelings.notes) + JSON.stringify(t.lines)
+	_check(heard.yours.is_empty() and heard.talks.is_empty() and not t.now.is_open() and not kept.contains("snazzy") and not kept.contains("zelda") and not kept.contains("whales"), "until you rub it out: %s" % kept.left(300))
+	print("      ", "\n      ".join(PackedStringArray(other.feelings.notes.slice(-12).map(func(o: Dictionary) -> String: return o.text))))
+	Days.ahead = 0
+	World.alone = true
+	await _close_world(main)
+	_clear_folder()
 
 
 func _check_carrying(number: int) -> void:
@@ -2393,7 +2604,7 @@ func _check_side_by_side(number: int) -> void:
 		b.leave()
 	var done: Dictionary = side.today.get(wordle, {})
 	_check(done.size() >= 2, "they did the same one: %s" % done) # one may give up when no word comes to mind
-	_check(cat.feelings.notes.slice(-8).any(func(n: Dictionary) -> bool: return n.text.contains(" got ") or n.text.contains("as many rows") or n.text.contains("didn't get it")), "and compare: %s" % [cat.feelings.notes.slice(-4).map(func(n: Dictionary) -> String: return n.text)])
+	_check(not done.has("cat") or cat.feelings.notes.slice(-8).any(func(n: Dictionary) -> bool: return n.text.contains(" got ") or n.text.contains("as many rows") or n.text.contains("didn't get it")), "and compare (%s): %s" % [done, cat.feelings.notes.slice(-4).map(func(n: Dictionary) -> String: return n.text)])
 	var copy := SideBySide.new(world)
 	copy.from_data(JSON.parse_string(JSON.stringify(side.to_data())))
 	_check(copy.ours.size() == side.ours.size() and copy.today.get(wordle) == done, "saved with the world", true)
