@@ -635,7 +635,7 @@ func save(wait := true) -> void:
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
-		"job": _copy(mind.job),
+		"job": _copy(mind.job), "presents": presents.to_data(minds()),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
@@ -799,6 +799,7 @@ func _load() -> bool:
 		mind.begin(data.job if is_sound(data.job) and not ground.overlaps_a_wall(area_of(data.job)) else {})
 		if data.get("raccoon") is Dictionary:
 			arrive(data.raccoon)
+		presents.from_data(data.get("presents"), minds())
 		return true
 	return false
 

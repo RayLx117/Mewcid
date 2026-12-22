@@ -1322,12 +1322,22 @@ func _check_doors(number: int) -> void:
 		world.presents.take(file)
 		DirAccess.remove_absolute(file)
 		_check((mind._presents.size() == had + 1) == not present[0].begins_with("virus") and not present[0].begins_with("bad") or present[0] in ["virus.exe", "bad.png"] and mind._presents.size() == had, "%s is %s" % [present[0], "a present" if mind._presents.size() > had else "left alone"])
+	# If the game stops now, they are still there tomorrow.
+	var rows: Variant = JSON.parse_string(JSON.stringify(world.presents.to_data([mind])))
+	var had_them := mind._presents
+	mind._presents = []
+	world.presents.from_data(rows, [mind])
+	_check(mind._presents.size() == had_them.size() and had_them.size() > 2 and mind._presents.all(func(p: Dictionary) -> bool: return not p.got.is_empty() and p.has("file")), "%d presents are still there after a restart" % mind._presents.size())
+	world.presents.from_data([{"file": "../../secret.txt", "name": "x", "who": "cat"}, 3.0, {"file": "no.png", "name": "y", "who": "cat"}], [mind])
+	_check(mind._presents.size() == had_them.size(), "but nothing from elsewhere", true)
 	var steps_ := 0
 	while (not mind._presents.is_empty() or mind._try != null) and steps_ < 120000:
 		mind.feelings.now.energy = 0.8
 		mind.tick(CatMind.STEP)
 		steps_ += 1
 	_check(mind._presents.is_empty() and world.ways.record.get("present", {}).get("worked", 0) >= 4, "it made something of them: %s" % world.ways.record.get("present"))
+	world.presents.to_data([mind])
+	_check(DirAccess.get_files_at(Presents._place()).is_empty(), "and the copies are gone when something has come of them", true)
 	# The mailbox.
 	world.mailbox.on = true
 	_check(world.mailbox.is_open() and world.mailbox.secret.length() == 24, "the mailbox opens")

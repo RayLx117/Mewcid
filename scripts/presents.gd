@@ -6,6 +6,7 @@ extends Node
 signal unpacked(present: Dictionary)   # {"name", "kind", "got" for ways.gd}
 
 const MOST := 24 * 1024 * 1024
+const ENDS := ["png", "jpg", "jpeg", "webp", "svg", "bmp", "glb", "stl", "obj", "ogg", "oga", "mp3", "wav", "txt", "md", "abc", "rle"]
 
 
 func _ready() -> void:
@@ -24,16 +25,63 @@ func take(path: String) -> void:
 	if name.length() < 3 or not Gate.kind_words(name) or name.replace(" ", "").is_valid_int():
 		name = "your present"
 	var end := path.get_extension().to_lower()
-	var work := func() -> Dictionary: return unpack(bytes, end, name)
+	_open(bytes, end, name, func(present: Dictionary) -> void:
+		if end in ENDS and not present.got.is_empty(): # a copy, until something has come of it
+			present.file = "%d_%d.%s" % [hash(bytes), bytes.size(), end]
+			DirAccess.make_dir_recursive_absolute(_place())
+			var copy := FileAccess.open(_place() + "/" + present.file, FileAccess.WRITE)
+			if copy:
+				copy.store_buffer(bytes)
+		unpacked.emit(present))
+
+
+func _open(bytes: PackedByteArray, end: String, name: String, then: Callable) -> void:
+	var done := func(present: Dictionary) -> void:
+		if not present.is_empty() and is_inside_tree():
+			then.call(present)
 	if Services.pretend:
-		_unpacked(work.call())
+		done.call(unpack(bytes, end, name))
 	else:
-		WorkerThreadPool.add_task(func() -> void: _unpacked.bind(work.call()).call_deferred())
+		WorkerThreadPool.add_task(func() -> void: done.bind(unpack(bytes, end, name)).call_deferred())
 
 
-func _unpacked(present: Dictionary) -> void:
-	if not present.is_empty():
-		unpacked.emit(present)
+static func _place() -> String:
+	return World.folder.path_join("presents")
+
+
+## Those nobody has made anything of yet, to be saved. The copies of all the others go.
+func to_data(minds: Array) -> Array:
+	var out := []
+	for m: CatMind in minds:
+		var waiting := m._presents.duplicate()
+		if m._try and m._try.way == "present":
+			waiting.append(m._try.present)
+		for p: Dictionary in waiting:
+			if p.has("file"):
+				out.append({"file": p.file, "name": p.name, "who": m.whose, "goes": int(p.get("goes", 0))})
+	for file in DirAccess.get_files_at(_place()) if DirAccess.dir_exists_absolute(_place()) else PackedStringArray():
+		if not out.any(func(p: Dictionary) -> bool: return p.file == file):
+			DirAccess.remove_absolute(_place().path_join(file))
+	return out
+
+
+## After a while away: they still have them.
+func from_data(data: Variant, minds: Array) -> void:
+	if not data is Array:
+		return
+	for row: Variant in data.slice(0, 10):
+		if not row is Dictionary or not row.get("file") is String or not row.get("name") is String or not row.file.is_valid_filename() or not Gate.kind_words(row.name):
+			continue
+		var path: String = _place().path_join(row.file)
+		var bytes := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+		if bytes.is_empty() or bytes.size() > MOST:
+			continue
+		_open(bytes, row.file.get_extension(), row.name.left(28), func(present: Dictionary) -> void:
+			present.file = row.file
+			present.goes = clampi(int(row.get("goes", 0)), 0, 5) if row.get("goes") is float else 0
+			for m: CatMind in minds:
+				if m.whose == row.get("who") and m._presents.size() < 5 and not present.got.is_empty():
+					m._presents.append(present))
 
 
 ## What is in it. The name of a file says little, so what's inside decides.
