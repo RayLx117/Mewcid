@@ -19,7 +19,10 @@ const DEFAULTS := {
 	"reflection": 0.6,
 	"glitch": 0.5,
 	"fringe": 0.5,
+	"mouse": 1.0,
+	"light": 0.0,
 }
+const KEPT := "user://settings.json"
 const LINE_SPEED := 0.5
 
 var settings := DEFAULTS.duplicate()
@@ -54,6 +57,7 @@ func _ready() -> void:
 	hands = YourHands.new()
 	hands.name = "Hands"
 	add_child(hands)
+	_remember_settings()
 	apply_settings()
 	set_filter(true)
 	show_menu(false)
@@ -72,6 +76,68 @@ func set_filter(on: bool) -> void:
 	floor_mat.set_shader_parameter("filter_on", 1.0 if on else 0.0)
 
 
+# --- Your own settings, the same in every world ---------------------------------------------------
+
+func _remember_settings() -> void:
+	if DisplayServer.get_name() == "headless": # checks start from the same place every time
+		return
+	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string(KEPT)) if FileAccess.file_exists(KEPT) else null
+	if was is Dictionary:
+		for key: String in DEFAULTS:
+			if was.get(key) is float and is_finite(was[key]):
+				settings[key] = clampf(was[key], 0.0, 12.0)
+		settings.pace = maxf(settings.pace, 0.25)
+		settings.block_size = clampf(settings.block_size, 0.02, 0.12)
+		if was.get("full") == true:
+			set_full(true)
+	else:
+		_say_hello()
+
+
+func keep_settings() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var file := FileAccess.open(KEPT, FileAccess.WRITE)
+	if file:
+		var all := settings.duplicate()
+		all.full = is_full()
+		file.store_string(JSON.stringify(all, "  "))
+
+
+func is_full() -> bool:
+	return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+
+
+func set_full(on: bool) -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
+
+
+func leave() -> void:
+	keep_settings()
+	world.save()
+	world.mind = null # so nothing saves again on the way out
+	get_tree().quit()
+
+
+## Only the very first time.
+func _say_hello() -> void:
+	var l := Label.new()
+	l.text = "W A S D  walk          Mouse  look around          H  menu"
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.12, 0.8))
+	l.add_theme_constant_override("outline_size", 7)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 60)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hands.add_child(l)
+	l.modulate.a = 0.0
+	var t := create_tween()
+	t.tween_property(l, "modulate:a", 0.95, 1.5).set_delay(1.0)
+	t.tween_interval(11.0)
+	t.tween_property(l, "modulate:a", 0.0, 2.0)
+	t.tween_callback(l.queue_free)
+	keep_settings()
+
+
 ## The menu needs the mouse pointer; walking around needs it hidden.
 func show_menu(on: bool) -> void:
 	panel.visible = on
@@ -84,6 +150,9 @@ func apply_settings() -> void:
 	env.glow_intensity = settings.glow
 	env.glow_enabled = settings.glow > 0.01
 	mind.pace = settings.pace
+	player.look_speed = settings.mouse
+	filter.fine = 0.7 if settings.light > 0.5 else 1.0
+	get_viewport().scaling_3d_scale = filter.fine
 	filter.block_size = settings.block_size
 	filter.set_look(settings.rim, settings.glitch, settings.reflection)
 	floor_mat.set_shader_parameter("reflection", settings.reflection)
@@ -106,6 +175,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_F: set_filter(not filter.enabled)
+			KEY_F11: set_full(not is_full())
 			KEY_H, KEY_ESCAPE: show_menu(not panel.visible)
 
 

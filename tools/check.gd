@@ -50,6 +50,7 @@ func _run() -> void:
 		await _check_visions(number)
 	if part in ["", "you"]:
 		await _check_you(number)
+		await _check_petting(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -1167,6 +1168,88 @@ func _stay_near(main: Node3D) -> void:
 	to.y = 0.0
 	if to.length() > 3.4:
 		main.player.position += to.normalized() * minf(1.7 * CatMind.STEP, to.length() - 3.4)
+
+
+## A hand on its fur: does it know what it likes, does it say when it's enough, and does stopping in time pay?
+func _check_petting(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.set_process(false)
+	mind.use_rng_seed(number)
+	var f := mind.feelings
+	var p := mind.petting
+	main.player.position = mind.cat.position + Vector3(0, 0, 1.4)
+	var pet := func(part: String, speed: float, most: float) -> float:
+		for i in int(most / CatMind.STEP):
+			if i > 40 and not p.is_on():
+				return i * CatMind.STEP
+			p.touch(part, speed, CatMind.STEP)
+			mind.tick(CatMind.STEP)
+		return most
+	var calm := func() -> void:
+		p.full = 0.0
+		p._since = 99.0
+		mind._walking = false
+		mind.job = {}
+		f.you.trust = 0.4
+		f.you.warmth = 0.3
+		f.you.hurt = 0.0
+		f.now.safety = 0.4
+		mind._be("rest", 9.0)
+	calm.call()
+	_check(p.favorite() != "" and p.likes[p.favorite()] == 1.0, "its favorite place is the %s; it likes a hand that %s" % [p.favorite(), "stays still" if p.still > 0.0 else "moves"])
+	var way := 0.0 if p.still > 0.3 else 0.3
+	pet.call(p.favorite(), way, 5.0)
+	_check(p.is_on() and mind.cat.purr > 0.5, "it holds still and purrs (%.2f)" % mind.cat.purr)
+	var warmth: float = f.you.warmth
+	for i in 60:
+		mind.tick(CatMind.STEP)
+	_check(not p.is_on() and f.you.warmth > warmth and mind.cat.purr < 0.3, "when you stop it likes you a little more")
+	calm.call()
+	var lasted: float = pet.call(p.favorite(), way, 120.0)
+	_check(lasted > 6.0 and lasted < 90.0 and mind.doing == "wander", "after %.0f s it has had enough and walks off" % lasted)
+	calm.call()
+	var worst := "tail"
+	for part: String in Petting.PARTS:
+		if p.likes[part] < p.likes[worst]:
+			worst = part
+	pet.call(worst, 0.3, 2.5)
+	_check(p.found.has(worst) and mind.cat.purr < 0.1, "not the %s" % worst)
+	calm.call()
+	f.you.trust = -0.6
+	f.you.warmth = -0.5
+	pet.call(p.favorite(), way, 1.0)
+	_check(not p.is_on() and mind.doing == "avoid", "if it doesn't trust you it won't be touched")
+	calm.call()
+	mind._be("work", 9.0)
+	p.touch(p.favorite(), way, 0.05)
+	_check(mind.doing == "work", "a hand doesn't stop its work")
+	# Where you point is what you touch.
+	mind.cat.rotation = Vector3.ZERO
+	var from := mind.cat.position + Vector3(0, 1.6, -2.2)
+	_check(mind.cat.part_under(from, (mind.cat.position + Vector3(0, 1.75, -0.6) - from).normalized()).get("part") == "head", "pointing at its face is touching its head")
+	from = mind.cat.position + Vector3(1.6, 1.6, 0.2)
+	_check(mind.cat.part_under(from, (mind.cat.position + Vector3(0, 0.9, 0.1) - from).normalized()).get("part") in ["side", "back"] and mind.cat.part_under(from, Vector3.UP).is_empty(), "from the side it's its side")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(p.to_data()))
+	var again := Petting.new(mind)
+	again.from_data(saved)
+	_check(again.favorite() == p.favorite() and absf(again.still - p.still) < 0.001 and again.found.has(worst), "it stays the same cat", true)
+	# Its voice.
+	for what: String in Sounds.CALLS:
+		_check(Sounds._bake_call("cat", what).data.size() > 2000 and Sounds._bake_call("raccoon", what).data.size() > 2000, "%s has a sound" % what, true)
+	_check(Ambience.own_tune(5) == Ambience.own_tune(5) and Ambience.own_tune(5) != Ambience.own_tune(6), "everybody has a tune of their own", true)
+	var f1 := Flooring.plan(Rect2(0, 0, 9, 9), Color.RED, [{"recipe": {"name": "owl"}, "fondness": 0.9, "tune": Ambience.own_tune(3), "colors": []}], {"middle": -2.0, "line": 0.0, "mirror": 3.0, "door": -2.0}, RandomNumberGenerator.new(), "pictureowl")
+	if f1.how == "tune":
+		var heard := []
+		for x in int(f1.wide):
+			var up := Flooring.note_at(f1, Vector2i(int(f1.from[0]) + x, int(f1.from[1]) + 5))
+			if up > -50.0 and (heard.is_empty() or heard[-1] != up):
+				heard.append(up)
+		_check(heard.size() > 3, "walking along a tune plays %d notes" % heard.size())
+	await _close_world(main)
 
 
 ## You build, draw and answer. Do they notice, and does it change anything?

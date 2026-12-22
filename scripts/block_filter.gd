@@ -87,9 +87,18 @@ func set_enabled(on: bool) -> void:
 	camera.cull_mask = LAYER_WORLD | (LAYER_EYES if on else LAYER_WHITE)
 
 
+## 1 is every dot of the window. The world behind it has to be drawn at the same scale.
+var fine := 1.0:
+	set(value):
+		if fine != value:
+			fine = value
+			if not _views.is_empty():
+				_resize()
+
+
 func _resize() -> void:
 	for view in _views:
-		view.size = get_window().size.max(Vector2i(16, 16))
+		view.size = Vector2i(Vector2(get_window().size) * fine).max(Vector2i(16, 16))
 
 
 func _process(_delta: float) -> void:

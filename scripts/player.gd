@@ -8,6 +8,8 @@ const LOOK_SPEED := 0.0022
 
 ## At the keys of the computer: letters are letters now, not steps.
 var seated := false
+var look_speed := 1.0         # how quick the mouse is, from the menu
+var gentle := 1.0             # less while your hand is on somebody
 
 const JUMP := 3.3
 
@@ -32,8 +34,8 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotation.y -= event.relative.x * LOOK_SPEED
-		pitch -= event.relative.y * LOOK_SPEED
+		rotation.y -= event.relative.x * LOOK_SPEED * look_speed * gentle
+		pitch -= event.relative.y * LOOK_SPEED * look_speed * gentle
 
 
 func _process(delta: float) -> void:

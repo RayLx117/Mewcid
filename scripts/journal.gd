@@ -217,6 +217,10 @@ func about_you_page(w: WithYou) -> String:
 		out.append("")
 		for a: Array in w.answers.slice(-4):
 			out.append("I asked: \"%s\"  You said: %s." % a)
+	var fur := w._m.petting.told()
+	if not fur.is_empty():
+		out.append("")
+		out.append_array(fur)
 	out.append("\n1 to 9   rub out a line        0   rub out everything about you")
 	return "\n".join(out)
 

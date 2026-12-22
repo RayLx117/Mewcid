@@ -24,6 +24,12 @@ var board: CanvasBoard
 var question := {}               # what somebody wants to know from you, see with_you.gd
 var asker: WithYou
 
+var petting: CatMind             # whose fur your hand is on
+var _over := {}                  # who you could touch now
+var _hand: Palm
+var _hand_was := Vector3.INF
+var _hand_speed := 0.0
+
 var _base: Node3D
 var _nodes := {}
 var _ghost: MeshInstance3D
@@ -85,13 +91,14 @@ func spot() -> Vector2:
 	return Vector2(n.position.x, n.position.z) if n else Vector2.INF
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_reach_out(delta)
 	var quiet: bool = main.panel.visible or main.player.seated and doing != "draw" and not _field.visible
 	visible = not quiet
 	_asks.text = _asked()
 	if doing == "build":
 		_take_aim()
-	_line.text = {"build": "Click  put      Right click  take away      Wheel  color      B  finished", "draw": "Hold  draw      Right  rub out      Wheel  color      C  finished"}.get(doing, "")
+	_line.text = {"build": "Click  put      Right click  take away      Wheel  color      B  finished", "draw": "Hold  draw      Right  rub out      Wheel  color      C  finished"}.get(doing, "Hold the left button and move:  your hand" if not _over.is_empty() and petting == null and _strokes < 40.0 else "")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -154,6 +161,101 @@ func _dot(c: Color, big: bool) -> void:
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dots.add_child(r)
+
+
+# --- Your hand -----------------------------------------------------------------------------
+
+const ARM := 2.35                # metres
+var _strokes := 0.0              # seconds so far; then you know how it works
+
+## Point at one of them from close by and hold the left button. Your hand goes where you look.
+func _reach_out(delta: float) -> void:
+	_over = {}
+	var free: bool = doing == "" and not main.panel.visible and not main.player.seated and not main.world.away and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if free:
+		_over = whom(main.player.camera.global_position, -main.player.camera.global_basis.z)
+	var holds: bool = not _over.is_empty() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	stroke(_over if holds else {}, delta)
+
+
+func whom(from: Vector3, along: Vector3) -> Dictionary:
+	var best := {}
+	for who: CatMind in [main.mind, main.world.friend]:
+		if who and who.cat.position.distance_to(main.player.position) < 4.0:
+			var hit: Dictionary = who.cat.part_under(from, along)
+			if not hit.is_empty() and hit.far < ARM and (best.is_empty() or hit.far < best.far):
+				best = hit
+				best.who = who
+	return best
+
+
+func stroke(at: Dictionary, delta: float) -> void:
+	if at.is_empty():
+		if petting:
+			petting.cat.nuzzle = Vector3.INF
+			petting = null
+		main.player.gentle = 1.0
+		_hand_was = Vector3.INF
+		_hand_speed = 0.0
+		if _hand and _hand.visible:
+			_hand.leave(main.player.camera, delta)
+		return
+	var who: CatMind = at.who
+	var on_it: Vector3 = who.cat.to_local(at.at)
+	if petting != who:
+		_hand_was = Vector3.INF
+	petting = who
+	if _hand_was.is_finite() and delta > 0.0:
+		_hand_speed = lerpf(_hand_speed, minf(on_it.distance_to(_hand_was) / delta, 3.0), 1.0 - exp(-6.0 * delta))
+	_hand_was = on_it
+	_strokes += delta
+	main.player.gentle = 0.42
+	who.cat.nuzzle = at.at
+	who.petting.touch(at.part, _hand_speed, delta)
+	if _hand == null:
+		_hand = Palm.new()
+		main.world.add_child(_hand)
+	_hand.lie_on(at.at, main.player.camera, who.petting.is_on(), delta)
+
+
+## Your right hand, in soft blocks.
+class Palm extends SoftThing:
+	var _fingers: Array[Node3D] = []
+	var _time := 0.0
+
+	func _ready() -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		_box(self, Vector3(0, 0, 0.03), Vector3(0.17, 0.06, 0.19), 7.0, auto_paint(rng, "bone", 1))
+		_box(self, Vector3(0.02, 0.01, 0.5), Vector3(0.115, 0.085, 0.84), 7.0, auto_paint(rng, "bone", 3))
+		for i in 4:
+			var f := _pivot(self, Vector3(-0.066 + i * 0.044, 0.0, -0.06))
+			_box(f, Vector3(0, 0, -0.06), Vector3(0.036, 0.042, 0.15 if i in [1, 2] else 0.12), 6.0, auto_paint(rng, "bone", i))
+			_fingers.append(f)
+		var thumb := _pivot(self, Vector3(-0.09, 0.0, 0.05))
+		thumb.rotation.y = 0.7
+		_box(thumb, Vector3(0, 0, -0.05), Vector3(0.042, 0.045, 0.12), 6.0, auto_paint(rng, "bone", 2))
+		bounds = AABB(Vector3(-0.18, -0.08, -0.24), Vector3(0.36, 0.2, 1.2))
+		vivid = 0.75
+		visible = false
+		super()
+
+	func lie_on(at: Vector3, eyes: Camera3D, rests: bool, delta: float) -> void:
+		var toward := (eyes.global_position - at).normalized()
+		var want := Transform3D(eyes.global_basis * Basis.from_euler(Vector3(0.62, 0.5, -0.15)), at + toward * (0.07 if rests else 0.16))
+		if not visible:
+			visible = true
+			global_transform = Transform3D(want.basis, eyes.global_transform * Vector3(0.35, -0.5, -0.4))
+		global_transform = global_transform.interpolate_with(want, 1.0 - exp(-14.0 * delta))
+		_time += delta
+		for i in 4:
+			_fingers[i].rotation.x = -0.28 + 0.12 * sin(_time * 3.0 - i * 0.6)
+
+	func leave(eyes: Camera3D, delta: float) -> void:
+		var away := eyes.global_transform * Vector3(0.4, -0.75, -0.3)
+		global_position = global_position.lerp(away, 1.0 - exp(-7.0 * delta))
+		if global_position.distance_to(away) < 0.12:
+			visible = false
 
 
 # --- Building ------------------------------------------------------------------------------

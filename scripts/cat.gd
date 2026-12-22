@@ -125,6 +125,11 @@ var spring := 0.0
 var eyes := 1.0 # how wide open
 var _wide := 1.0
 var asleep := false
+var purr := 0.0          # 0 to 1. Its eyes close and it leans into the hand
+var fed_up := 0.0        # 0 to 1: the end of the tail starts to flick
+var nuzzle := Vector3.INF # where your hand is
+var _purr := 0.0
+var _lean := Vector2.ZERO
 ## 0 to 1: up on its hind legs with its front paws on a keyboard.
 var typing := 0.0
 var _typing := 0.0
@@ -221,10 +226,18 @@ func _process(delta: float) -> void:
 		-up * 0.92 + sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y - 0.32 * _droop * (1.0 - _curl),
 		sin(_time * 0.5) * 0.06 * (1.0 - stride * 0.7) + _look.x,
 		sin(_time * 0.9) * 0.3 * _wonder)
+	_purr = lerpf(_purr, purr, 1.0 - exp(-3.0 * delta))
+	var lean := Vector2.ZERO
+	if nuzzle.is_finite() and _curl < 0.5:
+		var to := to_local(nuzzle) - _head.position
+		lean = Vector2(clampf(-to.x * 1.6, -0.4, 0.4), clampf(to.y - 0.3, -0.3, 0.3)) * _purr
+	_lean = _lean.lerp(lean, 1.0 - exp(-4.0 * delta))
+	_head.rotation += Vector3(_lean.y * 0.6, _lean.x * 0.35, _lean.x)
+	_body.rotation.z += _lean.x * 0.12 + sin(_time * 75.0) * 0.004 * _purr
 	_move_tail(stride, up)
 	var blink := 0.28 if fmod(_time, 4.7) > 4.56 else 1.0
 	for eye in _eyes:
-		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop)
+		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop) * lerpf(1.0, 0.22, _purr)
 
 
 func _move_tail(stride: float, up: float) -> void:
@@ -233,6 +246,8 @@ func _move_tail(stride: float, up: float) -> void:
 		var walking := sin(_walk - i * 0.45) * 0.055
 		_tail[i].rotation.z = lerpf(idle, walking, stride)
 		_tail[i].rotation.x = 0.035 * stride + 0.33 * _droop * (1.0 - _curl)
+		if i >= 3: # only the end of it, quick and hard
+			_tail[i].rotation.z += signf(sin(_time * 5.2)) * smoothstep(0.35, 0.9, absf(sin(_time * 5.2))) * 0.3 * fed_up
 		if i == 0:
 			_tail[i].rotation.x += 2.25 * _curl - up * 0.55
 		elif i == 1:
@@ -294,6 +309,34 @@ func _build() -> void:
 		parent = seg
 		at = Vector3(0, 0.235, 0)
 	_box(parent, Vector3(0.05, 0.3, 0), Vector3(0.1, 0.16, 0.1), 9.0, TAIL_PAINT, tail_box)
+
+
+## What somebody pointing at it would touch: {"part", "at", "far"}, or nothing. See petting.gd.
+func part_under(from: Vector3, along: Vector3) -> Dictionary:
+	var best := {}
+	var boxes := [[_head, AABB(Vector3(-0.5, -0.02, -0.66), Vector3(1.0, 0.7, 0.88)), "head"], [_head, AABB(Vector3(0.14, 0.62, -0.24), Vector3(0.36, 0.46, 0.28)), "right ear"],
+		[_head, AABB(Vector3(-0.5, 0.62, -0.24), Vector3(0.36, 0.46, 0.28)), "left ear"], [_body, AABB(Vector3(-0.38, 0.5, -0.66), Vector3(0.76, 0.76, 1.3)), "side"]]
+	for i in _tail.size():
+		boxes.append([_tail[i], AABB(Vector3(-0.17, -0.05, -0.17), Vector3(0.34, 0.36, 0.34)), "tail"])
+	for i in _hips.size():
+		boxes.append([_hips[i], AABB(Vector3(-0.15, -leg, -0.2), Vector3(0.3, leg, 0.36)), "paws"])
+	for b: Array in boxes:
+		var back: Transform3D = (b[0] as Node3D).global_transform.affine_inverse()
+		var hit: Variant = (b[1] as AABB).intersects_ray(back * from, back.basis * along)
+		if hit == null:
+			continue
+		var p: Vector3 = hit
+		var at: Vector3 = (b[0] as Node3D).global_transform * p
+		var far := at.distance_to(from)
+		if not best.is_empty() and far >= best.far:
+			continue
+		var part: String = b[2]
+		if part == "head" and p.y < 0.24:
+			part = "chin"
+		elif part == "side":
+			part = "back" if p.y > 1.14 else ("belly" if p.y < 0.62 else "side")
+		best = {"part": part, "at": at, "far": far}
+	return best
 
 
 ## A triangular wedge whose outer edge is nearly upright.

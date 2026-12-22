@@ -584,6 +584,14 @@ and hiding things, racing, a drawing half each, being awake at night)
   in that time gets shown to you
 - *Still open:* roofs and second floors, hills, a place that is only for one evening, moving house for good, ruins kept as ruins on purpose
 
+**For step 10, polish**
+- *Built:* sounds for everything, made in the game itself: their voices (a small sound for every vowel while the letters appear, and mews,
+  trills, sighs, yawns without words), steps, the hum of the tower, and slow music out of the tunes they found on the web; they hum while they
+  work; every animal has a little tune of its own; a floor that is a tune plays when you walk along it
+- *Built:* petting. Each has places it loves and hates, likes a moving hand or a still one, and has a limit it only shows with its body
+- *Built:* a real menu, your own settings kept for every world, a lighter picture for slower computers
+- *Still open:* the two of them teaching each other their tunes; a tune changing a little every time it's hummed
+
 **For later**
 - Weather and seasons that come from its feelings; day and night
 - Letters it leaves for you while you're away

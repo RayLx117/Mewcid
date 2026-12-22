@@ -83,10 +83,15 @@ static func plan(area: Rect2, tint: Color, things: Array, eye: Dictionary, rng: 
 		for i in mini(most.size(), 4):
 			var c: Color = Color(str(item_colors[most[i]])) if item_colors.size() == 6 else (own[most[i]] if own.size() == 6 else colors[2 + i])
 			colors[2 + i] = _quiet(c, 0.0)
-	return {"how": pick[1], "of": pick[2], "from": [room.position.x, room.position.y], "wide": room.size.x, "cells": Marshalls.raw_to_base64(cells), "colors": colors.map(func(c: Color) -> String: return c.to_html(false)), "laid": 0}
+	var out := {"how": pick[1], "of": pick[2], "from": [room.position.x, room.position.y], "wide": room.size.x, "cells": Marshalls.raw_to_base64(cells), "colors": colors.map(func(c: Color) -> String: return c.to_html(false)), "laid": 0}
+	if pick[1] == "tune":
+		out.tune = pick[3].duplicate(true) # so it can be walked along
+	return out
 
 
 static func is_sound(f: Variant) -> bool:
+	if f is Dictionary and f.has("tune") and not Tune.is_sound(f.tune):
+		return false
 	if not f is Dictionary or not f.get("from") is Array or f.from.size() != 2 or not f.get("cells") is String or not f.get("colors") is Array or f.colors.size() != 6:
 		return false
 	return (f.get("wide") is float or f.get("wide") is int) and f.wide >= 4 and f.wide < 80 and f.cells.length() < 9000 and (f.get("laid") is float or f.get("laid") is int) and HOWS.has(f.get("how")) and f.get("of") is String and f.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))
@@ -110,6 +115,32 @@ static func order_of(f: Dictionary, door: Vector2) -> Array:
 
 static func tile_at(f: Dictionary, i: int) -> Vector2i:
 	return Vector2i(int(f.from[0]) + i % int(f.wide), int(f.from[1]) + i / int(f.wide))
+
+
+static func tile_under(spot: Vector2) -> Vector2i:
+	return Vector2i((spot / TILE + SHIFT).floor())
+
+
+## The floor somebody stands on, or nothing.
+static func under(parts: Array, spot: Vector2) -> Dictionary:
+	var tile := tile_under(spot)
+	for p: Dictionary in parts:
+		if p.has("floor"):
+			var at := tile - Vector2i(int(p.floor.from[0]), int(p.floor.from[1]))
+			if at.x >= 0 and at.y >= 0 and at.x < int(p.floor.wide) and at.y * int(p.floor.wide) + at.x < size_of(p.floor):
+				return p.floor
+	return {}
+
+
+## Which note is written there, on a floor that is a tune. Far below everything if none is.
+static func note_at(f: Dictionary, tile: Vector2i) -> float:
+	var at := tile - Vector2i(int(f.from[0]), int(f.from[1]))
+	var found := [Tune.REST]
+	if f.get("tune") is Array:
+		_along(Vector2i(int(f.wide), size_of(f) / int(f.wide)), f.tune, func(n: Array, x: int, row: int, long: int) -> void:
+			if at.y / 12 == row and at.x >= x and at.x < x + long:
+				found[0] = float(n[0]))
+	return found[0]
 
 
 ## In words, for the notebook.
@@ -185,21 +216,29 @@ static func _written_down(cells: PackedByteArray, size: Vector2i, tune: Array) -
 	for y in size.y:
 		for x in size.x:
 			cells[y * size.x + x] = int(y % 4 == 0)
+	var marks := []
+	_along(size, tune, func(n: Array, x: int, row: int, long: int) -> void:
+		if n[0] != Tune.REST:
+			var y := row * 12 + 10 - roundi((n[0] - low) / maxf(high - low, 1.0) * 9.0)
+			for k in long:
+				if y >= 0 and y < size.y:
+					marks.append([y * size.x + x + k, 2 + row % 4]))
+	for m: Array in marks:
+		cells[m[0]] = m[1]
+
+
+## Where every note of it lies: calls each with the note, the first tile across, which line, and how many tiles.
+static func _along(size: Vector2i, tune: Array, each: Callable) -> void:
 	var x := 1
 	var row := 0
-	var rows := maxi(size.y / 12, 1)
 	for n: Array in tune:
 		var long := clampi(roundi(n[1] * 2.0), 1, 5)
 		if x + long >= size.x:
 			x = 1
 			row += 1
-			if row >= rows:
+			if row >= maxi(size.y / 12, 1):
 				return
-		if n[0] != Tune.REST:
-			var y := row * 12 + 10 - roundi((n[0] - low) / maxf(high - low, 1.0) * 9.0)
-			for k in long:
-				if y >= 0 and y < size.y:
-					cells[y * size.x + x + k] = 2 + row % 4
+		each.call(n, x, row, long)
 		x += long
 
 

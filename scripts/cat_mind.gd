@@ -37,6 +37,7 @@ var _company: Company         # how it is with the other one
 var _imagining: Imagining     # its own ideas
 var _practice: Practice       # what it does again and again, because it read about it
 var _with_you: WithYou        # how it is with you
+var petting: Petting         # your hand on its fur
 var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
@@ -141,6 +142,8 @@ func begin(saved_job: Dictionary) -> void:
 		_imagining = Imagining.new(self)
 	if _with_you == null:
 		_with_you = WithYou.new(self)
+	if petting == null:
+		petting = Petting.new(self)
 	if _settling == null:
 		_settling = Settling.new(self)
 	if _practice == null:
@@ -170,8 +173,8 @@ func begin(saved_job: Dictionary) -> void:
 	solid.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(0.7, 1.9, 1.5)
-	shape.position = Vector3(0, 0.95, -0.1)
+	shape.shape.size = Vector3(0.7, 1.9, 2.05)
+	shape.position = Vector3(0, 0.95, -0.35)
 	solid.add_child(shape)
 	cat.add_child(solid)
 	job = saved_job
@@ -238,6 +241,7 @@ func tick(delta: float) -> void:
 			_player.field = _world.life.field_at(_flat(_player.position))
 		if senses.startled:
 			cat.hop = 1.0 # even a bold cat jumps
+			call_out("squeak", 0.9)
 		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":
 			_get_away()
 		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go", "tap", "tap_go"]:
@@ -251,6 +255,7 @@ func tick(delta: float) -> void:
 	_company.tick(delta)
 	_with_you.tick(delta)
 	_settling.tick(delta)
+	petting.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
 	if _flight > 0.0:
@@ -378,6 +383,13 @@ func _rest() -> void:
 func _speak(text: String, tone: String) -> void:
 	if with_pictures and words:
 		words.say(text, tone)
+		if senses.distance < Words.HEARD:
+			_world.sounds.speak(cat, whose, text, tone)
+
+
+## A sound without words.
+func call_out(what: String, loud := 0.6) -> void:
+	_world.sounds.call_out(cat.position + Vector3(0, 1.2, 0), whose, what, loud, _rng.randf_range(0.94, 1.07))
 
 
 ## When a feeling is almost too much to hold, some of it comes out.
@@ -855,7 +867,13 @@ func _sit_with_you() -> void:
 		var it := Cards.a(World.name_of(alone))
 		feelings.say("i made " + it + ". you weren't here.|you were gone. i made " + it + ".", "plain", 1.0)
 	elif feelings.you.missing > 0.3:
+		call_out("mew")
 		feelings.say("you were gone.", "plain", 0.6 + 0.4 * feelings.you.missing)
+	elif petting.welcome() > 0.75:
+		call_out("trill", 0.45)
+		var may := petting.invitation()
+		if may != "":
+			feelings.say(may, "plain", 1.0)
 	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
 		feelings.say("what are you, exactly?|you're very tall.", "plain", 0.8)
 	_be("visit", _rng.randf_range(10.0, 22.0))
@@ -1011,6 +1029,7 @@ func _wake_up() -> void:
 	feelings.asleep = false
 	cat.asleep = false
 	thought.forget()
+	call_out("yawn", 0.4)
 	var note := "I slept."
 	if not _dream.is_empty():
 		note = "I dreamed that %s turned into %s." % [Feelings.the(_dream[0]), Feelings.a(_dream[1])]
@@ -1352,6 +1371,7 @@ func _loses_hope() -> bool:
 			feelings.say("no, no.|that's not it.|come on.", "angry", 0.35 - feelings.now.calm * 0.7)
 		return false
 	abandoned += 1
+	call_out("huff" if feelings.now.calm < -0.2 else "sigh")
 	feelings.say("i can't get it right.|forget it.", "sad", 0.9)
 	feelings.feel("it gave up on %s" % Feelings.the(name), {"joy": -0.5, "pride": -0.4, "calm": -0.3},
 			"I can't get %s right. I'm leaving it." % Feelings.the(name) if job.type == "piece" else "The drawing of %s went wrong. I tore it up." % Feelings.the(name))
@@ -1433,6 +1453,10 @@ func _judge() -> void:
 	job.verdict = verdict.reason
 	job.fondness = clampf(score + _rng.randf_range(-0.15, 0.15), 0.0, 1.0)
 	job.care = 0.5 + 0.5 * score
+	if score > 0.62:
+		call_out("trill", 0.5)
+	elif score < 0.3:
+		call_out("sigh", 0.5)
 	var thing := Feelings.The(name) if job.type == "piece" else "The drawing of " + Feelings.the(name)
 	feelings.say(str(verdict.reason).to_lower(), "happy" if score > 0.5 else "sad", 0.3 + absf(score - 0.5) * 1.3)
 	var be := "are" if job.type == "piece" and Feelings.many(name) else "is"
@@ -2586,6 +2610,8 @@ func _show(delta: float) -> void:
 	var glances := doing == "rest" and fposmod(feelings.age, 23.0) < 2.2 # you exist, briefly
 	if (glances or _waited > 0.0 or (doing == "work" and _in_the_way())) and _here().distance_to(_flat(_player.position)) < 6.0:
 		look = _player.position + Vector3(0, 1.5, 0)
+	if doing == "petted":
+		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
 	cat.look_target = look
 	# While standing at its work it turns to face it.
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:

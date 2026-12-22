@@ -63,17 +63,19 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Space | Jump. In some corners you jump much higher |
 | Mouse | Look around |
 | E | Read the notebook. Again: what the cat has worked out about you, then the raccoon's pages. Or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
+| Left mouse button, held | Your hand, on an animal close by. Everyone likes to be touched in other places and has enough at some point: watch the eyes, the ears and the end of the tail |
 | T | Touch a thing that reacts to it, or give it what it needs |
 | B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |
 | C | Draw on a canvas. Hold to draw, right button rubs out, C again when it's finished |
 | X | Take away something you made yourself |
 | Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |
-| H or Esc | Menu with the look sliders; click the world to go back |
+| H or Esc | Menu: sound, music, internet, the look, a new world, leaving. Click the world to go back |
+| F11 | Full screen |
 | F | Filter on/off, to see the plain models |
 
-A sculpture takes the cat a few minutes. **Cat's pace** in the menu speeds it up if you want to see more, and
-**Start a new world** begins again (the old world is kept as a file). **Copy settings** puts the current slider values on the clipboard.
+A sculpture takes the cat a few minutes. **Their pace** in the menu speeds it up if you want to see more, and
+**Start a new world** begins again (the old world is kept as a file). Under **The look**, **Copy settings** puts the current slider values on the clipboard.
 
 **Life goes on while the game is closed.** If you were gone for more than half an hour, they first live through some of the time you
 missed. It takes a few seconds, you can read along, and any key lets you in right away.
@@ -126,6 +128,8 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/company.gd` | What the cat and the raccoon do with each other |
 | `scripts/your_hands.gd` | What you do yourself: building, drawing, answering |
 | `scripts/with_you.gd` | How they take you: watching, guessing, asking, what they believe about you, presents |
+| `scripts/petting.gd` | Your hand on its fur: what it likes, what it doesn't, and when it's enough |
+| `scripts/sounds.gd`, `ambience.gd` | Every sound, made in the game: voices, purring, steps, and slow notes from the tunes they found online |
 | `scripts/settling.gd`, `flooring.gd` | How a world gets lived in: floors, faraway places, old things taken up again |
 | `scripts/away.gd` | Life while the game is closed |
 | `scripts/guess.gd` | Compares what you make with the outlines of things it knows |
