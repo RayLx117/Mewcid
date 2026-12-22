@@ -152,6 +152,20 @@ It gets used to you over time.
 
 A **notebook** in the world holds its short notes, so you can find out why something exists.
 
+### You and the cat
+Mostly you observe. But the cat knows you're there, and sometimes it wants something from you.
+
+- **It asks what you have.** Early on, the game asks what you could share: pictures, 3D models, sounds,
+  writing, or an AI key. All of it is optional, and you can change it any time.
+- **You can hand it files.** Drop one into the game and it appears in the world as an object the cat
+  can find, inspect, love or ignore. A photo might become a painting, a model a sculpture, a sound a mood.
+- **It asks for things.** Only for kinds of things you said you have, and only for a reason: "I'm making an
+  owl. Do you have a picture of one?" It asks rarely, through its thought shape and a short note.
+- **It remembers.** Gifts it loved make it trust you. Being ignored now and then is fine; it finds another way.
+- **Your files stay yours.** The game never searches your computer. It sees only what you hand it, keeps
+  a copy on your computer, and asks before sending any of it to an online AI. Only known picture, model,
+  sound and text types are accepted, with a size limit.
+
 ## 7. Free, but it can't break itself
 
 The cat decides **what** it wants. A separate, strict builder decides **whether and where** it can
@@ -193,8 +207,9 @@ rebuilding the cat.
   under-18s. They also describe the API as being for professional use, not consumers.
 - On the free allowance Google may use what is sent to improve its products. We'd send only the
   cat's thoughts, plus any word you gift it.
-- **Fine for building this for yourself. Before any public release this needs a fresh look**, and the
-  local or no-AI brain may be the right one to ship.
+- **Looks fine for building this for yourself, but not for selling as it stands.** A sold version should work fully
+  without Gemini: its own ideas and designs first, with an AI on the player's computer as an extra. Your
+  key must never be inside a copy that other people get. We build with that in mind from the start.
 - Wikipedia text and most pictures need credit. The game will keep a credits list automatically.
 - Your key stays on your computer, outside the project, and never goes to GitHub.
 
@@ -210,10 +225,11 @@ Each step ends with something you can open and judge. The riskiest things come f
 | **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
 | **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |
 | **6. It paints and finds** | Paintings, found 3D models, remixes, dreams | Rooms have variety |
-| **7. It settles** | Rooms, sorting, revisiting, moving on, life while you're away | A world left running for hours looks lived in |
-| **8. Polish** | Sound, petting, gifts, menus, long unattended tests | You'd show it to someone |
+| **7. It knows you** | Asking what you have, handing it files, requests, trust | You give it a photo and it makes something of it, or clearly doesn't care |
+| **8. It settles** | Rooms, sorting, revisiting, moving on, life while you're away | A world left running for hours looks lived in |
+| **9. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
-At step 7 I can run many worlds quickly without graphics and compare them. That is how we
+At step 8 I can run many worlds quickly without graphics and compare them. That is how we
 prove that every world turns out different, and none gets stuck.
 
 ### What is needed from you
