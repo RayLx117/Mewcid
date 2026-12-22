@@ -17,6 +17,7 @@ var style := {}
 var area_center := Vector2(1.0, -1.5) # the part of the world it is working in now
 var made_here := 0
 var known := {} # what the cat has learned from its experiments, see play.gd
+var feelings: Feelings
 var player: Node3D
 var cat: MewCat
 var mind: CatMind
@@ -39,6 +40,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	if not _load():
 		rng.randomize()
 		style = Sketch.random_style(rng)
+		feelings = Feelings.newborn(rng)
+		feelings.write("I woke up here. It's empty. I could put something in it.")
 		mind.begin({})
 	save()
 
@@ -192,7 +195,8 @@ func save() -> void:
 		return
 	var data := {
 		"version": VERSION, "items": items, "style": style, "seed": rng.seed, "state": str(rng.state),
-		"area": [area_center.x, area_center.y], "made_here": made_here, "known": known, "job": mind.job,
+		"area": [area_center.x, area_center.y], "made_here": made_here, "known": known, "feelings": feelings.to_data(), "saved_at": Time.get_unix_time_from_system(),
+		"job": mind.job,
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x, player.position.z, player.rotation.y],
 	}
@@ -256,6 +260,8 @@ func _load() -> bool:
 		area_center = Vector2(data.area[0], data.area[1])
 		made_here = int(data.made_here)
 		known = data.known if data.get("known") is Dictionary else {}
+		feelings = Feelings.newborn(rng)
+		feelings.from_data(data.get("feelings"))
 		for item: Variant in data.items:
 			if is_sound(item) and not ground.overlaps_a_wall(area_of(item)):
 				reserve(item)
@@ -269,9 +275,27 @@ func _load() -> bool:
 		cat.rotation.y = data.cat[2]
 		player.position = Vector3(data.player[0], 0, data.player[1])
 		player.rotation.y = data.player[2]
+		_time_away(float(data.saved_at) if data.get("saved_at") is float else INF)
 		mind.begin(data.job if is_sound(data.job) else {})
 		return true
 	return false
+
+
+## It noticed you were gone.
+func _time_away(since: float) -> void:
+	var hours := (Time.get_unix_time_from_system() - since) / 3600.0
+	if not hours > 0.5:
+		return
+	var much := minf(hours / 48.0, 1.0)
+	var warm: float = feelings.you.warmth
+	feelings.now.energy = 0.8 # it slept
+	feelings.you.missing = clampf(feelings.you.missing + much * (0.2 + warm), 0.0, 1.0)
+	var how_long := "a few hours" if hours < 20.0 else ("a day" if hours < 36.0 else "%d days" % roundi(hours / 24.0))
+	feelings.feel("nobody came for " + how_long, {"company": -0.15 - 0.5 * much * (0.4 + warm)}, "Nobody came for %s. I had a long sleep." % how_long)
+
+
+static func name_of(item: Dictionary) -> String:
+	return str(item.recipe.name) if item.has("recipe") else str(item.kind)
 
 
 ## Checks a thing from a save (or, later, from the AI) before it is trusted.

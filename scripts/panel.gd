@@ -37,7 +37,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "WASD  walk      Shift  run      Mouse  look\nF  filter on/off\nClick the world, or press H or Esc, to go back")
+	_label(box, "WASD  walk      Shift  run      Mouse  look\nE  read a thing or the notebook      F  filter on/off\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3

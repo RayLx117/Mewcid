@@ -2,7 +2,7 @@
 
 A place you walk into, where a cat lives and slowly builds a world of its own. Things in it are
 seen through a filter that turns them into soft, slowly shifting blocks of color. The full idea is
-in [docs/PLAN.md](docs/PLAN.md). **Steps 1 and 2 are built.** The cat now does things:
+in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 3 are built.** The cat does things:
 
 - **Sculpts** from cubes, one at a time, at a marked-out work site
 - **Draws** freehand at its easel, in a style that belongs to that one cat
@@ -11,7 +11,17 @@ in [docs/PLAN.md](docs/PLAN.md). **Steps 1 and 2 are built.** The cat now does t
 - **Acts** like things it has made, such as a whale or a snail
 - **Furnishes** its place, wanders, rests, and looks at its old work
 
-It chooses at random for now. Feelings come next. Everything is saved when you quit.
+And it **feels**. Joy, calm, interest, energy, pride, company and safety move on sliding scales, always for a reason, and they
+decide what it does next:
+
+- Its **colors and posture** show its mood: blue and drooping when sad, red and glitchy when frustrated, gray when bored
+- A **blurry shape** above its head hints at what it's thinking about
+- It judges its own work, gives up on things, gets tired, sleeps and dreams
+- It **notices you** when it can see you: sit quietly nearby and it slowly trusts you; run at it and it bolts
+- Every world's cat has its own personality and taste
+- It keeps a **notebook** on a stand near the easel
+
+Nothing uses the internet yet. Everything is saved when you quit.
 
 ![The cat pushing a tower over](docs/look_test.png)
 
@@ -28,6 +38,8 @@ It chooses at random for now. Feelings come next. Everything is saved when you q
 | WASD or arrows | Walk |
 | Shift | Run |
 | Mouse | Look around |
+| E | Read the notebook, or what the cat thinks of the thing in front of you |
+| F3 | Show every feeling, and why |
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |
 
@@ -57,6 +69,10 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/soft_thing.gd` | Base for every thing: model parts, paint, `vivid` |
 | `scripts/cat.gd` | The cat's model, walk, and **patch colors for each body part** |
 | `scripts/cat_mind.gd` | What the cat does and when: choosing, walking, working, playing, acting |
+| `scripts/feelings.gd` | Everything it feels, why, and how that shows and decides |
+| `scripts/senses.gd` | What it notices about you |
+| `scripts/thought.gd` | The blurry thought above its head |
+| `scripts/journal.gd` | Notebook, stories, and the F3 screen |
 | `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |
 | `scripts/world.gd` | Everything it has made, and saving |
 | `scripts/design.gd`, `starter_designs.gd` | Turns a short recipe into cubes and checks that it can stand; the 14 starters |
@@ -64,7 +80,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/sketch.gd`, `canvas_board.gd` | Turns a picture into the cat's own pen strokes; the canvas |
 | `scripts/play.gd` | Physics toys, and what the cat learns from them |
 | `scripts/acting.gd` | How it moves when it pretends to be something |
-| `scripts/furniture.gd` | Rug, bed, lamp, bench, shelf, stool, easel, blocks |
+| `scripts/furniture.gd` | Rug, bed, lamp, bench, shelf, stool, easel, blocks, notebook |
 | `shaders/solid.gdshader` | The quiet look of furniture and environment |
 | `scripts/solid.gd` | A plain environment box with collision |
 | `scripts/player.gd`, `player_body.gd` | You, and your reflection |
@@ -78,7 +94,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 godot --headless --path . --fixed-fps 30 --script tools/check.gd
 ```
 
-It tests the controls, designs, physics, a few hours of the cat's life at high speed, and saving. Add `-- 50 3` for 50
+It tests the controls, designs, physics, feelings, a few hours of the cat's life at high speed, and saving. Add `-- 50 3` for 50
 things made and random seed 3. `tools/capture.gd` saves pictures.
 
 ## Known limits

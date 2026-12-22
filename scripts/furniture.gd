@@ -4,7 +4,7 @@ extends StaticBody3D
 ## Furnishings in the quiet look: clean edges, one muted colour, faint squares, no glow.
 ## See shaders/solid.gdshader.
 
-@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks") var kind := "bench":
+@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks", "notebook") var kind := "bench":
 	set(value):
 		kind = value
 		_rebuild()
@@ -65,6 +65,13 @@ const PARTS := {
 		[Vector3(0.42, 0.75, 0.05), Vector3(0.08, 1.5, 0.08), 0.5],
 		[Vector3(0, 0.62, -0.02), Vector3(1.2, 0.07, 0.2), 0.6],
 		[Vector3(0, 1.22, -0.03), Vector3(1.3, 1.1, 0.06), 1.15],
+	],
+	"notebook": [
+		[Vector3(0, 0.03, 0), Vector3(0.5, 0.06, 0.4), 0.4],
+		[Vector3(0, 0.5, 0.02), Vector3(0.1, 0.92, 0.1), 0.5],
+		[Vector3(0, 0.98, 0), Vector3(0.62, 0.05, 0.46), 0.6],
+		[Vector3(-0.14, 1.03, 0), Vector3(0.26, 0.05, 0.38), 1.5],
+		[Vector3(0.14, 1.03, 0), Vector3(0.26, 0.05, 0.38), 1.5],
 	],
 	"blocks": [
 		[Vector3(0, 0.12, 0), Vector3(0.24, 0.24, 0.24), 1.0],

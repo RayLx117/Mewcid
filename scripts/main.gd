@@ -26,6 +26,9 @@ var settings := DEFAULTS.duplicate()
 
 var _time := 0.0
 var _shift_time := 0.0
+var _quick := 1.0
+var _jitter := 1.0
+var _mood := Color(1, 1, 1, 0)
 
 @onready var filter: BlockFilter = $BlockFilter
 @onready var player: Player = $Player
@@ -93,7 +96,14 @@ func _process(delta: float) -> void:
 	_time += delta * LINE_SPEED
 	# Slow shifting, only a little quicker while the cat walks.
 	var walking := clampf(cat.speed / 1.6, 0.0, 1.0)
-	_shift_time += delta * settings.shift_speed * (1.0 + settings.move_boost * walking)
+	# The cat's feelings reach a little way into the world around it.
+	var look := world.feelings.look()
+	_quick = lerpf(_quick, look.quick, 1.0 - exp(-0.7 * delta))
+	_jitter = lerpf(_jitter, look.glitch, 1.0 - exp(-0.7 * delta))
+	_mood = _mood.lerp(look.tint, 1.0 - exp(-0.3 * delta))
+	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
+	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
+	finish.material.set_shader_parameter("mood", _mood)
 	RenderingServer.global_shader_parameter_set("fx_time", _time)
 	RenderingServer.global_shader_parameter_set("shift_time", _shift_time)
 	finish.material.set_shader_parameter("t", _time)

@@ -1,0 +1,122 @@
+class_name Senses
+extends RefCounted
+## What the cat notices about you, and only when it could really see you.
+
+const REACH := 10.0
+
+var sees := false
+var distance := 99.0
+var unseen := 0.0      # seconds since it last saw you
+var startled := false   # just now
+var approach := 0.0    # how fast you are coming closer, metres per second
+
+var _feelings: Feelings
+var _last := Vector2.INF
+var _calm_time := 0.0
+var _watch_time := 0.0
+var _look_time := 0.0
+var _look_at := -1
+var _quiet := {}       # cause: seconds until it may be felt again
+
+
+func _init(feelings: Feelings) -> void:
+	_feelings = feelings
+
+
+func ready_for(cause: String, wait: float) -> bool:
+	if _quiet.get(cause, 0.0) > 0.0:
+		return false
+	_quiet[cause] = wait
+	return true
+
+
+## Call a few times a second. working: it is busy making something.
+func notice(delta: float, cat: Node3D, player: Node3D, items: Array[Dictionary], working: bool, with_physics: bool) -> void:
+	startled = false
+	for cause: String in _quiet:
+		_quiet[cause] -= delta
+	var here := Vector2(cat.position.x, cat.position.z)
+	var there := Vector2(player.position.x, player.position.z)
+	var was := distance
+	distance = here.distance_to(there)
+	var speed := 0.0 if not _last.is_finite() else there.distance_to(_last) / delta
+	_last = there
+	approach = clampf((was - distance) / delta, -8.0, 8.0) if speed < 9.0 else 0.0
+	var before := unseen
+	sees = not _feelings.asleep and _can_see(cat, player, with_physics)
+	if not sees:
+		unseen += delta
+		_calm_time = 0.0
+		_watch_time = 0.0
+		if unseen > 180.0:
+			_feelings.you.missing = clampf(_feelings.you.missing + delta * 0.0004 * _feelings.you.warmth, 0.0, 1.0)
+		return
+	unseen = 0.0
+	var who := _feelings.your_name()
+	if before > 240.0 and ready_for("back", 200.0):
+		var glad: float = 0.1 + 0.4 * _feelings.you.warmth + 0.3 * _feelings.you.missing
+		_feelings.feel("you came back into view", {"company": glad, "joy": glad * 0.6}, "I see %s again.|There's %s.|%s is back." % [who, who, _first(who)])
+		_feelings.you.missing *= 0.3
+	if speed > 4.0 and speed < 9.0 and approach > 3.0 and distance < 3.8 and ready_for("rush", 25.0):
+		startled = true
+		_feelings.feel("you ran straight at it", {"safety": -0.95, "calm": -0.2, "you.trust": -0.05}, _first(who) + " came at me so fast.")
+	# Staying close without a fuss is the slow way to its heart.
+	if distance < 5.0 and speed < 1.2:
+		_calm_time += delta
+		if _calm_time > 30.0:
+			_calm_time = 0.0
+			_feelings.feel("you stayed near, quietly", {"company": 0.16, "you.trust": 0.007, "you.warmth": 0.012, "calm": 0.05})
+	var facing := -Vector2(player.global_basis.z.x, player.global_basis.z.z).normalized()
+	if working and distance < 6.5 and facing.dot((here - there).normalized()) > 0.93:
+		_watch_time += delta
+		if _watch_time > 12.0 and ready_for("watched", 240.0):
+			if _feelings.who.open + _feelings.you.trust > 0.2:
+				_feelings.feel("you watched it work", {"pride": 0.22, "company": 0.15, "you.warmth": 0.03}, _first(who) + " is watching me work. I'll make it good.|I like it when " + who + " watches.")
+			else:
+				_feelings.feel("you watched it work", {"calm": -0.18, "you.curiosity": 0.1}, "I can't think when " + who + " stares at me.")
+	else:
+		_watch_time = 0.0
+	_notice_looking(delta, there, facing, items, who)
+
+
+## Which of its things you are standing in front of and looking at.
+func _notice_looking(delta: float, there: Vector2, facing: Vector2, items: Array[Dictionary], who: String) -> void:
+	var best := -1
+	var near := 4.5
+	for i in items.size():
+		var to := Vector2(items[i].at[0], items[i].at[1]) - there
+		if to.length() < near and facing.dot(to.normalized()) > 0.94:
+			near = to.length()
+			best = i
+	if best != _look_at or best < 0:
+		_look_at = best
+		_look_time = 0.0
+		return
+	_look_time += delta
+	if _look_time > 6.0 and ready_for("look%d" % best, 400.0):
+		var item := items[best]
+		var name := World.name_of(item)
+		item.fondness = minf(item.fondness + 0.12, 1.0)
+		item.care = minf(item.care + 0.25, 1.0)
+		_feelings.feel("you looked at %s for a long time" % Feelings.the(name), {"pride": 0.2, "you.warmth": 0.03, "you.curiosity": 0.25, "you.gratitude": 0.2},
+				"%s looked at %s for a long time." % [_first(who), Feelings.the(name)])
+		if item.has("recipe"):
+			_feelings.subjects[name].interest = minf(_feelings.subjects[name].interest + 0.2, 1.0) if _feelings.subjects.has(name) else 0.5
+			_feelings.ask("What does %s see in %s?" % [who, Feelings.the(name)], "you:" + name)
+
+
+static func _first(text: String) -> String:
+	return text[0].to_upper() + text.substr(1)
+
+
+func _can_see(cat: Node3D, player: Node3D, with_physics: bool) -> bool:
+	if distance > REACH:
+		return false
+	var to := player.position - cat.position
+	var ahead := -cat.global_basis.z
+	if distance > 2.0 and Vector2(ahead.x, ahead.z).normalized().dot(Vector2(to.x, to.z).normalized()) < -0.25:
+		return false
+	if not with_physics:
+		return true
+	var ray := PhysicsRayQueryParameters3D.create(cat.position + Vector3(0, 1.6, 0), player.position + Vector3(0, 1.5, 0), 1)
+	return cat.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()

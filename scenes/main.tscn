@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/cat.gd" id="cat"]
 [ext_resource type="Script" path="res://scripts/cat_mind.gd" id="mind"]
 [ext_resource type="Script" path="res://scripts/world.gd" id="world"]
+[ext_resource type="Script" path="res://scripts/journal.gd" id="journal"]
 [ext_resource type="Script" path="res://scripts/solid.gd" id="solid"]
 [ext_resource type="Script" path="res://scripts/furniture.gd" id="furniture"]
 [ext_resource type="Script" path="res://scripts/panel.gd" id="panel"]
@@ -160,6 +161,16 @@ rotation_degrees = Vector3(0, 20, 0)
 script = ExtResource("furniture")
 kind = "stool"
 color = Color(0.435, 0.541, 0.518, 1)
+
+[node name="Notebook" type="StaticBody3D" parent="Furniture"]
+position = Vector3(-7.0, 0, 4.4)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("furniture")
+kind = "notebook"
+color = Color(0.522, 0.455, 0.380, 1)
+
+[node name="Journal" type="CanvasLayer" parent="."]
+script = ExtResource("journal")
 
 [node name="World" type="Node3D" parent="."]
 script = ExtResource("world")

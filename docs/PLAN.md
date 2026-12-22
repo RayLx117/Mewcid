@@ -124,6 +124,25 @@ invent something. Those may be the best pieces.
 Each world has its own seed. The internet changes, so every roll is also saved, and a world
 always remembers exactly what happened in it.
 
+### The big computer
+The heart of step 5, and maybe of the whole game: a huge old terminal in the world. When the cat is curious, it walks
+over and *uses* it. Everything it does online happens here, on a giant screen, **live and real**: what it types, the page it
+found, the picture loading, the link it follows, the moment something catches its eye. Then it walks off and makes something of it.
+
+- **The screen shows the real thing in the game's own look.** The cat reads through the services below, and we draw the page
+  ourselves. That is light, safe and fits the style. A true web browser on a surface in the world also exists as free add-ons
+  for Godot 4, on computers only. It would make the game bigger and open the door to anything on the web, so it's a later extra, for approved sites.
+- **It knows what day it is**, from the real calendar. A new day is an event it can feel something about.
+- **Hobbies grow by themselves.** Anything it enjoys several times, online or not, can become one. It then looks forward to it,
+  does it daily, keeps a streak, is upset when it misses or fails, and may one day lose interest and drop it.
+- **Dailies it could love**, each real and new every day: a word puzzle, a chess puzzle (Lichess offers its daily one without an
+  account), NASA's picture of the day, Wikipedia's article of the day and "on this day", the weather, the moon.
+- **The answer becomes a seed.** The word was "crane"? It may look up cranes, then build one, act like one, or be cross because it lost.
+
+**About Wordle:** the cat gets a daily word puzzle of its own, with its own name and look, that it truly has to guess, getting better
+over time. Not the real Wordle: The New York Times has had hundreds of copies taken down, and says it objects to use of the name and
+copyrighted gameplay, not to similar word games. Its rules for programs playing on its site still need checking.
+
 ### Understanding what it found
 Today the 14 starter subjects have hand-written shapes, colors and movements. That can't scale to random
 subjects, so everything that comes in is first turned into one **understanding card**, in the same format for all:
@@ -391,9 +410,9 @@ still be deepened later; section 11 holds what comes next for each.
 |---|---|---|
 | **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | It looks right up close and far away |
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
-| **3. It feels and wonders** | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
+| **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** | Relations between things, sections, walls and paths, rearranging, taste that learns | You can tell the sections apart without being told, and two worlds are laid out differently |
-| **5. It gets curious** | The internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
+| **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
 | **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
@@ -432,21 +451,26 @@ world turns out different and none gets stuck.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
-**For step 3, feeling and wondering**
+**For step 3 again, feeling and wondering** (built: noticing you, being startled, showing off, dreams, open questions)
 - Wondering out loud: a thought shape showing what it *expects* to happen, then what did
-- Questions that stay open for days, and come back when something reminds it
 - Superstitions: it links two things that happened together, and may be wrong
-- Little habits and rituals that grow by themselves, such as always circling a finished piece
-- Noticing you: whether it sees you, watching what you do, and feeling something about it (the base for step 8)
-- Being startled, embarrassed after a fall, sulking, showing off when you watch
+- Little rituals that grow by themselves, such as always circling a finished piece
+- Embarrassed after a fall; sulking with its back to you; making up afterwards
 - Favorite spots, a favorite toy, a comfort object
-- Dreams made of the day's leftovers
 
 **For step 4, order**
 - Collections it wants to complete; a shelf for small things; a corner for failures it can't throw away
 - Swapping one thing and stepping back to look, again and again, until it's right
 - Naming its sections; paths worn into the floor where it walks most
 - A map of its own world, drawn by hand
+
+**For step 5, the computer**
+- You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
+- A wall where it draws its results, day after day; an entry in the notebook for each
+- Bookmarks and favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
+- Little keyboard sounds; the screen's light on its face; a doodle as its wallpaper
+- Offline hobbies too: a daily tower, a sketch of the same thing every morning
+- With no internet it finds the screen blank, sighs, and plays the puzzle that ships with the game
 
 **For step 2 again, doing**
 - Combining toys into its own machines; keeping a favorite setup standing

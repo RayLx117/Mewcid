@@ -9,6 +9,7 @@ const int MAX_PATCHES = 14;
 
 instance uniform float vivid : hint_range(0.0, 1.0) = 1.0;
 instance uniform int thing_id = 0;
+instance uniform vec4 tint = vec4(0.0); // the cat's mood; a is how strong
 uniform bool dark = false; // pupils
 uniform bool cube_colors = false; // colours come from the mesh, one per cube
 // From mesh space to this part's paint box, where each side is at -1 or 1.
@@ -92,6 +93,8 @@ void fragment() {
 		ALBEDO = dark ? vec3(0.03) : vec3(mix(0.62, 1.15, facing)) * mix(0.3, 1.0, vivid);
 	} else {
 		vec3 col = (cube_colors ? paint_cubes() : (patch_count == 0 ? base_color : paint())) * shade;
+		float light = dot(col, vec3(0.3, 0.55, 0.15));
+		col = mix(col, tint.rgb * (0.3 + light * 0.9), tint.a);
 		col = apply_vivid(col, vivid);
 		// Things without a number are far away: drawn directly, without blocks.
 		ALBEDO = thing_id > 0 ? pack_mask(view_dist, col, thing_id)

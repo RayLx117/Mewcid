@@ -128,6 +128,22 @@ static func most_curious(known: Dictionary, rng: RandomNumberGenerator, not_kind
 	return best
 
 
+static func question(which: String, at: int) -> String:
+	var amount: float = KINDS[which][at]
+	match which:
+		"tower": return "Would a tower of %d fall if I pushed it?" % int(amount)
+		"dominoes": return "Do they still reach each other if they stand %s?" % ("further apart" if at > 2 else "closer together")
+		"roll": return "What if the ramp were %s?" % ("higher" if at > 2 else "lower")
+		"drop": return "What if the ball were %s?" % ("much heavier" if at > 2 else "lighter")
+	return "What if nothing weighed anything?" if at == STEPS - 1 else "What if things were %s?" % ("lighter" if at > 1 else "heavier")
+
+
+static func describe(which: String, result: float) -> String:
+	if which == "drift":
+		return "it floated away" if result > 0.8 else ("it fell slowly" if result > 0.3 else "it fell like always")
+	return "everything came down" if result > 0.8 else ("half of it fell" if result > 0.3 else ("only a little fell" if result > 0.05 else "nothing fell"))
+
+
 # --- Setting up ----------------------------------------------------------------------------
 
 ## Puts the toys in place for this step, fetching or putting away toys as needed.

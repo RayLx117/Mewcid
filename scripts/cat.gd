@@ -109,6 +109,17 @@ var paw := 0.0
 var wonder := 0.0
 ## What the whole body does while acting: lift, roll, lean, crouch. See acting.gd.
 var pose := Vector4.ZERO
+## 0 to 1: tail and head hang.
+var droop := 0.0
+## 0 to 1: a bouncier walk and a livelier tail.
+var spring := 0.0
+var eyes := 1.0 # how wide open
+var _wide := 1.0
+var asleep := false
+var tint := Color(0, 0, 0, 0)
+var _tint := Color(0, 0, 0, 0)
+var _droop := 0.0
+var _curl := 0.0 # 0 to 1: lying curled up
 var _paw := 0.0
 var _wonder := 0.0
 var _pose := Vector4.ZERO
@@ -121,7 +132,7 @@ func _ready() -> void:
 	_eye_material.shader = EYE_SHADER
 	_eye_material.set_shader_parameter("size", EYE_SIZE)
 	_build()
-	bounds = AABB(Vector3(-0.75, 0.0, -1.15), Vector3(1.5, 2.95, 2.1))
+	bounds = AABB(Vector3(-0.75, 0.0, -1.15), Vector3(1.5, 2.95, 2.9))
 	super()
 
 
@@ -138,6 +149,11 @@ func _process(delta: float) -> void:
 	position.y = absf(sin(hop * TAU)) * 0.14 + _pose.x
 	rotation.z = _pose.y
 	rotation.x = _pose.z
+	_curl = lerpf(_curl, 1.0 if asleep else 0.0, 1.0 - exp(-1.8 * delta))
+	_wide = lerpf(_wide, eyes, 1.0 - exp(-2.0 * delta))
+	_droop = lerpf(_droop, droop, 1.0 - exp(-1.2 * delta))
+	_tint = _tint.lerp(tint, 1.0 - exp(-0.8 * delta))
+	_set_on_meshes("tint", _tint)
 	var fold := acos(clampf(1.0 - _pose.w / 0.68, 0.0, 1.0))
 	_time += delta
 	_walk = fmod(_walk + speed * delta * STRIDE_RATE, TAU)
@@ -148,23 +164,36 @@ func _process(delta: float) -> void:
 		_hips[i].rotation.x = sin(phase) * 0.42 * stride + fold
 		_hips[i].position.y = 0.72 - _pose.w
 		_knees[i].rotation.x = -maxf(cos(phase), 0.0) * 0.75 * stride - fold * 2.0 # lift on the way forward
+		# Lying down: front legs stretched ahead, back legs tucked along the sides.
+		var front := i < 2
+		_hips[i].rotation.x = lerpf(_hips[i].rotation.x, 1.5, _curl)
+		_knees[i].rotation.x *= 1.0 - _curl
+		_hips[i].position.y -= _curl * 0.59
+		_hips[i].position.x = (1.0 if i % 2 == 1 else -1.0) * (0.17 if front else lerpf(0.17, 0.27, _curl))
 	_hips[1].rotation.x += _paw * 1.25
 	var bob := absf(cos(_walk)) * stride
-	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * 0.05 - _pose.w
-	_head.position.y = 1.2 - bob * 0.02
+	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * (0.05 + spring * 0.05) - _pose.w - 0.5 * _curl
+	_body.scale.y = 1.0 + sin(_time * 1.3) * 0.02 * _curl # slow breathing
+	_head.position = Vector3(0, 1.2 - bob * 0.02 - 0.5 * _curl, -0.5 - 0.3 * _curl)
 	_look = _look.lerp(_look_angles(), 1.0 - exp(-3.5 * delta))
 	_head.rotation = Vector3(
-		sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y,
+		sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y - 0.32 * _droop * (1.0 - _curl),
 		sin(_time * 0.5) * 0.06 * (1.0 - stride * 0.7) + _look.x,
 		sin(_time * 0.9) * 0.3 * _wonder)
 	for i in _tail.size():
-		var idle := sin(_time * 1.2 - i * 0.45) * 0.028
+		var idle := sin(_time * (1.2 + spring) - i * 0.45) * (0.028 + 0.03 * spring) * (1.0 - _droop * 0.7)
 		var walking := sin(_walk - i * 0.45) * 0.055
 		_tail[i].rotation.z = lerpf(idle, walking, stride)
-		_tail[i].rotation.x = 0.035 * stride
+		_tail[i].rotation.x = 0.035 * stride + 0.33 * _droop * (1.0 - _curl)
+		if i == 0:
+			_tail[i].rotation.x += 2.25 * _curl
+		elif i == 1:
+			_tail[i].rotation.x -= 0.68 * _curl
+		else:
+			_tail[i].rotation.z += 0.46 * _curl
 	var blink := 0.28 if fmod(_time, 4.7) > 4.56 else 1.0
 	for eye in _eyes:
-		eye.scale.y = blink
+		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop)
 
 
 func _look_angles() -> Vector2:

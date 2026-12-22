@@ -5,6 +5,7 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disabl
 uniform float fringe = 0.5;
 uniform float glitch = 0.5;
 uniform float t = 0.0;
+uniform vec4 mood = vec4(1.0, 1.0, 1.0, 0.0); // the cat's mood colours the whole world a little
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -26,6 +27,7 @@ void fragment() {
 	col.r = texture(screen_tex, uv - off).r;
 	col.g = texture(screen_tex, uv).g;
 	col.b = texture(screen_tex, uv + off).b;
+	col = mix(col, col * mood.rgb * 1.7, mood.a * 0.3);
 	vec2 c = SCREEN_UV - 0.5;
 	col *= 1.0 - 0.3 * dot(c, c);
 	COLOR = vec4(col, 1.0);

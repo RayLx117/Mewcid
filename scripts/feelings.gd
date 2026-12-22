@@ -1,0 +1,447 @@
+class_name Feelings
+extends RefCounted
+## Everything the cat feels, as sliding scales. The one rule: nothing changes without a cause.
+## All changes go through feel(), which bends them by who the cat is and remembers why.
+## Besides that, feelings only fade, each at its own speed.
+
+## Right now, -1 to 1. The number is how many minutes until it has faded halfway.
+const NOW := {
+	"joy": 9.0,       # sad ... joyful
+	"calm": 6.0,      # restless ... calm
+	"interest": 8.0,  # bored ... fascinated
+	"energy": 0.0,    # tired ... awake; set by resting and working
+	"pride": 7.0,     # ashamed ... proud
+	"company": 16.0,  # lonely ... content
+	"safety": 3.0,    # scared ... safe
+}
+## Who it is, -1 to 1. Random in each world, and changed only a little by what it lives through.
+const WHO := ["bold", "tidy", "kind", "patient", "open", "playful"]
+## About you, 0 to 1, with minutes until halfway faded. 0 means it stays.
+const YOU := {
+	"trust": 0.0, "warmth": 900.0, "curiosity": 60.0, "gratitude": 240.0, "hurt": 90.0, "missing": 0.0,
+}
+const REASONS_KEPT := 60
+const NOTES_KEPT := 120
+
+var now := {}
+var who := {}
+var you := {}
+## What it thinks of each subject: {name: {"interest": 0-1, "base": 0-1, "fondness": -1-1, "made": n}}
+var subjects := {}
+## What it likes in its own work, -1 to 1: tall or low, warm or cool, big or small.
+var taste := {}
+## How used it is to each activity, 0 fresh to 1 sick of it.
+var habits := {}
+## How good it has become at things, 0 to 1.
+var practice := {}
+## Questions it carries around: {"q": text, "about": what, "step": n, "born": age}
+var wonders: Array = []
+## The latest causes: {"age": seconds, "cause": text, "changes": {}}
+var reasons: Array = []
+## Its notebook, oldest first: {"age": seconds, "text": text, "mood": text}
+var notes: Array = []
+var age := 0.0 # seconds lived
+var asleep := false
+
+var _mood := "peaceful"
+
+
+func _init() -> void:
+	for key: String in NOW:
+		now[key] = 0.0
+	for key: String in WHO:
+		who[key] = 0.0
+	for key: String in YOU:
+		you[key] = 0.0
+
+
+static func newborn(rng: RandomNumberGenerator) -> Feelings:
+	var f := Feelings.new()
+	for key: String in WHO:
+		f.who[key] = clampf(rng.randfn(0.0, 0.5), -0.95, 0.95)
+	for key: String in ["tall", "warm", "big"]:
+		f.taste[key] = rng.randf_range(-0.8, 0.8)
+	for key: String in NOW:
+		f.now[key] = f.home(key)
+	f.now.energy = 0.8
+	f.you.trust = 0.25 + 0.1 * f.who.open
+	f.you.curiosity = 0.5
+	for recipe in StarterDesigns.LIST:
+		f._meet(recipe.name, rng.randf_range(0.15, 0.95))
+	return f
+
+
+# --- Feeling -------------------------------------------------------------------------------
+
+## The only way anything it feels can change. Keys are from NOW, or "you.trust" and so on.
+func feel(cause: String, changes: Dictionary, note := "") -> void:
+	var real := {}
+	for key: String in changes:
+		var by := _bend(key, changes[key])
+		if key.begins_with("you."):
+			var k := key.substr(4)
+			var room: float = 1.0 - you[k] if by > 0.0 else you[k]
+			you[k] = clampf(you[k] + by * minf(room * 1.6, 1.0), 0.0, 1.0)
+		else:
+			# The closer to the end of the scale, the harder it is to push further.
+			var room: float = 1.0 - now[key] if by > 0.0 else 1.0 + now[key]
+			now[key] = clampf(now[key] + by * minf(room, 1.0), -1.0, 1.0)
+		real[key] = snappedf(by, 0.01)
+		# What it lives through shapes who it is, very slowly.
+		match key:
+			"safety", "pride": _shape("bold", by * 0.004)
+			"you.trust": _shape("open", by * 0.06)
+			"you.hurt": _shape("open", -by * 0.03)
+			"interest": _shape("playful", by * 0.002)
+			"calm": _shape("patient", by * 0.002)
+	reasons.append({"age": age, "cause": cause, "changes": real})
+	if reasons.size() > REASONS_KEPT:
+		reasons.pop_front()
+	if note != "":
+		write(note)
+
+
+func _shape(trait_name: String, by: float) -> void:
+	who[trait_name] = clampf(who[trait_name] + by, -1.0, 1.0)
+
+
+## The same thing hits different cats differently, and tired or upset cats harder.
+func _bend(key: String, by: float) -> float:
+	match key:
+		"calm": return by * (1.0 - 0.45 * who.patient + 0.5 * maxf(-now.energy, 0.0)) if by < 0.0 else by
+		"safety": return by * (1.0 - 0.6 * who.bold) if by < 0.0 else by
+		"joy":
+			if by < 0.0:
+				return by * (1.0 + 0.35 * maxf(-now.joy, 0.0) - 0.2 * who.playful)
+			return by * (1.0 + 0.25 * who.playful - 0.3 * maxf(-now.calm, 0.0))
+		"pride": return by * (1.0 + 0.3 * absf(who.open)) if by < 0.0 else by
+		"company": return by * (1.0 + 0.4 * who.open)
+		"you.trust": return by * (1.0 + 0.4 * who.open) * (1.0 - 0.6 * you.hurt) if by > 0.0 else by * (1.0 - 0.3 * who.kind)
+		"you.warmth": return by * (0.4 + you.trust) if by > 0.0 else by
+		"you.hurt": return by * (1.0 - 0.4 * who.kind) if by > 0.0 else by
+	return by
+
+
+## Where each feeling settles when nothing is going on.
+func home(key: String) -> float:
+	match key:
+		"joy": return 0.08 + 0.14 * who.playful + 0.1 * you.get("warmth", 0.0)
+		"calm": return 0.25 + 0.25 * who.patient
+		"interest": return 0.0
+		"company": return -0.15 - 0.3 * who.open + 0.2 * you.get("warmth", 0.0)
+		"safety": return 0.4 + 0.3 * who.bold
+	return 0.0
+
+
+## Time passing. effort: -1 asleep, 0 resting, 1 working.
+func live(delta: float, effort: float) -> void:
+	age += delta
+	for key: String in NOW:
+		if NOW[key] > 0.0:
+			now[key] = lerpf(home(key), now[key], pow(0.5, delta / (NOW[key] * 60.0)))
+	now.energy = clampf(now.energy - delta * (0.0002 + 0.0005 * effort if effort >= 0.0 else -0.0085), -1.0, 1.0)
+	for key: String in YOU:
+		if YOU[key] > 0.0:
+			you[key] *= pow(0.5, delta / (YOU[key] * 60.0))
+	for key: String in habits:
+		habits[key] *= pow(0.5, delta / 840.0)
+	for s: Dictionary in subjects.values():
+		s.interest = lerpf(s.base, s.interest, pow(0.5, delta / 5400.0))
+
+
+func mood() -> String:
+	if asleep:
+		return "asleep"
+	var levels := {
+		"happy": now.joy, "proud": now.pride * 0.9, "curious": now.interest * 1.05,
+		"sad": -now.joy * 1.25, "frustrated": -now.calm * 1.25, "scared": -now.safety * 1.6,
+		"lonely": -now.company * 0.9, "bored": -now.interest * 1.1, "tired": -now.energy * 0.9 - 0.1,
+		"peaceful": 0.22 + now.calm * 0.25,
+	}
+	levels[_mood] += 0.07 # moods don't flicker
+	for m: String in levels:
+		if levels[m] > levels[_mood]:
+			_mood = m
+	return _mood
+
+
+## How all of it shows. Every scale has a say, so moods blend instead of switching.
+func look() -> Dictionary:
+	var sad := clampf(-now.joy * 0.9 - now.company * 0.25 - 0.05, 0.0, 1.0)
+	var upset := clampf(-now.calm - 0.05, 0.0, 1.0)
+	var afraid := clampf(-now.safety, 0.0, 1.0)
+	var glad := clampf(now.joy * 0.6 + now.pride * 0.6 - 0.25, 0.0, 1.0)
+	var tint := Color(0, 0, 0, 0)
+	for part: Array in [[Color(0.25, 0.45, 1.0), sad], [Color(1.0, 0.25, 0.15), upset], [Color(0.75, 0.85, 0.9), afraid], [Color(1.0, 0.93, 0.6), glad * 0.3]]:
+		var c: Color = part[0]
+		var w: float = part[1]
+		tint = Color(tint.r + c.r * w, tint.g + c.g * w, tint.b + c.b * w, tint.a + w)
+	if tint.a > 0.001:
+		tint = Color(tint.r / tint.a, tint.g / tint.a, tint.b / tint.a, minf(tint.a * 0.62, 0.5))
+	var tired := clampf(-now.energy, 0.0, 1.0)
+	return {
+		"tint": tint,
+		"vivid": clampf(1.0 - 0.6 * maxf(-now.interest - 0.1, 0.0) - 0.35 * sad - (0.25 if asleep else 0.0), 0.35, 1.0),
+		"quick": clampf(1.0 + 0.7 * maxf(now.interest, 0.0) + 1.2 * upset + 0.8 * afraid - 0.55 * sad - (0.6 if asleep else 0.0), 0.3, 2.6),
+		"glitch": 0.7 + 1.6 * upset + 1.2 * afraid - 0.4 * maxf(now.calm, 0.0),
+		"eyes": clampf(1.0 + 0.45 * afraid + 0.25 * maxf(now.interest, 0.0) - 0.55 * upset - 0.3 * tired, 0.35, 1.5),
+		"droop": clampf(sad * 1.1 + tired * 0.5 + afraid * 0.8 + (0.5 if asleep else 0.0), 0.0, 1.0),
+		"spring": clampf(now.joy * 0.7 + now.energy * 0.3, 0.0, 1.0),
+		"walk": clampf(1.0 + 0.25 * now.joy - 0.35 * sad - 0.25 * tired + 0.5 * afraid + 0.2 * upset, 0.5, 1.6),
+	}
+
+
+# --- Deciding ------------------------------------------------------------------------------
+
+## How much it wants to do each thing right now. near: it knows where you are.
+func wishes(near: bool, has_work: bool) -> Dictionary:
+	var up := func(v: float) -> float: return maxf(v, 0.0)
+	var rested := clampf(0.8 + now.energy * 0.6, 0.15, 1.3)
+	var w := {
+		"piece": 2.0 * (1.0 + 0.8 * now.interest + 0.3 * now.pride) * rested,
+		"drawing": 1.7 * (1.0 + 0.4 * now.calm + 0.7 * up.call(-now.joy)) * (0.5 + rested * 0.5),
+		"furniture": 0.8 * (1.0 + 0.8 * who.tidy + 0.3 * now.calm) * rested,
+		"play": 2.6 * (1.0 + 0.6 * who.playful + 0.6 * up.call(-now.interest) + 0.4 * now.joy) * rested,
+		"act": 1.7 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,
+		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
+		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
+		"sleep": 14.0 * up.call(-now.energy - 0.45),
+		"visit": 0.0,
+		"avoid": 0.0,
+	}
+	if near:
+		w.visit = 2.6 * up.call(you.warmth + 0.4 * you.curiosity + 0.6 * up.call(-now.company) + 0.5 * you.missing + 0.3 * you.gratitude + 0.3 * who.open - 1.3 * you.hurt - up.call(-now.safety) - 0.15)
+		w.avoid = 3.0 * up.call(you.hurt - 0.35 + up.call(-now.safety) * 0.8 - 0.3 * who.bold)
+	if not has_work:
+		w.revisit = 0.0
+		w.act = 0.0
+	for key: String in w:
+		w[key] = up.call(w[key]) * (1.0 - 0.88 * habits.get(key, 0.0))
+	return w
+
+
+func did(activity: String) -> void:
+	habits[activity] = minf(habits.get(activity, 0.0) * 0.8 + 0.5, 1.0)
+
+
+## Picks a subject by interest. Returns [name, runner-up, why].
+func pick_subject(rng: RandomNumberGenerator, recent: Array) -> Array:
+	var best := ""
+	var second := ""
+	var top := -1.0
+	var next := -1.0
+	for name: String in subjects:
+		var s: Dictionary = subjects[name]
+		var pull: float = (s.interest + 0.25 * s.fondness) * rng.randf_range(0.6, 1.4) * (0.15 if recent.has(name) else 1.0)
+		if pull > top:
+			next = top
+			second = best
+			top = pull
+			best = name
+		elif pull > next:
+			next = pull
+			second = name
+	var s: Dictionary = subjects[best]
+	var why := "I felt like it."
+	if s.has("from") and s.interest > s.base:
+		why = "%s made me think of it." % The(s.from)
+	elif s.fondness > 0.35:
+		why = "I keep coming back to %s." % plural(best)
+	elif now.joy < -0.25:
+		why = "I needed something to hold on to."
+	elif s.made == 0:
+		why = "I had never tried one before." if best != "stairs to nowhere" else "I had never tried stairs before."
+	return [best, second, why]
+
+
+# --- Making and judging --------------------------------------------------------------------
+
+## What it thinks of something it just made. Its taste learns from this.
+## Returns {"score": 0-1, "reason": text}.
+func judge(kind: String, subject: String, design: Design, colors: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var warm := 0.0
+	for c: Variant in colors:
+		var color := Color(str(c))
+		warm += (cos((color.h - 0.08) * TAU)) * color.s / colors.size()
+	var facts := {
+		"tall": clampf(design.size.y / maxf(design.size.x, 1.0) - 1.0, -1.0, 1.0),
+		"warm": clampf(warm * 2.0, -1.0, 1.0),
+		"big": clampf(design.cells.size() / 1200.0 - 1.0, -1.0, 1.0),
+	}
+	var words := {
+		"tall": ["It stands up so tall.", "It's too tall for me.", "I like how low it sits.", "It's too low. It looks squashed."],
+		"warm": ["The colors are warm.", "The colors are too hot.", "The colors are cool and quiet.", "The colors are too cold."],
+		"big": ["I love how big it is.", "It's too big.", "I like that it's small.", "It should have been bigger."],
+	}
+	if kind == "drawing": # size doesn't matter on paper, but how much is going on does
+		facts.erase("tall")
+		facts.big = clampf(design.cells.size() / 900.0 - 1.0, -1.0, 1.0)
+		words.big = ["So much is going on in it.", "There's too much in it.", "I like how simple it is.", "It looks empty."]
+	var s := _meet(subject)
+	var skill: float = practice.get(kind, 0.0)
+	var luck := rng.randfn(0.0, 0.2 * (1.15 - skill))
+	var score := 0.55 + 0.12 * skill + luck - 0.05 * minf(s.made, 4.0)
+	var reason := "It came out just right." if luck > 0.0 else "It isn't what I saw in my head."
+	var strongest := absf(luck)
+	for key: String in facts:
+		var liking: float = taste[key] * facts[key] * 0.4
+		score += liking
+		if absf(liking) > strongest:
+			strongest = absf(liking)
+			var row: Array = words[key]
+			reason = row[(0 if liking > 0.0 else 1) if facts[key] > 0.0 else (2 if liking > 0.0 else 3)]
+	score = clampf(score, 0.0, 1.0)
+	# What pleased it, it will like a little more; what didn't, a little less.
+	for key: String in facts:
+		taste[key] = clampf(taste[key] + facts[key] * (score - 0.5) * 0.12, -1.0, 1.0)
+	practice[kind] = skill + (1.0 - skill) * 0.04
+	return {"score": score, "reason": reason}
+
+
+## Making something uses up the wish to make it, and wakes the wish for what goes with it.
+func made(subject: String, score: float) -> String:
+	var s := _meet(subject)
+	s.made = int(s.made) + 1
+	s.interest *= 0.25
+	s.erase("from")
+	s.fondness = clampf(s.fondness + (score - 0.45) * 0.5, -1.0, 1.0)
+	s.base = clampf(s.base + (score - 0.5) * 0.15, 0.05, 1.0)
+	return spark(subject, 0.2 + 0.3 * score)
+
+
+## Thinking about one subject leads to another. Returns the one it led to.
+func spark(subject: String, amount: float) -> String:
+	var links: Array = StarterDesigns.LINKS.get(subject, [])
+	var chosen := ""
+	for name: String in links:
+		var other := _meet(name)
+		if chosen == "" or other.interest < subjects[chosen].interest:
+			chosen = name
+	if chosen != "":
+		subjects[chosen].interest = clampf(subjects[chosen].interest + amount, 0.0, 1.0)
+		subjects[chosen]["from"] = subject
+	return chosen
+
+
+func _meet(name: String, base := 0.5) -> Dictionary:
+	if not subjects.has(name):
+		subjects[name] = {"interest": base, "base": base, "fondness": 0.0, "made": 0}
+	return subjects[name]
+
+
+# --- Wondering -----------------------------------------------------------------------------
+
+func ask(question: String, about: String, step := -1) -> void:
+	for w: Dictionary in wonders:
+		if w.about == about and int(w.step) == step:
+			return
+	wonders.append({"q": question, "about": about, "step": step, "born": age})
+	if wonders.size() > 6:
+		wonders.pop_front() # the oldest is quietly forgotten
+	write(question)
+
+
+## Closes a question and returns it, or an empty dictionary.
+func settle(about: String, step := -1) -> Dictionary:
+	for w: Dictionary in wonders:
+		if w.about == about and int(w.step) == step:
+			wonders.erase(w)
+			return w
+	return {}
+
+
+# --- Words ---------------------------------------------------------------------------------
+
+## "|" separates ways of saying it; it uses the one it hasn't used for longest.
+func write(text: String) -> void:
+	if text.contains("|"):
+		var ways := text.split("|")
+		var oldest := INF
+		var used := notes.map(func(n: Dictionary) -> String: return n.text)
+		for way in ways:
+			var last := float(used.rfind(way))
+			if last < oldest:
+				oldest = last
+				text = way
+	if notes.size() > 0 and notes[-1].text == text:
+		return
+	notes.append({"age": age, "text": text, "mood": mood()})
+	if notes.size() > NOTES_KEPT:
+		notes.pop_front()
+
+
+## What it calls you depends on what you are to it.
+func your_name() -> String:
+	if you.hurt > 0.45:
+		return "that one"
+	if you.warmth > 0.6 and you.trust > 0.55:
+		return "my friend"
+	return "my visitor" if you.trust > 0.45 else "the visitor"
+
+
+static func a(name: String) -> String:
+	if many(name):
+		return "some " + name
+	if name == "moon":
+		return "the moon"
+	return ("an " if name[0] in "aeiou" else "a ") + name
+
+
+static func the(name: String) -> String:
+	return "the " + name
+
+
+static func The(name: String) -> String:
+	return "The " + name
+
+
+static func many(name: String) -> bool:
+	return name.begins_with("stairs") or name == "blocks"
+
+
+static func plural(name: String) -> String:
+	if name.begins_with("stairs"):
+		return name
+	return {"fish": "fish", "arch": "arches", "cactus": "cactuses"}.get(name, name + "s")
+
+
+# --- Saving --------------------------------------------------------------------------------
+
+const _SAVED := ["now", "who", "you", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
+
+
+func to_data() -> Dictionary:
+	var d := {}
+	for key: String in _SAVED:
+		d[key] = get(key)
+	return d
+
+
+## Takes only what makes sense from a save; anything else keeps its fresh value.
+func from_data(d: Variant) -> void:
+	if not d is Dictionary:
+		return
+	for key: String in ["now", "who", "you", "taste"]:
+		var mine: Dictionary = get(key)
+		var saved: Variant = d.get(key)
+		if saved is Dictionary:
+			for k: String in mine:
+				if saved.get(k) is float and is_finite(saved[k]):
+					mine[k] = clampf(saved[k], 0.0 if key == "you" else -1.0, 1.0)
+	for key: String in ["habits", "practice"]:
+		if d.get(key) is Dictionary:
+			for k: Variant in d[key]:
+				if d[key][k] is float and is_finite(d[key][k]):
+					get(key)[str(k)] = clampf(d[key][k], 0.0, 1.0)
+	if d.get("subjects") is Dictionary:
+		for name: Variant in d.subjects:
+			var s: Variant = d.subjects[name]
+			if s is Dictionary and s.get("interest") is float and s.get("base") is float and s.get("fondness") is float and s.get("made") is float:
+				if is_finite(s.interest + s.base + s.fondness + s.made):
+					subjects[str(name)] = s
+	for key: String in ["wonders", "reasons", "notes"]:
+		if d.get(key) is Array:
+			var needed: Array = {"wonders": ["q", "about", "step"], "reasons": ["age", "cause", "changes"], "notes": ["age", "text", "mood"]}[key]
+			set(key, d[key].filter(func(e: Variant) -> bool: return e is Dictionary and e.has_all(needed)))
+	if d.get("age") is float and is_finite(d.age):
+		age = maxf(d.age, 0.0)

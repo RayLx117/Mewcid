@@ -1,6 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
-## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed]
+## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
+## part is "quick", "life" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -15,13 +16,19 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var goal := int(args[0]) if args.size() > 0 else 40
 	var number := int(args[1]) if args.size() > 1 else 1
-	World.folder = FOLDER + str(number)
+	var part := args[2] if args.size() > 2 else ""
+	World.folder = FOLDER + part + str(number)
 	_clear_folder()
-	_check_designs(number)
-	await _check_controls()
-	await _check_physics(number)
-	await _check_long_life(goal, number)
-	await _check_saving()
+	if part in ["", "quick"]:
+		_check_designs(number)
+		await _check_controls()
+		await _check_physics(number)
+		_check_feelings(number)
+		await _check_noticing(number)
+	if part in ["", "life"]:
+		await _check_long_life(goal, number)
+	if part in ["", "saving"]:
+		await _check_saving()
 	_clear_folder()
 	print("FAILED" if _failed else "All checks passed")
 	quit(1 if _failed else 0)
@@ -95,6 +102,17 @@ func _check_controls() -> void:
 	await _frames(2)
 	_check(not main.filter.enabled, "F turns the filter off")
 	_key(KEY_F, false)
+	player.position = Vector3(-5.4, 0, 4.4)
+	player.look_at(player.position + Vector3(-1, 0, 0))
+	await _frames(3)
+	_key(KEY_E, true)
+	await _frames(2)
+	_check(main.get_node("Journal")._page.visible and main.get_node("Journal")._text.text != "", "E opens the notebook")
+	_key(KEY_E, false)
+	_key(KEY_F3, true)
+	await _frames(2)
+	_check("why" in main.get_node("Journal")._whys.text, "F3 shows every feeling")
+	_key(KEY_F3, false)
 	for run: Array in [
 			[Vector3(0, 0, 3), Vector3(0, 0, -1), "the cat"],
 			[Vector3(-3.0, 0, -3.4), Vector3(-1, 0, 0), "the bed"],
@@ -172,6 +190,109 @@ func _physics_frames(count: int) -> void:
 		await physics_frame
 
 
+# --- Feelings -------------------------------------------------------------------------------
+
+func _check_feelings(number: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var one := Feelings.newborn(rng)
+	var two := Feelings.newborn(rng)
+	var gap := 0.0
+	for key: String in one.wishes(true, true):
+		gap += absf(one.wishes(true, true)[key] - two.wishes(true, true)[key])
+	_check(gap > 1.0, "two cats don't want the same things")
+	# With nothing happening, feelings only ever settle.
+	one.feel("a test", {"joy": -0.9, "calm": -0.8, "pride": 0.9, "safety": -0.9})
+	_check(one.mood() != "happy" and one.look().tint.a > 0.1, "a bad moment shows")
+	var settles := true
+	for i in 600:
+		var before := one.now.duplicate()
+		one.live(5.0, 0.0)
+		for key: String in ["joy", "calm", "interest", "pride", "company", "safety"]:
+			settles = settles and absf(one.now[key] - one.home(key)) <= absf(before[key] - one.home(key)) + 0.02
+	_check(settles, "nothing changes without a cause")
+	# Feelings change what it wants.
+	var f := Feelings.newborn(rng)
+	f.you.warmth = 0.7
+	var calm_wish: float = f.wishes(true, true).visit
+	f.feel("a test", {"safety": -1.0, "you.hurt": 1.0})
+	f.feel("a test", {"safety": -1.0, "you.hurt": 1.0})
+	_check(f.wishes(true, true).visit < calm_wish and f.wishes(true, true).avoid > 0.0, "after being hurt it keeps away instead of coming over")
+	f.now.energy = -0.9
+	_check(f.wishes(true, true).sleep > 3.0, "being tired makes it want to sleep")
+	# Rough treatment by random numbers.
+	var keys := Feelings.NOW.keys() + Feelings.YOU.keys().map(func(k: String) -> String: return "you." + k)
+	for i in 4000:
+		f.feel("a test", {keys[rng.randi() % keys.size()]: rng.randf_range(-3.0, 3.0)}, "note %d" % i)
+	for v: float in f.now.values() + f.you.values() + f.who.values():
+		_check(absf(v) <= 1.0, "stays on the scale", true)
+	_check(f.notes.size() <= Feelings.NOTES_KEPT and f.reasons.size() <= Feelings.REASONS_KEPT, "notes don't pile up forever")
+	# Coming back from a save, and from a broken one.
+	var back := Feelings.newborn(rng)
+	back.from_data(JSON.parse_string(JSON.stringify(f.to_data())))
+	var same := true
+	for key: String in f.now:
+		same = same and absf(f.now[key] - back.now[key]) < 0.001
+	_check(same and back.notes.size() == f.notes.size(), "feelings and notebook survive saving")
+	for junk: Variant in [null, 5, "x", [], {"now": 3, "who": {"bold": "x", "tidy": 1e30}, "notes": [1, {}], "subjects": {"a": 1}, "age": NAN, "habits": {"play": NAN}}]:
+		back.from_data(junk)
+	for i in 20:
+		back.live(1.0, 1.0)
+	for v: float in back.now.values() + back.who.values() + back.habits.values() + [back.age]:
+		_check(is_finite(v) and absf(v) < 1e9, "broken feelings are ignored", true)
+
+
+## It only knows about you what it could really see.
+func _check_noticing(number: int) -> void:
+	var main := _open_world()
+	await process_frame
+	await physics_frame
+	var cat: MewCat = main.cat
+	var player: Player = main.player
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var f := Feelings.newborn(rng)
+	f.who.bold = -0.2
+	main.mind.use_feelings(f)
+	var senses: Senses = main.mind.senses
+	var none: Array[Dictionary] = []
+	var ahead := -cat.global_basis.z
+	player.position = cat.position + ahead * 4.0
+	senses.notice(0.25, cat, player, none, false, true)
+	_check(senses.sees, "sees you in front of it")
+	player.position = cat.position - ahead * 4.0
+	senses.notice(0.25, cat, player, none, false, true)
+	_check(not senses.sees, "doesn't see you behind its back")
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(6, 6, 0.3)
+	wall.add_child(shape)
+	wall.position = cat.position + ahead * 2.0
+	wall.basis = cat.global_basis
+	main.add_child(wall)
+	await _physics_frames(2)
+	player.position = cat.position + ahead * 4.0
+	senses.notice(0.25, cat, player, none, false, true)
+	_check(not senses.sees, "doesn't see you through a wall")
+	wall.free()
+	await _physics_frames(2)
+	var safe: float = f.now.safety
+	for i in 5:
+		player.position = cat.position + ahead * (5.0 - i * 0.9)
+		player.velocity = Vector3.ZERO
+		senses.notice(0.2, cat, player, none, false, true)
+	_check(f.now.safety < safe - 0.3, "running at it startles it")
+	var trust: float = f.you.trust
+	f.you.hurt = 0.0
+	player.position = cat.position + ahead * 3.0
+	for i in 1200:
+		senses.notice(0.25, cat, player, none, false, true)
+	_check(f.you.trust > trust and f.you.trust < trust + 0.3, "staying near quietly slowly wins its trust")
+	await _close_world(main)
+	_clear_folder()
+
+
 # --- A long life ---------------------------------------------------------------------------
 
 func _check_long_life(goal: int, number: int) -> void:
@@ -186,6 +307,10 @@ func _check_long_life(goal: int, number: int) -> void:
 	world.rng.seed = number
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number + 100
+	mind.use_feelings(Feelings.newborn(rng))
+	var moods := {}
+	var slept := 0
+	var in_range := true
 	var seconds := 0.0
 	var since_new := 0.0
 	var longest := 0.0
@@ -210,6 +335,12 @@ func _check_long_life(goal: int, number: int) -> void:
 			main.player.position = Vector3(p.x, 0, p.y)
 		if i % 20 == 0:
 			var here := Vector2(cat.position.x, cat.position.z)
+			moods[world.feelings.mood()] = moods.get(world.feelings.mood(), 0) + 1
+			slept += 1 if mind.doing == "sleep" else 0
+			for v: float in world.feelings.now.values() + world.feelings.you.values() + world.feelings.who.values():
+				in_range = in_range and is_finite(v) and absf(v) <= 1.0
+			if mind.in_bed:
+				continue
 			for wall in world.ground._walls:
 				closest = minf(closest, here.distance_to(here.clamp(wall.position, wall.end)))
 	_check(made >= goal, "made %d things in %.1f simulated hours (longest wait %.0f min)" % [made, seconds / 3600.0, longest / 60.0])
@@ -217,11 +348,16 @@ func _check_long_life(goal: int, number: int) -> void:
 	_check(mind.performances > goal / 20, "acted things out %d times" % mind.performances)
 	_check(building, "sculptures go up cube by cube")
 	for item in world.items:
-		if item.type == "piece" and item.care > 0.12 + 0.001:
+		if item.type == "piece" and not item.has("unfinished"):
 			_check(int(item.placed) == Design.from_recipe(item.recipe).order.size(), "finished sculptures are complete", true)
 	_check(closest > 0.3, "the cat never walked into anything (closest %.2f m)" % closest)
 	_check(mind.rescues == 0, "the cat never got stuck (%d rescues, gave up %d times)" % [mind.rescues, mind.given_up])
 
+	_check(in_range, "every feeling stays on its scale")
+	var most: float = moods.values().max() / float(moods.values().reduce(func(x: int, y: int) -> int: return x + y))
+	_check(moods.size() >= 5 and most < 0.75, "goes through %d moods, the usual one %.0f%% of the time" % [moods.size(), most * 100.0])
+	_check(slept > 0, "sleeps (%.0f%% of its life)" % (100.0 * slept * 20 / i))
+	_check(world.feelings.notes.size() > 30 and world.feelings.reasons.size() == Feelings.REASONS_KEPT, "writes in its notebook")
 	var types := {}
 	var names := {}
 	var areas: Array[Rect2] = []
@@ -277,8 +413,20 @@ func _check_saving() -> void:
 	main.world.save()
 	await _close_world(main)
 
+	# Three days later.
+	var file := FileAccess.open(World.folder.path_join("world.json"), FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(file.get_as_text())
+	data.saved_at -= 3.0 * 86400.0
+	file = FileAccess.open(World.folder.path_join("world.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	main = _open_world()
+	await process_frame
+	_check("3 days" in main.world.feelings.notes[-1].text, "notices when you were gone for days")
+	await _close_world(main)
+
 	# Damage the save: it must fall back to an older copy.
-	var file := FileAccess.open(World.folder.path_join("world.json"), FileAccess.WRITE)
+	file = FileAccess.open(World.folder.path_join("world.json"), FileAccess.WRITE)
 	file.store_string("{\"version\": 1, \"items\": [{\"typ")
 	file.close()
 	main = _open_world()

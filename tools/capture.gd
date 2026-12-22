@@ -28,6 +28,19 @@ const SHOTS := {
 	"drift": {"things": 1, "play": "drift", "step": 4, "stage": "watch", "after": 60},
 	"act_whale": {"things": 2, "act": "whale", "after": 50},
 	"act_snail": {"things": 2, "act": "snail", "after": 50},
+	"happy": {"things": 3, "feel": {"joy": 0.8, "pride": 0.7, "interest": 0.5}, "portrait": 3.4},
+	"sad": {"things": 3, "feel": {"joy": -0.85, "company": -0.8, "interest": -0.3}, "portrait": 3.4},
+	"frustrated": {"things": 3, "feel": {"calm": -0.9, "joy": -0.1}, "portrait": 3.4},
+	"bored": {"things": 3, "feel": {"interest": -0.95, "joy": 0.0}, "portrait": 3.4},
+	"scared": {"things": 3, "feel": {"safety": -0.9, "calm": -0.2}, "portrait": 3.4},
+	"thinking": {"things": 3, "ponder": "piece", "clear": 0.75, "portrait": 4.4},
+	"unsure": {"things": 3, "ponder": "drawing", "clear": 0.15, "portrait": 4.4},
+	"thinking_play": {"things": 3, "ponder": "play", "clear": 0.8, "portrait": 4.4},
+	"asleep": {"things": 6, "sleep": true},
+	"notebook": {"things": 9, "at": Vector3(-5.3, 0, 4.4), "yaw": 90.0, "look": -20.0, "read": true},
+	"notebook_stand": {"things": 3, "at": Vector3(-4.6, 0, 5.2), "yaw": 72.0, "look": -14.0},
+	"story": {"things": 6, "near": "piece", "read": true},
+	"meters": {"things": 9, "meters": true},
 	"nap_corner": {"at": Vector3(-2.6, 0, -1.6), "yaw": 62.0, "look": -8.0},
 }
 
@@ -99,6 +112,37 @@ func _run() -> void:
 			_look(main.player, main.cat.position + Vector3.UP)
 			main.player.position = main.cat.position + main.player.basis.z * 3.6
 			_look(main.player, main.cat.position + Vector3.UP)
+		if o.has("feel"):
+			for key: String in o.feel:
+				main.world.feelings.now[key] = o.feel[key]
+			main.mind._look = main.world.feelings.look()
+		if o.has("ponder"):
+			main.mind._walking = false
+			main.mind._ponder(o.ponder)
+			main.mind._timer = 20.0
+			main.mind.thought.make_up_mind()
+		if o.has("sleep"):
+			main.mind._go_to_bed()
+			for i in 4000:
+				main.mind.tick(CatMind.STEP)
+				if main.mind.doing == "sleep":
+					break
+			main.mind._have_dream()
+			main.player.position = Vector3(-3.4, 0, -1.7)
+			_look(main.player, main.cat.position + Vector3(0, 1.2, 0))
+			_pass(main, 110)
+		if o.has("portrait"):
+			if not o.has("ponder"):
+				main.mind._walking = false
+				main.mind._be("rest", 60.0)
+				if o.feel.has("safety"):
+					main.mind.set_process(false) # it would run away
+			var side: Vector3 = main.cat.basis * Vector3(-0.75, 0, -0.65).normalized()
+			main.player.position = main.cat.position + side * o.portrait
+			_look(main.player, main.cat.position + Vector3(0, 1.75 if o.has("ponder") else 1.2, 0))
+			_pass(main, 100)
+			main.mind.thought.clarity = o.get("clear", 0.0)
+			_pass(main, 20)
 		if o.has("near"):
 			for item: Dictionary in main.world.items:
 				if item.type == o.near:
@@ -108,6 +152,13 @@ func _run() -> void:
 		main.set_filter(o.get("filter", true))
 		main.show_menu(o.get("menu", false))
 		await _frames(8)
+		if o.has("read"):
+			main.get_node("Journal").open()
+			await _frames(3)
+		if o.has("meters"):
+			main.get_node("Journal")._meters.visible = true
+			main.get_node("Journal")._whys.visible = true
+			await _frames(3)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[0].path_join(shot + ".png"))
 		main.queue_free()
@@ -180,6 +231,13 @@ func _look(player: Player, at: Vector3) -> void:
 func _frames(count: int) -> void:
 	for i in count:
 		await process_frame
+
+
+## Lets time pass without drawing, which is slow without a graphics card.
+func _pass(main: Node3D, count: int) -> void:
+	for i in count:
+		for node: Node in [main.mind, main.cat, main]:
+			node._process(1.0 / 30.0)
 
 
 func _clear() -> void:

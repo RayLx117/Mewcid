@@ -122,9 +122,19 @@ const LIST: Array[Dictionary] = [
 ]
 
 
+## What reminds it of what.
+const LINKS := {
+	"fish": ["whale", "boat"], "whale": ["fish", "boat", "moon"], "boat": ["lighthouse", "whale", "fish"],
+	"lighthouse": ["boat", "eye", "moon"], "moon": ["owl", "whale", "lighthouse"], "owl": ["moon", "tree", "eye"],
+	"tree": ["owl", "mushroom", "cactus"], "mushroom": ["tree", "snail"], "snail": ["mushroom", "stairs to nowhere"],
+	"teapot": ["mushroom", "cactus", "snail"], "cactus": ["tree", "teapot", "arch"], "arch": ["stairs to nowhere", "eye", "boat"],
+	"stairs to nowhere": ["arch", "moon", "lighthouse"], "eye": ["owl", "lighthouse", "arch"],
+}
+
+
 ## The same idea never comes out quite the same: sizes and places shift a little.
-static func varied(rng: RandomNumberGenerator, avoid: Array) -> Dictionary:
-	var choices := LIST.filter(func(r: Dictionary) -> bool: return not avoid.has(r.name))
+static func varied(rng: RandomNumberGenerator, avoid: Array, only := "") -> Dictionary:
+	var choices := LIST.filter(func(r: Dictionary) -> bool: return r.name == only if only != "" else not avoid.has(r.name))
 	var original: Dictionary = choices[rng.randi() % choices.size()]
 	for attempt in 8:
 		var recipe := original.duplicate(true)

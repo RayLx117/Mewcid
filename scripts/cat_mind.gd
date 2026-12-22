@@ -1,7 +1,7 @@
 class_name CatMind
 extends Node
-## What the cat does. For now: strolls, rests, builds, draws and furnishes, choosing at random.
-## Feelings (step 3) and ideas from the internet (step 4) will steer these choices.
+## What the cat does: gets an idea, thinks it over, then makes, plays, acts, visits, remembers or
+## sleeps. Its feelings (feelings.gd) choose between these, and everything that happens feeds back into them.
 ##
 ## Everything runs from tick(), so automatic checks can run hours of it in seconds.
 
@@ -58,12 +58,34 @@ var _act_time := 0.0
 var _gone_wrong := 0
 var experiments := 0
 var performances := 0
+var abandoned := 0
+
+var feelings: Feelings
+var senses: Senses
+var thought: Thought
+var in_bed := false
+var _idea := {}               # what it is thinking about doing
+var _old := {}                # the piece it is visiting
+var _bed: Node3D
+var _bedside := Vector2.ZERO
+var _climb := 0.0
+var _notice_timer := 0.0
+var _dream_timer := 0.0
+var _dream := []
+var _look := Feelings.new().look()
 
 
 func begin(saved_job: Dictionary) -> void:
 	_world = cat.get_parent().get_node("World")
 	_player = _world.player
 	_rng.randomize()
+	feelings = _world.feelings
+	senses = Senses.new(feelings)
+	thought = Thought.new()
+	_world.add_child(thought)
+	if not _world.ground.is_walkable(_here()): # it was in bed
+		var free := _world.ground.nearest_free(_here())
+		cat.position = Vector3(free.x, 0, free.y)
 	if with_pictures:
 		_carried = WorkSite.Carried.new()
 		_carried.visible = false
@@ -89,6 +111,12 @@ func use_rng_seed(value: int) -> void:
 	_rng.seed = value
 
 
+func use_feelings(f: Feelings) -> void:
+	feelings = f
+	_world.feelings = f
+	senses = Senses.new(f)
+
+
 func _process(delta: float) -> void:
 	if _world == null:
 		return
@@ -97,10 +125,22 @@ func _process(delta: float) -> void:
 	while _extra >= STEP:
 		_extra -= STEP
 		tick(STEP)
-	_show(_extra)
+	_show(minf(delta, 0.1))
 
 
 func tick(delta: float) -> void:
+	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit"] else 1.0))
+	_notice_timer -= delta
+	if _notice_timer <= 0.0:
+		_notice_timer = 0.25
+		senses.notice(0.25, cat, _player, _world.items, doing in ["work", "draw"], with_pictures)
+		_look = feelings.look()
+		if senses.startled:
+			cat.hop = 1.0 # even a bold cat jumps
+		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":
+			_get_away()
+		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go"]:
+			_get_away()
 	if _flight > 0.0:
 		_flight -= delta / 0.9
 		if _flight <= 0.0:
@@ -118,6 +158,18 @@ func tick(delta: float) -> void:
 		_play.tick(delta)
 	if doing == "act":
 		_act_out(delta)
+	if doing == "climb_in" or doing == "climb_out":
+		_climb = minf(_climb + delta / 1.3, 1.0)
+		var t := smoothstep(0.0, 1.0, _climb if doing == "climb_in" else 1.0 - _climb)
+		var at := _bedside.lerp(_flat(_bed.global_position), t)
+		cat.position = Vector3(at.x, cat.position.y, at.y)
+		cat.pose = Vector4(0.4 * minf(t * 2.0, 1.0) + sin(t * PI) * 0.15, 0, 0, 0.0)
+		cat.rotation.y = lerp_angle(cat.rotation.y, _bed.global_rotation.y + PI * 0.5, 0.05)
+	if doing == "sleep":
+		_dream_timer -= delta
+		if _dream_timer <= 0.0:
+			_dream_timer = 45.0
+			_have_dream()
 	if doing == "draw" and _timer <= 0.0:
 		_draw(delta)
 		return
@@ -129,7 +181,16 @@ func tick(delta: float) -> void:
 func _next() -> void:
 	match doing:
 		"rest": _decide()
-		"wander": _rest()
+		"wander", "avoid": _rest()
+		"ponder": _made_up_its_mind()
+		"visit_go": _sit_with_you()
+		"visit": _leave_you()
+		"revisit_go": _be("revisit", _rng.randf_range(7.0, 14.0))
+		"revisit": _remember()
+		"bed_go": _climb_in()
+		"climb_in": _fall_asleep()
+		"sleep": _wake_up()
+		"climb_out": _leave_bed()
 		"pace": _pace_out()
 		"go": _begin_work()
 		"imagine": _be("work" if job.type != "drawing" else "draw", 0.5)
@@ -161,10 +222,16 @@ func _rest() -> void:
 
 func _decide() -> void:
 	if not job.is_empty():
-		_go_to_work()
+		if feelings.now.energy < -0.75:
+			_go_to_bed()
+		else:
+			_go_to_work()
 		return
 	var what := _choose()
 	_last = what
+	if feelings.habits.get(what, 0.0) > 0.62:
+		feelings.feel("doing the same thing too often", {"interest": -0.2})
+	feelings.did(what)
 	match what:
 		"wander":
 			doing = "wander"
@@ -174,6 +241,73 @@ func _decide() -> void:
 				near = Vector2(old.at[0], old.at[1])
 			_go(_world.ground.random_place(near, 4.0, _rng))
 			return
+		"sleep": _go_to_bed()
+		"visit":
+			doing = "visit_go"
+			_go(_beside_you())
+		"avoid": _get_away()
+		"revisit":
+			_old = _pick_old()
+			_think_of([_shape_of(_old)])
+			doing = "revisit_go"
+			_go(_in_front_of(_old))
+		_: _ponder(what)
+
+
+func _choose() -> String:
+	if _world.items.is_empty():
+		return "piece"
+	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true)
+	var sum := 0.0
+	for w: float in wishes.values():
+		sum += w
+	var r := _rng.randf() * sum
+	for what: String in wishes:
+		r -= wishes[what]
+		if r <= 0.0:
+			return what
+	return "wander"
+
+
+# --- Getting ideas -------------------------------------------------------------------------
+
+## It stops, tilts its head, and a blurry shape forms above it.
+func _ponder(what: String) -> void:
+	_idea = {"what": what}
+	var shapes := []
+	match what:
+		"piece", "drawing":
+			var pick := feelings.pick_subject(_rng, _world.names_made(4))
+			_idea.recipe = StarterDesigns.varied(_rng, [], pick[0])
+			_idea.why = pick[2]
+			shapes = [_shape(_idea.recipe)]
+			if pick[1] != "":
+				shapes.append(_shape(_recipe_named(pick[1])))
+		"play":
+			_idea.try = _pick_experiment()
+			shapes = [_sign(_idea.try[0])]
+		"act":
+			var names := _world.names_made(8).filter(func(n: String) -> bool: return Acting.ACTS.has(n))
+			if names.is_empty():
+				_rest()
+				return
+			_idea.name = names[_rng.randi() % names.size()]
+			shapes = [_shape(_recipe_named(_idea.name))]
+		"furniture":
+			shapes = [_sign("home")]
+	_think_of(shapes)
+	cat.wonder = 1.0
+	var long: float = _rng.randf_range(12.0, 26.0) * (1.0 + 0.3 * feelings.who.patient)
+	_be("ponder", 7.0 if _world.items.is_empty() else long)
+
+
+func _made_up_its_mind() -> void:
+	cat.wonder = 0.0
+	thought.make_up_mind()
+	if _idea.has("recipe"):
+		var name: String = _idea.recipe.name
+		feelings.feel("it had an idea about %s" % Feelings.a(name), {"interest": 0.1 + 0.3 * feelings.subjects[name].interest})
+	match _idea.what:
 		"play":
 			_plan_play()
 			return
@@ -185,27 +319,201 @@ func _decide() -> void:
 		"piece": _plan_piece()
 	if job.is_empty():
 		_world.area_center = _world.ground.random_place(Vector2.ZERO, Ground.EXTENT * 0.7, _rng)
+		thought.forget()
 		_rest() # no room here; try somewhere else next time
 	else:
 		_go_to_work()
 
 
-## Weighted by nothing but variety for now; feelings will change these numbers.
-func _choose() -> String:
-	if _world.items.is_empty():
-		return "piece"
-	var chances := {"wander": 3.0, "piece": 2.2, "drawing": 1.9, "furniture": 1.0, "play": 2.0, "act": 1.5}
-	if chances.has(_last):
-		chances[_last] *= 0.12
-	var sum := 0.0
-	for c: float in chances.values():
-		sum += c
-	var r := _rng.randf() * sum
-	for what: String in chances:
-		r -= chances[what]
-		if r <= 0.0:
-			return what
-	return "wander"
+func _think_of(shapes: Array) -> void:
+	if with_pictures:
+		thought.think_of(shapes)
+
+
+func _recipe_named(name: String) -> Dictionary:
+	for recipe in StarterDesigns.LIST:
+		if recipe.name == name:
+			return recipe
+	return StarterDesigns.LIST[0]
+
+
+func _shape(recipe: Dictionary) -> Dictionary:
+	return Thought.from_design(World.design_of(recipe), Design.colors_of(recipe)) if with_pictures else {}
+
+
+func _sign(name: String) -> Dictionary:
+	return Thought.from_sign(name, SoftThing.family_colors("bone", "tide")) if with_pictures else {}
+
+
+func _shape_of(item: Dictionary) -> Dictionary:
+	return _shape(item.recipe) if item.has("recipe") else _sign("home")
+
+
+## An open question comes first; otherwise whatever it can predict least.
+func _pick_experiment() -> Array:
+	for w: Dictionary in feelings.wonders:
+		if Play.KINDS.has(w.about) and w.about != _last_kind and _rng.randf() < 0.6:
+			return [w.about, int(w.step)]
+	return Play.most_curious(_world.known, _rng, _last_kind)
+
+
+# --- You, and old work ---------------------------------------------------------------------
+
+func _beside_you() -> Vector2:
+	var you := _flat(_player.position)
+	return _world.ground.nearest_free(you + (_here() - you).normalized() * 2.3)
+
+
+func _sit_with_you() -> void:
+	if not _around_player(4.5): # you walked off
+		_rest()
+		return
+	_think_of([_sign("you")])
+	cat.pose = Vector4(0, 0, 0, 0.16)
+	_be("visit", _rng.randf_range(10.0, 22.0))
+
+
+func _leave_you() -> void:
+	cat.pose = Vector4.ZERO
+	thought.forget()
+	if _around_player(5.0):
+		var who := feelings.your_name()
+		var note := "I sat with %s for a while. It was nice.|%s didn't mind me sitting close.|It was quiet next to %s.|I sat with %s. Neither of us said anything." % [who, Senses._first(who), who, who]
+		if feelings.you.missing > 0.3:
+			note = "I missed %s. I didn't say so." % who
+		elif feelings.you.warmth < 0.15:
+			note = "I went to have a closer look at %s. I don't know yet." % who
+		feelings.feel("it sat with you", {"company": 0.35, "joy": 0.12, "you.warmth": 0.03, "you.trust": 0.015, "you.curiosity": -0.15, "you.missing": -0.5}, note)
+	_rest()
+
+
+func _get_away() -> void:
+	cat.wonder = 0.0
+	cat.pose = Vector4.ZERO
+	thought.forget()
+	doing = "avoid"
+	var away := (_here() - _flat(_player.position)).normalized()
+	_go(_world.ground.random_place(_here() + away * 7.0, 2.5, _rng))
+
+
+func _pick_old() -> Dictionary:
+	var best: Dictionary = _world.items[0]
+	var top := -1.0
+	for item in _world.items:
+		var pull: float = _rng.randf() * (0.5 + item.fondness + (0.5 if item.get("score", 0.5) < 0.3 else 0.0))
+		if pull > top:
+			top = pull
+			best = item
+	return best
+
+
+func _in_front_of(item: Dictionary) -> Vector2:
+	var area := World.area_of(item)
+	var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5)
+	return _world.ground.nearest_free(area.get_center() + front * (maxf(area.size.x, area.size.y) * 0.5 + 1.2))
+
+
+## Standing in front of something it once made.
+func _remember() -> void:
+	thought.forget()
+	var name := World.name_of(_old)
+	if _old.type == "furniture":
+		feelings.feel("it checked on %s" % Feelings.the(name), {"calm": 0.1})
+	elif _old.fondness > 0.45:
+		_old.care = minf(_old.care + 0.45, 1.0)
+		var sad: bool = feelings.now.joy < -0.15
+		feelings.feel("it went back to %s" % Feelings.the(name), {"joy": 0.22, "pride": 0.15, "calm": 0.1},
+				("I sat by %s until I felt better." if sad else "I still like %s.|I went back to look at %s.|%s got better while I was away.") % ([Feelings.the(name)] if sad else [Feelings.the(name), Feelings.the(name), Feelings.The(name)]))
+		var next := feelings.spark(name, 0.12)
+		if next != "" and _rng.randf() < 0.35:
+			feelings.write("%s makes me think of %s." % [Feelings.The(name), Feelings.a(next)])
+	else:
+		_old.fondness = maxf(_old.fondness - 0.1, 0.0)
+		feelings.feel("%s looked worse than it remembered" % Feelings.the(name), {"pride": -0.15, "interest": 0.1},
+				"I don't know what I saw in %s.|%s looked better in my head." % [Feelings.the(name), Feelings.The(name)])
+	_rest()
+
+
+# --- Sleeping ------------------------------------------------------------------------------
+
+func _go_to_bed() -> void:
+	thought.forget()
+	_bed = null
+	for solid: Node in get_tree().get_nodes_in_group("solids"):
+		if solid is Furniture and solid.kind == "bed" and solid != _node:
+			if _bed == null or _here().distance_to(_flat(solid.global_position)) < _here().distance_to(_flat(_bed.global_position)):
+				_bed = solid
+	doing = "bed_go"
+	if _bed:
+		_bedside = _world.ground.nearest_free(_flat(_bed.global_transform * Vector3(0, 0, 1.7)))
+		_go(_bedside)
+	else:
+		_timer = 0.5
+
+
+func _climb_in() -> void:
+	if _bed == null or _here().distance_to(_bedside) > 0.5:
+		_bed = null
+		_fall_asleep() # right where it is
+		return
+	in_bed = true
+	_climb = 0.0
+	_be("climb_in", 1.4)
+
+
+func _fall_asleep() -> void:
+	feelings.asleep = true
+	cat.asleep = true
+	cat.pose = Vector4(0.4 if _bed else 0.0, 0, 0, 0)
+	_dream_timer = 25.0
+	_dream = []
+	_be("sleep", clampf((0.9 - feelings.now.energy) / 0.0085, 30.0, 260.0))
+
+
+## Dreams mix things it has been thinking about.
+func _have_dream() -> void:
+	var names := _world.names_made(12)
+	if names.size() < 2:
+		return
+	var one: String = names[_rng.randi() % names.size()]
+	var two: String = names[_rng.randi() % names.size()]
+	if one == two:
+		return
+	_dream = [one, two]
+	if with_pictures:
+		var mixed := {}
+		var a := _shape(_recipe_named(one))
+		var b := _shape(_recipe_named(two))
+		for p: Vector3i in a:
+			if p.y < 0:
+				mixed[p] = a[p]
+		for p: Vector3i in b:
+			if p.y >= 0:
+				mixed[p] = b[p]
+		thought.think_of([mixed])
+
+
+func _wake_up() -> void:
+	feelings.asleep = false
+	cat.asleep = false
+	thought.forget()
+	var note := "I slept."
+	if not _dream.is_empty():
+		note = "I dreamed that %s turned into %s." % [Feelings.the(_dream[0]), Feelings.a(_dream[1])]
+		for name: String in _dream:
+			feelings.subjects[name].interest = minf(feelings.subjects[name].interest + 0.25, 1.0)
+	feelings.feel("it slept", {"calm": 0.35, "joy": 0.1, "interest": 0.15, "safety": 0.3}, note)
+	if _bed:
+		_climb = 0.0
+		_be("climb_out", 1.4)
+	else:
+		_leave_bed()
+
+
+func _leave_bed() -> void:
+	in_bed = false
+	cat.pose = Vector4.ZERO
+	_rest()
 
 
 func _new_job(type: String) -> Dictionary:
@@ -213,7 +521,9 @@ func _new_job(type: String) -> Dictionary:
 
 
 func _add_subject(item: Dictionary) -> void:
-	item.recipe = StarterDesigns.varied(_rng, _world.names_made(9))
+	item.recipe = _idea.recipe
+	item.why = _idea.why
+	item.hope = 0.7
 	var colors := Design.colors_of(item.recipe)
 	if colors.is_empty() or _rng.randf() < 0.2: # sometimes it makes up its own colours
 		var names := SoftThing.FAMILIES.keys()
@@ -365,6 +675,7 @@ func _begin_work() -> void:
 		if with_pictures:
 			_node.visible = true
 			_site.pile.set_left(1.0)
+	thought.forget() # the idea moves from its head to the ground
 	_be("imagine", _rng.randf_range(5.0, 9.0) if job.placed == 0 else 1.5)
 
 
@@ -376,12 +687,19 @@ func _total() -> int:
 func _work() -> void:
 	if _in_the_way():
 		_timer = 0.5 # someone is standing where it goes; wait for them to move
+		if senses.ready_for("in the way", 60.0):
+			feelings.feel("you stood where it was building", {"calm": -0.22, "you.trust": -0.02}, "%s is standing right where it goes." % Senses._first(feelings.your_name()))
 		return
 	if job.placed >= _total():
 		_admire()
 		return
 	_count += 1
 	if job.type == "piece" and _count % 24 == 0: # see it from another side
+		if feelings.now.energy < -0.8:
+			_go_to_bed() # it will go on after a sleep
+			return
+		if _loses_hope():
+			return
 		doing = "move"
 		_go(_side(_rng.randi_range(0, 3)))
 		return
@@ -410,8 +728,8 @@ func _land() -> void:
 	elif with_pictures:
 		_node.shown_parts = job.placed
 		_site.pile.set_left(1.0 - float(job.placed) / _total())
-	# Mostly steady, sometimes stopping to think.
-	_timer = _rng.randf_range(0.15, 0.6) if job.type == "piece" else _rng.randf_range(1.5, 3.0)
+	# Mostly steady, sometimes stopping to think. Its mood sets the tempo.
+	_timer = (_rng.randf_range(0.15, 0.6) if job.type == "piece" else _rng.randf_range(1.5, 3.0)) / _look.walk
 	if _rng.randf() < 0.05:
 		_timer += _rng.randf_range(2.0, 5.0)
 
@@ -426,8 +744,38 @@ func _draw(delta: float) -> void:
 	if done:
 		_admire()
 	elif _pause_after <= 0.0:
+		if _loses_hope():
+			return
 		_pause_after = _rng.randf_range(80.0, 450.0)
 		_timer = _rng.randf_range(1.0, 4.5)
+
+
+## Now and then it steps back and wonders whether this is going anywhere.
+func _loses_hope() -> bool:
+	var step: float = _rng.randfn(0.0, 0.13) + 0.03 * feelings.who.patient + 0.05 * feelings.now.calm + 0.03 * feelings.now.joy
+	job.hope = clampf(job.get("hope", 0.7) + step, 0.0, 1.0)
+	var name := World.name_of(job)
+	if job.hope > 0.17:
+		if step < -0.19:
+			feelings.feel("%s isn't going well" % Feelings.the(name), {"calm": -0.22, "joy": -0.1})
+		return false
+	abandoned += 1
+	feelings.feel("it gave up on %s" % Feelings.the(name), {"joy": -0.5, "pride": -0.4, "calm": -0.3},
+			"I can't get %s right. I'm leaving it." % Feelings.the(name) if job.type == "piece" else "The drawing of %s went wrong. I tore it up." % Feelings.the(name))
+	var s: Dictionary = feelings._meet(name)
+	s.interest *= 0.4
+	s.fondness = maxf(s.fondness - 0.25, -1.0)
+	if _site:
+		_site.finish()
+		_site = null
+	if job.type == "piece":
+		job.fondness = 0.1
+		job.score = 0.1
+		job.verdict = "I never got it right."
+		_leave_ruin()
+	else:
+		_drop_job()
+	return true
 
 
 func _in_the_way() -> bool:
@@ -435,11 +783,38 @@ func _in_the_way() -> bool:
 
 
 func _admire() -> void:
-	cat.hop = 1.0
+	_judge()
 	_be("admire", _rng.randf_range(5.0, 9.0))
 	if _site:
 		_site.finish()
 		_site = null
+
+
+## It looks at what it made, and feels something about it.
+func _judge() -> void:
+	var name := World.name_of(job)
+	if job.type == "furniture":
+		cat.hop = 1.0
+		feelings.feel("it finished %s" % Feelings.the(name), {"calm": 0.15, "joy": 0.1, "pride": 0.1}, "I made %s. It feels more like home.|I needed %s here.|%s. Now it looks lived in." % [Feelings.a(name), Feelings.a(name), Senses._first(Feelings.a(name))])
+		return
+	var verdict := feelings.judge(job.type, name, World.design_of(job.recipe), job.colors, _rng)
+	var score: float = verdict.score
+	job.score = score
+	job.verdict = verdict.reason
+	job.fondness = clampf(score + _rng.randf_range(-0.15, 0.15), 0.0, 1.0)
+	job.care = 0.5 + 0.5 * score
+	var thing := Feelings.The(name) if job.type == "piece" else "The drawing of " + Feelings.the(name)
+	var be := "are" if job.type == "piece" and Feelings.many(name) else "is"
+	if score > 0.58:
+		cat.hop = 1.0
+		feelings.feel("%s came out well" % thing, {"joy": 0.2 + 0.5 * (score - 0.5), "pride": 0.3 + 0.8 * (score - 0.5), "interest": 0.08}, "%s %s done. %s" % [thing, be, verdict.reason])
+	elif score < 0.4:
+		feelings.feel("%s came out wrong" % thing, {"joy": -0.25, "pride": -0.35 - (0.4 - score), "calm": -0.15}, "%s %s done. %s" % [thing, be, verdict.reason])
+	else:
+		feelings.feel("it finished %s" % Feelings.the(name), {"joy": 0.1, "pride": 0.08, "calm": 0.05}, "%s %s done." % [thing, be])
+	var next := feelings.made(name, score)
+	if next != "" and _rng.randf() < 0.5:
+		feelings.write("It makes me think of %s." % Feelings.a(next))
 
 
 func _finish() -> void:
@@ -497,6 +872,11 @@ func _drop_job() -> void:
 ## It can't get there. A started piece stays as a dull ruin; anything else is dropped.
 func _give_up() -> void:
 	given_up += 1
+	thought.forget()
+	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go"]:
+		_rest()
+		return
+	feelings.feel("it couldn't get where it wanted to go", {"calm": -0.3})
 	_flight = 0.0
 	if _site:
 		_site.finish()
@@ -507,17 +887,22 @@ func _give_up() -> void:
 	if job.is_empty():
 		_rest()
 	elif job.type == "piece":
-		job.care = 0.12
-		var item := job
-		var node := _node
-		job = {}
-		_node = null
-		_world.keep(item, node)
-		_rest()
+		_leave_ruin()
 	elif job.type == "furniture":
 		_finish()
 	else:
 		_drop_job()
+
+
+func _leave_ruin() -> void:
+	job.care = 0.12
+	job.unfinished = true
+	var item := job
+	var node := _node
+	job = {}
+	_node = null
+	_world.keep(item, node)
+	_rest()
 
 
 # --- Playing and wondering ------------------------------------------------------------------
@@ -529,12 +914,13 @@ func _plan_play() -> void:
 		if not middle.is_finite():
 			middle = _world.ground.find_plot(Vector2.ONE * size, _world.area_center if _rng.randf() < 0.6 else _here(), avoid, _rng)
 	if not middle.is_finite():
+		thought.forget()
 		_rest()
 		return
 	var turn := World.turn_toward(middle, _world.area_center + Vector2(0.1, 0.0)) # away from the crowd
 	var away := Vector2(0, -1).rotated(-turn * PI * 0.5)
 	var stand := (middle - away * 2.5).snappedf(Ground.CELL)
-	var idea := Play.most_curious(_world.known, _rng, _last_kind)
+	var idea: Array = _idea.try
 	_last_kind = idea[0]
 	_play = Play.new()
 	_play.pretend = not with_pictures
@@ -566,6 +952,11 @@ func _poke() -> void:
 	if _play.is_disturbed() and _around_player(4.0):
 		# You knocked it over! It looks at you for a moment, then sets it up again.
 		_gone_wrong += 1
+		var who := Senses._first(feelings.your_name())
+		if _gone_wrong == 1 and feelings.who.playful + feelings.you.trust + feelings.now.joy > 0.3:
+			feelings.feel("you knocked its toys over, and it was funny", {"joy": 0.3, "interest": 0.2, "you.warmth": 0.05}, who + " knocked it all over! That was my job.")
+		else:
+			feelings.feel("you knocked its toys over", {"calm": -0.4, "you.hurt": 0.14, "you.trust": -0.06}, who + " knocked it over before I could try.")
 		if _gone_wrong > 2:
 			_end_play()
 			return
@@ -589,8 +980,18 @@ func _see_what_happened() -> void:
 	experiments += 1
 	_round += 1
 	_surprise = Play.learn(_world.known, _play.kind, _play.step, _play.outcome())
+	var answer := feelings.settle(_play.kind, _play.step)
+	var happened := Play.describe(_play.kind, _play.outcome())
 	if _surprise > 0.35:
 		cat.hop = 1.0 # it didn't expect that at all
+		feelings.feel("%s, which it didn't expect" % happened, {"interest": 0.45, "joy": 0.18, "calm": -0.05}, "%s! I didn't expect that.|%s! Why did it do that?|%s. I was so sure it wouldn't." % [Senses._first(happened), Senses._first(happened), Senses._first(happened)])
+		var next := clampi(_play.step + (1 if _rng.randf() < 0.5 else -1), 0, Play.STEPS - 1)
+		if next != _play.step:
+			feelings.ask(Play.question(_play.kind, next), _play.kind, next)
+	else:
+		feelings.feel("%s, as it thought" % happened, {"interest": -0.06, "pride": 0.08})
+		if not answer.is_empty():
+			feelings.write("Now I know: %s." % happened)
 	_be("react", _rng.randf_range(1.5, 3.0) + _surprise * 3.0)
 
 
@@ -620,6 +1021,7 @@ func _tidy() -> void:
 		return
 	_play.queue_free()
 	_play = null
+	thought.forget()
 	_rest()
 
 
@@ -627,11 +1029,7 @@ func _tidy() -> void:
 
 ## Pretends to be something it recently made or drew.
 func _start_act() -> void:
-	var names := _world.names_made(6).filter(func(n: String) -> bool: return Acting.ACTS.has(n))
-	if names.is_empty():
-		_rest()
-		return
-	acting_as = names[_rng.randi() % names.size()]
+	acting_as = _idea.name
 	_act = Acting.ACTS[acting_as]
 	_act_time = 0.0
 	doing = "act_go"
@@ -658,6 +1056,11 @@ func _act_out(delta: float) -> void:
 
 func _stop_acting() -> void:
 	performances += 1
+	thought.forget()
+	var name := acting_as
+	var watched := senses.sees and senses.distance < 8.0
+	feelings.feel("it pretended to be %s" % Feelings.a(name), {"joy": 0.25, "interest": 0.1, "pride": 0.15 if watched else 0.0},
+			"I was %s for a while.%s" % [Feelings.a(name), " %s saw." % Senses._first(feelings.your_name()) if watched else ""])
 	cat.pose = Vector4.ZERO
 	cat.paw = 0.0
 	cat.hop = 1.0
@@ -720,7 +1123,7 @@ func _walk(delta: float) -> void:
 		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-4.0 * delta))
 		var ahead := -cat.basis.z
 		var dir := Vector3(way.x, 0, way.y).normalized()
-		_velocity = _velocity.lerp(dir * SPEED * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
+		_velocity = _velocity.lerp(dir * SPEED * _look.walk * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
 	cat.position += _velocity * delta
 	cat.speed = _velocity.length()
 	_check_timer += delta
@@ -743,7 +1146,7 @@ func _try_again(around := Vector2.INF) -> void:
 		var free := _world.ground.nearest_free(_here())
 		cat.position = Vector3(free.x, 0, free.y)
 		rescues += 1
-	if doing == "wander" or doing == "rest":
+	if doing == "wander" or doing == "rest" or doing == "avoid":
 		_rest()
 	elif _around_player():
 		_walking = true # you're standing in the only way; it waits, then looks for a path again
@@ -758,7 +1161,22 @@ func _around_player(reach := 2.0) -> bool:
 
 # --- Showing -------------------------------------------------------------------------------
 
-func _show(_ahead: float) -> void:
+func _show(delta: float) -> void:
+	cat.tint = _look.tint
+	cat.droop = _look.droop
+	cat.spring = _look.spring
+	cat.eyes = _look.eyes
+	cat.vivid = move_toward(cat.vivid, _look.vivid, delta * 0.15)
+	if doing == "ponder":
+		thought.clarity = move_toward(thought.clarity, 0.9, delta * pace * 0.05)
+		if _timer < 7.0:
+			thought.make_up_mind()
+	elif doing != "sleep":
+		thought.clarity = move_toward(thought.clarity, 0.35 if _walking else 0.7, delta * 0.1)
+	else:
+		thought.clarity = move_toward(thought.clarity, 0.4, delta * 0.05)
+	thought.vivid = 0.35 if doing == "sleep" else 0.75
+	thought.follow(cat.position + Vector3(0, 2.0 if in_bed or doing == "sleep" else 2.85, 0) - Vector3(cat.basis.z.x, 0, cat.basis.z.z) * 0.55, _player.position, delta)
 	if _carried:
 		_carried.visible = _flight > 0.0 or (doing == "draw" and _timer <= 0.0 and _node != null)
 		if _flight > 0.0:
@@ -788,6 +1206,14 @@ func _show(_ahead: float) -> void:
 		if doing == "play_wait" and _gone_wrong > 0 and _timer > 0.5:
 			look = _player.position + Vector3(0, 1.5, 0)
 		cat.rotation.y = lerp_angle(cat.rotation.y, _play.rotation.y, 0.06)
+	elif doing == "ponder":
+		look = thought.global_position
+	elif doing == "visit":
+		look = _player.position + Vector3(0, 1.5, 0)
+	elif doing == "revisit" and not _old.is_empty():
+		look = Vector3(_old.at[0], 1.1, _old.at[1])
+	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and int(_timer / 1.7) % 2 == 0:
+		look = _player.position + Vector3(0, 1.5, 0) # did you see that?
 	elif doing == "act" and _act.get("stare", false):
 		look = _player.position + Vector3(0, 1.5, 0)
 	elif doing == "draw" and _node:
@@ -801,3 +1227,6 @@ func _show(_ahead: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
+	if not _walking and doing in ["visit", "revisit"] and look.is_finite():
+		var to := _flat(look) - _here()
+		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)
