@@ -9,8 +9,8 @@ extends RefCounted
 const KINDS := ["meet", "peek", "swipe", "fetch", "gift", "help", "against", "along"]
 const STATES := ["meet", "peek", "help", "along"]             # standing somewhere, looking at the other or its things
 const GOING := ["meet_go", "peek_go", "help_go", "along_go"]
-const IDLE := ["rest", "wander", "revisit"]                   # can be stopped for a moment
-const BUSY := ["work", "move"]                                 # could stop, if it wants to
+const IDLE := ["rest", "wander", "revisit", "tea", "tea_go"] # can be stopped for a moment
+const BUSY := ["work", "move", "raise", "raise_go", "measure", "measure_out", "sketch_go", "knock_go", "look_in", "look_in_go"] # could stop, if it wants to
 const SMALL := 2.0                                             # metres, what can be carried off
 
 var helped := 0.0             # seconds the other still gives a paw

@@ -86,9 +86,9 @@ func wish(w: Dictionary) -> void:
 		for v: float in w.values():
 			sum += v
 		if not site.is_empty(): # half a house doesn't let him go
-			w.build = sum * (0.5 if _ago("rest") < 60.0 else 1.1)
-		elif not full and _ago("build") > 90.0 and not _next_job(true).is_empty():
-			w.build = sum * (0.8 if not _all().requests.is_empty() else 0.4) * clampf(_ago("build") / 500.0, 0.3, 1.2)
+			w.build = sum * (0.3 if _ago("rest") < 90.0 else 0.75)
+		elif not full and _ago("build") > 240.0 and not _next_job(true).is_empty():
+			w.build = sum * (0.8 if not _all().requests.is_empty() else 0.28) * clampf(_ago("build") / 900.0, 0.2, 1.4)
 		if _m._can_surf() and _ago("study") > 700.0:
 			w.study = 3.0 * (1.0 + 0.5 * f.who.open) * clampf(_ago("study") / 1800.0, 0.5, 1.6)
 		if _ago("pedestal") > 200.0 and not _needs_pedestal().is_empty():
@@ -98,8 +98,8 @@ func wish(w: Dictionary) -> void:
 			return
 		if _ago("ask_room") > 1500.0 and _wants_a_room() != "":
 			w.ask_room = 5.0 * (0.6 + _m.craze.heat()) * up.call(0.8 + 0.4 * f.them.trust - f.them.hurt)
-		if _ago("look_in") > 150.0 and not _unseen().is_empty():
-			w.look_in = 4.0 * up.call(0.7 + 0.6 * f.who.open + 0.3 * f.now.interest)
+		if _ago("look_in") > 300.0 and not _unseen().is_empty():
+			w.look_in = 2.6 * up.call(0.7 + 0.6 * f.who.open + 0.3 * f.now.interest)
 	if _ago("upstairs") > 900.0 and not _with_stairs().is_empty():
 		w.upstairs = 2.2 * up.call(0.7 + 0.4 * f.who.bold + 0.3 * f.now.calm)
 

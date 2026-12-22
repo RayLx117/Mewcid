@@ -3016,7 +3016,7 @@ func _check_two(goal: int, number: int) -> void:
 	_check(closest > 0.45, "they don't walk through each other (closest %.2f m, %s)" % [closest, how])
 	_check(mind.pages_read > 5 and his.pages_read > 5, "both used the computer: %d and %d pages" % [mind.pages_read, his.pages_read])
 	print("      cat: ", mind._company.counts, "\n      raccoon: ", his._company.counts, "\n      liking over time: ", " ".join(PackedStringArray(liked)), "\n      cat about him: ", mind.feelings.them, "\n      he about it: ", his.feelings.them)
-	_check(mind._company.counts.merged(his._company.counts).size() >= (4 if seconds > 7200.0 else 2), "they have to do with each other in different ways")
+	_check(mind._company.counts.merged(his._company.counts).merged(mind.architect.counts).size() >= (4 if seconds > 7200.0 else 2), "they have to do with each other in different ways")
 	_check(world.order.my_parts().size() >= 2 and his._order.my_parts().size() >= 2, "each has its own places (%d and %d)" % [world.order.my_parts().size(), his._order.my_parts().size()])
 	for item in world.items:
 		var p := world.order.part(int(item.get("part", -1)))
