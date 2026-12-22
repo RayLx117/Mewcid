@@ -110,7 +110,7 @@ func is_far() -> bool:
 
 ## What it types into the search box while it looks for this.
 func search_words() -> String:
-	return about + {"voice": " sound", "tune": " tune", "shape": " shape", "land": " mountains map", "wire": " today"}.get(way, "")
+	return about + {"voice": " sound", "tune": " tune", "shape": " shape", "land": " mountains map", "wire": " today", "guest": " where they live"}.get(way, "")
 
 
 func question() -> String:
@@ -121,6 +121,7 @@ func question() -> String:
 			return "It says %s. Could mine do that?" % (Life.describe(s.life[0]) if s.has("life") else "it needs to be looked after")
 		"borrow": return "What if %s did what something else does?" % a
 		"wire": return "Could %s feel something that happens far away?" % a
+		"guest": return "If I leave a door open for %s, does one come?" % a
 		"voice": return "What does %s sound like?" % a
 		"tune": return "Is there a tune about %s?" % a
 		"shape", "swell": return "What shape is %s really?" % a
@@ -130,6 +131,7 @@ func question() -> String:
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
+		"moves": return "Can %s learn to move like that?" % a
 		"pace": return "How long is %s, if I walk it?" % a
 	return "Would %s work here?" % a
 
@@ -164,7 +166,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "air", "count", "present"]:
+	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "moves", "air", "count", "present"]:
 		return true
 	if seen > 0.3:
 		return true
@@ -211,6 +213,7 @@ func finish() -> void:
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"count": note = "I built the numbers of %s. %s" % [Feelings.the(about), Chart.told(got.chart)]
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
+		"moves": note = "%s knows how to move now. %s." % [name, Senses._first(expect)]
 		"flip": note = "%s moves. I drew it more than once." % Feelings.The(about)
 		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]
 		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about

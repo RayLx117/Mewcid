@@ -133,14 +133,14 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | What a picture shows, in words | A small scene to walk around (built) | Any page |
 | A list of numbers | A row of towers, each exactly as tall as its number (built) | Any page with a table |
 | What moves in the air there | Snow, sparks, fireflies, a fountain, fireworks, northern lights over a thing (built) | Any page about it |
-| Something moving on a page | A flip-book on the wall, a movement to copy | Any page, by watching it for a few seconds |
+| Something moving on a page | A flip-book on the wall (built); **a movement to copy** (built), with its own body or for a thing it made: it stares for three seconds and remembers the path | Any page, by watching it for a few seconds |
 | A 3D shape | Rebuilt in cubes | Free model collections (Poly Haven, NASA, museums) |
 | A sound | A voice for a thing, notes to play with | Free sound collections |
 | A tune in writing | Played by things in the world | Folk tune collections, pages with notes |
 | A number with a unit | Physics in one corner of the world: pull, wind, thick air, bounce (built), size (built) | Any page: "gravity on the moon is 1.62 m/s2" |
 | A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |
 | Any number on any page, that nobody offers a service for | **A thread** (built): the animal notices that a number isn't what it was, and ties something here to it. Read again at most every 40 minutes, and only where the site has nothing against it; otherwise the animal goes and looks itself | Any page: ships in a harbor, birds counted, visitors today |
-| Something happening right now | A tremble, a visitor, a flicker | Live streams of events |
+| Something happening right now | A tremble, a flicker, **a small visitor** (built): somebody out there sees an owl, and a small owl comes by, goes once around and leaves again. They meet it, wonder where it came from, and look the place up | Live streams of events, news of a site |
 | A pattern with rules | Cubes that live by these rules | Collections of such patterns |
 | How people do something | A pastime with steps, needs and results (built) | Any page |
 | A story, a ballet, a poem | A play: who is in it and what they do, scene by scene, acted out by the animal (built) | Any page that tells one |
@@ -148,7 +148,7 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, voices, tunes, real shapes, blown-up
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into

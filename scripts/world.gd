@@ -26,6 +26,8 @@ var web := Web.new()      # the real one
 var brain := Brain.new()
 var services := Services.new() # what has no page
 var live := LiveNumbers.new()
+var visitors := Visitors.new()
+var wonder_about := ""    # something somebody said in passing, that one of them wants to look up
 var ways := Ways.new()       # everything that could come in
 var life := Life.new()
 var mailbox := Mailbox.new() # for other programs on this computer
@@ -86,6 +88,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(ways)
 	life.setup(self)
 	add_child(life)
+	visitors.setup(self)
+	add_child(visitors)
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -575,7 +579,7 @@ func save(wait := true) -> void:
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
-		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
+		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
@@ -683,6 +687,7 @@ func _load() -> bool:
 		days.from_data(data.get("days"))
 		_load_web(data)
 		live.from_data(data.get("live"))
+		visitors.from_data(data.get("visits"))
 		rng.seed = int(data.seed)
 		rng.state = str(data.state).to_int()
 		known = data.known if data.get("known") is Dictionary else {}
@@ -769,6 +774,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("tune")
 	if item.has("cells") and not Automaton.is_sound(item.cells):
 		item.erase("cells")
+	if item.has("moves") and not Moves.is_sound(item.moves):
+		item.erase("moves")
 	if item.has("flip") and not Flipbook.is_sound(item.flip):
 		item.erase("flip")
 	if item.has("voice") and not item.voice is String:

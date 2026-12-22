@@ -27,7 +27,7 @@ func _ready() -> void:
 	layer = 2
 	_hint = _label(18)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position.y -= 70
+	_hint.position.y -= 110
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_hint)
 
@@ -369,6 +369,9 @@ func meters(who: CatMind) -> String:
 		out += "plays: %s\n" % ", ".join(PackedStringArray(who._imagining.plays.keys().map(func(n: String) -> String: return "%s (%d times)" % [n, who._imagining.plays[n].times])))
 	if not who._practice.record.is_empty():
 		out += "does: %s\n" % ", ".join(PackedStringArray(who._practice.record.keys().map(func(n: String) -> String: return "%s (%d done)" % [n, who._practice.record[n].runs])))
+	var book: Dictionary = main.world.visitors.book
+	if not book.is_empty():
+		out += "came by: %s\n" % ", ".join(PackedStringArray(book.keys().slice(-4).map(func(n: String) -> String: return "small %s (%d%s)" % [n, book[n].times, ", " + book[n].from if book[n].from != "" else ""])))
 	var ways := PackedStringArray()
 	for way: String in who.tried_ways():
 		ways.append("%s %d/%d" % [way, who.tried_ways()[way].worked, who.tried_ways()[way].tried])

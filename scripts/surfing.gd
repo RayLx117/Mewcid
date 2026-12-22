@@ -30,6 +30,7 @@ const DOORS := [
 	["https://kids.nationalgeographic.com/animals", "animals"],
 	["https://www.poetryfoundation.org/poems/poem-of-the-day", "the poem of today"],
 ]
+const STARES := 0.16              # seconds from one look to the next
 const DOES := ["click", "type", "scroll", "back", "search", "leave"]
 const NO_THANKS := "(?i)^(reject( all)?|decline( all)?|deny( all)?|(only |use )?necessary( cookies)?( only)?|no,? thanks?|not now|maybe later|skip|continue without.*|dismiss|close|got it|×|x|✕)$"
 const LETS_PLAY := "(?i)^(play( now| today'?s?.*)?|start( game)?|new game|continue|begin|ok)$"
@@ -80,6 +81,8 @@ var _twice := false               # it looked at this page a second time, to see
 var _again := false
 var _watched: Array = []          # the same spot on the page, a moment apart each
 var _watching := Rect2()
+var _stared: Array = []           # the same, but quickly one after the other, because something moved there
+var _stare := 0
 var _door := ""                   # the one it came in by
 
 
@@ -141,6 +144,9 @@ func tick(delta: float) -> bool:
 				_go_back_or_on("it couldn't see anything there")
 		"reading":
 			_read(delta)
+		"staring":
+			if _timer <= 0.0:
+				_stare_on()
 		"thinking":
 			if _timer <= 0.0:
 				_do(instinct())
@@ -174,6 +180,11 @@ func _begin() -> void:
 		return
 	if _goal != "":
 		_search(_goal)
+		return
+	if _world.wonder_about != "": # where that small visitor came from
+		var words := _world.wonder_about
+		_world.wonder_about = ""
+		_search(words)
 		return
 	# The pages it loves, the doors, and whatever is on its mind.
 	var doors := []
@@ -418,10 +429,39 @@ func _keep_watching() -> void:
 	if biggest != _watching:
 		_watching = biggest
 		_watched = []
+		_stared = []
 	var now := _web.piece(biggest)
 	if now:
 		now.resize(48, maxi(int(48.0 * now.get_height() / now.get_width()), 8), Image.INTERPOLATE_BILINEAR)
 		_watched.append(now)
+		if _watched.size() >= 2 and _stared.is_empty() and _differ(_watched[-2], now):
+			_stare = Moves.MOST
+			_state = "staring"
+			_timer = 0.3
+
+
+## It can't look away.
+func _stare_on() -> void:
+	var now := _web.piece(_watching)
+	if now:
+		now.resize(48, maxi(int(48.0 * now.get_height() / now.get_width()), 8), Image.INTERPOLATE_BILINEAR)
+		_stared.append(now)
+	_stare -= 1
+	_timer = STARES
+	if _stare <= 0:
+		_state = "reading"
+
+
+static func _differ(a: Image, b: Image) -> bool:
+	if a.get_size() != b.get_size():
+		return false
+	var n := 0
+	for y in range(0, a.get_height(), 3):
+		for x in range(0, a.get_width(), 3):
+			var c := a.get_pixel(x, y)
+			var d := b.get_pixel(x, y)
+			n += int(absf(c.r - d.r) + absf(c.g - d.g) + absf(c.b - d.b) > 0.25)
+	return n > 3
 
 
 # --- Deciding ------------------------------------------------------------------------------
@@ -832,8 +872,10 @@ func _take_in() -> void:
 	_world.remember_page(title, _page.address, _liking, _name)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):
 		_mind._days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
-	var moving := Flipbook.from_samples(_watched) if _liking > 0.5 else {}
+	var moving := Flipbook.from_samples(_watched if _stared.size() < 6 else _some_of(_stared, Flipbook.MOST)) if _liking > 0.5 else {}
+	var moves := Moves.from_samples(_stared, STARES) if _liking > 0.5 else {}
 	_watched = []
+	_stared = []
 	if _liking < 0.42:
 		return
 	var said := "\n".join(PackedStringArray(_lines.keys()))
@@ -845,6 +887,8 @@ func _take_in() -> void:
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))
 		if not moving.is_empty():
 			some.flip = moving
+		if not moves.is_empty():
+			some.moves = moves
 		some.erase("news") # nearly every page has that
 		if not some.is_empty():
 			Cards.keep_scraps(title, some)
@@ -878,9 +922,12 @@ func _take_in() -> void:
 						Cards.learn(card)
 	if name != "":
 		Cards.gather(name, _page, said)
-		if not moving.is_empty():
+		if not moving.is_empty() or not moves.is_empty():
 			var some := Cards.scraps_of(name).duplicate()
-			some.flip = moving
+			if not moving.is_empty():
+				some.flip = moving
+			if not moves.is_empty():
+				some.moves = moves
 			Cards.keep_scraps(name, some)
 		var s := _f._meet(name, clampf(_liking * 0.7, 0.05, 1.0))
 		s.interest = clampf(maxf(s.interest, 0.0) * 0.5 + _liking * 0.75, 0.0, 1.0)
@@ -894,6 +941,10 @@ func _take_in() -> void:
 		_f.say("oh!|there is such a thing?|look at that.", "idea", 0.3 + 0.55 * _liking)
 	if _liking > best.get("liking", 0.0) and (name != "" or find != "" or thought_up != ""):
 		best = {"name": name, "find": find, "liking": _liking, "title": title, "address": _page.address}
+
+
+static func _some_of(all: Array, most: int) -> Array:
+	return range(most).map(func(i: int) -> Image: return all[i * (all.size() - 1) / (most - 1)])
 
 
 ## If the thing stands clear in the picture, it could be built round. That takes a moment, so it's worked out on the side.

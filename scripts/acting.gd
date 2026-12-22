@@ -27,6 +27,9 @@ const ACTS := {
 
 ## Body position at a moment: x lift, y roll, z lean, w crouch.
 static func pose(act: Dictionary, time: float) -> Vector4:
+	if act.has("moves"): # what it saw, with its own body
+		var at := Moves.at(act.moves, time)
+		return Vector4(maxf(at.y, 0.0) * 0.55, -at.x * 0.34, 0.0, maxf(-at.y, 0.0) * 0.45)
 	var beat: float = time * act.get("rate", 1.0)
 	var wave := sin(beat)
 	var lift: float = act.get("bob", 0.0) * (absf(wave) if act.get("steps", false) else 0.5 + wave * 0.5)

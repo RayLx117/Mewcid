@@ -43,6 +43,7 @@ const DEEDS := {
 	"push": "\\b(?:repel(?:s|ling)?|blow(?:s|ing)? (?:away|out|air|at)|push(?:es|ing)? (?:away|out|aside)|propel\\w*|fan(?:s|ning) )\\b",
 	"look": "\\b(?:turn(?:s|ing)? (?:toward|to face|to follow)|follow(?:s|ing)? the (?:sun|movement|light)|fac(?:es|ing) (?:the sun|the viewer)|track(?:s|ing)? the sun|watch(?:es|ing)? (?:over|people|visitors))\\b",
 	"warm": "\\b(?:chang(?:es|ing|e) colou?rs?|colou?r[- ]chang\\w+|turn(?:s|ing)? (?:red|blue|green|yellow|orange|pink|purple|white|gold)|iridescen\\w+)\\b",
+	"call": "\\b(?:migrat(?:es|ing|e) (?:back|every|in)|returns? every (?:year|spring|summer|autumn|winter))\\b",
 }
 ## What someone can do for a thing that needs it.
 const CARES := {
@@ -198,7 +199,7 @@ static func beat_in(s: String) -> float:
 ## A rule in the cat's words: "it glows when it's dark".
 static func describe(r: Dictionary, name := "it", live: LiveNumbers = null) -> String:
 	var deed: String = {"turn": "turns", "sway": "sways", "bounce": "bounces", "float": "floats", "shake": "shakes", "pulse": "swells and shrinks", "glow": "glows", "fold": "folds up", "grow": "grows", "sing": "makes a sound",
-		"scatter": "throws bits around", "pull": "pulls things in", "push": "blows things away", "look": "turns to whoever is near", "warm": "changes color"}[r["do"]]
+		"scatter": "throws bits around", "pull": "pulls things in", "push": "blows things away", "look": "turns to whoever is near", "warm": "changes color", "call": "calls a small one over"}[r["do"]]
 	match r.when:
 		"touch": deed += " when someone touches it"
 		"near": deed += " when someone comes close"
@@ -240,6 +241,7 @@ class Living extends RefCounted:
 	var area := Rect2()
 	var air: Air                         # what's in the air over it
 	var air_much := 0.0
+	var awake := 0.0                     # for what only moves while somebody is near
 	var field: LawField                  # where its own law holds
 	var cells: Automaton                 # what lives on it
 	var board: MultiMeshInstance3D
@@ -297,7 +299,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -315,6 +317,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		out.append(Senses._first(Air.told(item.air)) + ".")
 	if item.has("cells"):
 		out.append("The little squares follow their own rules.")
+	if item.has("moves"):
+		out.append("When somebody is near, %s." % Moves.told(item.moves))
 	if item.has("tune_name"):
 		out.append("It knows a tune: \"%s\"." % item.tune_name)
 	if item.get("credit", "") != "":
@@ -517,6 +521,9 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 			"scatter":
 				if begins or (s > 0.5 and int(t * 0.35) != int((t - delta) * 0.35)):
 					_throw_bits(l)
+			"call":
+				if begins:
+					world.visitors.come(l.item, world.live.latest.get(r.of, "") if r.when == "event" else "", Cards.named(LiveNumbers.about(r.get("of", ""))) if r.when == "event" and LiveNumbers.base(r.of) == "seen" else "")
 			"pull", "push": _wind(l, s if r["do"] == "push" else -s)
 	if l.item.has("law"):
 		_keep_field(l)
@@ -526,6 +533,12 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 		_live_cells(l, delta, closest)
 	if l.item.has("flip"):
 		_turn_page(l, delta)
+	if l.item.has("moves"): # only while somebody is there to see it
+		l.awake = move_toward(l.awake, 1.0 if closest < 6.0 else 0.0, delta * 0.8)
+		var at := Moves.at(l.item.moves, l.time)
+		up += maxf(at.y, 0.0) * 0.45 * l.awake
+		turn.z -= at.x * 0.3 * l.awake
+		size.y *= 1.0 - maxf(-at.y, 0.0) * 0.22 * l.awake
 	if l.item.has("needs"):
 		size *= Vector3(1.0, lerpf(0.82, 1.0, well), 1.0)
 		if well < 0.35:

@@ -64,6 +64,8 @@ static func fact_of(name: String) -> String:
 
 
 static func act_of(name: String) -> Dictionary:
+	if scraps_of(name).has("moves"): # it has seen how it really goes
+		return {"moves": scraps_of(name).moves, "speed": 0.0}
 	if Acting.ACTS.has(name):
 		return Acting.ACTS[name]
 	return Acting.made_of(of(name).get("doing", []), name.hash())
@@ -179,7 +181,7 @@ static func keep_scraps(name: String, s: Dictionary) -> void:
 
 
 static func scraps_are_sound(s: Variant) -> bool:
-	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)) or (s.has("flip") and not Flipbook.is_sound(s.flip)):
+	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)) or (s.has("flip") and not Flipbook.is_sound(s.flip)) or (s.has("moves") and not Moves.is_sound(s.moves)):
 		return false
 	if s.has("at") and not (s.at is Array and s.at.size() == 2 and s.at.all(func(v: Variant) -> bool: return v is float) and absf(s.at[0]) <= 90.0 and absf(s.at[1]) <= 180.0):
 		return false

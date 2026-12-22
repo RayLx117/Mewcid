@@ -74,6 +74,11 @@ const KINDS := [
 	["idea knot", "idea", "wave", "spin shine float shake sway ring flow"],
 ]
 
+## The ones out there that somebody could meet.
+const OUT_THERE := ["beast", "bear", "dog", "cat", "horse", "deer", "cow", "giraffe", "pig", "sheep", "elephant", "rabbit", "mouse", "bat", "ape", "bird", "owl", "duck", "penguin", "flamingo", "fish", "shark", "whale", "ray", "seahorse",
+	"snake", "worm", "lizard", "crocodile", "turtle", "snail", "frog", "insect", "beetle", "butterfly", "dragonfly", "spider", "crab", "octopus", "jellyfish", "shell", "starfish", "coral",
+	"tree", "conifer", "palm", "bush", "grass", "fern", "flower", "cactus", "mushroom"]
+
 ## Words for doing. The first group in brackets is what is looked for.
 const DOES := {
 	"swim": "swim(?:s|ming|mer)?|aquatic", "glide": "glid(?:e|es|ing|er)|soar\\w*", "fly": "fl(?:y|ies|ying|ight)\\b",

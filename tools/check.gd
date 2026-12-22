@@ -38,6 +38,7 @@ func _run() -> void:
 		_check_pages()
 		await _check_surfing(number)
 		await _check_threads(number)
+		await _check_visitors(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -400,6 +401,58 @@ func _check_threads(number: int) -> void:
 	again.from_data(JSON.parse_string(JSON.stringify(threads.to_data())))
 	_check(again.all.keys() == threads.all.keys() and again.seen.size() == threads.seen.size(), "threads are kept", true)
 	Services.pretended = {}
+	await _close_world(main)
+
+
+## Somebody out there sees one, and a small one comes by.
+func _check_visitors(number: int) -> void:
+	_check(Ways.is_alive("owl") and Ways.is_alive("mushroom") and not Ways.is_alive("teapot") and not Ways.is_alive("boat"), "knows what could be met out there", true)
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(30, 0, 30)
+	for i in 40000:
+		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		if world.items.any(func(it: Dictionary) -> bool: return it.type == "piece"):
+			break
+	var item: Dictionary = world.items.filter(func(it: Dictionary) -> bool: return it.type == "piece")[0]
+	var about := "owl"
+	var rules := []
+	world.ways.fetch("guest", "owl", mind._rng, func(got: Dictionary) -> void: rules.append_array(got.life))
+	_check(rules.size() == 1 and rules[0].of.begins_with("seen@") and Life.is_sound(rules), "it can leave a door open: %s" % Life.describe(rules[0], "it", world.live))
+	item.life = rules
+	item.erase("tried")
+	world.life.changed(item)
+	var visits := 0
+	var most := 0
+	var t := 0.0
+	for i in 60000:
+		if i % 12000 == 900 and item.get("life") != rules: # it had another idea for it in the meantime
+			item.life = rules
+			world.life.changed(item)
+		if i % 12000 == 1000:
+			world.live.happened(rules[0].of, "Lake Balaton, Hungary")
+		mind.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		world.life.live_alone(item, CatMind.STEP)
+		var before := world.visitors.all.size()
+		world.visitors.tick(CatMind.STEP)
+		visits += int(world.visitors.all.size() < before)
+		most = maxi(most, world.visitors.all.size())
+		t += CatMind.STEP
+	var row: Dictionary = world.visitors.book.get(about, {"times": 0, "met": {}})
+	_check(row.times == 5 and visits == 5 and most == 1, "%d small visitors came because of what happened out there, and %d went home again" % [row.times, visits])
+	_check(mind._hosting.hosted >= 1, "it met %d of them" % mind._hosting.hosted)
+	_check(row.get("from") == "Lake Balaton, Hungary" and (world.wonder_about != "" or StandInBrowser.visits.any(func(u: String) -> bool: return u.containsn("balaton"))), "and wants to know where that is", true)
+	world.visitors.from_data(JSON.parse_string(JSON.stringify(world.visitors.to_data())))
+	_check(world.visitors.book.get(about, {}).get("times") == 5, "the guest book is kept", true)
 	await _close_world(main)
 
 
@@ -911,6 +964,15 @@ func _check_doors(number: int) -> void:
 		film.append(p)
 	var some := Cards.scraps_of("snail").duplicate()
 	some.flip = Flipbook.from_samples(film)
+	var swing := [] # a ball that goes from side to side and back
+	for i in 16:
+		var p := Image.create_empty(48, 36, false, Image.FORMAT_RGB8)
+		p.fill(Color(0.2, 0.5, 0.3))
+		p.fill_rect(Rect2i(roundi(18.0 + 15.0 * sin(i * 0.6)), 14, 9, 9), Color(1.0, 0.8, 0.9))
+		swing.append(p)
+	some.moves = Moves.from_samples(swing, 0.16)
+	_check(Moves.is_sound(some.moves) and Moves.told(some.moves).contains("side to side") and Moves.from_samples([swing[0], swing[0], swing[0], swing[0], swing[0], swing[0], swing[0]], 0.16).is_empty(), "sees how something moves: %s" % (Moves.told(some.moves) if not some.moves.is_empty() else "it doesn't"))
+	_check(Moves.is_sound(some.moves) and range(200).all(func(i: int) -> bool: return Moves.at(some.moves, i * 0.05).length() < 2.0) and Acting.pose({"moves": some.moves}, 0.5).is_finite(), "and could do that, too", true)
 	Cards.keep_scraps("snail", some)
 	_check(Cards.scraps_of("snail").has("flip") and Flipbook.from_samples([film[0], film[0], film[0], film[0]]).is_empty(), "what moves is seen, what doesn't isn't", true)
 	for way: String in Ways.LIST:

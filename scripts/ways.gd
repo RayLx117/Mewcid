@@ -17,6 +17,7 @@ const LIST := {
 	"behave": {"what": "make %s do what it really does", "trick": "make a thing do what the real one does", "takes": "what a page said it does"},
 	"borrow": {"what": "make %s do what something else does", "trick": "give one thing the habits of another", "takes": "what a page said about another thing"},
 	"wire": {"what": "tie %s to something real that is happening right now", "trick": "tie a thing to something far away, so it feels it", "takes": "a number or a kind of event from out there", "far": true},
+	"guest": {"what": "leave a door open for %s, so a small one comes by whenever there is one somewhere", "trick": "call small visitors from far away", "takes": "somebody out there seeing one", "far": true},
 	"voice": {"what": "find out what %s sounds like and give it that voice", "trick": "give a thing its real voice", "takes": "a free recording", "far": true},
 	"tune": {"what": "find a tune called something like %s and teach it", "trick": "teach a thing a tune", "takes": "notes somebody wrote down", "far": true},
 	"shape": {"what": "build %s with its real shape", "trick": "build a thing with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
@@ -27,13 +28,14 @@ const LIST := {
 	"count": {"what": "build the numbers of %s, each as tall as it is", "trick": "build numbers as towers", "takes": "a list of numbers on a page", "makes": true},
 	"pace": {"what": "walk how long %s really is", "trick": "walk how long something really is", "takes": "how long a page said it is"},
 	"flip": {"what": "draw %s so that it moves", "trick": "draw a thing so that it moves", "takes": "watching it move on a page", "makes": true},
+	"moves": {"what": "teach %s to move the way I saw it", "trick": "teach a thing a movement from a page", "takes": "watching it move on a page"},
 	"present": {"what": "make something of %s, which you gave me", "trick": "make something out of a present", "takes": "a file from you"},
 	"grid": {"what": "let %s live by its rules on a board", "trick": "make little squares that live by rules", "takes": "the rules of a cell game", "makes": true},
 }
 
 ## What an event out there could do to a thing here. Nobody says it has to be these.
 const LIKELY := {"quake": ["shake", "scatter"], "wind": ["sway", "turn", "sing"], "rain": ["sing", "bounce"], "heat": ["warm", "glow"], "waves": ["float", "sway"], "tide": ["float", "pulse"], "sunstorm": ["glow", "warm"],
-	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing"], "news": ["scatter", "sing"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"], "page": ["pulse", "bounce", "turn", "glow", "sing"]}
+	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing", "call"], "news": ["scatter", "sing", "call"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"], "page": ["pulse", "bounce", "turn", "glow", "sing"]}
 
 var record := {}               # way -> {"tried", "worked"}
 var heard := []                # ways the other one showed it, that it hasn't tried itself yet
@@ -73,6 +75,7 @@ func could(way: String, about: String) -> bool:
 		"behave": return s.has("life") or s.has("needs")
 		"borrow": return Cards.scraps.size() > 1 and not _others_life(about).is_empty()
 		"voice": return Cards.can_make(about)
+		"guest": return Cards.can_make(about) and (s.has("news") or is_alive(about))
 		"tune": return about.length() > 2
 		"shape": return s.has("file") or shape_named(about) != ""
 		"swell": return s.has("solid")
@@ -83,6 +86,7 @@ func could(way: String, about: String) -> bool:
 		"pace": return s.has("long")
 		"grid": return s.has("cells")
 		"flip": return s.has("flip")
+		"moves": return s.has("moves")
 		"present": return false # only when you bring one
 	return Cards.can_make(about)
 
@@ -90,7 +94,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.7, "flip": 1.4, "moves": 1.7, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -138,6 +142,10 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"life": [other[from][rng.randi() % other[from].size()]], "from": from})
 		"wire":
 			_find_wire(about, title, rng, back)
+		"guest":
+			var of: String = "seen@" + title.replace("@", "") if is_alive(about) else "news@" + s.get("news", "")
+			_world.live.want(of)
+			back.call({"life": [{"when": "event", "of": of, "do": "call"}]})
 		"voice":
 			_find_voice(title, 0, back)
 		"tune":
@@ -175,6 +183,8 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"long": s.long})
 		"flip":
 			back.call({"recipe": Flipbook.recipe(s.flip, about), "flip": s.flip.duplicate(true)})
+		"moves":
+			back.call({"moves": s.moves.duplicate(true)})
 		"grid":
 			back.call({"cells": s.cells.duplicate(true), "recipe": Automaton.board(about, s.cells)})
 		_:
@@ -219,8 +229,7 @@ func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: 
 		_hang_on(keys[0], rng, back)
 		threads.fresh = ""
 		return
-	var tags := Cards.tags_of(about)
-	if tags.any(func(t: String) -> bool: return t in ["animal", "plant", "sea", "bird", "insect", "fish", "alive", "garden", "forest"]):
+	if is_alive(about):
 		keys.append_array(["seen@" + title.replace("@", ""), "seen@" + title.replace("@", "")])
 	if s.has("at"):
 		var where := "%s,%.2f,%.2f" % [title.replace(",", "").replace("@", ""), s.at[0], s.at[1]]
@@ -237,6 +246,10 @@ func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: 
 		for n: String in _world.live.all_near() + _world.live.from_mailbox():
 			keys.append(n)
 	_hang_on(keys[rng.randi() % keys.size()], rng, back)
+
+
+static func is_alive(about: String) -> bool:
+	return Cards.of(about).get("plan", "") in Reader.OUT_THERE
 
 
 func _hang_on(of: String, rng: RandomNumberGenerator, back: Callable) -> void:
@@ -314,6 +327,9 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		item.flip = got.flip.duplicate(true)
 		item.colors = got.flip.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))
 		expect = "it moves"
+	if got.has("moves"):
+		item.moves = got.moves.duplicate(true)
+		expect = Moves.told(got.moves)
 	if got.has("cells"):
 		item.cells = got.cells.duplicate(true)
 		expect = "it lives by its rules"

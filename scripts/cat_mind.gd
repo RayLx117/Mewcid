@@ -38,6 +38,7 @@ var _imagining: Imagining     # its own ideas
 var _practice: Practice       # what it does again and again, because it read about it
 var _with_you: WithYou        # how it is with you
 var petting: Petting         # your hand on its fur
+var _hosting: Hosting        # small visitors
 var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
@@ -146,6 +147,8 @@ func begin(saved_job: Dictionary) -> void:
 		petting = Petting.new(self)
 	if _settling == null:
 		_settling = Settling.new(self)
+	if _hosting == null:
+		_hosting = Hosting.new(self)
 	if _practice == null:
 		_practice = Practice.new(self)
 	thought = Thought.new()
@@ -256,6 +259,7 @@ func tick(delta: float) -> void:
 	_company.tick(delta)
 	_with_you.tick(delta)
 	_settling.tick(delta)
+	_hosting.tick(delta)
 	petting.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
@@ -369,6 +373,8 @@ func _next() -> void:
 				_with_you.next(doing)
 			elif Settling.STATES.has(doing) or Settling.GOING.has(doing):
 				_settling.next(doing)
+			elif doing in ["host", "host_go"]:
+				_hosting.next(doing)
 
 
 func _be(what: String, seconds := 0.0) -> void:
@@ -416,7 +422,7 @@ func _decide() -> void:
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
-		elif _with_you.tempted():
+		elif _hosting.tempted() or _with_you.tempted():
 			pass # it comes back to its work after that
 		elif _in_the_way() or _other_in_the_way():
 			_put_it_off()
@@ -438,6 +444,10 @@ func _decide() -> void:
 		return
 	if Settling.KINDS.has(what):
 		if not _settling.start(what):
+			_rest()
+		return
+	if what == "host":
+		if not _hosting.start():
 			_rest()
 		return
 	match what:
@@ -539,6 +549,7 @@ func _choose() -> String:
 	_imagining.wish(wishes)
 	_with_you.wish(wishes)
 	_settling.wish(wishes)
+	_hosting.wish(wishes)
 	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -1307,7 +1318,7 @@ func _work() -> void:
 		if feelings.now.energy < -0.8:
 			_go_to_bed() # it will go on after a sleep
 			return
-		if _loses_hope() or _with_you.tempted():
+		if _loses_hope() or _hosting.tempted() or _with_you.tempted():
 			return
 		doing = "move"
 		_go(_side(_rng.randi_range(0, 3)))
@@ -1549,7 +1560,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -2289,7 +2300,10 @@ func _act_out(delta: float) -> void:
 		if not _world.ground.is_walkable(_here() + _flat(ahead) * 0.8) or _here().distance_to(_flat(_player.position) - _flat(ahead)) < 1.3:
 			speed = 0.0
 			turn = 1.1
-	_velocity = _velocity.lerp(ahead * speed, 1.0 - exp(-4.0 * delta))
+	var way := ahead * speed
+	if _act.has("moves"): # sideways, too
+		way = cat.basis.x.normalized() * (Moves.at(_act.moves, _act_time + 0.1).x - Moves.at(_act.moves, _act_time).x) * 5.0
+	_velocity = _velocity.lerp(way, 1.0 - exp((-4.0 if not _act.has("moves") else -12.0) * delta))
 	if not _world.ground.is_walkable(_here() + _flat(_velocity) * delta * 2.0):
 		_velocity = Vector3.ZERO
 	cat.rotation.y += turn * delta
@@ -2307,7 +2321,7 @@ func _stop_acting() -> void:
 	var name := acting_as
 	var watched := senses.sees and senses.distance < 8.0
 	feelings.feel("it pretended to be %s" % Feelings.a(name), {"joy": 0.25, "interest": 0.1, "pride": 0.15 if watched else 0.0},
-			"I was %s for a while.%s" % [Feelings.a(name), " %s saw." % Senses._first(feelings.your_name()) if watched else ""])
+			("I moved exactly like %s on that page.%s" if _act.has("moves") else "I was %s for a while.%s") % [Feelings.a(name), " %s saw." % Senses._first(feelings.your_name()) if watched else ""])
 	_take_a_bow()
 
 
@@ -2611,6 +2625,8 @@ func _show(delta: float) -> void:
 	var glances := doing == "rest" and fposmod(feelings.age, 23.0) < 2.2 # you exist, briefly
 	if (glances or _waited > 0.0 or (doing == "work" and _in_the_way())) and _here().distance_to(_flat(_player.position)) < 6.0:
 		look = _player.position + Vector3(0, 1.5, 0)
+	if _hosting.look_at().is_finite():
+		look = _hosting.look_at()
 	if doing == "petted":
 		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
 	cat.look_target = look
@@ -2618,6 +2634,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES + Settling.STATES and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)
