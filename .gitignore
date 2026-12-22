@@ -2,3 +2,7 @@
 *.translation
 /build/
 .DS_Store
+# Fetched by tools/get_addons.sh, far too big for git
+/addons/godot_cef/
+/addons/nobodywho/
+/override.cfg

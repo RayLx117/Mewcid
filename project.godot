@@ -57,6 +57,18 @@ quiet_squares={
 "value": 1.0
 }
 
+[godot_cef]
+
+storage/data_path="user://web"
+storage/cache_size_mb=200
+security/allow_insecure_content=false
+security/ignore_certificate_errors=false
+security/disable_web_security=false
+security/default_permission_policy=0
+network/enable_adblock=true
+network/adblock_rules_path="res://web/no_ads.txt"
+performance/max_frame_rate=30
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

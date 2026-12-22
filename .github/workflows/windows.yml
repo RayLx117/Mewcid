@@ -1,0 +1,60 @@
+# Puts a Windows version together after every change to the game. To get it: open the newest run
+# under "Actions" and download "Mewcid-Windows" at the bottom of the page.
+name: Windows version
+
+on:
+  push:
+    paths-ignore: ["docs/PLAN.md", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT: https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/fetched
+          key: fetched-${{ hashFiles('tools/get_addons.sh') }}-4.8
+      - name: Godot
+        run: |
+          mkdir -p ~/fetched ~/.local/share/godot/export_templates/4.8.stable
+          cd ~/fetched
+          [ -s godot.zip ] || curl -fsSL --retry 4 -o godot.zip $GODOT/Godot_v4.8-stable_linux.x86_64.zip
+          if [ ! -s templates.zip ]; then
+            curl -fsSL --retry 4 -o all.tpz $GODOT/Godot_v4.8-stable_export_templates.tpz
+            echo "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307  all.tpz" | sha512sum --check
+            unzip -q -j all.tpz 'templates/windows_*_x86_64*.exe' templates/version.txt -d kept
+            (cd kept && zip -q ../templates.zip *)
+            rm -rf all.tpz kept
+          fi
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  godot.zip" | sha512sum --check
+          unzip -q -o godot.zip -d ~/godot
+          unzip -q -o templates.zip -d ~/.local/share/godot/export_templates/4.8.stable
+      - name: Checks
+        run: |
+          godot=$(ls ~/godot/Godot*)
+          chmod +x "$godot"
+          $godot --headless --path . --import > /dev/null 2>&1 || true
+          for part in quick web saving; do
+            timeout 600 $godot --headless --path . --fixed-fps 30 --script tools/check.gd -- 30 6 $part
+          done
+      - name: Put it together
+        run: ADDON_CACHE=~/fetched tools/build_windows.sh ~/godot/Godot*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mewcid-Windows
+          path: build/windows
+          retention-days: 14
+          compression-level: 6

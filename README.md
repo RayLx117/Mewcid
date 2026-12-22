@@ -2,7 +2,7 @@
 
 A place you walk into, where a cat lives and slowly builds a world of its own. Things in it are
 seen through a filter that turns them into soft, slowly shifting blocks of color. The full idea is
-in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 4 are built.** The cat does things:
+in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 5 are built.** The cat does things:
 
 - **Sculpts** from cubes, one at a time, at a marked-out work site
 - **Draws** freehand at its easel, in a style that belongs to that one cat
@@ -30,27 +30,29 @@ back and carries something to a better spot. What it likes to look at slowly cha
 up from the middle; only what is near you is drawn in full. When your computer is working hard (above 85%), the cat stops adding
 and changes, moves and takes apart old things instead.
 
-In the middle stands a **big computer** with a terminal and a giant screen on every side, and a beam of light you can find it by.
-It shows the time, the date and a map. The cat likes to get up on the keyboard and tap nonsense; it learns to really use it in step 5.
+In the middle stands a **big computer**, with a beam of light you can find it by. It shows the time and the date, until someone uses it. Then
+it shows **the web, for real**: there is a full browser inside. The cat surfs with a mouse and a keyboard, reads, follows links, looks at pictures,
+plays the daily Wordle on its real page, and brings home what it can't stop thinking about. A small thinking model on your own
+computer decides where it clicks. You can sit down and use the browser too.
 
-Nothing uses the internet yet. Everything is saved when you quit.
+Everything is saved when you quit.
 
 ![The cat pushing a tower over](docs/look_test.png)
 
-## Try it
+## Try it on Windows
 
-1. Download **Godot 4.8** or newer 4.x (standard version, not .NET) from https://godotengine.org/download. It's one
-   file, with nothing to install.
-2. Download this project. On GitHub, pick the branch, then **Code > Download ZIP**, and unzip it.
-3. Open Godot, click **Import**, choose `project.godot` in the unzipped folder, and open it.
-4. Press **F5**.
+1. On GitHub, open **Actions**, click the newest **Windows version** with a green check, and download **Mewcid-Windows** at the bottom.
+2. Unpack the whole folder and read `READ_ME_FIRST.txt`. Then start `Mewcid.exe`.
+
+**Or with Godot:** get [Godot 4.8](https://godotengine.org/download) (standard version), download this project, run `tools/get_addons.sh` once for the
+browser and the thinking model, open `project.godot`, and press **F5**. Without the add-ons everything else still works.
 
 | Control | Action |
 |---|---|
 | WASD or arrows | Walk |
 | Shift | Run |
 | Mouse | Look around |
-| E | Read the notebook, or what the cat thinks of the thing in front of you |
+| E | Read the notebook, or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
 | F3 | Show every feeling, and why |
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |
@@ -84,7 +86,16 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/feelings.gd` | Everything it feels, why, and how that shows and decides |
 | `scripts/senses.gd` | What it notices about you |
 | `scripts/thought.gd` | The thought above its head |
-| `scripts/computer.gd`, `scripts/computer_screen.gd`, `scripts/computer_lights.gd` | The big computer in the middle, and what its screens show |
+| `scripts/computer.gd`, `scripts/computer_screen.gd`, `scripts/computer_lights.gd` | The big computer in the middle, and its clock |
+| `scripts/web.gd` | The browser: who uses it, where animals may go, eyes and hands |
+| `web/eyes.js`, `scripts/page.gd` | What can be seen on a page |
+| `scripts/surfing.gd` | One visit to the web: reading, deciding, clicking, and what it takes home |
+| `scripts/brain.gd` | The small thinking model |
+| `scripts/guesser.gd` | How it guesses words |
+| `scripts/pixels.gd` | Turns a picture it saw into its own squares |
+| `scripts/gate.gd` | What may come in |
+| `scripts/reader.gd`, `cards.gd`, `body_plans.gd` | Understands what a page is about, and what that looks like in cubes |
+| `scripts/days.gd` | Days, habits and hobbies |
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |
 | `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |
@@ -118,4 +129,5 @@ things made and random seed 3. `tools/capture.gd` saves pictures.
 
 - It needs a graphics card with Vulkan, Direct3D 12, or Metal support.
 - The nearest 62 things get the soft blocks; any beyond that are drawn plainly.
-- The ground is flat, and the world is 60 by 60 metres.
+- The ground is flat.
+- The browser and the thinking model have only been tried in parts so far, not yet together on a real PC.

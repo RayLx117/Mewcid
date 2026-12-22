@@ -18,6 +18,14 @@ Everything we add has to serve at least one of these, and break none.
 New ideas go on the list in section 11 first. We finish one mechanic at a time, foundations before details, and
 come back to each one later to take it further.
 
+### What is built here, and what isn't
+**The doorways are built. What comes through them isn't.** The game brings: the look, the animals with their bodies, moods and
+minds, the computer with its real web browser, and as many ways as possible for things from the internet, and from
+anything outside the game, to get into this world: as things, sounds, movement, physics, rules, weather, pastimes. If a
+connection doesn't exist, we build it. What actually ends up in a world is decided by the internet, by chance, and by what the cat
+and the raccoon get obsessed with. They know which ways there are, and try whether it can be done. So: no content made
+beforehand, no imitation of something that exists for real out there.
+
 ## 1. The rule that holds it together
 
 **Color is how much the cat cares.**
@@ -96,61 +104,51 @@ Asked only at big moments, never every second:
 Everything between those moments is ordinary code. That keeps it free or close to it, and
 it means a lost connection never freezes the cat.
 
-## 3. The internet as a dice roll
+## 3. The internet
 
-A truly random web page is usually spam, a login screen or something nasty. A random
-Wikipedia article is safer, but very many are minor athletes and small villages. So:
+### The big computer (built; the browser itself still has to be tried on a real PC)
+A tower in the middle of the world with a screen and a keyboard on each side. **When nobody uses it, it shows the time and the date.
+When someone does, it shows the web. Nothing else.** It is a real browser (Chromium), with a very light touch of the game's look.
 
-1. **Roll** from Wikipedia's "Vital articles", about 50,000 subjects picked by people as the
-   ones that matter: animals, machines, buildings, foods, myths, ideas. About 1 roll in 10
-   comes from all of Wikipedia instead, for real surprises.
-2. **Filter** out real people, violence, tragedies, adult topics, and lists.
-3. **Offer three.** The cat picks using its taste and mood.
-4. **Wander.** The next idea often comes from a *link inside the last article*: lighthouse, then lens,
-   then eye, then owl. This is what makes the chaos make sense, because each idea has a path back.
-5. **Jump** when it is bored: a fresh roll, somewhere new.
+- **The cat uses it like a person**: a paw for a pointer, clicking, typing, scrolling, going back. It sees only what is on the screen
+  (`web/eyes.js`), reads a bit, decides, and gets up when it's had enough. Which doors it starts from is a short list of
+  interesting places; where they lead, nobody knows. A page it loves becomes a door of its own, and after a few good days a daily hobby.
+- **A small thinking model decides** (`scripts/brain.gd`): it runs on the computer itself, free, without a key, and sends nothing anywhere. One
+  model for all animals; who they are, how they feel and what is on their mind goes in with every question. Without it, instinct decides.
+- **Real daily puzzles, on their real pages.** It plays Wordle and the like with real key presses, from the hints it can see and the words it
+  knows, and gets better. It never looks at an answer. The New York Times' rules are strict about programs that collect things from its site;
+  before the game is ever sold, that has to be looked at again.
+- **You can sit down too**, with your own mouse and keyboard. If the cat is there you can ask for a turn. Where you fill in a password, no animal goes afterwards.
+- **What a page says is never an order.** Only clicking, typing and scrolling exist, every choice is checked, and there are places no animal goes: accounts,
+  shops, payments, social networks, downloads, anything unkind. If a page asks whether it's human, it leaves.
 
-**The idea list ships with the game**, and only the chosen subject is looked up online, a few
-small requests per idea. Wikipedia limits how fast programs may ask, and it refused most
-requests in a December 2026 test from a shared cloud machine. This way the cat never waits on it.
-Looked-up pages are kept, so with no connection it wanders through what it already knows.
+### Doorways: how things get from out there into this world
+Everything found becomes a **find** of one kind, and each doorway turns one kind into something here. An animal knows its doorways, which it has tried, and how that went.
 
-Rolls lean toward things with a shape. An unweighted roll of the astronomy list gave gems like "Eagle Nebula"
-and "Life on Mars", but also "Luminosity distance".
+| What is found | What it can become here | Where from |
+|---|---|---|
+| Words about a thing | An understanding card: shape, colors, movement (built) | Any page |
+| A picture | A drawing in its own squares (built); a relief, a floor, the colors of a room | Any page |
+| Something moving on a page | A flip-book on the wall, a movement to copy | Any page, by watching it for a few seconds |
+| A 3D shape | Rebuilt in cubes | Free model collections (Poly Haven, NASA, museums) |
+| A sound | A voice for a thing, notes to play with | Free sound collections |
+| A tune in writing | Played by things in the world | Folk tune collections, pages with notes |
+| A number with a unit | Physics: weight, bounce, gravity, speed, size in one corner of the world | Any page: "gravity on the moon is 1.62 m/s2" |
+| A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |
+| Something happening right now | A tremble, a visitor, a flicker | Live streams of events |
+| A pattern with rules | Cubes that live by these rules | Collections of such patterns |
+| How people do something | A pastime with steps, needs and results (step 5c) | Any page |
+| The shape of a place | A small landscape | Open height maps |
+| Something from you | A present | A file dropped on the window |
+| Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Abstract subjects are allowed. "Gravity" or "Tuesday" can't be copied, so the cat has to
-invent something. Those may be the best pieces.
-
-Each world has its own seed. The internet changes, so every roll is also saved, and a world
-always remembers exactly what happened in it.
-
-### The big computer
-The heart of step 5, and maybe of the whole game: a huge old terminal in the world. When the cat is curious, it walks
-over and *uses* it. Everything it does online happens here, on a giant screen, **live and real**: what it types, the page it
-found, the picture loading, the link it follows, the moment something catches its eye. Then it walks off and makes something of it.
-
-**It stands in the middle of the world** (built; it does nothing yet). A tower with a terminal on each side, a giant screen above
-each one, and a beam of light into the sky, so you and the cat can always find it. All four giant screens show what the
-cat is looking at. Every side has its own color, so you know where you are. A first idea for the terminals, one job each: *Look*
-(search and read), *Play* (daily puzzles), *Map* (its world from above, already real) and *Days* (the calendar, already real).
-
-- **The screen shows the real thing in the game's own look.** The cat reads through the services below, and we draw the page
-  ourselves. That is light, safe and fits the style. A true web browser on a surface in the world also exists as free add-ons
-  for Godot 4, on computers only. It would make the game bigger and open the door to anything on the web, so it's a later extra, for approved sites.
-- **A light touch on the screens.** Web pages get a very subtle version of the game's look: slightly bigger pixels, a hint of the
-  colors, faint lines, soft edges. Never so much that text or pictures get harder to see, and it can be turned off.
-- **When nobody uses it, it's a clock** (built): the real time and date, so the cat gets a sense of the days.
-- **It already likes pressing the keys** (built): it gets up on its hind legs and taps, and the screen shows the nonsense it typed.
-- **It knows what day it is**, from the real calendar. A new day is an event it can feel something about.
-- **Hobbies grow by themselves.** Anything it enjoys several times, online or not, can become one. It then looks forward to it,
-  does it daily, keeps a streak, is upset when it misses or fails, and may one day lose interest and drop it.
-- **Dailies it could love**, each real and new every day: a word puzzle, a chess puzzle (Lichess offers its daily one without an
-  account), NASA's picture of the day, Wikipedia's article of the day and "on this day", the weather, the moon.
-- **The answer becomes a seed.** The word was "crane"? It may look up cranes, then build one, act like one, or be cross because it lost.
-
-**About Wordle:** the cat gets a daily word puzzle of its own, with its own name and look, that it truly has to guess, getting better
-over time. Not the real Wordle: The New York Times has had hundreds of copies taken down, and says it objects to use of the name and
-copyrighted gameplay, not to similar word games. Its rules for programs playing on its site still need checking.
+- **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into
+  my world? It tries one, looks at what came of it, writes it down, tries another, combines two. Failing is part of it.
+- **One small language for behavior.** Whatever comes in can be given a life of its own: "when it gets windy there, turn", "when someone comes near,
+  glow", "every hour, grow a little". Always built from the same few safe pieces, never code.
+- **Services without a page** (numbers, models, sounds) come from a fixed list of well-known places. Answers have a size limit, are checked, and are only
+  ever data. Nothing about you is sent, each place has a limit far below what it allows, and answers are kept so nothing is asked twice.
+- With no internet at all it lives on what it already found.
 
 ### Understanding what it found
 Today the 14 starter subjects have hand-written shapes, colors and movements. That can't scale to random
@@ -172,29 +170,7 @@ subjects, so everything that comes in is first turned into one **understanding c
 - Cards are kept, so it knows that subject for good, and can mix two of them: a snail that spins.
 - The text is only ever read for information. Nothing from the internet is run as code.
 
-### Online senses: many services, one switchboard
-The cat never asks for a service by name. It has a **need**, and a switchboard finds who can fill it:
-
-| Need | Who could answer | Then in the world |
-|---|---|---|
-| A subject | Built-in list, Wikipedia, a museum object, a book title, a living creature | A new interest |
-| Facts for the card | Wikipedia, Wikidata | Movement, size, weight |
-| Something to look at | Met Museum, Openverse, Wikimedia Commons, NASA | A drawing, colors, a painting |
-| A shape | Poly Haven, Poly Pizza | Rebuilt in cubes |
-| A sound | Freesound, Openverse audio | A noise, a mood |
-| Something happening right now | Weather, earthquakes, where the space station is, the moon | Rain, a tremble, a light crossing the sky |
-| A link between two ideas | Wikipedia links, a word-association service | The next idea, a strange mix |
-| "What would I do?" | The AI, or its own feelings and memories | An event |
-
-- **It picks** among those that can fill the need, by mood, by what worked before, and by whim. If one fails or
-  is slow, the next one is tried, and in the end it uses what it already knows. Nothing ever waits on the internet.
-- **They work together.** Earthquake far away, so what is an earthquake, so a picture of one, so a shaking tower
-  experiment, so a drawing of the fallen tower.
-- **Adding a service is small**: one short file that says what it can answer, its limits, its license, and whether it needs a key.
-- **Only a fixed list of services.** Never random addresses. Answers have a size limit, are checked, and are only
-  ever data. Nothing about you or your files is sent. Every service can be turned off in the menu.
-- **Polite.** Each has its own daily limit well under what is allowed, and answers are kept so nothing is asked twice.
-
+### Services
 Looked up in December 2026, to be checked again when each is added:
 
 | Service | Key | Limit | If the game is sold |
@@ -449,7 +425,8 @@ still be deepened later; section 11 holds what comes next for each.
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
 | **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
-| **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
+| **5. It gets curious** (built, except trying it on a real PC) | The big computer with a real browser, the small thinking model, days and daily hobbies, understanding cards, wandering from page to page | You can stand at the screen and follow what it does on the real web, next day it comes back to its hobby, and things nobody prepared turn up in its world |
+| **5a. Doorways** | One format for finds, the small language for behavior, live numbers and wires, numbers with units into physics, shapes, sounds, tunes, patterns, moving pictures; obsessions that become projects | It reads about something, gets obsessed, and over some days brings it into the world in several ways that differ in kind, some of which failed |
 | **5b. It isn't alone** | The raccoon (his body is built): the same kind of mind with its own feelings, taste, job and memory. Friendly and unfriendly meetings, working together, and now and then making the opposite of what the cat makes | You can tell the two apart by what they do, without looking at them, and how they get along changes over days for reasons the notebook gives |
 | **5c. Anything can sprout** | A groundwork for pastimes: the game only knows general rules (things that change with time, need care, react, can be gathered), and what they read online decides which pastime grows out of them | They read about something people do, such as gardening or baking, and it becomes a real, lasting activity with its own place, steps and results, though nobody built that activity into the game |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
@@ -475,9 +452,8 @@ world turns out different and none gets stuck.
   unknown and works. In a fuller world the nearest 62 get the squares and the rest are drawn plainly; far away the difference is small.
 - **AI sculptures may look like lumps.** We test this early in step 6 with about 30 subjects before
   building on it. Fallbacks: let it correct its own design once, or use more found objects.
-- **Wandering from idea to idea is not proven yet.** Wikipedia's limits stopped the first test. It gets
-  tested properly in step 5. Wikipedia also asks programs to give a contact address, so we need to
-  choose one that isn't personal.
+- **The browser runs without Chromium's own sandbox**, because the add-on works that way. It's less shielded than a normal browser, so the
+  animals stay on safe addresses, ads are blocked, nothing can be downloaded, and it has to be kept up to date.
 - **Truly unscripted questions need an AI.** Without one, the cat builds questions from its real memories
   and feelings, which stays personal but is less surprising. An AI running on the player's own computer closes that gap.
 - **It could feel random instead of alive.** Causes, memory and followable idea chains are the cure.
@@ -541,16 +517,14 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - With the AI brain (step 6) the cards get stranger and better; without it, they come from the page's own words
 
 **For step 5, the computer**
-- Real dailies from the internet, only from places that openly let programs in: Lichess's chess puzzle of the day, NASA's
-  picture of the day, Wikipedia's article of the day. The real Wordle belongs to the New York Times and has no official way
-  in that we know of, so the cat and you share our own word of the day instead
+- More kinds of puzzles it can really play on their own pages: chess puzzles, connections, sudoku, drawing games
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Bookmarks and favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page
 - The beam takes on the color of its mood; it gets brighter when it finds something wonderful
 - Little keyboard sounds; the screen's light on its face; a doodle as its wallpaper
 - Offline hobbies too: a daily tower, a sketch of the same thing every morning
-- With no internet it finds the screen blank, sighs, and plays the puzzle that ships with the game
+- With no internet it looks at the clock, sighs, and does something else
 
 **For step 2 again, doing**
 - Combining toys into its own machines; keeping a favorite setup standing
