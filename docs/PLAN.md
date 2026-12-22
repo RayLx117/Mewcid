@@ -124,6 +124,26 @@ invent something. Those may be the best pieces.
 Each world has its own seed. The internet changes, so every roll is also saved, and a world
 always remembers exactly what happened in it.
 
+### Understanding what it found
+Today the 14 starter subjects have hand-written shapes, colors and movements. That can't scale to random
+subjects, so everything that comes in is first turned into one **understanding card**, in the same format for all:
+
+| On the card | Where it comes from | What the cat uses it for |
+|---|---|---|
+| What it does: swims, spins, crawls, burns, floats | Action words in the article | Acting like it, moving parts |
+| How big, heavy and fast | Facts in Wikidata, words like "slow" or "giant" | Movement, size, experiments with it |
+| What it looks like: shape words, main colors | The article and a free picture | Sculpting and drawing |
+| What it sounds like | Sound words | Noises and tunes |
+| Where it lives, what it goes with | Links and categories | Scenes, sections, the next idea |
+| How it feels: calm, dangerous, sad, silly | Tone of the words | Mood, and how it feels about it |
+
+- **Without an AI**, a word list turns action words into movement: "swims" becomes weaving and gliding, "rotates"
+  becomes turning. It covers common actions and will be rough or empty for some subjects.
+- **With the AI**, it writes the card and invents the movement itself, as the same few numbers `acting.gd` already uses.
+- Anything on the card can be wrong. A cat that misunderstands something is part of the charm.
+- Cards are kept, so it knows that subject for good, and can mix two of them: a snail that spins.
+- The text is only ever read for information. Nothing from the internet is run as code.
+
 ## 4. How it makes things
 
 | Method | How it works | Cost | Use |
@@ -241,6 +261,16 @@ A **notebook** in the world holds its short notes, so you can find out why somet
 ### You and the cat
 Mostly you observe. But the cat knows you're there, and sometimes it wants something from you.
 
+- **You can do what it does.** Place cubes, draw on a canvas, stack toys and knock them over, act things out,
+  move furniture. You are another being in the same place, with the same tools, not a menu above it.
+- **It only knows what it sees.** It notices you when you're in its view and near enough. If you build something
+  behind its back, it finds it later and wonders where it came from.
+- **What you do can catch its interest.** It comes closer, watches, guesses what you're making, and may join in, hand
+  you a cube, copy it, make its own versions, or answer it with something else. Or it isn't impressed.
+- **You influence, it decides.** What you do adds to its interest in a subject, more if it trusts and likes you. Its
+  own moods and interests still carry most of the weight, so it is never your puppet. How much sway you
+  have is a scale, and it differs in every cat.
+- **It respects what's yours**, mostly. It asks before changing your things, unless it's in that kind of mood.
 - **It asks what you have.** Early on, the game asks what you could share: pictures, 3D models, sounds,
   writing, or an AI key. All of it is optional, and you can change it any time.
 - **You can hand it files.** Drop one into the game and it appears in the world as an object the cat
@@ -319,10 +349,10 @@ still be deepened later; section 11 holds what comes next for each.
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
 | **3. It feels and wonders** | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It is organized** | Relations between things, sections, walls and paths, rearranging, taste that learns | You can tell the sections apart without being told, and two worlds are laid out differently |
-| **5. It gets curious** | The internet dice roll, filter, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
+| **5. It gets curious** | The internet dice roll, filter, understanding cards, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
 | **6. It imagines** | The AI brain: choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
-| **8. It knows you** | Its own questions, learning about you, handing it files, requests, giving back | You give it a photo and it makes something of it, or clearly doesn't care |
+| **8. It knows you** | Building, drawing and playing yourself; the cat noticing, joining in and making its own versions. Its own questions, learning about you, handing it files, requests, giving back | You build something in front of it and it reacts in a way that fits its mood. You give it a photo and it makes something of it, or clearly doesn't care |
 | **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
 | **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
@@ -363,6 +393,7 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 - Questions that stay open for days, and come back when something reminds it
 - Superstitions: it links two things that happened together, and may be wrong
 - Little habits and rituals that grow by themselves, such as always circling a finished piece
+- Noticing you: whether it sees you, watching what you do, and feeling something about it (the base for step 8)
 - Being startled, embarrassed after a fall, sulking, showing off when you watch
 - Favorite spots, a favorite toy, a comfort object
 - Dreams made of the day's leftovers
