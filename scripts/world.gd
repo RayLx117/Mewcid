@@ -14,6 +14,7 @@ var ground := Ground.new()
 var items: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var style := {}
+var halls := Halls.new()   # the ways between places, and what lies on them
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
 var ambience := Ambience.new()
@@ -100,6 +101,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(abilities)
 	creator.setup(self)
 	add_child(creator)
+	halls.setup(self)
+	add_child(halls)
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -603,7 +606,7 @@ func save(wait := true) -> void:
 		stones.append_array([c.x, c.y])
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
-		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
@@ -736,6 +739,7 @@ func _load() -> bool:
 		var stones: Array = data.stones if data.get("stones") is Array else []
 		for i in range(0, stones.size() - 1, 2):
 			lay_stone(Vector2i(int(stones[i]), int(stones[i + 1])))
+		halls.from_data(data.get("halls"))
 		for item: Variant in data.items:
 			if item is Dictionary:
 				item.erase("lifted") # it was in the air when the world was saved

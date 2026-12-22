@@ -3,9 +3,9 @@ extends RefCounted
 ## How a world gets lived in. An animal lays floors in the places it likes, goes far out to begin again where nobody
 ## has been, takes up what it once gave up on, and builds on to old things it loves.
 
-const KINDS := ["floor", "leave", "finish", "extend"]
+const KINDS := ["floor", "leave", "finish", "extend", "runner"]
 const STATES := ["leave"]                      # standing somewhere
-const GOING := ["floor_go", "floor", "leave_go"]
+const GOING := ["floor_go", "floor", "leave_go", "runner_go", "runner"]
 const SPEED := 9.0                             # tiles a second
 const ADDS := ["on top", "on top", "all over", "all over", "with wings", "on wheels", "on legs", "tower"]
 
@@ -17,6 +17,8 @@ var _part := {}
 var _order: Array = []        # tiles, in the order they're laid
 var _done := 0.0
 var _hums := 0
+var _corner := 0.0            # as far as it goes before it turns, in metres
+var _hall := {}               # the carpet it is unrolling
 
 
 func _init(mind: CatMind) -> void:
@@ -36,6 +38,8 @@ func wish(w: Dictionary) -> void:
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
 		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
+	if _m.job.is_empty() and _ago("runner") > 600.0 and (not _unfinished_hall().is_empty() or not _m._world.halls.worth_it(_m._order).is_empty()):
+		w.runner = 2.6 * (1.0 + clampf(_ago("runner") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.5 * f.who.tidy + 0.2 * f.now.calm)
 	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
 		w.finish = 1.7 * (1.0 + clampf(_ago("finish") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
 	if _ago("extend") > 1300.0 and not _loved().is_empty():
@@ -66,6 +70,18 @@ func start(what: String) -> bool:
 			if _part.is_empty():
 				return false
 			_go("leave_go", Order.door(_part))
+		"runner":
+			_hall = _unfinished_hall()
+			if _hall.is_empty():
+				var ends := _m._world.halls.worth_it(_m._order)
+				var plan := _m._world.halls.plan(ends[0], ends[1], _m._order, _m._rng) if not ends.is_empty() else {}
+				if plan.is_empty():
+					return false
+				_m._world.halls.add(plan)
+				if plan.runs.is_empty():
+					return false # there is one already, it only had to notice
+				_hall = plan
+			_go("runner_go", Halls.at_length(_hall, _hall.laid)[0])
 		"finish": return _take_up_again(_ruin())
 		"extend": return _build_on(_loved())
 	counts[what] = counts.get(what, 0) + 1
@@ -87,6 +103,28 @@ func next(doing: String) -> void:
 				_floor_is_done()
 			else:
 				_follow()
+		"runner_go", "runner":
+			if _hall.laid >= Halls.long_of(_hall) - 0.1 or not _m._world.halls.list.has(_hall):
+				_hall_is_done()
+				return
+			# From corner to corner, right behind the roll.
+			var s := 0.0
+			var to := Vector2.INF
+			for run: Array in _hall.runs:
+				var points := Halls.corners(run)
+				for i in points.size():
+					s += points[i].distance_to(points[i - 1]) if i > 0 else 0.0
+					if s > _hall.laid + 0.9 and not to.is_finite():
+						to = points[i]
+						_corner = s
+			if not to.is_finite():
+				_m._world.halls.unroll(_hall, INF)
+				_hall_is_done()
+				return
+			_m.doing = "runner"
+			_m._go(_m._world.ground.nearest_free(to))
+			if doing == "runner" and _m._here().distance_to(to) < 1.4: # it's there, and the rest of the roll with it
+				_m._world.halls.unroll(_hall, _corner)
 		"leave_go":
 			_m._be("leave", _m._rng.randf_range(9.0, 16.0))
 			_f().feel("it went where nobody has been", {"interest": 0.45, "calm": 0.25, "safety": -0.08}, "I walked until the tower was small. Nobody has been here. I'm starting again from here.")
@@ -96,6 +134,9 @@ func next(doing: String) -> void:
 
 ## The tiles come down around it while it walks along with them.
 func tick(delta: float) -> void:
+	if _m.doing == "runner" and not _hall.is_empty():
+		_unroll()
+		return
 	if _m.doing != "floor" or _part.is_empty():
 		return
 	var before := int(_done)
@@ -126,6 +167,44 @@ func look_at() -> Vector3:
 		var a := _f().age * 0.35
 		return _m.cat.position + Vector3(cos(a) * 9.0, 1.0, sin(a) * 9.0)
 	return Vector3.INF
+
+
+# --- Long carpets --------------------------------------------------------------------------
+
+func _unfinished_hall() -> Dictionary:
+	for h in _m._world.halls.list:
+		if h.by == _m.whose and h.laid < Halls.long_of(h) - 0.1:
+			return h
+	return {}
+
+
+## The roll goes ahead of it, a step away.
+func _unroll() -> void:
+	var here := _m._here()
+	var to: float = _hall.laid
+	for i in 12: # as far as it has come along
+		var next := to + 0.1
+		var spot: Vector2 = Halls.at_length(_hall, next)[0]
+		if spot.distance_to(here) > 1.0:
+			break
+		to = next
+	if to > _hall.laid:
+		if floorf(to) != floorf(_hall.laid):
+			_m._world.sounds.cube(Vector3(here.x, 0.0, here.y))
+		_m._world.halls.unroll(_hall, to)
+
+
+func _hall_is_done() -> void:
+	var f := _f()
+	var names := []
+	for id: int in [_hall.a, _hall.b]:
+		var p := _m._order.part(id)
+		names.append("the tower" if p.is_empty() else "\"%s\"" % p.name)
+	f.feel("it rolled out a long carpet", {"pride": 0.2, "calm": 0.22, "joy": 0.08}, "I always walk from %s to %s. Now there's a carpet for that.|My feet knew the way from %s to %s already. The carpet only makes it true." % [names[0], names[1], names[0], names[1]])
+	if f.now.joy > 0.25:
+		f.say("this way.|soft all the way.", "happy", 0.4)
+	_hall = {}
+	_m._rest()
 
 
 # --- Floors --------------------------------------------------------------------------------

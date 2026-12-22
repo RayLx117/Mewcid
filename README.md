@@ -9,7 +9,7 @@ in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 5 are built.** The cat does things
 - **Experiments** with physics: towers, dominoes, ramps, dropping things, changing gravity. It guesses first, and
   remembers what it learned
 - **Acts** like things it has made, such as a whale or a snail
-- **Furnishes** its place, wanders, rests, and looks at its old work
+- **Furnishes** its place: rooms with walls and a way in, wide carpets along the ways it walks most. It wanders, rests, and looks at its old work
 
 And it **feels**. Joy, calm, interest, energy, pride, company and safety move on sliding scales, always for a reason, and they
 decide what it does next:
@@ -123,6 +123,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/surfing.gd` | One visit to the web: reading, deciding, clicking, and what it takes home |
 | `scripts/brain.gd` | The small thinking model |
 | `scripts/guesser.gd` | How it guesses words |
+| `scripts/order.gd`, `halls.gd` | What belongs together, places and rooms, the way in, wide carpets between them |
 | `scripts/hand.gd` | How somebody else draws, seen in a picture |
 | `scripts/air.gd`, `chart.gd` | What falls and flies over things; numbers as towers |
 | `scripts/pixels.gd` | Turns a picture it saw into its own squares |

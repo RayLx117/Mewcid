@@ -63,6 +63,7 @@ func _run() -> void:
 		await _check_two(goal, number)
 	if part in ["", "order"]:
 		_check_ground(number)
+		await _check_halls(number)
 		await _check_full_world(number)
 	if part in ["", "wishes"]:
 		_check_guard()
@@ -2024,6 +2025,101 @@ func _check_ground(number: int) -> void:
 	var far := g.extent
 	g.grow()
 	_check(g.extent > far and not g.is_walkable(middle) and g.all_plots().size() == 60, "the world grows and everything stays")
+
+
+## Rooms one can get into, and wide carpets between them.
+func _check_halls(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, 200)
+	var order := world.order
+	for tries in 400:
+		if world.items.size() >= 70:
+			break
+		mind.job = {}
+		if tries % 2 == 0:
+			mind._plan_furniture()
+		else:
+			var pick: Array = world.feelings.pick_subject(mind._rng, world.names_made(4))
+			mind._idea = {"recipe": StarterDesigns.varied(mind._rng, [], pick[0]), "why": pick[2]}
+			mind._plan_piece()
+		if not mind.job.is_empty():
+			var item: Dictionary = mind.job
+			item.placed = -1 if item.type == "furniture" else mind._total()
+			mind.job = {}
+			world._take_in(item)
+			world.tiles.add(item)
+			mind._node.queue_free()
+			mind._after_adding(item)
+	var things := order.parts.filter(func(p: Dictionary) -> bool: return p.kind == "things")
+	var ground := world.ground
+	var reached := func(p: Dictionary) -> bool:
+		var way := ground.path(ground.nearest_free(Vector2(0, 5)), ground.nearest_free(order.inner(p)))
+		return not way.is_empty() and way[-1].distance_to(order.inner(p)) < 1.0
+	_check(things.size() > 3 and things.all(reached), "one can walk in through every door (%d places)" % things.size())
+	_check(things.all(func(p: Dictionary) -> bool: return not world.items.any(func(i: Dictionary) -> bool: return i.get("kind") != "rug" and World.area_of(i).grow(-0.05).intersects(order._aisle(p)))), "and nothing stands in the way in")
+	var by_edge := 0
+	var all := 0
+	for p: Dictionary in things:
+		for item in order.members(p):
+			var r := Order.area(p)
+			var s := World.spot_of(item)
+			all += 1
+			by_edge += int(minf(minf(s.x - r.position.x, r.end.x - s.x), minf(s.y - r.position.y, r.end.y - s.y)) < 2.8)
+	_check(by_edge * 2 > all and by_edge < all, "most things stand near a wall, but not all (%d of %d)" % [by_edge, all])
+	_check(world.items.any(func(i: Dictionary) -> bool: return i.get("kind") in ["wall", "window"]), "there are walls")
+	# Ways that get walked.
+	var ready := mind._settling
+	for k in 12:
+		for p: Dictionary in things.slice(0, 5):
+			world.halls.walked(Vector2(0, 5), Order.area(p).get_center())
+			world.halls.walked(Order.area(p).get_center(), Order.area(things[0]).get_center())
+	var wide := 0
+	for k in 12:
+		var ends := world.halls.worth_it(order)
+		if ends.is_empty():
+			break
+		var h := world.halls.plan(ends[0], ends[1], order, mind._rng)
+		if h.is_empty():
+			continue
+		var clear := Halls._rects(h).all(func(r: Rect2) -> bool: return not order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(-0.1).intersects(r)) and not ground.overlaps_a_wall(r.grow(-0.15)))
+		_check(clear, "a carpet leads round everything", true)
+		wide += int(h.wide > 5.0)
+		world.halls.add(h)
+		if not h.runs.is_empty() and h.wide > 5.0 and mind._settling._hall.is_empty():
+			mind._settling._hall = h
+	_check(wide > 0 and world.halls.list.size() > 1, "carpets three tiles wide (%d of %d)" % [wide, world.halls.list.size()])
+	var hall: Dictionary = ready._hall
+	if not hall.is_empty():
+		mind.cat.position = Vector3(Halls.at_length(hall, 0.0)[0].x, 0, Halls.at_length(hall, 0.0)[0].y)
+		mind._be("rest", 100.0)
+		ready.next("runner_go")
+		var half := 0.0
+		for i in 6000:
+			mind.tick(CatMind.STEP)
+			if mind.doing != "runner":
+				break
+			half = maxf(half, hall.laid) if i < 60 else half
+		_check(half > 0.5 and half < Halls.long_of(hall) - 0.5 and is_equal_approx(snappedf(Halls.long_of(hall), 0.01), hall.laid), "it unrolls one while it walks (%.0f m)" % hall.laid)
+	var before := world.halls.list.duplicate(true)
+	world.save()
+	main.queue_free()
+	await process_frame
+	main = _open_world(false)
+	await process_frame
+	_check(main.world.halls.list.size() == before.size() and main.world.halls.list[0].runs.size() == before[0].runs.size(), "they're still there the next day")
+	var gone: Dictionary = main.world.halls.list[0]
+	var id := int(gone.a) if gone.a != Halls.TOWER else int(gone.b)
+	main.world.halls.forget_place(id)
+	_check(not main.world.halls.list.any(func(h: Dictionary) -> bool: return h.a == id or h.b == id), "and go when the place does")
+	main.queue_free()
+	await process_frame
+	_clear_folder()
 
 
 ## Hundreds of things, and a computer that can't take any more.

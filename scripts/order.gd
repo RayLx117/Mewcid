@@ -8,10 +8,13 @@ extends RefCounted
 
 const MARGIN := 1.6           # between two parts
 const JOIN := 0.46            # how alike things must be to share a part
-const LANE_ROOM := 1.7        # from the middle of the ways out from the computer
+const FRONT := 3              # tiles before a door that no other place may take, so a wide carpet fits
 const HOME := 0               # the part that was here from the start
 const TRIES := 34
 const EDGES := ["wall", "window", "lights"]
+const WALL := 3.05            # metres of room one piece of wall takes
+const BY_THE_WALL := ["shelf", "bed", "lamp", "bench"]
+const AROUND := ["bench", "stool", "lamp", "stool"] # what comes to a piece in the middle of a place
 const FURTHEST := 100.0       # metres from the computer
 
 ## What makes things belong together, to this cat.
@@ -204,7 +207,7 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 		return {}
 	var spot := best_spot(item, fresh, avoid, rng)
 	if spot.is_empty():
-		parts.erase(fresh)
+		_drop(fresh)
 		return {}
 	spot.belongs = 0.5
 	spot.new = true
@@ -221,6 +224,9 @@ func best_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberG
 	var spots: Array[Vector2] = [middle]
 	for i in TRIES:
 		spots.append(room.position + Vector2(rng.randf(), rng.randf()) * room.size)
+	for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: # along the walls
+		for i in 3:
+			spots.append(middle + side * (room.size * 0.5 - size * 0.5 - Vector2.ONE * rng.randf_range(0.3, 0.9)) + side.orthogonal() * room.size * rng.randf_range(-0.42, 0.42))
 	for o: Dictionary in others: # in line with something, or as its mirror image
 		var at := World.spot_of(o)
 		var step := (World.size_of(o) + size) * 0.5 + Vector2.ONE * (Ground.GAP + 0.1)
@@ -236,8 +242,7 @@ func best_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberG
 		good = _good_spots(item, p, others, spots, size, avoid, rng)
 	for row: Array in good.slice(0, 5):
 		if _world.ground.keeps_ways_open(Rect2(row[1] - size * 0.5, size)):
-			var look_at := door(p) if eye.door > -0.1 or others.is_empty() else middle
-			return {"part": int(p.id), "at": row[1], "turn": World.turn_toward(row[1], look_at + Vector2(0.05, 0.0)), "score": row[0], "why": _why(item, row[1], p, others), "new": false}
+			return {"part": int(p.id), "at": row[1], "turn": World.turn_toward(row[1], _facing(item, row[1], p, others) + Vector2(0.05, 0.0)), "score": row[0], "why": _why(item, row[1], p, others), "new": false}
 	return {}
 
 
@@ -267,7 +272,107 @@ func judge_spot(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -
 	for key: String in facts:
 		sum += eye[key] * (facts[key] - 0.35)
 		total += absf(eye[key])
-	return sum / total * 1.4
+	return sum / total * 1.4 + sense(item, spot, p, others) * _habit()
+
+
+# --- What makes a place easy to be in ------------------------------------------------------
+# Loose rules. How much they count depends on how tidy an animal is, every place has its own way with them, and now
+# and then a thing stands somewhere against all of them.
+
+func _habit() -> float:
+	return clampf(0.75 + 0.5 * _f().who.get("tidy", 0.0), 0.2, 1.25)
+
+
+## A number from 0 to 1 that a place keeps for good, a different one for each question.
+static func _own(p: Dictionary, about: String) -> float:
+	return (hash("%s %s %s" % [p.id, p.get("born", 0.0), about]) & 0xffff) / 65535.0
+
+
+## Some places are about the one thing in their middle. The others keep it open.
+static func has_a_middle(p: Dictionary) -> bool:
+	return _own(p, "middle") < 0.6
+
+
+## The piece that stands in the middle, if there is one.
+func centerpiece(p: Dictionary) -> Dictionary:
+	var c := area(p).get_center()
+	var best := {}
+	for item in members(p):
+		if item.type == "piece" and World.spot_of(item).distance_to(c) < 1.6 and (best.is_empty() or World.spot_of(item).distance_to(c) < World.spot_of(best).distance_to(c)):
+			best = item
+	return best
+
+
+## -1 to 1: does it stand where one would expect it? Pictures and pieces near a wall, looking in. The one that matters most
+## in the middle, with room to walk around it. Nothing in front of the way in.
+func sense(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> float:
+	if p.kind != "things" or posmod(int(item.get("seed", 1)), 9) == 0: # this one it puts where it likes
+		return 0.0
+	var room := area(p)
+	var c := room.get_center()
+	var size := World.size_of(item)
+	var wide := maxf(size.x, size.y) * 0.5
+	var to_wall := minf(minf(spot.x - room.position.x, room.end.x - spot.x), minf(spot.y - room.position.y, room.end.y - spot.y)) - wide
+	var to_middle := spot.distance_to(c)
+	var middle_is: Variant = null
+	var better := 0
+	for o: Dictionary in others:
+		if o.type == "piece" and World.spot_of(o).distance_to(c) < 1.6:
+			middle_is = o
+		better += int(o.get("fondness", 0.0) > item.get("fondness", 0.0) + 0.05)
+	var kind: String = item.get("kind", "")
+	if item.type == "piece" and has_a_middle(p) and middle_is == null and better <= others.size() / 4:
+		return 1.4 - clampf(to_middle / 2.0, 0.0, 2.0)
+	if kind == "rug":
+		return 0.6 - to_middle * 0.25
+	var out := 0.0
+	if item.type != "furniture" or kind in BY_THE_WALL:
+		var walled := 1.0 if is_room(p) else 0.6 # an open place has edges, too, but nothing to lean on
+		out += walled * (0.65 - clampf(absf(to_wall - 0.5) - 0.4, 0.0, 3.0) * 0.6)
+	if middle_is != null: # one wants to walk around that
+		var clear := to_middle - wide - maxf(World.size_of(middle_is).x, World.size_of(middle_is).y) * 0.5
+		out -= clampf(2.0 - clear, 0.0, 1.0) * 0.8
+	elif to_middle < 2.2 + wide: # an open middle is worth something as well
+		out -= 0.6
+	return clampf(out, -1.0, 1.0)
+
+
+## Which way something looks: what stands at a wall looks into the room, the rest to whoever comes in.
+func _facing(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> Vector2:
+	var room := area(p)
+	var c := room.get_center()
+	var size := World.size_of(item)
+	if p.kind == "things" and spot.distance_to(c) > 2.0:
+		var best := INF
+		var into := c
+		for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var away: float = (room.size * 0.5).dot(side.abs()) - (spot - c).dot(side)
+			if away < best:
+				best = away
+				into = spot - side * 5.0
+		if best - maxf(size.x, size.y) * 0.5 < 1.4:
+			return into
+	return door(p) if eye.door > -0.1 or others.is_empty() else c
+
+
+## Where the way in ends, inside: before the middle, so there is room for something to walk up to.
+func inner(p: Dictionary) -> Vector2:
+	var c := area(p).get_center()
+	var way := door(p) - c
+	if p.has("aisle"):
+		return door(p) - way.normalized() * p.aisle
+	return door(p) - way.normalized() * minf(way.length() - 1.5, 2.0)
+
+
+## The way in stays open: from in front of the door to well inside. A bit wider here, a bit narrower there.
+func _aisle(p: Dictionary) -> Rect2:
+	return Rect2(door(p) + (door(p) - area(p).get_center()).normalized() * 0.6, Vector2.ZERO).expand(inner(p)).grow(lerpf(0.88, 1.15, _own(p, "aisle")))
+
+
+func _drop(p: Dictionary) -> void:
+	parts.erase(p)
+	if p.has("aisle"):
+		_world.ground.remove(_aisle(p))
 
 
 ## What there is to say about a spot, 0 to 1 each.
@@ -344,8 +449,9 @@ func _why(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> Stri
 # --- New parts -----------------------------------------------------------------------------
 
 func _start_part(item: Dictionary, full: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var size := snappedf(rng.randf_range(9.5, 12.5), 0.5)
-	var spot := find_plot(Vector2(size, size), item, full, rng)
+	var size: int = [6, 6, 7, 7][rng.randi() % 4]
+	var longer: int = [0, 1, 1, 2][rng.randi() % 4] if size < 7 else 0 # hardly any place is quite square
+	var spot := find_plot((Vector2(size + longer, size) if rng.randf() < 0.5 else Vector2(size, size + longer)) * Halls.TILE, item, full, rng)
 	if spot.size.x <= 0.0:
 		return {}
 	var why := "I'm starting something new here."
@@ -359,7 +465,7 @@ func _start_part(item: Dictionary, full: Dictionary, rng: RandomNumberGenerator)
 
 
 func start_yard(rng: RandomNumberGenerator) -> Dictionary:
-	var spot := find_plot(Vector2(9.0, 9.0), {}, {}, rng)
+	var spot := find_plot(Vector2.ONE * 5.0 * Halls.TILE, {}, {}, rng)
 	if spot.size.x <= 0.0:
 		return {}
 	var p := _add_part(spot, "yard", Color("c9a24e"), "I need an empty place to knock things over.")
@@ -370,8 +476,7 @@ func start_yard(rng: RandomNumberGenerator) -> Dictionary:
 
 ## A place for something it does again and again, called after that.
 func start_place(name: String, rng: RandomNumberGenerator) -> Dictionary:
-	var size := snappedf(rng.randf_range(9.0, 11.0), 0.5)
-	var spot := find_plot(Vector2(size, size), {}, {}, rng)
+	var spot := find_plot(Vector2.ONE * 6.0 * Halls.TILE, {}, {}, rng)
 	if spot.size.x <= 0.0:
 		return {}
 	var p := _add_part(spot, "pastime", Color.from_ok_hsl(rng.randf(), 0.55, 0.62), "This place is for %s." % name)
@@ -382,12 +487,12 @@ func start_place(name: String, rng: RandomNumberGenerator) -> Dictionary:
 
 ## Somewhere nobody has been, well past everything else. It doesn't lay a way there and tells nobody.
 func start_far(rng: RandomNumberGenerator) -> Dictionary:
-	var size := Vector2.ONE * snappedf(rng.randf_range(10.0, 12.5), 0.5)
+	var size := Vector2.ONE * rng.randi_range(6, 7) * Halls.TILE
 	var best := Rect2()
 	var top := 0.0
 	for i in 60:
-		var c := (Vector2.from_angle(rng.randf() * TAU) * (reach() + rng.randf_range(12.0, 24.0))).snappedf(0.5)
-		var spot := Rect2(c - size * 0.5, size)
+		var c := Vector2.from_angle(rng.randf() * TAU) * (reach() + rng.randf_range(12.0, 24.0))
+		var spot := _on_the_lines(c, size)
 		if c.length() > FURTHEST or not _plot_is_free(spot):
 			continue
 		var lonely := INF
@@ -409,18 +514,30 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String) -> Dictiona
 	var id := 1
 	for p in parts:
 		id = maxi(id, int(p.id) + 1)
-	# The door is on the side of the nearest way out from the computer.
 	var c := spot.get_center()
-	var at := Vector2(spot.position.x if c.x > 0.0 else spot.end.x, c.y) if absf(c.x) < absf(c.y) else Vector2(c.x, spot.position.y if c.y > 0.0 else spot.end.y)
-	at += (at - c).normalized() * 0.5
+	var at := _door_of(spot)
 	var p := {"id": id, "name": "", "kind": kind, "area": [spot.position.x, spot.position.y, spot.size.x, spot.size.y], "door": [at.x, at.y],
 			"color": color.to_html(false), "why": why, "born": _f().age, "looked": _f().age, "way": false}
 	if whose != "cat":
 		p.by = whose
 	parts.append(p)
+	if kind == "things":
+		p.aisle = snappedf(at.distance_to(c) - rng_of(p).randf_range(2.6, 3.4), 0.05)
+		_world.ground.add(_aisle(p), true, 0.35)
 	while reach() > _world.ground.extent - 4.0:
 		_world.ground.grow()
 	return p
+
+
+static func rng_of(p: Dictionary) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s %s" % [p.id, p.born])
+	return r
+
+
+## Places lie along the lines of the floor, so a carpet fits between them.
+static func _on_the_lines(c: Vector2, size: Vector2) -> Rect2:
+	return Rect2(Halls.corner_of(Vector2i(((c - size * 0.5) / Halls.TILE + Halls.SHIFT).round())), size)
 
 
 ## A loose plot: as near to the computer as there is room, but with a mind of its own about it.
@@ -432,8 +549,9 @@ func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomN
 		var best := Rect2()
 		var top := -INF
 		for i in 70:
-			var c := (Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(8.0, reach)).snappedf(0.5)
-			var spot := Rect2(c - size * 0.5, size)
+			var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(8.0, reach)
+			var spot := _on_the_lines(c, size)
+			c = spot.get_center()
 			if not _plot_is_free(spot):
 				continue
 			var score := -c.length() * 0.16 + rng.randf() * 0.5
@@ -460,11 +578,29 @@ func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomN
 	return Rect2()
 
 
+## The door is on the side of the nearest way out from the computer.
+static func _door_of(spot: Rect2) -> Vector2:
+	var c := spot.get_center()
+	var at := Vector2(spot.position.x if c.x > 0.0 else spot.end.x, c.y) if absf(c.x) < absf(c.y) else Vector2(c.x, spot.position.y if c.y > 0.0 else spot.end.y)
+	return at + (at - c).normalized() * 0.5
+
+
+## What has to stay open before a door.
+static func _front(spot: Rect2, at: Vector2) -> Rect2:
+	var side := (at - spot.get_center()).normalized().round()
+	return Rect2(spot.position + side * (spot.size if side.x + side.y > 0.0 else Vector2.ONE * FRONT * Halls.TILE), spot.size * side.orthogonal().abs() + side.abs() * FRONT * Halls.TILE).grow(-0.05)
+
+
 func _plot_is_free(spot: Rect2) -> bool:
-	if Rect2(-LANE_ROOM, -1e4, LANE_ROOM * 2.0, 2e4).intersects(spot) or Rect2(-1e4, -LANE_ROOM, 2e4, LANE_ROOM * 2.0).intersects(spot):
+	var lane := Halls.LANE.grow(-0.05)
+	if Rect2(lane.position.x, -1e4, lane.size.x, 2e4).intersects(spot) or Rect2(-1e4, lane.position.y, 2e4, lane.size.y).intersects(spot):
 		return false
+	var before := _front(spot, _door_of(spot))
 	for p in parts:
-		if area(p).grow(MARGIN).intersects(spot):
+		if area(p).grow(MARGIN).intersects(spot) or area(p).intersects(before) or _front(area(p), door(p)).intersects(spot):
+			return false
+	for h in _world.halls.list:
+		if Halls._rects(h).any(func(r: Rect2) -> bool: return r.grow(-0.05).intersects(spot)):
 			return false
 	# Old things may stand here from before there was any order, but not many, and no walls.
 	var taken := 0.0
@@ -541,9 +677,13 @@ func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 		for need: String in ["bed", "lamp"]:
 			if furnishings(p, need).is_empty():
 				return need
+	# Something in the middle wants company: somewhere to sit, a light on it. In turn with the walls.
+	var around := _around(p).size()
+	if n >= 2 and around < mini(n - 1, _seats(p)) and (not is_room(p) or furnishings(p, "wall").size() + furnishings(p, "window").size() > around * 2) and not p.get("sat", false) and not centerpiece(p).is_empty():
+		return AROUND[(around + int(_own(p, "first") * 4.0)) % AROUND.size()]
 	if is_room(p):
 		var walls := furnishings(p, "wall").size() + furnishings(p, "window").size()
-		if n >= 3 and walls < 5:
+		if wants_walls(p):
 			return "window" if (walls + int(p.id)) % 2 == 1 else "wall"
 		if n >= 4 and furnishings(p, "pillar").size() < 2:
 			return "pillar"
@@ -564,6 +704,58 @@ func is_room(p: Dictionary) -> bool:
 	return p.kind == "things" and 0.45 * eye.edge - 0.35 * eye.room - 0.25 * eye.view + 0.27 + (hash("%s %s" % [p.id, whose]) % 100 - 50) * 0.016 > 0.0
 
 
+## A place that is meant to be a room, has things in it, and still lets everything in.
+func wants_walls(p: Dictionary) -> bool:
+	var n := members(p).size()
+	return is_room(p) and n >= 3 and not p.get("walled", false) and furnishings(p, "wall").size() + furnishings(p, "window").size() < mini(2 + n, int(wall_spots(p).size() * 0.85))
+
+
+## What has come to the piece in the middle.
+func _around(p: Dictionary) -> Array:
+	var c := area(p).get_center()
+	return furnishings(p).filter(func(i: Dictionary) -> bool: return i.kind in AROUND and World.spot_of(i).distance_to(c) < 4.4)
+
+
+static func _seats(p: Dictionary) -> int:
+	return 2 + int(_own(p, "seats") * 2.6)
+
+
+## Where a wall could stand, as [spot, side]: one next to the other along the edges, but not at the door. Every place leaves
+## out a few of its own, so you can look in, or slip through.
+func wall_spots(p: Dictionary) -> Array:
+	var room := area(p)
+	var c := room.get_center()
+	var out := (door(p) - c).normalized().round()
+	var r := rng_of(p)
+	var open_side := r.randi() % 8 # one place in two has one side that stays open for the most part
+	var rows := []
+	for i in 4:
+		var side := Vector2.from_angle(i * PI * 0.5).round()
+		var along := side.orthogonal()
+		var half := (room.size * 0.5).dot(side.abs())
+		var long := room.size.dot(along.abs())
+		var n := int(long / WALL)
+		var shift := (long - n * WALL) * r.randf_range(-0.4, 0.4)
+		for k in n:
+			var at := (k - (n - 1) * 0.5) * WALL + shift
+			var skip := r.randf() < (0.7 if i == open_side and side != out else 0.1)
+			if side == out and absf(at) < WALL * 0.5 + 1.0: # the door: its two neighbors come close to it, but no closer
+				continue
+			if not skip:
+				rows.append([c + side * (half - 0.2) + along * at, side])
+	return rows
+
+
+## Walls may touch each other, nothing else may.
+func _wall_is_free(spot: Rect2, p: Dictionary) -> bool:
+	var walls: Array = (furnishings(p, "wall") + furnishings(p, "window")).map(func(i: Dictionary) -> Rect2: return World.area_of(i))
+	for plot in _world.ground.plots_near(spot.grow(Ground.GAP)):
+		var room: float = -0.12 if walls.any(func(w: Rect2) -> bool: return w.is_equal_approx(plot[0])) else maxf(plot[2] - 0.75, 0.0)
+		if plot[0].grow(room).intersects(spot):
+			return false
+	return true
+
+
 ## Where a furnishing goes: signs by the door, fences along the edge, the rest inside.
 func furnish_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var room := area(p)
@@ -581,6 +773,20 @@ func furnish_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumb
 		for d: float in [1.9, -1.9, 2.2, -2.2, 2.6, -2.6]:
 			for back: float in [0.6, 0.9, 0.3]:
 				rows.append([door(p) + along * d - out * back, door(p) + along * d + out * 9.0])
+	elif item.kind in ["wall", "window"]:
+		var slots := wall_spots(p)
+		slots.shuffle() # which of them comes first says nothing about how it looks in the end
+		for slot: Array in slots:
+			rows.append([slot[0], slot[0] + slot[1] * 9.0])
+	elif item.kind in AROUND and not centerpiece(p).is_empty() and _around(p).size() < _seats(p):
+		var middle := centerpiece(p)
+		var at := World.spot_of(middle)
+		var far := maxf(World.size_of(middle).x, World.size_of(middle).y) * 0.5 + 1.15 + Furniture.box_of(item.kind).size.z * 0.5
+		var turned := rng.randf() * TAU if _own(p, "round") < 0.4 else rng.randi() % 4 * PI * 0.5
+		for i in 16:
+			var d := Vector2.from_angle(turned + i * PI * 0.5 + (i / 4) * PI * 0.25 * 0.7)
+			if d.dot(out) < 0.8: # not where one comes in
+				rows.append([at + d * (far + rng.randf() * 0.35), at])
 	elif item.kind == fence or item.kind in EDGES:
 		var half := room.size * 0.5
 		for i in 40:
@@ -602,8 +808,13 @@ func furnish_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumb
 		var crowded := false
 		for a: Vector2 in avoid:
 			crowded = crowded or spot.grow(0.8).has_point(a)
-		if not crowded and _world.ground.is_free(spot, 0.75) and _world.ground.keeps_ways_open(spot):
+		var is_wall: bool = item.kind in ["wall", "window"]
+		if not crowded and (_wall_is_free(spot, p) if is_wall else _world.ground.is_free(spot, 0.75)) and _world.ground.keeps_ways_open(spot, 44 if is_wall else 12):
 			return {"part": int(p.id), "at": at, "turn": trial.turn, "why": "", "score": 0.0, "new": false}
+	if item.kind in ["wall", "window"]:
+		p.walled = true # as closed as it will ever be
+	elif item.kind in AROUND:
+		p.sat = true
 	return {}
 
 
@@ -709,7 +920,8 @@ func clear_empty() -> Array[Dictionary]:
 	for p: Dictionary in my_parts():
 		if p.kind == "things" and members(p).is_empty() and _f().age - p.born > 1500.0:
 			left.append_array(furnishings(p))
-			parts.erase(p)
+			left.append_array(_world.halls.forget_place(int(p.id)))
+			_drop(p)
 	return left
 
 
@@ -749,6 +961,11 @@ func from_data(data: Variant) -> void:
 	for p in parts:
 		if p.kind == "yard":
 			_world.ground.add(area(p).grow(-0.8), true, 0.3)
+		if p.has("aisle"):
+			if p.aisle is float and p.aisle > 0.2 and p.aisle < 9.0:
+				_world.ground.add(_aisle(p), true, 0.35)
+			else:
+				p.erase("aisle")
 		if p.has("paints") and not Cards.paints_are_sound(p.paints):
 			p.erase("paints")
 		if p.has("floor") and not Flooring.is_sound(p.floor):

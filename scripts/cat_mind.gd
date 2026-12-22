@@ -41,6 +41,7 @@ var _practice: Practice       # what it does again and again, because it read ab
 var _with_you: WithYou        # how it is with you
 var petting: Petting         # your hand on its fur
 var _hosting: Hosting        # small visitors
+var _in_a_row := 0            # walls it put up without a break
 var _wanting: Wanting        # what can't be done here, and what can since it asked
 var _feasting: Feasting      # special days
 var hurry := 1.0             # how much faster than usual, in a game
@@ -567,7 +568,7 @@ func _choose() -> String:
 			_errand = _world.address_of(about) if hobby.begins_with("site:") else Days.name_of(hobby).trim_prefix("reading about ")
 			return what
 	var wishes := feelings.wishes(senses.unheard < 20.0 and senses.distance < 14.0, true, _order.untidy())
-	wishes.furniture *= 1.0 + minf(_order.bare(), 5) * 0.35
+	wishes.furniture *= 1.0 + minf(_order.bare(), 5) * 0.6
 	if not _world.strain.is_full:
 		_made_room = 0
 	elif _made_room > 0:
@@ -1156,14 +1157,38 @@ func _plan_piece() -> void:
 	_find_place(item)
 
 
-func _plan_furniture() -> void:
+## only: just for this place. along: or just for this hall.
+func _plan_furniture(only := {}, along := 0) -> void:
 	var item := _new_job("furniture")
 	var order := _order
 	var parts := order.my_parts()
 	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return hash([a.id, item.seed]) < hash([b.id, item.seed]))
+	var hall := _world.halls.lacks(whose)
+	# A room that is half open to everything bothers it more than a missing stool.
+	if _rng.randf() < 0.65:
+		var bare := parts.filter(func(p: Dictionary) -> bool: return order.wants_walls(p))
+		if not bare.is_empty():
+			parts = bare + parts
+			hall = {}
+	if not only.is_empty():
+		parts = [only]
+		hall = {}
+	elif along > 0 and (hall.is_empty() or int(hall.hall.id) != along):
+		return
+	if not hall.is_empty() and (along > 0 or _rng.randf() < 0.45):
+		item.kind = hall.kind
+		item.hall = int(hall.hall.id)
+		item.color = FURNITURE_COLORS[hash(str(hall.hall.id)) % FURNITURE_COLORS.size()]
+		var beside := _world.halls.spot_beside(item, hall.hall, _not_on(), _rng)
+		if not beside.is_empty():
+			_take_place(item, beside)
+			return
+		item.erase("hall")
+	if along > 0:
+		return
 	for p: Dictionary in parts:
 		item.kind = order.lacks(p, _rng)
-		if item.kind == "":
+		if item.kind == "" or (not only.is_empty() and not (item.kind in Order.EDGES or item.kind == order.fence)):
 			continue
 		# Everything that marks out one part has the same color.
 		item.color = FURNITURE_COLORS[hash(str(p.id)) % FURNITURE_COLORS.size()]
@@ -1565,8 +1590,31 @@ func _finish() -> void:
 	if _try and item.has("tried"):
 		_watch(item)
 		return
-	if not _with_you.comes_to_tell():
+	if not _one_more(item) and not _with_you.comes_to_tell():
 		_rest()
+
+
+## One piece of wall doesn't make a room. While it's at it, it puts up the next one as well.
+func _one_more(item: Dictionary) -> bool:
+	if item.type != "furniture" or not (item.kind in Order.EDGES or item.kind == _order.fence or item.has("hall")):
+		return false
+	_in_a_row += 1
+	var p := _order.part(int(item.get("part", -1)))
+	if _in_a_row > 5 or _world.strain.is_full or _rng.randf() > 0.8:
+		_in_a_row = 0
+		return false
+	if item.has("hall"):
+		_plan_furniture({}, int(item.hall))
+	elif not p.is_empty():
+		_plan_furniture(p)
+	if job.is_empty():
+		_in_a_row = 0
+		return false
+	if _site:
+		_site.show_sides(4)
+	doing = "go"
+	_go(_side(0))
+	return true
 
 
 ## The canvas floats along beside the cat to where it will stand.
@@ -2483,6 +2531,7 @@ static func _flat(p: Vector3) -> Vector2:
 
 
 func _go(to: Vector2) -> void:
+	_world.halls.walked(_here(), to)
 	_goal = to
 	_tries = 0
 	_rounds = 0

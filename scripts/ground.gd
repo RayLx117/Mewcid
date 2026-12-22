@@ -19,6 +19,7 @@ var _grid := AStarGrid2D.new()
 var _tiles := {}               # Vector2i -> plots touching it: [area, walk over, passable gap]
 var _worn := {}
 var _paved := {}               # Vector2i cells with a path on them
+var _carpets := {}             # and with a carpet: how many
 
 
 func _init() -> void:
@@ -35,7 +36,7 @@ func _rebuild() -> void:
 	for c: Vector2i in _worn:
 		if _grid.region.has_point(c):
 			_grid.set_point_weight_scale(c, 1.12)
-	for c: Vector2i in _paved:
+	for c: Vector2i in _paved.keys() + _carpets.keys():
 		if _grid.region.has_point(c):
 			_grid.set_point_weight_scale(c, 1.0)
 	for plot: Array in all_plots():
@@ -123,8 +124,8 @@ func is_free(area: Rect2, less := 0.0) -> bool:
 
 
 ## True if building here leaves every way through open. If you can still get from any place
-## next to the new thing to any other place next to it, then nobody is cut off.
-func keeps_ways_open(area: Rect2) -> bool:
+## next to the new thing to any other place next to it, then nobody is cut off. detour: how many cells the way about it may take.
+func keeps_ways_open(area: Rect2, detour := 12) -> bool:
 	var closed := _cells(area.grow(BODY))
 	var rim: Array[Vector2i] = []
 	var around := closed.grow(1)
@@ -135,7 +136,7 @@ func keeps_ways_open(area: Rect2) -> bool:
 				rim.append(c)
 	if rim.is_empty():
 		return false
-	var reached := _flood(rim[0], closed, closed.grow(12))
+	var reached := _flood(rim[0], closed, closed.grow(detour))
 	for c in rim:
 		if not reached.has(c):
 			return false
@@ -236,6 +237,22 @@ func plan_way(from: Vector2, to: Vector2) -> Array[Vector2i]:
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	return cells
+
+
+## Soft to walk on.
+func carpet(area: Rect2, there: bool) -> void:
+	var r := _cells(area)
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			var c := Vector2i(x, y)
+			_carpets[c] = _carpets.get(c, 0) + (1 if there else -1)
+			if _carpets[c] <= 0:
+				_carpets.erase(c)
+			_grid.set_point_weight_scale(c, 1.0 if _paved.has(c) or _carpets.has(c) else (1.12 if _worn.has(c) else 1.35))
+
+
+func is_carpet(c: Vector2i) -> bool:
+	return _carpets.has(c)
 
 
 func is_paved(c: Vector2i) -> bool:

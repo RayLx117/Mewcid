@@ -230,6 +230,10 @@ is already here. This one makes new ones, while the game runs.
 is there) and what goes on out there right now: the wind, the tide, the moon, an earthquake somewhere. The first kite flew on the real wind, and nobody had told
 the session to do that.
 
+**Two can do something together.** An ability can say that there's room for one more. The other animal joins if it feels like it, or you do (G); if
+nobody comes, it goes on alone. Pages about a game, a sport or a dance make them want to try that, and so does a thing that does something nobody
+here can show yet (a geyser gurgles, a drawbridge opens). The first real one: chess, with all its rules but the rarest, in two minutes.
+
 **You can wish for something yourself**, in your own words, on the same page of the menu. They notice that you asked, and want to try it as well.
 
 **Safe:** a new script goes through a strict gate first (`ability_guard.gd`). It can only count, remember, and use the building blocks in `kit.gd`. It can't
@@ -345,6 +349,15 @@ It has a system, it is its own, and it gets better at it.
 - **Sections.** Close things become a section with a purpose: a sea corner, a gallery of drawings, a play yard, a quiet spot.
 - **Walls, paths and space.** It puts up low walls and dividers between sections, lines things up along walls, keeps
   the middle open, leaves clear paths, and gives its favorites room to breathe.
+- **Loose rules for rooms and halls** (built). A little order in the chaos, never a floor plan:
+  - *Highways:* the ways they walk most get a wide carpet, about three floor tiles across, rolled out by whoever walks there. A narrow
+    runner leads in through the door. Later lights, pillars, hedges or real walls come along it. Nothing gets built on it
+  - *Rooms:* walls stand next to each other along the edges, the door stays open and always leads somewhere, and three tiles before it stay free
+  - *Inside:* most things stand near a wall and look into the room. Some rooms are about one thing in the middle, with seats and light
+    around it and space to walk; others keep their middle open
+  - *Still a mind of its own:* a tidy animal follows this more than an untidy one, every place has its own numbers (size, which side stays
+    open, how wide the way in is, a middle or not), and about one thing in nine stands wherever it likes
+  - *Still open:* second doors, rooms that open into each other, corners to read in, a hall as a gallery with pictures along it, roundabouts
 - **It rearranges.** Now and then it steps back, looks, and moves something because it would sit better elsewhere.
   Outgrown sections get split, and thin ones get merged.
 - **It learns its own taste.** Every layout is scored on a handful of qualities: closeness to related things, lined up or loose,
