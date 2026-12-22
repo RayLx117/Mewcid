@@ -198,7 +198,7 @@ func _begin(name: String) -> bool:
 	item.making = {"card": name, "step": 0, "since": _now(), "until": _now(), "good": 0.0, "burnt": 0.0, "last": last, "colors": final}
 	item.recipe = Pastime.form(last, card.way, 0)
 	item.colors = Pastime.colors_for(final, 0)
-	item.placed = 99999
+	item.placed = World.design_of(item.recipe).order.size()
 	_m._world.reserve(item)
 	_m._world.keep(item, _m._world.spawn(item))
 	_m._update_name(_m._order.part(int(item.part)))
@@ -383,6 +383,7 @@ func _show(look: int) -> void:
 	var size: Array = _item.size
 	var tall: float = _item.tall
 	_item.recipe = recipe
+	_item.placed = World.design_of(recipe).order.size()
 	_item.colors = Pastime.colors_for(m.colors, look, m.burnt)
 	_item.size = size # it keeps its room
 	_item.tall = tall
