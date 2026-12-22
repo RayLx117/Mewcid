@@ -16,6 +16,9 @@ const ALIVE_AFTER := 8.0       # seconds a version has to last to count as worki
 const QUIET := 15.0            # seconds without you doing anything
 const PATIENCE := 600.0        # after this long it doesn't wait for a quiet moment, only until you aren't using something
 const BIGGEST := 400000000
+## One harmless question for every place the game asks things, to see which of them answer from here.
+const QUESTIONS := {"weather": "52.5,13.4", "sea": "54.0,8.0", "where": "Lisbon", "shaking": "", "sunstorm": "", "station": "", "seen": "Vulpes vulpes", "edits": "",
+	"sound": "blackbird", "recording": "rain", "model": "teapot", "model_too": "teapot", "tunes": "the butterfly", "tune": "10"}
 
 ## Hears what goes wrong, for whoever looks after the game.
 class Ears extends Logger:
@@ -55,6 +58,8 @@ var _ran := 0.0
 var _quiet := 0.0
 var _waited := 0.0
 var _tell := 0.0
+var _loudest := -80.0
+var _tried := {}
 
 
 func setup(main: Node) -> void:
@@ -110,6 +115,7 @@ func _process(delta: float) -> void:
 	var before := _ran
 	_ran += delta
 	_quiet += delta
+	_loudest = maxf(_loudest, AudioServer.get_bus_peak_volume_left_db(0, 0))
 	if before < ALIVE_AFTER and _ran >= ALIVE_AFTER:
 		is_alive()
 	_tell -= delta
@@ -207,7 +213,8 @@ func _say_how_it_goes() -> void:
 	var world: World = _main.world
 	var out := {"number": mine.number, "at": Time.get_datetime_string_from_system(), "running": snappedf(_ran, 0.1), "fps": Engine.get_frames_per_second(), "slowest_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1),
 		"memory_mb": roundi(OS.get_static_memory_usage() / 1048576.0), "video_mb": roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
-		"items": world.items.size(), "full": world.strain.is_full, "browser": Web.exists(), "model": world.brain.how_it_is(), "note": note, "screen": DisplayServer.get_name(), "errors": ears.all() if ears else [], "who": {}, "sides": {}}
+		"items": world.items.size(), "full": world.strain.is_full, "browser": Web.exists(), "model": world.brain.how_it_is(), "note": note, "sound_db": snappedf(_loudest, 0.1), "screen": DisplayServer.get_name(), "errors": ears.all() if ears else [], "who": {}, "sides": {}}
+	_loudest = -80.0
 	for m in world.minds():
 		out.who[m.whose] = {"doing": m.doing, "at": [snappedf(m._here().x, 0.1), snappedf(m._here().y, 0.1)], "pages": m.pages_read, "rescues": m.rescues}
 	for w in world.web.pages():
@@ -220,6 +227,8 @@ func _do(d: Dictionary) -> void:
 	if d.get("look") == true and not _main.player.seated:
 		await RenderingServer.frame_post_draw
 		_main.get_viewport().get_texture().get_image().save_png(folder.path_join("look.png"))
+	if d.get("try") is bool and d.try:
+		_try_everything()
 	if d.get("surf") is String:
 		for m: CatMind in _main.world.minds():
 			if m.whose == d.surf and m._can_surf():
@@ -230,6 +239,25 @@ func _do(d: Dictionary) -> void:
 	if d.get("stand") is Array and d.stand.size() == 3 and d.stand.all(func(v: Variant) -> bool: return v is float) and not _main.player.seated:
 		_main.player.position = Vector3(clampf(d.stand[0], -200.0, 200.0), 0.0, clampf(d.stand[1], -200.0, 200.0))
 		_main.player.rotation.y = deg_to_rad(d.stand[2])
+
+
+## Asks every place one thing and lets the model think once. What came of it is written into tried.json as it comes in.
+func _try_everything() -> void:
+	_tried = {"at": Time.get_datetime_string_from_system(), "answers": {}, "thought": "no model awake"}
+	var world: World = _main.world
+	var began := Time.get_ticks_msec()
+	for need: String in QUESTIONS:
+		_tried.answers[need] = "waiting"
+		world.services.ask(need, QUESTIONS[need], func(found: Dictionary) -> void:
+			_tried.answers[need] = {"good": not found.is_empty(), "after_s": snappedf((Time.get_ticks_msec() - began) / 1000.0, 0.1), "trouble": "" if not found.is_empty() else world.services.trouble, "found": JSON.stringify(found).left(300)}
+			_put(folder.path_join("tried.json"), JSON.stringify(_tried, "  ")))
+	if world.brain.is_there():
+		_tried.thought = "waiting"
+		var form := {"type": "object", "properties": {"pick": {"type": "string", "enum": ["fox", "teapot", "rain"]}}, "required": ["pick"]}
+		world.brain.ask(Brain.who(_main.mind.feelings, "cat", "You sit in front of three pictures."), "Which one do you want to look at: fox, teapot or rain?", form, func(said: Dictionary) -> void:
+			_tried.thought = {"said": said, "took_s": snappedf(world.brain.last_took, 0.1)}
+			_put(folder.path_join("tried.json"), JSON.stringify(_tried, "  ")))
+	_put(folder.path_join("tried.json"), JSON.stringify(_tried, "  "))
 
 
 # --- Stepping aside -------------------------------------------------------------------------------
