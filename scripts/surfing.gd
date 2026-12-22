@@ -85,7 +85,7 @@ func _init(mind: CatMind, goal := "") -> void:
 	_rng = mind._rng
 	_world = mind._world
 	_web = _world.web
-	_name = "cat"
+	_name = mind.whose
 	_goal = goal
 	var hour := Days.hour()
 	# Late at night one thing leads to another for much too long.
@@ -170,13 +170,13 @@ func _begin() -> void:
 		return
 	# The pages it loves, the doors, and whatever is on its mind.
 	var doors := []
-	var today := _world.visited_today()
-	for d: Dictionary in _world.loved_places(12):
-		doors.append([d.address, 1.4 * d.liking ** 2])
+	var today := _world.visited_today(_name)
+	for d: Dictionary in _world.loved_places(12, _name):
+		doors.append([d.address, 1.4 * World.liking_of(d, _name) ** 2])
 	for d: Array in DOORS:
 		var known: Dictionary = _world.places_online.get(page_key(d[0]), {})
-		if known.is_empty() or known.liking > 0.3 or _rng.randf() < 0.05: # now and then even a boring one gets a second look
-			doors.append([d[0], 0.5 + known.get("liking", 0.3)])
+		if known.is_empty() or World.liking_of(known, _name) > 0.3 or _rng.randf() < 0.05: # now and then even a boring one gets a second look
+			doors.append([d[0], 0.5 + (World.liking_of(known, _name) if not known.is_empty() else 0.3)])
 	doors = doors.filter(func(d: Array) -> bool: return not today.has(page_key(d[0])) or _rng.randf() < 0.1)
 	var on_mind := something_on_its_mind()
 	if on_mind == "":
@@ -344,7 +344,7 @@ func _first_look() -> void:
 		if words.containsn(name):
 			near = maxf(near, _f.subjects[name].interest)
 	var known: Dictionary = _world.places_online.get(page_key(_page.address), {})
-	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * known.get("liking", 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
+	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * (World.liking_of(known, _name) if not known.is_empty() else 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
 	_world.read_words(_page.all_text())
 
 
@@ -571,7 +571,7 @@ static func short_title(title: String) -> String:
 	for between: String in [" - ", " | ", " – ", " — ", ": "]:
 		if title.contains(between) and title.get_slice(between, 0).length() > 2:
 			title = title.get_slice(between, 0)
-	return Gate.plain(title).left(40).strip_edges()
+	return Gate.cut(Gate.plain(title), 40)
 
 
 # --- Doing it ------------------------------------------------------------------------------
@@ -751,8 +751,8 @@ func _finish_puzzle(won: bool, rows: Array) -> void:
 	else:
 		_f.feel("it didn't solve the puzzle", {"calm": -0.3, "pride": -0.2}, "I didn't get the word. That isn't even a real word.|I ran out of rows. The puzzle was wrong.")
 		_f.say("that's not even a word.", "angry", 0.8)
-	_world.remember_page(name, _page.address, _liking)
-	_world.days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
+	_world.remember_page(name, _page.address, _liking, _name)
+	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
 	best = {"name": "", "find": _world.keep_find(puzzle_picture(rows, name), "I solved %s today. I want to remember it." % name, 0.7) if won else "", "liking": _liking, "title": name, "address": _page.address}
 
 
@@ -775,9 +775,9 @@ func _take_in() -> void:
 	if _page == null or path.is_empty() or _page.host() == Page.host_of(Web.HOME):
 		return
 	var title := short_title(_page.title)
-	_world.remember_page(title, _page.address, _liking)
+	_world.remember_page(title, _page.address, _liking, _name)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):
-		_world.days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
+		_mind._days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
 	var moving := Flipbook.from_samples(_watched) if _liking > 0.5 else {}
 	_watched = []
 	if _liking < 0.42:
@@ -852,8 +852,8 @@ static func _swell(picture: Image, name: String) -> void:
 
 
 static func picture_name(words: String, title: String) -> String:
-	var out := short_title(words).left(28).strip_edges() if words != "" else ""
-	return (out if out.length() > 2 else (Gate.plain(title).left(28).strip_edges() if title.length() > 2 else "something")).to_lower()
+	var out := Gate.cut(short_title(words), 28) if words != "" else ""
+	return (out if out.length() > 2 else (Gate.cut(Gate.plain(title), 28) if title.length() > 2 else "something")).to_lower()
 
 
 ## If the page is about a thing with a shape, it now knows that thing. Returns its name, or "".
@@ -895,6 +895,6 @@ static func meaning(clean: String, title: String) -> String:
 
 
 func _forget_door(address: String) -> void:
-	_world.remember_page("", address, 0.0)
+	_world.remember_page("", address, 0.0, _name)
 	if _door != "" and pages == 0:
-		_world.remember_page("", _door, 0.0)
+		_world.remember_page("", _door, 0.0, _name)

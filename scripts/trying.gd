@@ -24,7 +24,7 @@ var _world: World
 ## Something worth trying with something it's into, or null.
 static func pick(mind: CatMind) -> Trying:
 	var f := mind.feelings
-	var ways := mind._world.ways
+	var ways := mind._ways
 	var full: bool = mind._world.strain.is_full and mind._made_room <= 0
 	var names: Array = f.subjects.keys().filter(func(n: String) -> bool: return f.subjects[n].interest > 0.35)
 	names.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
@@ -34,7 +34,7 @@ static func pick(mind: CatMind) -> Trying:
 	var all := []
 	for name: String in names:
 		for w in ways.possible(name):
-			if full and (Ways.LIST[w].has("makes") or thing_for(mind._world, name).is_empty()) and w != "pace":
+			if full and (Ways.LIST[w].has("makes") or thing_for(mind, name).is_empty()) and w != "pace":
 				continue
 			var pull: float = ways.pull(w) * (f.subjects[name].interest + 0.15) * (2.5 if name == f.obsession else 1.0) * mind._rng.randf_range(0.5, 1.5)
 			all.append([pull, w, name])
@@ -66,19 +66,20 @@ static func with_present(mind: CatMind, present: Dictionary) -> Trying:
 
 
 ## What it can go on: a thing about this, or, for something it has no picture of, anything it likes.
-static func thing_for(world: World, name: String) -> Dictionary:
-	var thing := thing_about(world, name)
+static func thing_for(mind: CatMind, name: String) -> Dictionary:
+	var thing := thing_about(mind, name)
 	if thing.is_empty() and not Cards.can_make(name):
-		for it in world.items:
+		for it in mind.mine():
 			if it.type == "piece" and not it.has("unfinished") and (thing.is_empty() or it.fondness > thing.fondness):
 				thing = it
 	return thing
 
 
 ## The newest thing it made that is about something, if there is one it finished.
-static func thing_about(world: World, name: String) -> Dictionary:
-	for i in range(world.items.size() - 1, -1, -1):
-		var it := world.items[i]
+static func thing_about(mind: CatMind, name: String) -> Dictionary:
+	var all := mind.mine()
+	for i in range(all.size() - 1, -1, -1):
+		var it := all[i]
 		if it.type == "piece" and not it.has("unfinished") and World.name_of(it) == name:
 			return it
 	return {}
@@ -90,9 +91,9 @@ func think_it_over() -> void:
 		return
 	var w := PackedStringArray()
 	for i in others.size():
-		var r: Dictionary = _world.ways.record.get(others[i][0], {"tried": 0, "worked": 0})
+		var r: Dictionary = _mind._ways.record.get(others[i][0], {"tried": 0, "worked": 0})
 		w.append("%d. %s (tried %d times before, worked %d times)" % [i, Ways.LIST[others[i][0]].what % Feelings.a(others[i][1]), r.tried, r.worked])
-	_world.brain.ask(Brain.who(_f, "cat", "You try things out to see if they can be done in your world. Answer only with the form."),
+	_world.brain.ask(Brain.who(_f, _mind.whose, "You try things out to see if they can be done in your world. Answer only with the form."),
 		"You could try one of these now:\n" + "\n".join(w) + "\nWhich one can't you stop thinking about?",
 		{"type": "object", "additionalProperties": false, "required": ["n"], "properties": {"n": {"type": "integer", "minimum": 0, "maximum": others.size() - 1}}},
 		func(answer: Dictionary) -> void:
@@ -132,20 +133,20 @@ func question() -> String:
 func begin() -> void:
 	asked = true
 	_f.ask(question(), "try:" + about, 0)
-	_world.ways.fetch(way, about, _mind._rng, func(found: Dictionary) -> void:
+	_mind._ways.fetch(way, about, _mind._rng, func(found: Dictionary) -> void:
 		got = found
 		answered = true)
 
 
 ## It found what it takes. Is there a thing to put it on already?
 func needs_new_thing() -> bool:
-	return got.has("recipe") or (way != "pace" and thing_for(_world, about).is_empty())
+	return got.has("recipe") or (way != "pace" and thing_for(_mind, about).is_empty())
 
 
 ## Puts it on, and says what should happen now.
 func put_on(thing: Dictionary) -> void:
 	item = thing
-	expect = _world.ways.put(way, thing, got)
+	expect = _mind._ways.put(way, thing, got)
 	thing.tried = way
 
 
@@ -170,7 +171,7 @@ func outcome() -> Variant:
 
 
 func failed(why: String) -> void:
-	_world.ways.judged(way, about, false)
+	_mind._ways.judged(way, about, false)
 	_f.settle("try:" + about, 0)
 	_f.feel("it couldn't be done", {"calm": -0.08, "interest": -0.06}, "%s %s|I wanted to %s. %s" % [question(), why, Ways.LIST[way].what % Feelings.a(about), why])
 	var s := _f._meet(about)
@@ -184,10 +185,10 @@ func finish() -> void:
 	var name := Feelings.The(World.name_of(item))
 	if worked == null:
 		item.waiting = way
-		_world.ways.done[way + "|" + about] = [false, Time.get_unix_time_from_system()]
+		_mind._ways.done[way + "|" + about] = [false, Time.get_unix_time_from_system()]
 		_f.feel("it doesn't know yet if it worked", {"interest": 0.15}, "%s %s now, I think. I have to wait and see." % [name, it])
 		return
-	_world.ways.judged(way, about, worked)
+	_mind._ways.judged(way, about, worked)
 	if not worked:
 		_f.feel("it didn't work", {"calm": -0.12, "pride": -0.1}, "%s should have moved. It didn't.|Nothing happened with %s." % [name, Feelings.the(World.name_of(item))])
 		return

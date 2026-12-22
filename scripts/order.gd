@@ -21,6 +21,7 @@ var fence := "low wall"
 var parts: Array[Dictionary] = []
 var mess := 0.0               # how much it could be better, as far as it has looked
 
+var whose := "cat"
 var _world: World
 
 
@@ -35,6 +36,29 @@ static func newborn(world: World, rng: RandomNumberGenerator) -> Order:
 	o.parts.append({"id": HOME, "name": "home", "kind": "home", "area": [-13.9, -13.1, 9.4, 10.6], "door": [-4.3, -4.4], "color": "8a7c92",
 			"why": "This was here when I woke up.", "born": 0.0, "looked": 0.0, "way": false})
 	return o
+
+
+## Another animal's idea of order. The ground is shared, so both know all the places, but each only
+## keeps its own.
+static func beside(first: Order, who: String, rng: RandomNumberGenerator) -> Order:
+	var o := newborn(first._world, rng)
+	o.whose = who
+	o.parts = first.parts
+	if o.fence == first.fence:
+		o.fence = ["low wall", "hedge", "posts", "stones"][(["low wall", "hedge", "posts", "stones"].find(first.fence) + 1 + rng.randi() % 3) % 4]
+	return o
+
+
+static func keeper_of(p: Dictionary) -> String:
+	return p.get("by", "cat")
+
+
+func my_parts() -> Array[Dictionary]:
+	return parts.filter(func(p: Dictionary) -> bool: return keeper_of(p) == whose)
+
+
+func _f() -> Feelings:
+	return _world.feelings_of(whose)
 
 
 func part(id: int) -> Dictionary:
@@ -136,8 +160,9 @@ func belongs(item: Dictionary, p: Dictionary) -> float:
 func usual(item: Dictionary) -> float:
 	var sum := 0.0
 	var n := 0
-	for i in range(0, _world.items.size(), maxi(_world.items.size() / 40, 1)):
-		var other: Dictionary = _world.items[i]
+	var all := _world.made_by(whose)
+	for i in range(0, all.size(), maxi(all.size() / 40, 1)):
+		var other := all[i]
 		if other.type != "furniture" and not is_same(other, item):
 			sum += closeness(item, other)
 			n += 1
@@ -152,8 +177,9 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 	var ranked := []
 	# The more places there are, the less picky it gets about starting yet another.
 	# But sharing a part has to mean more to this cat than any two things here have in common anyway.
-	var enough := maxf(maxf(JOIN, usual(item) + 0.08) - 0.012 * maxf(parts.size() - 8.0, 0.0), 0.3)
-	for p in parts:
+	var own := my_parts()
+	var enough := maxf(maxf(JOIN, usual(item) + 0.08) - 0.012 * maxf(own.size() - 8.0, 0.0), 0.3)
+	for p in own:
 		if p.kind == "things":
 			var fits := belongs(item, p)
 			if fits >= enough:
@@ -347,7 +373,9 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String) -> Dictiona
 	var at := Vector2(spot.position.x if c.x > 0.0 else spot.end.x, c.y) if absf(c.x) < absf(c.y) else Vector2(c.x, spot.position.y if c.y > 0.0 else spot.end.y)
 	at += (at - c).normalized() * 0.5
 	var p := {"id": id, "name": "", "kind": kind, "area": [spot.position.x, spot.position.y, spot.size.x, spot.size.y], "door": [at.x, at.y],
-			"color": color.to_html(false), "why": why, "born": _world.feelings.age, "looked": _world.feelings.age, "way": false}
+			"color": color.to_html(false), "why": why, "born": _f().age, "looked": _f().age, "way": false}
+	if whose != "cat":
+		p.by = whose
 	parts.append(p)
 	while reach() > _world.ground.extent - 4.0:
 		_world.ground.grow()
@@ -374,7 +402,11 @@ func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomN
 				score += 0.9 * sorting.color * (1.0 - absf(angle_difference(Computer.SIDES[side].h * TAU, tone_of(item).h * TAU)) / PI)
 				for p in parts:
 					var away := area(p).get_center().distance_to(c)
-					if away < 18.0 and p.kind == "things":
+					if away > 18.0:
+						continue
+					if keeper_of(p) != whose: # neighbors, but not too close
+						score -= 0.7 * (1.0 - away / 18.0)
+					elif p.kind == "things":
 						score += 0.8 * belongs(item, p) * (1.0 - away / 18.0)
 			if not beside.is_empty():
 				score -= area(beside).get_center().distance_to(c) * 0.09
@@ -520,7 +552,7 @@ func missing(p: Dictionary) -> Array:
 	for item in members(p):
 		here[World.name_of(item)] = true
 	var tag: String = p.get("theme", "")
-	var all := _world.feelings.subjects.keys().filter(func(name: String) -> bool: return Cards.tags_of(name).has(tag))
+	var all := _f().subjects.keys().filter(func(name: String) -> bool: return Cards.tags_of(name).has(tag))
 	var out := all.filter(func(name: String) -> bool: return not here.has(name))
 	return out if not all.is_empty() and out.size() * 2 <= all.size() else ["-"]
 
@@ -528,7 +560,7 @@ func missing(p: Dictionary) -> Array:
 ## How many things its places are still missing to look like places.
 func bare() -> int:
 	var count := 0
-	for p in parts:
+	for p in my_parts():
 		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and furnishings(p, fence).size() < 3)
 	return count
 
@@ -541,7 +573,7 @@ func untidy() -> float:
 		return 0.8
 	if not stray().is_empty():
 		return 0.7
-	return mess * 0.8 + (0.25 if parts.size() > 2 else 0.0)
+	return mess * 0.8 + (0.25 if my_parts().size() > 2 else 0.0)
 
 
 ## Its world seen from above, as something it can draw.
@@ -568,7 +600,7 @@ func map_recipe() -> Dictionary:
 
 ## A part that isn't connected to the computer yet.
 func needs_way() -> Dictionary:
-	for p in parts:
+	for p in my_parts():
 		if not p.way and (p.kind != "things" or members(p).size() >= 2):
 			return p
 	return {}
@@ -577,7 +609,7 @@ func needs_way() -> Dictionary:
 ## The part it hasn't looked over for longest.
 func to_look_over() -> Dictionary:
 	var best := {}
-	for p in parts:
+	for p in my_parts():
 		if p.kind == "things" and members(p).size() >= 3 and (best.is_empty() or p.looked < best.looked):
 			best = p
 	return best
@@ -585,7 +617,7 @@ func to_look_over() -> Dictionary:
 
 ## Something that has no place in all this yet.
 func stray() -> Dictionary:
-	for item in _world.items:
+	for item in _world.made_by(whose):
 		if item.type != "furniture" and part(int(item.get("part", -1))).is_empty():
 			return item
 	return {}
@@ -612,8 +644,8 @@ func improve(item: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Dict
 ## Forgets parts that have been empty for a while. Returns their furnishings.
 func clear_empty() -> Array[Dictionary]:
 	var left: Array[Dictionary] = []
-	for p: Dictionary in parts.duplicate():
-		if p.kind == "things" and members(p).is_empty() and _world.feelings.age - p.born > 1500.0:
+	for p: Dictionary in my_parts():
+		if p.kind == "things" and members(p).is_empty() and _f().age - p.born > 1500.0:
 			left.append_array(furnishings(p))
 			parts.erase(p)
 	return left
@@ -622,7 +654,10 @@ func clear_empty() -> Array[Dictionary]:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"sorting": sorting, "eye": eye, "fence": fence, "parts": parts, "mess": mess}
+	var d := {"sorting": sorting, "eye": eye, "fence": fence, "mess": mess}
+	if whose == "cat": # with the places of both
+		d.parts = parts
+	return d
 
 
 ## Anything missing or broken keeps the value it was born with.
@@ -639,7 +674,7 @@ func from_data(data: Variant) -> void:
 		fence = data.fence
 	if data.get("mess") is float:
 		mess = data.mess
-	if data.get("parts") is Array:
+	if whose == "cat" and data.get("parts") is Array:
 		for p: Variant in data.parts:
 			if p is Dictionary and p.get("area") is Array and p.area.size() == 4 and p.get("door") is Array and p.has_all(["id", "name", "kind", "color", "why", "born", "looked", "way"]) and part(int(p.id)).is_empty():
 				parts.append(p)

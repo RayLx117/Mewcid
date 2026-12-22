@@ -19,7 +19,8 @@ func take(path: String) -> void:
 	if file == null or file.get_length() > MOST:
 		return
 	var bytes := file.get_buffer(file.get_length())
-	var name := Gate.plain(path.get_file().get_basename().replace("_", " ").replace("-", " ")).left(28).to_lower().strip_edges()
+	var name := Gate.plain(path.get_file().get_basename().replace("_", " ").replace("-", " ")).to_lower()
+	name = Gate.cut(name, 28)
 	if name.length() < 3 or not Gate.kind_words(name) or name.replace(" ", "").is_valid_int():
 		name = "your present"
 	var end := path.get_extension().to_lower()

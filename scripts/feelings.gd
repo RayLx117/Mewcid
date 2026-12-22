@@ -22,6 +22,8 @@ const WHO := ["bold", "tidy", "kind", "patient", "open", "playful"]
 const YOU := {
 	"trust": 0.0, "warmth": 900.0, "curiosity": 60.0, "gratitude": 240.0, "hurt": 90.0, "missing": 0.0,
 }
+## About the other animal here, the same way.
+const THEM := {"liking": 0.0, "trust": 0.0, "rivalry": 300.0, "curiosity": 240.0, "hurt": 60.0}
 const USED_AFTER := 1200.0       # seconds until it is halfway used to a feeling
 const LONG_AGO := 1500.0         # seconds after which it starts to miss doing something
 const REASONS_KEPT := 60
@@ -30,6 +32,8 @@ const NOTES_KEPT := 120
 var now := {}
 var who := {}
 var you := {}
+var them := {"liking": 0.25, "trust": 0.2, "rivalry": 0.1, "curiosity": 0.8, "hurt": 0.0}
+var kin := "raccoon"            # what the other one is
 ## What it thinks of each subject: {name: {"interest": 0-1, "base": 0-1, "fondness": -1-1, "made": n}}
 var subjects := {}
 ## What it likes in its own work, -1 to 1: tall or low, warm or cool, big or small.
@@ -88,10 +92,11 @@ func feel(cause: String, changes: Dictionary, note := "") -> void:
 	var real := {}
 	for key: String in changes:
 		var by := _bend(key, changes[key])
-		if key.begins_with("you."):
-			var k := key.substr(4)
-			var room: float = 1.0 - you[k] if by > 0.0 else you[k]
-			you[k] = clampf(you[k] + by * minf(room * 1.6, 1.0), 0.0, 1.0)
+		if key.contains("."):
+			var about: Dictionary = you if key.begins_with("you.") else them
+			var k := key.get_slice(".", 1)
+			var room: float = 1.0 - about[k] if by > 0.0 else about[k]
+			about[k] = clampf(about[k] + by * minf(room * 1.6, 1.0), 0.0, 1.0)
 		else:
 			# The closer to the end of the scale, the harder it is to push further.
 			var room: float = 1.0 - now[key] if by > 0.0 else 1.0 + now[key]
@@ -130,7 +135,7 @@ func _bend(key: String, by: float) -> float:
 		"company": return by * (1.0 + 0.4 * who.open)
 		"you.trust": return by * (1.0 + 0.4 * who.open) * (1.0 - 0.6 * you.hurt) if by > 0.0 else by * (1.0 - 0.3 * who.kind)
 		"you.warmth": return by * (0.4 + you.trust) if by > 0.0 else by
-		"you.hurt": return by * (1.0 - 0.4 * who.kind) if by > 0.0 else by
+		"you.hurt", "them.hurt": return by * (1.0 - 0.4 * who.kind) if by > 0.0 else by
 	return by
 
 
@@ -157,6 +162,9 @@ func live(delta: float, effort: float) -> void:
 	for key: String in YOU:
 		if YOU[key] > 0.0:
 			you[key] *= pow(0.5, delta / (YOU[key] * 60.0))
+	for key: String in THEM:
+		if THEM[key] > 0.0:
+			them[key] *= pow(0.5, delta / (THEM[key] * 60.0))
 	for key: String in habits:
 		habits[key] *= pow(0.5, delta / 840.0)
 	for s: Dictionary in subjects.values():
@@ -447,6 +455,21 @@ func your_name() -> String:
 	return "my visitor" if you.trust > 0.45 else "the visitor"
 
 
+func their_name() -> String:
+	if them.hurt > 0.45:
+		return "that " + kin
+	return "my " + kin if them.liking > 0.65 and them.trust > 0.5 else "the " + kin
+
+
+## What it could talk about for hours.
+func favorite() -> String:
+	var best := ""
+	for name: String in subjects:
+		if best == "" or subjects[name].interest + 0.3 * subjects[name].fondness > subjects[best].interest + 0.3 * subjects[best].fondness:
+			best = name
+	return best
+
+
 static func a(name: String) -> String:
 	return Cards.a(name)
 
@@ -470,7 +493,7 @@ static func plural(name: String) -> String:
 
 # --- Saving --------------------------------------------------------------------------------
 
-const _SAVED := ["obsession", "now", "who", "you", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
+const _SAVED := ["obsession", "now", "who", "you", "them", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
 
 
 func to_data() -> Dictionary:
@@ -484,13 +507,13 @@ func to_data() -> Dictionary:
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
-	for key: String in ["now", "who", "you", "taste"]:
+	for key: String in ["now", "who", "you", "them", "taste"]:
 		var mine: Dictionary = get(key)
 		var saved: Variant = d.get(key)
 		if saved is Dictionary:
 			for k: String in mine:
 				if saved.get(k) is float and is_finite(saved[k]):
-					mine[k] = clampf(saved[k], 0.0 if key == "you" else -1.0, 1.0)
+					mine[k] = clampf(saved[k], 0.0 if key in ["you", "them"] else -1.0, 1.0)
 	for key: String in ["habits", "practice"]:
 		if d.get(key) is Dictionary:
 			for k: Variant in d[key]:

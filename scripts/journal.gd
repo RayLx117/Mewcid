@@ -14,6 +14,8 @@ var _meters: Label
 var _whys: Label
 var _target := {}       # what E would read now
 var _open := false
+var _his_pages := false       # turned to the raccoon's side of the notebook
+var _shown := 0               # whose insides F3 shows: 0 nobody, 1 the cat, 2 the raccoon
 var _side := 0          # of the computer, when you sit there
 var _eyes_were := Transform3D.IDENTITY
 
@@ -84,7 +86,7 @@ func _process(_delta: float) -> void:
 	if _open and (_target.is_empty() or _target.has("computer")):
 		close()
 	if _meters.visible:
-		var both := meters().split("\non its mind")
+		var both := meters(main.world.friend if _shown == 2 and main.world.friend else main.mind).split("\non its mind")
 		_meters.text = both[0]
 		_whys.text = "on its mind" + both[1]
 		_whys.position.x = 330
@@ -98,11 +100,12 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and not main.player.seated:
 		match event.physical_keycode:
-			KEY_E: close() if _open else open()
+			KEY_E: turn_the_page() if _open else open()
 			KEY_T: touch()
-			KEY_F3:
-				_meters.visible = not _meters.visible
-				_whys.visible = _meters.visible
+			KEY_F3: # the cat, then the raccoon, then nothing
+				_shown = (_shown + 1) % (3 if main.world.friend else 2)
+				_meters.visible = _shown > 0
+				_whys.visible = _shown > 0
 
 
 # --- Your turn at the computer -------------------------------------------------------------
@@ -121,7 +124,7 @@ func sit_down(side: int) -> void:
 	var web: Web = main.world.web
 	if not web.take("you"):
 		if web.in_use != "":
-			main.mind.you_want_a_turn()
+			main.world.whoever_is_at_the_keys().you_want_a_turn()
 		return
 	_side = side
 	player.seated = true
@@ -171,7 +174,19 @@ func _at_the_keys(event: InputEvent) -> void:
 
 func close() -> void:
 	_open = false
+	_his_pages = false
 	_page.visible = false
+
+
+## The raccoon writes in the same notebook, from the back.
+func turn_the_page() -> void:
+	if not _target.has("notebook") or main.world.friend == null or _his_pages:
+		close()
+		return
+	_his_pages = true
+	_title.text = "The back of the notebook. It smells like raccoon."
+	_text.text = notebook_page(main.world.friend.feelings, 9)
+	_page.reset_size()
 
 
 func open() -> void:
@@ -183,7 +198,7 @@ func open() -> void:
 	_open = true
 	if _target.has("notebook"):
 		_title.text = "Notebook"
-		_text.text = notebook_page(9)
+		_text.text = notebook_page(main.world.feelings, 9)
 	else:
 		_title.text = _target.name
 		_text.text = story(_target.item)
@@ -199,11 +214,11 @@ func touch() -> void:
 	if _target.item.has("needs"):
 		var well := Life.wellbeing(_target.item, Time.get_unix_time_from_system())
 		_target.item.needs.last = Time.get_unix_time_from_system()
-		main.mind.you_tended(_target.item, well)
+		var who: CatMind = main.world.friend if main.world.friend and World.maker_of(_target.item) != "cat" else main.mind
+		who.you_tended(_target.item, well)
 
 
-func notebook_page(count: int) -> String:
-	var f: Feelings = main.world.feelings
+func notebook_page(f: Feelings, count: int) -> String:
 	var lines := PackedStringArray()
 	for note: Dictionary in f.notes.slice(-count):
 		lines.append(note.text)
@@ -228,6 +243,13 @@ func story(item: Dictionary) -> String:
 	lines.append("I love it." if fond > 0.8 else ("I like it." if fond > 0.5 else ("It's all right." if fond > 0.25 else "I'd rather not look at it.")))
 	if item.care < 0.4 and fond > 0.5:
 		lines.append("I haven't thought about it in a while.")
+	var who := World.maker_of(item)
+	if item.get("helper", who) != who:
+		lines.append("The %s helped." % item.helper)
+	if item.get("held", who) != who:
+		lines.append("The %s has it now." % item.held)
+	if main.world.friend: # otherwise there's only one it could be
+		lines.append("\n(the %s)" % who)
 	return "\n".join(lines)
 
 
@@ -260,10 +282,10 @@ func _find_target() -> void:
 			_target = {"item": item, "name": Senses._first(World.name_of(item))}
 
 
-func meters() -> String:
-	var f: Feelings = main.world.feelings
-	var out := "%s   doing: %s   lived %d min\n" % [f.mood().to_upper(), main.mind.doing, f.age / 60.0]
-	for group: Array in [["now", f.now, true], ["who it is", f.who, true], ["about you", f.you, false], ["taste", f.taste, true], ["used to", f.habits, false], ["practice", f.practice, false]]:
+func meters(who: CatMind) -> String:
+	var f := who.feelings
+	var out := "%s  %s   doing: %s   lived %d min\n" % [who.whose.to_upper(), f.mood(), who.doing, f.age / 60.0]
+	for group: Array in [["now", f.now, true], ["who it is", f.who, true], ["about you", f.you, false], ["about the " + f.kin, f.them, false], ["taste", f.taste, true], ["used to", f.habits, false], ["practice", f.practice, false]]:
 		out += "\n%s\n" % group[0]
 		for key: String in group[1]:
 			var v: float = group[1][key]
@@ -275,8 +297,8 @@ func meters() -> String:
 	if f.obsession != "":
 		out += "can't let go of: %s\n" % f.obsession
 	var ways := PackedStringArray()
-	for way: String in main.world.ways.record:
-		ways.append("%s %d/%d" % [way, main.world.ways.record[way].worked, main.world.ways.record[way].tried])
+	for way: String in who.tried_ways():
+		ways.append("%s %d/%d" % [way, who.tried_ways()[way].worked, who.tried_ways()[way].tried])
 	if not ways.is_empty():
 		out += "ways that worked: %s\n" % ", ".join(ways)
 	out += "\nwhy\n"

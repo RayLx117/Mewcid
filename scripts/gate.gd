@@ -65,3 +65,11 @@ static func plain(text: String) -> String:
 	while out.contains("  "):
 		out = out.replace("  ", " ")
 	return out.replace(" ,", ",").replace(" .", ".").replace(",,", ",").strip_edges()
+
+
+## Not longer than this, and never in the middle of a word.
+static func cut(text: String, longest: int) -> String:
+	if text.length() <= longest:
+		return text.strip_edges()
+	var end := text.left(longest + 1).rfind(" ")
+	return text.left(end if end > longest / 3 else longest).strip_edges()

@@ -11,22 +11,22 @@ extends Node
 
 const DAYS_TO_FORGET := 5.0      # after this it might try again what didn't work
 
-## what: in the animal's words. far: it has to look for it first. makes: it becomes a new thing,
+## what: in the animal's words. trick: the same, as one shows it to the other. far: it has to look for it first. makes: it becomes a new thing,
 ## otherwise it goes on one that's there.
 const LIST := {
-	"behave": {"what": "make %s do what it really does", "takes": "what a page said it does"},
-	"borrow": {"what": "make %s do what something else does", "takes": "what a page said about another thing"},
-	"wire": {"what": "tie %s to something real that is happening right now", "takes": "a number or a kind of event from out there", "far": true},
-	"voice": {"what": "find out what %s sounds like and give it that voice", "takes": "a free recording", "far": true},
-	"tune": {"what": "find a tune called something like %s and teach it", "takes": "notes somebody wrote down", "far": true},
-	"shape": {"what": "build %s with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
-	"swell": {"what": "build %s out of a picture of it", "takes": "a picture it stands clear on", "makes": true},
-	"land": {"what": "build the ground where %s is", "takes": "how high the ground is there", "far": true, "makes": true},
-	"law": {"what": "make things move around %s like they move there", "takes": "how it is there: the pull, the wind, the air"},
-	"pace": {"what": "walk how long %s really is", "takes": "how long a page said it is"},
-	"flip": {"what": "draw %s so that it moves", "takes": "watching it move on a page", "makes": true},
-	"present": {"what": "make something of %s, which you gave me", "takes": "a file from you"},
-	"grid": {"what": "let %s live by its rules on a board", "takes": "the rules of a cell game", "makes": true},
+	"behave": {"what": "make %s do what it really does", "trick": "make a thing do what the real one does", "takes": "what a page said it does"},
+	"borrow": {"what": "make %s do what something else does", "trick": "give one thing the habits of another", "takes": "what a page said about another thing"},
+	"wire": {"what": "tie %s to something real that is happening right now", "trick": "tie a thing to something far away, so it feels it", "takes": "a number or a kind of event from out there", "far": true},
+	"voice": {"what": "find out what %s sounds like and give it that voice", "trick": "give a thing its real voice", "takes": "a free recording", "far": true},
+	"tune": {"what": "find a tune called something like %s and teach it", "trick": "teach a thing a tune", "takes": "notes somebody wrote down", "far": true},
+	"shape": {"what": "build %s with its real shape", "trick": "build a thing with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
+	"swell": {"what": "build %s out of a picture of it", "trick": "make a picture round", "takes": "a picture it stands clear on", "makes": true},
+	"land": {"what": "build the ground where %s is", "trick": "build the ground of a faraway place", "takes": "how high the ground is there", "far": true, "makes": true},
+	"law": {"what": "make things move around %s like they move there", "trick": "make it feel like another place, around a thing", "takes": "how it is there: the pull, the wind, the air"},
+	"pace": {"what": "walk how long %s really is", "trick": "walk how long something really is", "takes": "how long a page said it is"},
+	"flip": {"what": "draw %s so that it moves", "trick": "draw a thing so that it moves", "takes": "watching it move on a page", "makes": true},
+	"present": {"what": "make something of %s, which you gave me", "trick": "make something out of a present", "takes": "a file from you"},
+	"grid": {"what": "let %s live by its rules on a board", "trick": "make little squares that live by rules", "takes": "the rules of a cell game", "makes": true},
 }
 
 ## What an event out there could do to a thing here. Nobody says it has to be these.
@@ -34,6 +34,7 @@ const LIKELY := {"quake": ["shake", "scatter"], "wind": ["sway", "turn", "sing"]
 	"station": ["glow", "look"], "edit": ["pulse", "bounce"], "seen": ["bounce", "sing"], "news": ["scatter", "sing"], "moon": ["glow", "float"], "sun": ["turn", "fold"], "hour": ["sing", "turn"], "joy": ["bounce", "glow"], "busy": ["shake", "turn"], "you": ["pull", "shake"], "calm": ["float", "sway"], "company": ["glow", "pulse"], "energy": ["turn", "pulse"], "interest": ["glow", "turn"], "clouds": ["fold", "float"], "mail": ["sing", "bounce"]}
 
 var record := {}               # way -> {"tried", "worked"}
+var heard := []                # ways the other one showed it, that it hasn't tried itself yet
 var done := {}                 # "way|about" -> [worked, when (unix)]
 var why_not := ""              # in the animal's words
 
@@ -86,7 +87,7 @@ func could(way: String, about: String) -> bool:
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
 	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
-	return fits * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
+	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
 
 
 ## The same in words, for the small model.
@@ -98,11 +99,18 @@ func told(ways: Array[String], about: String) -> String:
 	return "\n".join(w)
 
 
+## Someone showed it that this can be done.
+func heard_of(way: String) -> void:
+	if not heard.has(way):
+		heard.append(way)
+
+
 func judged(way: String, about: String, worked: bool) -> void:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
 	r.tried += 1
 	r.worked += int(worked)
 	record[way] = r
+	heard.erase(way)
 	done[way + "|" + about] = [worked, Time.get_unix_time_from_system()]
 	if done.size() > 1500:
 		done.erase(done.keys()[0])
@@ -308,7 +316,7 @@ static func shape_named(name: String) -> String:
 # --- Saving --------------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"record": record.duplicate(true), "done": done.duplicate(true)}
+	return {"record": record.duplicate(true), "heard": heard.duplicate(), "done": done.duplicate(true)}
 
 
 func from_data(d: Variant) -> void:
@@ -319,6 +327,8 @@ func from_data(d: Variant) -> void:
 			var r: Variant = d.record[way]
 			if LIST.has(way) and r is Dictionary and r.get("tried") is float and r.get("worked") is float:
 				record[way] = {"tried": int(r.tried), "worked": int(r.worked)}
+	if d.get("heard") is Array:
+		heard = d.heard.filter(func(w: Variant) -> bool: return w is String and LIST.has(w))
 	if d.get("done") is Dictionary:
 		for key: String in d.done:
 			var v: Variant = d.done[key]

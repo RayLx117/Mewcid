@@ -36,6 +36,9 @@ var words_read := {}      # word -> how often
 var player: Node3D
 var cat: MewCat
 var mind: CatMind
+var friend: CatMind       # the raccoon's, once he's here
+var his_style := {}       # how he draws
+static var alone := false # for checks that are only about the cat
 var computer: Computer
 
 var _by_id := {}
@@ -128,7 +131,87 @@ func items_in(area: Rect2) -> Array[Dictionary]:
 
 ## Everyone who walks around here.
 func walkers() -> Array[Vector2]:
-	return [Vector2(player.position.x, player.position.z), Vector2(cat.position.x, cat.position.z)]
+	var out: Array[Vector2] = [Vector2(player.position.x, player.position.z), Vector2(cat.position.x, cat.position.z)]
+	if friend:
+		out.append(friend._here())
+	return out
+
+
+func other_of(who: String) -> CatMind:
+	return friend if who == "cat" else mind
+
+
+func whoever_is_at_the_keys() -> CatMind:
+	return friend if friend and friend._desk != null else mind
+
+
+## The one you're closest to. For things that can only go to one of them.
+func nearest_mind() -> CatMind:
+	var you := Vector2(player.position.x, player.position.z)
+	return friend if friend and friend._here().distance_to(you) < mind._here().distance_to(you) else mind
+
+
+# --- The other one -------------------------------------------------------------------------
+
+## One day someone else comes walking in: a raccoon, with a mind of his own. saved: what he was, if he was here before.
+func arrive(saved := {}) -> void:
+	if friend:
+		return
+	var body := Raccoon.new()
+	body.name = "Raccoon"
+	var his := CatMind.new()
+	his.name = "Mind"
+	his.whose = "raccoon"
+	his.pace = mind.pace
+	his.with_pictures = mind.with_pictures
+	his.feelings = Feelings.newborn(rng)
+	his.feelings.kin = "cat"
+	for lean: Array in [["playful", 0.45], ["bold", 0.4], ["open", 0.35], ["tidy", -0.5], ["patient", -0.3]]:
+		his.feelings.who[lean[0]] = clampf(his.feelings.who[lean[0]] + lean[1], -0.95, 0.95)
+	his.feelings.from_data(saved.get("feelings"))
+	his._order = Order.beside(order, "raccoon", rng)
+	his._order.from_data(saved.get("order"))
+	his._days = Days.new()
+	his._days.from_data(saved.get("days"))
+	his._ways = Ways.new()
+	his._ways.setup(self)
+	his._ways.from_data(saved.get("ways"))
+	his._known = saved.known if saved.get("known") is Dictionary else {}
+	his_style = saved.style if saved.get("style") is Dictionary else Sketch.random_style(rng)
+	body.add_child(his)
+	his.add_child(his._ways)
+	var spot := Vector2.INF
+	if saved.get("at") is Array and saved.at.size() == 3:
+		spot = ground.nearest_free(Vector2(saved.at[0], saved.at[1]))
+		body.rotation.y = saved.at[2]
+	else:
+		# From far off, where you aren't looking.
+		var from := Vector2(player.position.x, player.position.z)
+		var behind := Vector2(player.global_basis.z.x, player.global_basis.z.z).normalized()
+		spot = ground.nearest_free((from + behind.rotated(rng.randf_range(-0.8, 0.8)) * 26.0).limit_length(ground.extent - 4.0))
+	body.position = Vector3(spot.x, 0, spot.y)
+	get_parent().add_child(body)
+	if get_parent().get("filter"):
+		body.set_mask(get_parent().filter.painted_picture())
+	friend = his
+	his.begin(saved.job if is_sound(saved.get("job", {})) and not ground.overlaps_a_wall(area_of(saved.job)) else {})
+	if saved.is_empty():
+		his.feelings.write("I followed the light. It's a tower. There's a cat here, and it has so many things.")
+		feelings.feel("someone else came", {"interest": 0.4, "safety": -0.3, "company": 0.1}, "Someone is here. Small, with a black mask and busy paws. He's looking at my things.")
+		feelings.say("someone's here.|who is that?", "surprise", 0.95)
+
+
+## How someone here feels.
+func feelings_of(who: String) -> Feelings:
+	return friend.feelings if who != "cat" and friend and friend.feelings else feelings
+
+
+static func maker_of(item: Dictionary) -> String:
+	return item.get("by", "cat")
+
+
+func made_by(who: String) -> Array[Dictionary]:
+	return items.filter(func(i: Dictionary) -> bool: return maker_of(i) == who)
 
 
 func by_id(id: int) -> Dictionary:
@@ -227,7 +310,7 @@ func preparation(item: Dictionary) -> Callable:
 func make_sketch(item: Dictionary, design: Design) -> Sketch:
 	var colors := colors_of(item)
 	var picture := Sketch.picture_of(design, colors, CanvasBoard.PIXELS.x, CanvasBoard.PIXELS.y)
-	return Sketch.from_image(picture, colors, CanvasBoard.ink_for(int(item.paper)), style, int(item.seed))
+	return Sketch.from_image(picture, colors, CanvasBoard.ink_for(int(item.paper)), style if maker_of(item) == "cat" or his_style.is_empty() else his_style, int(item.seed))
 
 
 ## Adds something finished (or given up on) to the world.
@@ -327,12 +410,14 @@ const PLACES_KEPT := 400
 const FINDS_KEPT := 40
 const WORDS_KEPT := 4000
 
-func remember_page(title: String, address: String, liking: float) -> void:
+func remember_page(title: String, address: String, liking: float, who := "cat") -> void:
 	var key := Surfing.page_key(address)
 	var p: Dictionary = places_online.get(key, {"address": address, "title": title, "liking": liking, "visits": 0, "last": 0})
 	p.visits = int(p.visits) + 1
-	p.liking = snappedf(lerpf(p.liking, liking, 0.5), 0.01)
+	var of := "liking" if who == "cat" else "liking of " + who # each has its own opinion
+	p[of] = snappedf(lerpf(p.get(of, liking), liking, 0.5), 0.01)
 	p.last = days.today
+	p["last of " + who] = days.today
 	if title != "":
 		p.title = title
 	places_online[key] = p
@@ -344,18 +429,23 @@ func remember_page(title: String, address: String, liking: float) -> void:
 		places_online.erase(worst if worst != key else places_online.keys()[0])
 
 
-func visited_today() -> Dictionary:
+func visited_today(who := "cat") -> Dictionary:
 	var out := {}
 	for k: String in places_online:
-		if int(places_online[k].last) == days.today:
+		if int(places_online[k].get("last of " + who, places_online[k].last if who == "cat" else -1)) == days.today:
 			out[k] = true
 	return out
 
 
-func loved_places(count: int) -> Array:
-	var out := places_online.values().filter(func(p: Dictionary) -> bool: return p.liking > 0.55)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.liking > b.liking)
+func loved_places(count: int, who := "cat") -> Array:
+	var out := places_online.values().filter(func(p: Dictionary) -> bool: return liking_of(p, who) > 0.55)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return liking_of(a, who) > liking_of(b, who))
 	return out.slice(0, count)
+
+
+## Someone who has never been there may have heard of it from the other.
+static func liking_of(p: Dictionary, who: String) -> float:
+	return p.liking if who == "cat" else p.get("liking of " + who, p.liking * 0.6)
 
 
 func address_of(title: String) -> String:
@@ -415,9 +505,10 @@ func _load_web(data: Dictionary) -> void:
 			brain.size = data.brain.size
 
 
-func names_made(count: int) -> Array:
+## What someone made last.
+func names_made(count: int, who := "cat") -> Array:
 	var names := []
-	for item in items.slice(-count):
+	for item in made_by(who).slice(-count):
 		if item.has("recipe"):
 			names.append(item.recipe.name)
 	return names
@@ -455,6 +546,10 @@ func save(wait := true) -> void:
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x, player.position.z, player.rotation.y],
 	}
+	if friend:
+		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": friend.job.duplicate(), "style": his_style,
+				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
+				"ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -563,7 +658,11 @@ func _load() -> bool:
 		player.position = Vector3(you.x, 0, you.y)
 		player.rotation.y = data.player[2]
 		_time_away(float(data.saved_at) if data.get("saved_at") is float else INF)
+		if data.get("raccoon") is Dictionary and data.raccoon.get("style") is Dictionary:
+			his_style = data.raccoon.style
 		mind.begin(data.job if is_sound(data.job) and not ground.overlaps_a_wall(area_of(data.job)) else {})
+		if data.get("raccoon") is Dictionary:
+			arrive(data.raccoon)
 		return true
 	return false
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "life", "order" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "life", "two", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -19,6 +19,7 @@ func _run() -> void:
 	var part := args[2] if args.size() > 2 else ""
 	World.folder = FOLDER + part + str(number)
 	Services.pretend = true
+	World.alone = true
 	Web.stand_in = func() -> Control: return StandInBrowser.new()
 	_clear_folder()
 	if part in ["", "quick"]:
@@ -43,6 +44,8 @@ func _run() -> void:
 		await _check_doors(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
+	if part in ["", "two"]:
+		await _check_two(goal, number)
 	if part in ["", "order"]:
 		_check_ground(number)
 		await _check_full_world(number)
@@ -822,7 +825,7 @@ func _check_doors(number: int) -> void:
 	_check(alive.size() >= 2, "%d things have a life of their own" % alive.size())
 	# A place it has no picture of can still bring something.
 	Cards.keep_scraps("Mars", {"law": {"gravity": 3.7}})
-	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(world, "Mars").is_empty(), "a law can come from a place without a shape", true)
+	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(mind, "Mars").is_empty(), "a law can come from a place without a shape", true)
 	# Presents from you.
 	for present: Array in [["my_cat.png", hills()], ["song.wav", whistle()], ["Toy.STL", pyramid()], ["words.txt", "It spins when touched.".to_utf8_buffer()], ["virus.exe", pyramid()], ["bad.png", "nothing".to_utf8_buffer()]]:
 		var file: String = "user://" + present[0]
@@ -906,6 +909,88 @@ func _post(world: World, path: String, more: String, body: String) -> String:
 		OS.delay_msec(2)
 	await process_frame
 	return ""
+
+
+## The cat and the raccoon, hours of it.
+func _check_two(goal: int, number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	World.alone = false
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.rng.seed = number
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number + 100
+	mind.use_feelings(Feelings.newborn(rng))
+	main.player.position = Vector3(3, 0, 9)
+	var seconds := 0.0
+	var closest := INF
+	var how := ""
+	var i := 0
+	var liked := []
+	while world.items.size() < goal and seconds < goal * 900.0:
+		mind.tick(CatMind.STEP)
+		if world.friend:
+			world.friend.set_process(false)
+			world.friend.tick(CatMind.STEP)
+			if not mind.in_bed and not world.friend.in_bed:
+				var apart := mind._here().distance_to(world.friend._here())
+				if apart < closest:
+					closest = apart
+					how = "%s and %s" % [mind.doing + (" walking" if mind._walking else ""), world.friend.doing + (" walking" if world.friend._walking else "")]
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		seconds += CatMind.STEP
+		i += 1
+		if i % 4000 == 0:
+			var p := world.ground.random_place(mind._here(), 9.0, rng)
+			main.player.position = Vector3(p.x, 0, p.y)
+		if i % 36000 == 0 and world.friend:
+			liked.append("%.2f/%.2f" % [mind.feelings.them.liking, world.friend.feelings.them.liking])
+	var his := world.friend
+	_check(his != null, "someone else came")
+	if his == null:
+		return
+	his.use_rng_seed(number + 7)
+	var by := {"cat": 0, "raccoon": 0}
+	var areas: Array[Rect2] = []
+	for item in world.items:
+		by[World.maker_of(item)] += 1
+		var area := World.area_of(item)
+		for other in areas:
+			_check(not area.intersects(other), "things never overlap", true)
+		areas.append(area)
+	_check(by.cat > goal * 0.25 and by.raccoon > goal * 0.2, "both make things: %s in %.1f hours" % [by, seconds / 3600.0])
+	_check(mind.rescues + his.rescues == 0, "neither got stuck (%d and %d rescues, gave up %d and %d times)" % [mind.rescues, his.rescues, mind.given_up, his.given_up])
+	_check(closest > 0.45, "they don't walk through each other (closest %.2f m, %s)" % [closest, how])
+	_check(mind.pages_read > 5 and his.pages_read > 5, "both used the computer: %d and %d pages" % [mind.pages_read, his.pages_read])
+	print("      cat: ", mind._company.counts, "\n      raccoon: ", his._company.counts, "\n      liking over time: ", " ".join(PackedStringArray(liked)), "\n      cat about him: ", mind.feelings.them, "\n      he about it: ", his.feelings.them)
+	_check(mind._company.counts.merged(his._company.counts).size() >= 4, "they have to do with each other in different ways")
+	_check(world.order.my_parts().size() >= 2 and his._order.my_parts().size() >= 2, "each has its own places (%d and %d)" % [world.order.my_parts().size(), his._order.my_parts().size()])
+	for item in world.items:
+		var p := world.order.part(int(item.get("part", -1)))
+		if not p.is_empty():
+			var whose: String = item.get("held", World.maker_of(item))
+			_check(Order.keeper_of(p) == whose or item.has("was"), "%s stands with whoever has it" % World.name_of(item), true)
+	for m: CatMind in [mind, his]:
+		var said := m.feelings.notes.filter(func(n: Dictionary) -> bool: return n.text.contains("cat") if m == his else n.text.contains("raccoon") or n.text.contains(" he "))
+		print("      %s wrote: " % m.whose, "\n         ".join(PackedStringArray(said.slice(-14).map(func(n: Dictionary) -> String: return n.text))))
+		for n: Dictionary in m.feelings.notes:
+			_check(not n.text.contains("{") and not n.text.contains("%s"), "a note reads right: %s" % n.text, true)
+	var them := his.feelings.them.duplicate()
+	var made := world.items.size()
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	_check(main.world.friend != null and main.world.items.size() == made, "both are still here after coming back")
+	if main.world.friend:
+		_check(absf(main.world.friend.feelings.them.liking - them.liking) < 0.01 and main.world.friend._order.my_parts().size() >= 2, "and he still knows how he feels about the cat")
+	World.alone = true
+	await _close_world(main)
 
 
 func _check_long_life(goal: int, number: int) -> void:
