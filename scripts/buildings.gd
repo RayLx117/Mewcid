@@ -297,9 +297,8 @@ func forget_place(part: int) -> void:
 
 func _process(delta: float) -> void:
 	var from := _world.viewer()
-	var watched: bool = _world.watched_from.is_finite()
 	for s: Shown in _shown.values():
-		s.live(delta, from, watched)
+		s.live(delta, from)
 
 
 # --- Saving --------------------------------------------------------------------------------
@@ -353,7 +352,6 @@ class Shown extends Node3D:
 	var _idea: MultiMeshInstance3D
 	var _walls: StaticBody3D
 	var _flying: Array = []        # [index, time, from where, comes down]
-	var _lifted := 0.0
 	var _solid_for := {}
 
 	func _init(of: Buildings, building: Dictionary) -> void:
@@ -464,7 +462,7 @@ class Shown extends Node3D:
 	func redo(i: int, from: Vector3) -> void:
 		_flying.append([i, 0.0, from - position, false])
 
-	func live(delta: float, from: Vector3, watched: bool) -> void:
+	func live(delta: float, from: Vector3) -> void:
 		var area := Blueprint.area_of(Buildings.plan_of(b))
 		var near := Vector2(from.x, from.z).distance_to(Vector2(from.x, from.z).clamp(area.position, area.end))
 		for row: Array in _flying.duplicate():
@@ -479,13 +477,6 @@ class Shown extends Node3D:
 			var size: Vector3 = Vector3.ONE * 0.16
 			size = size.min(k[Blueprint.SIZE]).lerp(k[Blueprint.SIZE], smoothstep(0.35, 1.0, t))
 			_mm.set_instance_transform(_keep.size() + int(row[0]), Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), (1.0 - t) * 3.0) * Basis.from_scale(size), at))
-		# From above one wants to see who is inside.
-		var inside := false
-		if watched and near < 40.0 and from.y > 2.2:
-			for m in _of._world.minds():
-				inside = inside or area.grow(1.0).has_point(m._here())
-		_lifted = move_toward(_lifted, 0.93 if inside else 0.0, delta * 1.5)
-		_seen.set_instance_shader_parameter("lifted", _lifted)
 		if site:
 			site.live(delta)
 

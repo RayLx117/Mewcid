@@ -12,7 +12,10 @@ uniform vec3 paw = vec3(-1.0, -1.0, 0.0); // where an animal's pointer is, and w
 
 varying float view_dist;
 
+varying vec3 spot_seen;
+
 void vertex() {
+	spot_seen = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
@@ -47,6 +50,9 @@ float paw_shape(vec2 p, float more) {
 }
 
 void fragment() {
+	if (lets_through(in_the_way(spot_seen, CAMERA_POSITION_WORLD, 0.9), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
+		discard;
+	}
 	float far;
 	vec3 clock = clock_at(UV, far);
 	float lines = 0.5 + 0.5 * cos(UV.y * vec2(textureSize(picture, 0)).y * TAU);

@@ -47,6 +47,9 @@ vec2 faint_squares(vec2 p, float face) {
 }
 
 void fragment() {
+	if (lets_through(in_the_way(world_pos, CAMERA_POSITION_WORLD, 0.5), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
+		discard;
+	}
 	// Simple light so the shape reads: bright on top, one side lighter than the other.
 	vec3 n = normalize(world_normal);
 	float light = 0.72 + 0.3 * n.y + 0.14 * dot(n, normalize(vec3(-0.7, 0.0, 0.6)));

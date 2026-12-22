@@ -13,6 +13,34 @@ float hash(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+global uniform vec4 look_through;
+
+// Walls that let you see through are drawn with an even 4 by 4 pattern of pixels (even_steps() in look.gdshaderinc).
+// Where the picture follows that pattern, the average of 4 by 4 pixels takes its place: a soft fade, no dots.
+float even_steps(ivec2 at) {
+	uvec2 p = uvec2(at) & uvec2(3u);
+	uint x = p.x ^ p.y;
+	return (float(((x & 1u) << 3u) | ((p.y & 1u) << 2u) | ((x & 2u)) | ((p.y & 2u) >> 1u)) + 0.5) / 16.0;
+}
+
+vec3 without_dots(vec2 uv, vec3 here) {
+	ivec2 size = textureSize(screen_tex, 0);
+	ivec2 at = ivec2(uv * vec2(size));
+	vec3 sum = vec3(0.0);
+	vec3 squares = vec3(0.0);
+	vec3 along = vec3(0.0);
+	for (int i = 0; i < 16; i++) {
+		ivec2 p = clamp(at + ivec2(i % 4, i / 4) - ivec2(1), ivec2(0), size - 1);
+		vec3 c = texelFetch(screen_tex, p, 0).rgb;
+		sum += c;
+		squares += c * c;
+		along += c * (even_steps(p) - 0.5);
+	}
+	vec3 spread = max(squares / 16.0 - sum * sum / 256.0, 0.0);
+	float follows = length(along / 16.0) / (0.288 * sqrt(spread.r + spread.g + spread.b) + 0.0004);
+	return mix(here, sum / 16.0, smoothstep(0.22, 0.4, follows));
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float tick = floor(t * 9.0);
@@ -27,6 +55,11 @@ void fragment() {
 	col.r = texture(screen_tex, uv - off).r;
 	col.g = texture(screen_tex, uv).g;
 	col.b = texture(screen_tex, uv + off).b;
+	if (look_through.w > 0.0) {
+		col.r = without_dots(uv - off, col).r;
+		col.g = without_dots(uv, col).g;
+		col.b = without_dots(uv + off, col).b;
+	}
 	col = mix(col, col * mood.rgb * 1.7, mood.a * 0.3);
 	vec2 c = SCREEN_UV - 0.5;
 	col *= 1.0 - 0.3 * dot(c, c);

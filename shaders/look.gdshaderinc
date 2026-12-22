@@ -11,6 +11,9 @@ global uniform float block_soft;   // 0 crisp block edges, 1 fully blurred
 global uniform float fx_time;      // background lines and floor
 global uniform float shift_time;   // colour patches
 global uniform float brightness;
+global uniform vec4 look_through;    // who the camera watches (xyz), and how much whatever is in front of it lets you through
+global uniform float look_keep;      // metres before it in which soft things stay whole, so it and what it's busy with never fade
+global uniform float look_size;      // metres around it that stay in view
 global uniform float clear_air;    // 1 shows far things as clearly as near ones: for looking at the whole world from above
 global uniform float dull_color;   // how much colour the dullest things keep
 global uniform float dull_light;   // how bright the dullest things are
@@ -55,6 +58,38 @@ vec3 apply_vivid(vec3 c, float vivid) {
 // Far things sink into the background colour.
 float haze(float dist) {
 	return smoothstep(22.0, 70.0, dist) * 0.9 * (1.0 - clear_air);
+}
+
+// How much of something at this spot is let through, so you still see who the camera watches: a very wide cone that
+// starts as a flat, roomy round right before them and gets wider toward the camera, so nothing in between is left, least
+// of all right in your face. Walls beside them stay. 0 is untouched. A few multiplications, nothing is sorted.
+float in_the_way(vec3 at, vec3 eye, float keep) {
+	if (look_through.w <= 0.0) {
+		return 0.0;
+	}
+	eye.y = abs(eye.y); // the floor mirrors only what is there
+	vec3 to = eye - look_through.xyz;
+	float far = length(to);
+	vec3 way = to / max(far, 0.01);
+	vec3 v = at - look_through.xyz;
+	float before = dot(v, way); // metres in front of them
+	float off = length(v - way * before);
+	float wide = look_size + max(before, 0.0) * 1.5;
+	float open = (1.0 - smoothstep(wide, wide + 0.7, off)) * smoothstep(keep, keep + 0.45, before);
+	open = max(open, 1.0 - smoothstep(1.2, 2.2, length(at - eye)));
+	return open * look_through.w;
+}
+
+// Which pixels stay when something is partly let through: 4 by 4 even steps. screen_finish.gdshader finds this pattern
+// and smooths it away, so what's left is a soft fade, and everything is still drawn as solid.
+float even_steps(vec2 pixel) {
+	uvec2 p = uvec2(pixel) & uvec2(3u);
+	uint x = p.x ^ p.y;
+	return (float(((x & 1u) << 3u) | ((p.y & 1u) << 2u) | ((x & 2u)) | ((p.y & 2u) >> 1u)) + 0.5) / 16.0;
+}
+
+bool lets_through(float open, vec2 pixel, uint layers) {
+	return open > ((layers & LAYER_MIRROR_ONLY) != 0u ? 0.5 : even_steps(pixel));
 }
 
 // The hidden pictures store r = distance, and in g and b a 6-6-6 bit colour plus a 6-bit

@@ -28,10 +28,12 @@ global uniform float patch_wander;
 varying vec3 paint_pos;
 varying vec3 world_normal;
 varying float view_dist;
+varying vec3 spot_seen;
 varying vec3 cube_color;
 varying vec3 metres_pos;
 
 void vertex() {
+	spot_seen = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	paint_pos = (to_paint * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	cube_color = COLOR.rgb;
@@ -86,6 +88,9 @@ vec3 paint() {
 }
 
 void fragment() {
+	if (lets_through(in_the_way(spot_seen, CAMERA_POSITION_WORLD, look_keep), FRAGCOORD.xy, 0u)) {
+		discard;
+	}
 	vec3 n = normalize(world_normal);
 	float shade = 0.96 + 0.06 * n.y;
 	if ((CAMERA_VISIBLE_LAYERS & LAYER_WHITE) != 0u) {

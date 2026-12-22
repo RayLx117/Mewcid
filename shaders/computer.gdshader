@@ -22,6 +22,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (lets_through(in_the_way(world_pos, CAMERA_POSITION_WORLD, 0.9), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
+		discard;
+	}
 	vec3 n = normalize(world_normal);
 	float light = 0.74 + 0.3 * n.y + 0.14 * dot(n, normalize(vec3(-0.7, 0.0, 0.6)));
 	light *= mix(0.75, 1.0, smoothstep(0.0, 1.2, world_pos.y));

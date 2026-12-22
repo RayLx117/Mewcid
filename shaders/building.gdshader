@@ -1,12 +1,11 @@
 // What the raccoon builds: many plain blocks in one go. Quiet like the rest of the environment, see solid.gdshader.
-// Each block brings its own color (COLOR) and how light it is, how much it shines and whether it can be lifted off
-// to look inside (INSTANCE_CUSTOM).
+// Each block brings its own color (COLOR) and how light it is, how much it shines and whether it's part of
+// the roof (INSTANCE_CUSTOM).
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 
-instance uniform float lifted = 0.0; // 1 takes the roof off, for a camera above
 instance uniform float ghost = 0.0;  // 1 is only an idea
 
 varying vec3 local_pos;
@@ -30,10 +29,10 @@ void vertex() {
 }
 
 void fragment() {
-	bool mirrored = (CAMERA_VISIBLE_LAYERS & LAYER_MIRROR_ONLY) != 0u;
-	if (about.z > 0.5 && !mirrored && lifted > hash12(floor(FRAGCOORD.xy / 3.0)) * 0.98 + 0.01) {
+	if (lets_through(in_the_way(world_pos, CAMERA_POSITION_WORLD, 0.5) * smoothstep(0.2, 0.3, world_pos.y), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
 		discard;
 	}
+	bool mirrored = (CAMERA_VISIBLE_LAYERS & LAYER_MIRROR_ONLY) != 0u;
 	vec3 n = normalize(world_normal);
 	float light = 0.76 + 0.26 * n.y + 0.13 * dot(n, normalize(vec3(-0.7, 0.0, 0.6)));
 	light *= mix(0.82, 1.0, smoothstep(0.0, 0.9, world_pos.y));

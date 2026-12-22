@@ -11,11 +11,17 @@ global uniform float color_drift;
 
 varying float view_dist;
 
+varying vec3 spot_seen;
+
 void vertex() {
+	spot_seen = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
 void fragment() {
+	if (lets_through(in_the_way(spot_seen, CAMERA_POSITION_WORLD, look_keep), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
+		discard;
+	}
 	vec2 size = vec2(textureSize(ink, 0));
 	vec2 p = UV * size - 0.5;
 	vec2 s = clamp(vec2(0.5 * block_soft + 0.08) + fwidth(p) * 0.5, 0.02, 0.5);

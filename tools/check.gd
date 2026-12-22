@@ -962,6 +962,7 @@ func _check_watching(number: int) -> void:
 		for k in 20:
 			c._process(0.1)
 		_check(c._cam.global_transform.is_finite() and c._cam.global_position.y >= 0.25, "way %d is somewhere" % i, true)
+		_check(c._opened == (1.0 if i < 3 else 0.0), "walls in between %s in way %d" % ["fade" if i < 3 else "stay", i + 1])
 	var who := c.who
 	press.call(KEY_RIGHT)
 	_check(c.who != who and c.way == Watching.FREE and c._cam.global_position.distance_to(c._mind().cat.global_position) < 12.0, "the free one goes to the other one, too")
@@ -971,6 +972,7 @@ func _check_watching(number: int) -> void:
 	press.call(KEY_F5)
 	for i in 12:
 		c._process(0.1)
+	_check(c._opened == 0.0, "and every wall is there again")
 	_check(not c.on and player.position.distance_to(stood) < 3.0 and not player.seated and player.body.visible and main.get_viewport().get_camera_3d() == player.camera and main.backdrop.get_parent() == player.camera and not world.watched_from.is_finite() and not world.you_were.is_finite(), "F5 again and you are back")
 	player.seated = true
 	press.call(KEY_F5)

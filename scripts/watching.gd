@@ -34,8 +34,10 @@ var _closer := 1.0              # your wheel
 var _hand := 0.0                # seconds until it takes over again
 var _look := 0.0
 var _stays := 0.0               # how long it has stood where it is: the longer, the sooner it moves
-var _hidden := 0.0              # seconds in which something was in the way
-var _pulled := 1.0              # closer than it would like to be, because of a wall
+var _seen_at := Vector3.INF     # what has to stay in view
+var _seen_wide := 2.4
+var _seen_keep := 1.3
+var _opened := 0.0
 var _turned := Vector2.ZERO     # through its eyes, you can look around a little
 var _from := Transform3D.IDENTITY
 var _from_view := VIEW
@@ -171,6 +173,8 @@ func _is_back() -> void:
 	var player: Player = main.player
 	on = false
 	_leaving = false
+	_opened = 0.0
+	RenderingServer.global_shader_parameter_set("look_through", Vector4.ZERO) # you see every wall again
 	player.seated = false
 	player.body.visible = true
 	player.camera.cull_mask = _cam.cull_mask
@@ -254,8 +258,6 @@ func _begin_looking(at_once := false) -> void:
 	_hand = 0.0
 	_closer = 1.0
 	_turned = Vector2.ZERO
-	_hidden = 0.0
-	_pulled = 1.0
 	_yaw_speed = 0.0
 	_pitch_speed = 0.0
 	_far_speed = 0.0
@@ -396,7 +398,7 @@ func how_good(m: CatMind, seen: Dictionary, yaw: float, pitch: float) -> float:
 		return -1.0
 	var good := 0.0
 	var head := m.cat.global_position + Vector3(0, 1.5 if m.doing != "sleep" else 0.8, 0) - m.cat.global_basis.z * 0.5
-	good += 0.55 if _is_clear(head, eye, seen.thing) else 0.0
+	good += 0.55 if _is_clear(head, eye, seen.thing) else 0.25 # one can look through, but nothing in between is better
 	var to_eye := Vector2(eye.x - head.x, eye.z - head.z).normalized()
 	var faces := Vector2(-m.cat.global_basis.z.x, -m.cat.global_basis.z.z).normalized()
 	if seen.thing.has_volume():
@@ -475,6 +477,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	if _leaving:
 		_in = minf(_in + delta / 0.5, 1.0)
+		_open_the_view(_mind(), delta)
 		_put(main.player.camera.global_transform, main.player.VIEW)
 		if _in >= 1.0:
 			_is_back()
@@ -490,6 +493,33 @@ func _process(delta: float) -> void:
 		EYES: _put(_through_its_eyes(m, delta), 70.0)
 		_: _put(_follow(m, delta), VIEW)
 	main.world.watched_from = _cam.global_position
+	_open_the_view(m, delta)
+
+
+## Whatever stands between the camera and the one it follows lets you look through. seen_at, opened: where, and how much.
+func _open_the_view(m: CatMind, delta: float) -> void:
+	var want := 1.0 if m and on and not _leaving and way in [FOLLOW, CLOSE, ABOVE] else 0.0
+	_opened = move_toward(_opened, want, delta * 1.8)
+	if m:
+		var at := _middle_of(m)
+		var wide := 2.4
+		var keep := 1.3
+		var thing: AABB = subject(m).thing
+		if thing.has_volume() and way != CLOSE: # and what it's busy with
+			var to := thing.get_center().lerp(at, 0.5)
+			wide = clampf(at.distance_to(thing.get_center()) * 0.5 + 2.2, 2.4, 3.6)
+			keep = maxf(keep, 0.5 * thing.size.length() + 0.5 * at.distance_to(thing.get_center()) + 0.3)
+			at = to
+		if way == ABOVE: # the whole room
+			wide = 4.6
+		var near := 1.0 - exp(-4.0 * delta)
+		_seen_at = _seen_at.lerp(at, near) if _seen_at.is_finite() and _seen_at.distance_to(at) < 12.0 else at
+		_seen_wide = lerpf(_seen_wide, wide, near)
+		_seen_keep = lerpf(_seen_keep, keep, near)
+	var t := smoothstep(0.0, 1.0, _opened)
+	RenderingServer.global_shader_parameter_set("look_through", Vector4(_seen_at.x, _seen_at.y, _seen_at.z, t) if t > 0.0 else Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("look_size", _seen_wide)
+	RenderingServer.global_shader_parameter_set("look_keep", _seen_keep)
 
 
 func _put(to: Transform3D, view: float) -> void:
@@ -527,18 +557,8 @@ func _follow(m: CatMind, delta: float) -> Transform3D:
 	var d := spring(_far, _far_speed, clampf(fit.far, NEAREST[way], FURTHEST), 0.7, delta)
 	_far = d.x
 	_far_speed = d.y
-	# Never through a wall, and never under the floor.
-	var far := _far * _closer
-	var from := _middle_of(m)
-	var eye := _middle + turn.z * far
-	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, eye, 1))
-	var room := 1.0
-	if not hit.is_empty() and not seen.thing.grow(0.3).has_point(hit.position):
-		room = clampf((from.distance_to(hit.position) - 0.3) / maxf(from.distance_to(eye), 0.1), 0.15, 1.0)
-	_hidden = 0.0 if room >= 1.0 else _hidden + delta
-	if _hidden == 0.0 or _hidden > 0.5: # what only goes by doesn't matter
-		_pulled = lerpf(_pulled, room, 1.0 - exp(-(5.0 if room < _pulled else 1.5) * delta))
-	eye = from.lerp(eye, _pulled)
+	# Walls and roofs in between open up by themselves, see in_the_way() in look.gdshaderinc. Only never under the floor.
+	var eye := _middle + turn.z * _far * _closer
 	eye.y = maxf(eye.y, 0.3)
 	return Transform3D(turn, eye)
 

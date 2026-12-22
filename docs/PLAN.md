@@ -578,7 +578,8 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 
 **Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F5 takes you out of your body. The camera follows
 the cat or the raccoon, looks for the side from which you see both it and what it is busy with, and moves only when something is in
-the way or the view gets much better. The mouse and the wheel are yours; four seconds after you let go it takes over again. 1 to 5:
+the way or the view gets much better. Whatever is between it and the camera fades
+away, in a wide cone that starts right before it (not in the free one, not through its eyes, and never while you are yourself). The mouse and the wheel are yours; four seconds after you let go it takes over again. 1 to 5:
 follow, close, from above, its eyes, free. While you watch, you aren't there for them, so you see what they do when they're alone.
 
 **You, in this world** (your ideas of December 22; first version built, see `scripts/carrying.gd`, `player_body.gd`, `wheel.gd`, `talking.gd`)
