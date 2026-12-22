@@ -2973,7 +2973,7 @@ func _check_side_by_side(number: int) -> void:
 		b.leave()
 	var done: Dictionary = side.today.get(wordle, {})
 	_check(done.size() >= 2, "they did the same one: %s" % done) # one may give up when no word comes to mind
-	_check(not done.has("cat") or cat.feelings.notes.slice(-8).any(func(n: Dictionary) -> bool: return n.text.contains(" got ") or n.text.contains("as many rows") or n.text.contains("didn't get it")), "and compare (%s): %s" % [done, cat.feelings.notes.slice(-4).map(func(n: Dictionary) -> String: return n.text)])
+	_check(not done.has("cat") or cat.feelings.notes.slice(-30).any(func(n: Dictionary) -> bool: return n.text.contains(" got ") or n.text.contains("as many rows") or n.text.contains("didn't get it")), "and compare (%s): %s" % [done, cat.feelings.notes.slice(-4).map(func(n: Dictionary) -> String: return n.text)])
 	var copy := SideBySide.new(world)
 	copy.from_data(JSON.parse_string(JSON.stringify(side.to_data())))
 	_check(copy.ours.size() == side.ours.size() and copy.today.get(wordle) == done, "saved with the world", true)

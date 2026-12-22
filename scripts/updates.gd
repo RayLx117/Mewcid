@@ -227,6 +227,10 @@ func _say_how_it_goes() -> void:
 	for m in world.minds():
 		if m._desk: # what it did there, so it shows where it gets stuck
 			out.who[m.whose].surfing = {"now": m._desk._state, "did": m._desk._done.slice(-5), "pages": m._desk.pages, "sees": m._desk.what_it_sees()}
+	out.city = world.buildings.list.map(func(b: Dictionary) -> String: # what he has built, and how far along it is
+		var plan := Buildings.plan_of(b)
+		var r := Blueprint.area_of(plan)
+		return "%s \"%s\" %s, %d x %d at %d, %d" % [plan.get("kind", "?"), str(b.name).left(40), b.phase, roundi(r.size.x), roundi(r.size.y), roundi(r.get_center().x), roundi(r.get_center().y)])
 	_put(folder.path_join("state.json"), JSON.stringify(out, "  "))
 
 

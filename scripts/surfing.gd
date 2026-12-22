@@ -37,7 +37,7 @@ const DOES := ["click", "type", "scroll", "back", "search", "leave"]
 const NO_THANKS := "(?i)^(reject( all)?|decline( all)?|deny( all)?|(only |use )?necessary( cookies)?( only)?|no,? thanks?|not now|maybe later|skip|continue without.*|dismiss|close|got it|×|x|✕)$"
 const LETS_PLAY := "(?i)^(play( now| today'?s?.*)?|start( game)?|new game|continue|begin|ok)$"
 const MONEY := "(?i)\\b(subscri(be|ption)s?|free trial|\\d+ ?% off|sale of the|special offer|shop now|buy now|gift cards?|upgrade|pricing|sign ?up|sign ?in|log ?in|register|donate)\\b"
-const FURNITURE := "(?i)^((main |navigation |open |close |toggle |site )*(menu|nav|navigation|sidebar)( button| menu)*|close( button)?|on|off|cancel|settings|toggle .*)$"
+const FURNITURE := "(?i)^((main |navigation |open |close |toggle |site )*(menu|nav|navigation|sidebar)( button| menu)*|close( button)?|on|off|cancel|settings|toggle .*|.*\\blogo\\b.*)$"
 const ARE_YOU_A_ROBOT := "(?i)captcha|verify (that )?you('re| are) (a )?human|unusual traffic|are you a robot|checking your browser|access denied"
 
 var pages := 0
@@ -74,6 +74,7 @@ var _tried := {}                  # things already clicked on this page
 var _tried_at := {}                # the same for every page of this time: {address: {…}}
 var _times := {}                  # how often it was on each
 var _looked_up := {}              # the words it searched for, this time
+var _waits := 0                   # how often it gave this page a moment more
 var _over_it := false             # the field may have something in it already
 var _done := []                   # what it did lately, for the model
 var _line := 0
@@ -387,6 +388,8 @@ func _on_arrived(page: Page) -> void:
 	var other := _page == null or _page.address != page.address
 	_page = page
 	_new_page = _new_page or other
+	if other:
+		_waits = 0
 	if other: # what it tried here before, it doesn't try again
 		if not _tried_at.has(page_key(page.address)):
 			_tried_at[page_key(page.address)] = {}
@@ -405,6 +408,11 @@ func _on_arrived(page: Page) -> void:
 		_go_back_or_on("it was asked if it's a robot")
 		return
 	if _wave_off():
+		return
+	if _new_page and _waits < 4 and _is_bare(): # some pages put their things there one after the other, and a game comes last
+		_waits += 1
+		_state = "settling"
+		_timer = 1.5
 		return
 	if _choice.get("do") == "search" and _words != "":
 		for t in page.things:
@@ -439,6 +447,13 @@ func _on_arrived(page: Page) -> void:
 	_state = "reading"
 
 
+## Hardly anything there yet: only what stands on top of every page of that place.
+func _is_bare() -> bool:
+	if _page.host() == Page.host_of(Web.HOME) or _page.things.any(func(t: Dictionary) -> bool: return t.kind == "canvas") or not _waiting_game(options()).is_empty():
+		return false
+	return _page.text.size() < 3 and _page.pictures.is_empty() and _page.tiles.is_empty() and _page.fours.is_empty() and _page.grid.is_empty() and _page.numbers.is_empty()
+
+
 static func is_kind(page: Page) -> bool:
 	if not Gate.kind_words(page.title + ". " + page.about):
 		return false
@@ -452,7 +467,7 @@ static func is_kind(page: Page) -> bool:
 
 
 func _first_look() -> void:
-	pages += 1
+	pages += int(_page.host() != Page.host_of(Web.HOME)) # looking something up isn't a page yet
 	_seen[page_key(_page.address)] = true
 	_times[page_key(_page.address)] = _times.get(page_key(_page.address), 0) + 1
 	_mind.other_door.was_at(_page.address)
@@ -643,7 +658,7 @@ func _decide() -> void:
 		_do({"do": "leave"})
 		return
 	if (_page.host() == Page.host_of(Web.HOME) and not _page.address.contains("?q=")) or _times.get(page_key(_page.address), 0) > 2: # nothing here, or here again. It goes somewhere else
-		_did("had enough of going round")
+		_did("looked for something else")
 		_goal = ""
 		_choice = {}
 		_state = "start"
@@ -881,7 +896,7 @@ func _do(choice: Dictionary) -> void:
 
 ## In numbers, for whoever looks after the game.
 func what_it_sees() -> Dictionary:
-	return {"title": _page.title.left(60), "things": _page.things.size(), "text": _page.text.size(), "first": _page.things.slice(0, 8).map(func(t: Dictionary) -> String: return "%s %s" % [t.kind, t.words.left(30)]), "fields": _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "field").size()} if _page else {}
+	return {"title": _page.title.left(60), "things": _page.things.size(), "down": roundi(_page.down), "tall": roundi(_page.tall), "text": _page.text.size(), "could": options().slice(0, 8).map(func(t: Dictionary) -> String: return "%s %s" % [t.kind, t.words.left(30)]), "fields": _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "field").size()} if _page else {}
 
 
 func _did(what: String) -> void:
@@ -1053,6 +1068,7 @@ func _puzzle_step() -> bool:
 		_liking = maxf(_liking, 0.5 + 0.2 * _f.who.playful)
 	_steps += 1
 	_words = _last_guess
+	_did("guessed \"%s\", row %d" % [_last_guess, rows.size() + 1])
 	_enter = true
 	_choice = {}
 	_state = "typing"
