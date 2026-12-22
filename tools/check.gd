@@ -1058,6 +1058,9 @@ func _check_answers() -> void:
 		_check(Services.LINES[need][0].begins_with("https://"), "%s is asked safely" % need, true)
 	var bad := {"results": [{"title": "Owl", "url": "https://example.com/owl.mp3", "license": "by", "creator": "x"}, {"title": "Owl", "url": "https://cdn.freesound.org/previews/1/1.mp3", "license": "by-nc-nd", "creator": "x"}]}
 	_check(Services.read("recording", bad).is_empty(), "no sounds from other corners, and none that aren't free", true)
+	var shared := func(file: String, license: String) -> Dictionary: return {"title": "File:%s" % file, "imageinfo": [{"url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/%s" % file, "size": 90000.0, "extmetadata": {"LicenseShortName": {"value": license}, "Artist": {"value": "<a href='x'>Somebody</a>"}}}]}
+	var models := Services.read("model", {"query": {"pages": [shared.call("Snails_and_other_things_in_a_big_box.stl", "CC0"), shared.call("Garden_snail_2.stl", "CC BY-SA 4.0"), shared.call("Snail.stl", "CC BY-NC 4.0"), shared.call("Snail.png", "CC0")]}})
+	_check(models.get("models", []).size() == 2 and Ways.best_named("Snail", models.models).get("name") == "Garden snail 2" and models.models[1].credit == "Somebody, CC BY-SA 4.0" and Ways.best_named("Tail", models.models).is_empty(), "shapes that everyone may use are found by their name", true)
 	_check(Services.news_from("<rss><channel><title>Site</title><item><title>One</title><guid>1</guid></item><item><title><![CDATA[Two & a half]]></title><link>https://x.org/2</link></item></channel></rss>".to_utf8_buffer()).things.size() == 2, "a list of news is read", true)
 	_check(Services.address_of("weather", "1,2;rm").is_empty() and not Services.address_of("where", "a&b=c d").contains("&b"), "a question can't change the address", true)
 	print("ok    answers from outside are only taken apart, never trusted")
@@ -1067,6 +1070,7 @@ func _check_doors(number: int) -> void:
 	Services.pretended = {
 		"file": func(address: String) -> PackedByteArray: return hills() if address.contains("elevation") else (whistle() if address.ends_with(".ogg") else pyramid()),
 		"sound": func(_about: String) -> Dictionary: return {"sounds": [{"name": "Snail", "address": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Snail.ogg", "credit": "Somebody, CC0"}]},
+		"model_too": func(_about: String) -> Dictionary: return {"models": [{"name": "Teapot 1", "address": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Teapot_1.stl", "credit": "Somebody, CC0"}]},
 		"tunes": func(_about: String) -> Dictionary: return {"tunes": [["10", "The Snail"]]},
 		"tune": func(_about: String) -> Dictionary: return {"abc": "ABc def|gfe dcB|A2A A2z|", "key": "Amixolydian", "name": "The Snail"},
 	}
@@ -1151,6 +1155,12 @@ func _check_doors(number: int) -> void:
 		var r: Dictionary = world.ways.record.get(way, {"tried": 0, "worked": 0})
 		_check((r.tried == 1 and r.worked == 1) or world.ways.done.has(way + "|snail"), "%s: %s (%d s)" % [way, said, steps / 20])
 		mind._try = null
+	var brought := [{}]
+	world.ways.fetch("shape", "teapot", mind._rng, func(got: Dictionary) -> void: brought[0] = got)
+	_check(brought[0].get("shape_by") == "Somebody, CC0" and Design.from_recipe(brought[0].get("recipe", {})).problem == "", "a shape nobody told it about is found, and whose it is")
+	for t: Array in [[[0.0, 1.0], [12.0, 2.0], [Tune.REST, 1.0], [5.0, 1.0]], Tune.from_values([1.0, 2.0, 3.0, 900.0]), [[3.0, 4.0]]]:
+		_check(Design.from_recipe(SoundShape.of_tune(t, "tune", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])).problem == "", "a tune can stand there", true)
+	_check(SoundShape.of_recording(PackedByteArray(), "x", []).is_empty() and SoundShape.of_tune([[Tune.REST, 1.0]], "x", []).is_empty(), "silence has no shape", true)
 	var alive := world.items.filter(func(i: Dictionary) -> bool: return Life.is_alive(i))
 	_check(alive.size() >= 2, "%d things have a life of their own" % alive.size())
 	# What turns into what.

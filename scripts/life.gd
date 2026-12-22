@@ -331,6 +331,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		out.append("When somebody is near, %s." % Moves.told(item.moves))
 	if item.has("tune_name"):
 		out.append("It knows a tune: \"%s\"." % item.tune_name)
+	if item.get("shape_by", "") != "":
+		out.append("Its shape is from %s." % item.shape_by)
 	if item.get("credit", "") != "":
 		out.append("I got its voice from %s." % ("you" if item.credit == "from you" else item.credit))
 	return out

@@ -124,6 +124,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/brain.gd` | The small thinking model |
 | `scripts/guesser.gd` | How it guesses words |
 | `scripts/order.gd`, `halls.gd` | What belongs together, places and rooms, the way in, wide carpets between them |
+| `scripts/sound_shape.gd` | What a sound looks like |
 | `scripts/hand.gd` | How somebody else draws, seen in a picture |
 | `scripts/air.gd`, `chart.gd` | What falls and flies over things; numbers as towers |
 | `scripts/pixels.gd` | Turns a picture it saw into its own squares |

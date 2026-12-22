@@ -134,6 +134,7 @@ func question() -> String:
 		"become": return "What was %s before it was that?" % a
 		"bond": return "Who does %s belong with?" % a
 		"hear": return "What would %s sound like, if it was notes?" % a
+		"see": return "What does it look like, what %s sounds like?" % a
 		"window": return "What does the sky look like at %s, right now?" % Feelings.the(about)
 		"paint": return "What if I lived in the colors of %s?" % a
 		"moves": return "Can %s learn to move like that?" % a
@@ -171,7 +172,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "hear", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present"]:
+	if way in ["voice", "tune", "hear", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present", "see"]:
 		return true
 	if way == "become":
 		return null
@@ -222,7 +223,7 @@ func finish() -> void:
 		"borrow": note = "%s does what %s does now: %s." % [name, Feelings.a(got.from), expect]
 		"voice": note = "So that's what %s sounds like." % Feelings.a(about)
 		"tune": note = "%s knows \"%s\" now. Somebody wrote that down once." % [name, got.tune_name]
-		"shape": note = "That is the real shape of %s. Somebody measured it." % Feelings.the(about)
+		"shape": note = "That is the shape of %s. Somebody out there made it and let everyone have it." % Feelings.the(about) if got.has("shape_by") else "That is the real shape of %s. Somebody measured it." % Feelings.the(about)
 		"swell": note = "I made %s round. It was only a picture before." % Feelings.the(about)
 		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
@@ -230,6 +231,7 @@ func finish() -> void:
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
 		"bond": note = "They found each other. %s. I only put it into their heads." % Senses._first(expect.replace("it ", Feelings.the(World.name_of(item)) + " ") if expect.begins_with("it ") else expect)
 		"hear": note = "I turned %s into notes. Higher is more. It was in there the whole time." % got.tune_name
+		"see": note = "That's what %s sounds like, if you could see it. It begins at the bottom." % Feelings.a(about)
 		"window": note = "There's a window to %s now. %s. I put my nose on it." % [Feelings.the(about), Senses._first(expect)]
 		"paint": note = "%s. I took them out of a picture. It feels different to stand there." % Senses._first(expect)
 		"moves": note = "%s knows how to move now. %s." % [name, Senses._first(expect)]

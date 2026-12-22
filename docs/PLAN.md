@@ -134,8 +134,9 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A list of numbers | A row of towers, each exactly as tall as its number (built) | Any page with a table |
 | What moves in the air there | Snow, sparks, fireflies, a fountain, fireworks, northern lights over a thing (built) | Any page about it |
 | Something moving on a page | A flip-book on the wall (built); **a movement to copy** (built), with its own body or for a thing it made: it stares for three seconds and remembers the path | Any page, by watching it for a few seconds |
-| A 3D shape | Rebuilt in cubes | Free model collections (Poly Haven, NASA, museums) |
+| A 3D shape | Rebuilt in cubes (built). It asks for the shape of anything it cares about; whose it is stays with the thing | NASA, and what people share for everyone on Wikimedia Commons (its search still has to be tried on a real PC) |
 | A sound | A voice for a thing, notes to play with | Free sound collections |
+| How something sounds | **A sculpture of the sound** (built): it begins at the bottom and is wide where it was loud or high. It sings when touched | A thing here that has a voice or a tune |
 | A tune in writing | Played by things in the world | Folk tune collections, pages with notes |
 | A number with a unit | Physics in one corner of the world: pull, wind, thick air, bounce (built), size (built) | Any page: "gravity on the moon is 1.62 m/s2" |
 | A number that keeps changing | **Wired** to anything: a lamp as bright as the northern lights, wind from a real place that pushes toys | Weather, earthquakes, tides, the sun, the space station |

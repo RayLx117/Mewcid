@@ -35,6 +35,7 @@ const LIST := {
 	"moves": {"what": "teach %s to move the way I saw it", "trick": "teach a thing a movement from a page", "takes": "watching it move on a page"},
 	"paint": {"what": "paint one of my places in the colors of %s", "trick": "paint a place in the colors of a picture", "takes": "a picture I liked"},
 	"present": {"what": "make something of %s, which you gave me", "trick": "make something out of a present", "takes": "a file from you"},
+	"see": {"what": "build what %s sounds like", "trick": "build a sound, so one can walk around it", "takes": "a thing that has a voice or a tune", "makes": true},
 	"grid": {"what": "let %s live by its rules on a board", "trick": "make little squares that live by rules", "takes": "the rules of a cell game", "makes": true},
 }
 
@@ -85,7 +86,8 @@ func could(way: String, about: String) -> bool:
 		"bond": return s.has("bond") and Cards.can_make(about)
 		"become": return s.has("stages") and Cards.can_make(about)
 		"hear": return s.has("chart") or s.has("paints") or s.has("moves")
-		"shape": return s.has("file") or shape_named(about) != ""
+		"shape": return s.has("file") or shape_named(about) != "" or Cards.can_make(about)
+		"see": return not _heard_from(about).is_empty()
 		"swell": return s.has("solid")
 		"land", "window": return s.has("at")
 		"law": return s.has("law")
@@ -103,7 +105,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "bond": 1.9, "become": 1.9, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "see": 1.5, "bond": 1.9, "become": 1.9, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -169,13 +171,25 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 					back.call({} if notes.is_empty() else {"tune": notes, "tune_name": pick[1], "life": [{"when": "touch", "do": "sing"}]})))
 		"shape":
 			var address: String = s.get("file", shape_named(about))
-			_world.services.ask_file(address, func(bytes: PackedByteArray) -> void:
-				if bytes.is_empty():
-					why_not = "The shape was gone when I got there."
-					back.call({})
-					return
-				var colors: Array = Cards.of(about).get("colors", SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false)))
-				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.from_model(bytes, about, colors)), back))
+			if address != "":
+				_bring_shape(address, about, "", back)
+			else:
+				_find_shape(title, about, 0, back)
+		"see":
+			var from := _heard_from(about)
+			var colors := _colors_for(about)
+			var out := {}
+			if from.has("voice"):
+				var sound := _world.sounds.kept(from.voice)
+				out = {"voice": from.voice, "credit": from.get("credit", ""), "recipe": SoundShape.of_recording(sound.data, about, colors) if sound else {}}
+			elif from.has("tune"):
+				out = {"tune": from.tune.duplicate(true), "tune_name": from.get("tune_name", ""), "recipe": SoundShape.of_tune(from.tune, about, colors)}
+			if out.get("recipe", {}).is_empty():
+				why_not = "It was too quiet to build."
+				out = {}
+			else:
+				out.life = [{"when": "touch", "do": "sing"}]
+			back.call(out)
 		"swell":
 			back.call({"recipe": s.solid.duplicate(true)})
 		"land":
@@ -215,6 +229,67 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"cells": s.cells.duplicate(true), "recipe": Automaton.board(about, s.cells)})
 		_:
 			back.call({})
+
+
+func _colors_for(about: String) -> Array:
+	return Cards.of(about).get("colors", SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false)))
+
+
+## A thing about this that can be heard: with a voice, or with a tune.
+func _heard_from(about: String) -> Dictionary:
+	for i in _world.items:
+		if i.type == "piece" and (i.has("voice") or i.has("tune")) and (World.name_of(i) == about or i.get("becomes", {}).get("whole", {}).get("name", "") == about):
+			return i
+	return {}
+
+
+func _bring_shape(address: String, about: String, by: String, back: Callable) -> void:
+	_world.services.ask_file(address, func(bytes: PackedByteArray) -> void:
+		if bytes.is_empty():
+			why_not = "The shape was gone when I got there."
+			back.call({})
+			return
+		var colors := _colors_for(about)
+		_aside(func() -> Dictionary:
+			var got := _as_recipe(ShapeReader.from_model(bytes, about, colors))
+			if by != "" and not got.is_empty():
+				got.shape_by = by
+			return got, back))
+
+
+## Somebody may have measured or built one and shared it with everyone.
+func _find_shape(title: String, about: String, step: int, back: Callable) -> void:
+	_world.services.ask(["model", "model_too"][step], title, func(found: Dictionary) -> void:
+		var pick := best_named(title, found.get("models", []))
+		if not pick.is_empty():
+			_bring_shape(pick.address, about, pick.credit, back)
+		elif step == 0:
+			_find_shape(title, about, 1, back)
+		else:
+			why_not = "Nobody has shared the shape of one."
+			back.call({}))
+
+
+## The one that is called what it's looking for, with the least besides. "Snail shell" is not a snail, but better than nothing; "snail" in the
+## small print doesn't count.
+static func best_named(title: String, all: Array) -> Dictionary:
+	var words := _plain_words(title)
+	var best := {}
+	var least := 5
+	for m: Dictionary in all:
+		var its := _plain_words(m.name)
+		if not words.is_empty() and words.all(func(w: String) -> bool: return its.has(w)) and its.size() - words.size() < least:
+			least = its.size() - words.size()
+			best = m
+	return best
+
+
+static func _plain_words(text: String) -> Array:
+	var out := []
+	for w in RegEx.create_from_string("[^a-z]+").sub(text.to_lower(), " ", true).split(" ", false):
+		if w.length() > 1:
+			out.append(w.trim_suffix("s") if w.length() > 3 else w)
+	return out
 
 
 ## The other one is here already, or could be made, or nobody here has ever seen one.
@@ -376,6 +451,12 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		item.voice = _world.sounds.keep(got.sound)
 		item.credit = got.get("credit", "")
 		expect = "it makes its own sound"
+	if got.has("voice"): # one that is here already
+		item.voice = got.voice
+		item.credit = got.get("credit", "")
+		expect = "it sounds like it looks"
+	if got.has("shape_by"):
+		item.shape_by = got.shape_by
 	if got.has("tune"):
 		item.tune = got.tune
 		item.tune_name = got.get("tune_name", "")

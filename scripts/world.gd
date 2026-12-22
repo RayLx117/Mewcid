@@ -826,6 +826,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("sky")
 	if item.has("flip") and not Flipbook.is_sound(item.flip):
 		item.erase("flip")
+	if item.has("shape_by") and not item.shape_by is String:
+		item.erase("shape_by")
 	if item.has("voice") and not item.voice is String:
 		item.erase("voice")
 	if item.has("making") and not Pastime.making_is_sound(item.making):

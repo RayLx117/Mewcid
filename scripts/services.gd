@@ -29,6 +29,8 @@ const LINES := {
 	"edits": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=recentchanges&rcnamespace=0&rctype=edit%7Cnew&rcshow=!bot&rclimit=25&rcprop=title%7Cids", 0.0],
 	"sound": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=filetype%3Aaudio%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"recording": ["https://api.openverse.org/v1/audio/?license=cc0,by,by-sa&page_size=12&q={0}", 30.0],
+	"model": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=filetype%3A3d%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
+	"model_too": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch={0}%20stl&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"tunes": ["https://thesession.org/tunes/search?format=json&q={0}", 30.0],
 	"tune": ["https://thesession.org/tunes/{0}?format=json", 30.0],
 }
@@ -329,6 +331,14 @@ static func read(need: String, said: Variant) -> Dictionary:
 					var more := _dict(i, "extmetadata")
 					all.append(_sound(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size"))))
 			return _sounds(all)
+		"model", "model_too":
+			var all := []
+			for p in _list(_dict(said, "query"), "pages"):
+				for i in _list(p, "imageinfo"):
+					var more := _dict(i, "extmetadata")
+					all.append(_shared(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size")), ["stl"]))
+			all = all.filter(func(s: Dictionary) -> bool: return not s.is_empty())
+			return {"models": all} if not all.is_empty() else {}
 		"recording":
 			var all := []
 			for a in _list(said, "results"):
@@ -348,11 +358,16 @@ static func read(need: String, said: Variant) -> Dictionary:
 
 
 static func _sound(title: Variant, url: Variant, license: Variant, by: Variant, size: float) -> Dictionary:
+	return _shared(title, url, license, by, size, ["ogg", "oga", "mp3", "wav"])
+
+
+## A file somebody shares, if everyone may use it, with whose it is.
+static func _shared(title: Variant, url: Variant, license: Variant, by: Variant, size: float, kinds: Array) -> Dictionary:
 	if _free == null:
 		_free = RegEx.create_from_string(FREE)
 	if not title is String or not url is String or not license is String or _free.search(license.strip_edges()) == null or not Gate.kind_words(title) or size > MOST:
 		return {}
-	if not FILES.any(func(f: String) -> bool: return url.begins_with(f)) or not url.get_slice("?", 0).get_extension().to_lower() in ["ogg", "oga", "mp3", "wav"]:
+	if not FILES.any(func(f: String) -> bool: return url.begins_with(f)) or not url.get_slice("?", 0).get_extension().to_lower() in kinds:
 		return {}
 	var who := RegEx.create_from_string("<[^>]*>").sub(by, "", true) if by is String else ""
 	return {"name": words(title.trim_prefix("File:").get_basename().replace("_", " "), 60), "address": url, "credit": ("%s, %s" % [words(who, 50), license.left(20)]).trim_prefix(", ")}
