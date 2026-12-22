@@ -984,7 +984,7 @@ func _load() -> bool:
 		feelings = Feelings.newborn(rng)
 		feelings.from_data(data.get("feelings"))
 		order = Order.newborn(self, rng)
-		if not data.has("home_at"): # from when home was right beside the computer
+		if not data.get("home_at") is float or data.home_at > order.parts[0].area[0] + 1.0: # from when home was right beside the computer
 			_home_as_it_was()
 		order.from_data(data.get("order"))
 		kept = data.kept if data.get("kept") is Array else []
