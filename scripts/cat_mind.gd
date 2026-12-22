@@ -125,6 +125,7 @@ var _errand := ""          # what it goes to the computer for, if it has somethi
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
 var _try: Trying           # what it is trying to bring in, see trying.gd
+var _goes := 0                # how often in a row it tried its luck
 var _presents: Array = []  # from you, not looked at yet
 var tried := 0
 var tended := 0
@@ -173,6 +174,7 @@ func begin(saved_job: Dictionary) -> void:
 	_world.life.did.connect(_something_happened)
 	_world.bonds.met.connect(_they_met)
 	_world.life.became.connect(_it_became)
+	_world.life.lucky.connect(_it_was_lucky)
 	if whose == "cat":
 		_world.mailbox.got.connect(_got_mail)
 	_world.presents.unpacked.connect(func(p: Dictionary) -> void:
@@ -994,7 +996,7 @@ func _pick_old() -> Dictionary:
 	var best: Dictionary = all[0]
 	var top := -1.0
 	for item in all:
-		var pull: float = _rng.randf() * (0.5 + item.fondness + (0.5 if item.get("score", 0.5) < 0.3 else 0.0))
+		var pull: float = _rng.randf() * (0.5 + item.fondness + (0.5 if item.get("score", 0.5) < 0.3 else 0.0) + (1.0 if item.has("luck") and int(item.luck.hit) == 0 else 0.0))
 		if pull > top:
 			top = pull
 			best = item
@@ -1014,6 +1016,9 @@ func _remember() -> void:
 		_rest()
 		return
 	var name := World.name_of(_old)
+	if _old.has("luck") and int(_old.luck.hit) == 0:
+		_once_more()
+		return
 	if Life.is_alive(_old):
 		_world.life.touch(_old)
 	if int(_old.get("happened", 0)) > int(_old.get("noticed", 0)):
@@ -1045,6 +1050,52 @@ func _remember() -> void:
 		feelings.feel("%s looked worse than it remembered" % Feelings.the(name), {"pride": -0.15, "interest": 0.1},
 				"I don't know what I saw in %s.|%s looked better in my head." % [Feelings.the(name), Feelings.The(name)])
 	_rest()
+
+
+## It isn't one of the rare ones yet. Just once more. And once more.
+func _once_more() -> void:
+	var name := World.name_of(_old)
+	var luck: Dictionary = _old.luck
+	_goes += 1
+	cat.hop = 0.5
+	var before := int(luck.tries)
+	_world.life.touch(_old)
+	_world.life.try_luck(_old, _rng.randi_range(1, 7))
+	if int(luck.hit) > 0:
+		_goes = 0
+		_be("revisit", _rng.randf_range(6.0, 10.0)) # it has to look at that for a while
+		return
+	if _goes < 14 and feelings.now.energy > -0.5 and _rng.randf() < 0.5 + 0.2 * feelings.who.patient + (0.2 if feelings.obsession == name else 0.0):
+		if senses.ready_for("once more", 60.0):
+			feelings.say("once more.|not yet.|" + str(int(luck.tries)) + ".", "idea", 0.6)
+		_be("revisit", _rng.randf_range(1.2, 2.6))
+		return
+	_goes = 0
+	_old.care = minf(_old.care + 0.3, 1.0)
+	var many := int(luck.tries)
+	var close: bool = many > luck["in"]
+	feelings.feel("it tried its luck", {"interest": 0.12, "calm": 0.06 if not close else -0.06},
+			"%d tries. By now it should have happened. It says %s. I'm not angry at %s." % [many, Luck.odds(luck), Feelings.the(name)] if close else
+			"%s: %d tries now. It's %s. I have time.|I tried %d more times with %s. Nothing. That only means it's still coming.".replace("%d more", "%d more" % (many - before)) % ([Feelings.The(name), many, Luck.odds(luck), Feelings.the(name)]) if senses.ready_for("counted its tries", 500.0) else "")
+	_rest()
+
+
+## It happened. Whoever touched it.
+func _it_was_lucky(item: Dictionary) -> void:
+	if World.maker_of(item) != whose:
+		return
+	var name := World.name_of(item)
+	item.fondness = 1.0
+	item.care = 1.0
+	item.happened = int(item.get("happened", 0)) + 1
+	cat.hop = 1.0
+	_world.computer.wonder = 1.0
+	var d: Dictionary = item.luck
+	var sure := clampf(1.0 - log(maxf(d["in"], 2.0)) / 25.0, 0.3, 1.0) # the rarer, the bigger
+	feelings.feel("the rare thing happened", {"joy": 0.7 - 0.4 * sure, "pride": 0.2, "interest": 0.4}, "It happened. %s is one of the rare ones. %s, and it took %d tries. I counted every one." % [Feelings.The(name), Senses._first(Luck.odds(d)), int(d.hit)])
+	feelings.say("it happened. IT HAPPENED.|look. look. it's the rare one.", "surprise", 1.0)
+	var s := feelings._meet(name)
+	s.interest = minf(s.interest + 0.4, 1.0)
 
 
 # --- Sleeping ------------------------------------------------------------------------------

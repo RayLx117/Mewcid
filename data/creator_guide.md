@@ -97,7 +97,7 @@ Being heard and seen
 - `note(half_steps, at, loud := 0.6)`, `knock(at, hard := 0.5)`, `burst(at, color, count := 8)`
 
 From the real internet (use it where it fits: this world lives on it)
-- `read_about(name) -> Dictionary` what they found out about something; only what is known is in it, so always `.get(key, otherwise)`: `colors` [Color], `long` real metres, `list` [[name, number]] with `list_of`, `place` [north, east], `wind` km/h, `gravity` m/s2, `before` stages it goes through, `stuff` what it's made of {`of`, `heavy` g/cm3, `bounce`, `grip`, `breaks`, `rings`}, `lines` sentences
+- `read_about(name) -> Dictionary` what they found out about something; only what is known is in it, so always `.get(key, otherwise)`: `colors` [Color], `long` real metres, `list` [[name, number]] with `list_of`, `place` [north, east], `wind` km/h, `gravity` m/s2, `before` stages it goes through, `stuff` what it's made of {`of`, `heavy` g/cm3, `bounce`, `grip`, `breaks`, `rings`}, `one_in` how rare (10000.0: one in ten thousand), `lines` sentences
 - `outside(what) -> float` 0 to 1, right now: "wind" "rain" "heat" "clouds" "waves" "tide" "sunstorm" "station" (the space station overhead) "moon" (how full) "sun" (day). A kite flies on the real wind, a boat rises with the real tide
 - `happened(what) -> int` how often since you first asked: "quake" (somewhere on earth) "edit" (somebody changed an encyclopedia page) "hour"
 

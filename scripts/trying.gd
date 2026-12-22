@@ -131,6 +131,7 @@ func question() -> String:
 		"stuff":
 			var of: String = Cards.scraps_of(about).get("stuff", {}).get("of", "")
 			return "What would %s feel like, if it was really %s?" % [a, of] if of != "" else "How heavy is %s really?" % a
+		"luck": return "How many times would I have to try, until %s is one of the rare ones?" % a
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
@@ -175,7 +176,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "hear", "law", "stuff", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present", "see"]:
+	if way in ["voice", "tune", "hear", "law", "stuff", "luck", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present", "see"]:
 		return true
 	if way == "become":
 		return null
@@ -231,6 +232,7 @@ func finish() -> void:
 		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"stuff": note = "I gave %s its real weight. %s. Small ones fall out when you touch it." % [Feelings.the(World.name_of(item)), Senses._first(expect)]
+		"luck": note = "It says: \"%s\" So %s has the same luck now. %s. I tried once. Nothing. I'll try again." % [got.luck.because, Feelings.the(World.name_of(item)), Senses._first(Luck.odds(got.luck))] if int(item.luck.hit) == 0 else "%s is one of the rare ones already. %s. I only touched it." % [name, Senses._first(Luck.odds(got.luck))]
 		"count": note = "I built the numbers of %s. %s" % [Feelings.the(about), Chart.told(got.chart)]
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
 		"bond": note = "They found each other. %s. I only put it into their heads." % Senses._first(expect.replace("it ", Feelings.the(World.name_of(item)) + " ") if expect.begins_with("it ") else expect)

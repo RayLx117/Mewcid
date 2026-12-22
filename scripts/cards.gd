@@ -11,7 +11,7 @@ const KEPT := 1200
 static var mine := {}
 
 ## What it could do with some of them: name -> what pages said about it that can become part of
-## this world, see ways.gd. {"life", "needs", "at", "long", "law", "stuff", "air", "chart", "cells", "file", "news", "solid", "flip", "bond", "stages", "word"}, each only if it's known.
+## this world, see ways.gd. {"life", "needs", "at", "long", "law", "stuff", "luck", "air", "chart", "cells", "file", "news", "solid", "flip", "bond", "stages", "word"}, each only if it's known.
 static var scraps := {}
 const SCRAPS_KEPT := 300
 
@@ -157,6 +157,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var stuff := Stuff.in_text(Surfing.short_title(page.title), text)
 	if not stuff.is_empty():
 		s.stuff = stuff
+	var luck := Luck.in_text(text)
+	if not luck.is_empty():
+		s.luck = luck
 	var air := Air.in_text(page.title, text)
 	if not air.is_empty():
 		s.air = air
@@ -211,6 +214,8 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if s.has("stages") and not Becoming.is_sound(s.stages):
 		return false
 	if s.has("stuff") and not Stuff.is_sound(s.stuff):
+		return false
+	if s.has("luck") and not Luck.is_sound(s.luck):
 		return false
 	if s.has("wants") and not Wants.all_sound(s.wants):
 		return false

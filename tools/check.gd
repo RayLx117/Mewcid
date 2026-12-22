@@ -1045,6 +1045,18 @@ func _check_reading_lives() -> void:
 		_check(stuff.get("of", "") == row[2] and (stuff.is_empty() or Stuff.is_sound(stuff)), "%s: %s" % [row[0], Stuff.told(stuff) if not stuff.is_empty() else "it doesn't say what it's made of"], true)
 	var heavy := Stuff.in_text("Osmium", "Osmium has a density of 22.59 g/cm3. It is brittle.")
 	_check(absf(heavy.get("heavy", 0.0) - 22.59) < 0.01 and heavy.breaks > 0.5 and absf(Stuff.in_text("Cloud thing", "Its density is about 1,060 kg/m3.").get("heavy", 0.0) - 1.06) < 0.001, "a density counts", true)
+	for row: Array in [["Clovers are small. About one in 10,000 clovers has four leaves.", 10000.0], ["Only 1 in 2 million lobsters is bright blue.", 2000000.0], ["A white moose is rare. Less than 1% of all moose are white.", 100.0], ["One in every five oysters is empty.", 5.0],
+			["One in four people like it.", 0.0], ["It was built in 1998, one in a row of towers.", 0.0], ["One in 1998 was sold.", 0.0], ["Only 30% of the sea is blue.", 0.0], ["One in ten snails dies.", 0.0], ["One in the garden is red.", 0.0]]:
+		var luck := Luck.in_text(row[0])
+		_check(luck.get("in", 0.0) == row[1] and (luck.is_empty() or Luck.is_sound(luck)), "\"%s\": %s" % [row[0], Luck.odds(luck) if not luck.is_empty() else "no luck in that"], true)
+	var luck := Luck.in_text("Only 1 in 20 snails is bright blue.")
+	var tries := 0
+	for i in 400:
+		luck.hit = 0
+		luck.tries = 0
+		Luck.roll(luck, 100000)
+		tries += int(luck.hit)
+	_check(absf(tries / 400.0 - 20.0) < 5.0 and luck.color != "" and not Luck.roll(luck, 100), "1 in 20 takes 20 tries, about: %.1f" % (tries / 400.0))
 	_check(LawField.in_text("The wind was strong. She bought a rubber duck for 5 dollars.").is_empty(), "nothing said, nothing taken", true)
 	var game := Automaton.from_text("x = 3, y = 3, rule = B3/S23\nbob$2bo$3o!")
 	_check(game.get("start", "").count("1") == 5, "the first cells of a cell game are read", true)
@@ -1174,7 +1186,7 @@ func _check_doors(number: int) -> void:
 	mind.with_pictures = false
 	mind.use_rng_seed(number)
 	main.player.position = Vector3(30, 0, 30)
-	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "stages": {"stages": ["egg", "snail"], "own": "snail", "days": 20.0, "because": "Snails hatch from eggs."}, "bond": [{"how": "chase", "with": "mushroom", "because": "Snails eat mushrooms."}], "law": {"gravity": 1.62}, "stuff": Stuff.in_text("Snail", "A snail is an animal. Its shell is nice. Toy snails are made of glass."), "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
+	Cards.keep_scraps("snail", {"life": Life.from_text("It glows when touched. It turns slowly."), "needs": Life.needs_from("Feed it every day."), "at": [46.5, 8.0], "long": 7.0, "stages": {"stages": ["egg", "snail"], "own": "snail", "days": 20.0, "because": "Snails hatch from eggs."}, "bond": [{"how": "chase", "with": "mushroom", "because": "Snails eat mushrooms."}], "law": {"gravity": 1.62}, "luck": Luck.in_text("Only 1 in 40 snails is bright blue."), "stuff": Stuff.in_text("Snail", "A snail is an animal. Its shell is nice. Toy snails are made of glass."), "air": Air.in_text("Snow", "Snow falls from the clouds. Heavy snow falls in winter. Snow is white. Snow lies on the ground."),
 		"chart": {"of": "Speed", "rows": [["snail", 0.05], ["cat", 48.0], ["horse", 88.0], ["falcon", 389.0]]}, "cells": Automaton.from_text("B36/S23"),
 		"file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "solid": ShapeReader.from_model(pyramid(), "snail", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])})
 	for page: Array in [["Firework", "Fireworks burst high in the air. A firework is launched from a tube. Fireworks explode in many colors.", "fireworks", "burst", "always"],
@@ -1248,6 +1260,18 @@ func _check_doors(number: int) -> void:
 		var r: Dictionary = world.ways.record.get(way, {"tried": 0, "worked": 0})
 		_check((r.tried == 1 and r.worked == 1) or world.ways.done.has(way + "|snail"), "%s: %s (%d s)" % [way, said, steps / 20])
 		mind._try = null
+	# It tries its luck until it happens.
+	var hopeful := world.items.filter(func(i: Dictionary) -> bool: return i.has("luck"))
+	_check(not hopeful.is_empty(), "something here has real odds")
+	if not hopeful.is_empty():
+		var goes := 0
+		while int(hopeful[0].luck.hit) == 0 and goes < 400:
+			mind._old = hopeful[0]
+			mind._remember()
+			goes += 1
+		_check(int(hopeful[0].luck.hit) > 0 and World.is_sound(JSON.parse_string(JSON.stringify(hopeful[0]))) and hopeful[0].has("air"), "after %d tries it's one of the rare ones: %s" % [int(hopeful[0].luck.hit), mind.feelings.notes[-1].text])
+		_check(world.design_of(hopeful[0].recipe).problem == "", "and still stands", true)
+		mind._rest()
 	var brought := [{}]
 	world.ways.fetch("shape", "teapot", mind._rng, func(got: Dictionary) -> void: brought[0] = got)
 	_check(brought[0].get("shape_by") == "Somebody, CC0" and Design.from_recipe(brought[0].get("recipe", {})).problem == "", "a shape nobody told it about is found, and whose it is")

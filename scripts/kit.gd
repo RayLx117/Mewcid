@@ -516,7 +516,7 @@ const HAPPENING := ["quake", "edit", "hour"]
 ## What they found out about something on the internet. Only what is known is in it, so: known.get("long", 2.0)
 ## "colors": [Color], "long": metres, "list": [[name, number]] and "list_of": what is counted, "place": [north, east],
 ## "wind": km/h and "gravity": m/s2 there, "before": what it was before it became that,
-## "stuff": {"of": "glass", "heavy": g/cm3, "bounce", "grip", "breaks", "rings": 0 to 1}, "lines": what a page said.
+## "stuff": {"of": "glass", "heavy": g/cm3, "bounce", "grip", "breaks", "rings": 0 to 1}, "one_in": 10000.0 for something that rare, "lines": what a page said.
 func read_about(name: String) -> Dictionary:
 	var card := Cards.named(name)
 	var s: Dictionary = Cards.scraps_of(name)
@@ -538,6 +538,8 @@ func read_about(name: String) -> Dictionary:
 			out[key] = float(s.law[key])
 	if s.has("stuff"):
 		out.stuff = s.stuff.duplicate()
+	if s.has("luck"):
+		out.one_in = float(s.luck["in"])
 	if s.has("stages") and s.stages.get("stages") is Array:
 		out.before = s.stages.stages.map(func(t: Variant) -> String: return str(t.get("name", "")) if t is Dictionary else str(t))
 	var lines: Array[String] = []

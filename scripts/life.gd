@@ -68,6 +68,8 @@ static var _known := {}
 signal did(item: Dictionary, rule: int)
 ## Something turned into the next thing it is: item, what it was.
 signal became(item: Dictionary, was: String)
+## One of the rare ones: it happened at last.
+signal lucky(item: Dictionary)
 
 var world: World
 var bits: Array[Play.Toy] = []
@@ -295,6 +297,8 @@ func living_count() -> int:
 
 ## Someone touched it: you walked into it, or an animal put a paw on it.
 func touch(item: Dictionary) -> void:
+	if item.has("luck"):
+		try_luck(item)
 	if _living.has(int(item.id)):
 		var l: Living = _living[int(item.id)]
 		if l.touched <= 0.0:
@@ -307,7 +311,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("stuff") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky") or item.has("bond") or item.has("becomes")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("stuff") or item.has("luck") or item.has("cells") or item.has("flip") or item.has("air") or item.has("moves") or item.has("sky") or item.has("bond") or item.has("becomes")
 
 
 ## What the cat would say about how this lives, a sentence each.
@@ -323,6 +327,8 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 		out.append("Next to it, %s." % rule)
 	if item.has("stuff"):
 		out.append(Senses._first(Stuff.told(item.stuff)) + ".")
+	if item.has("luck"):
+		out.append(Senses._first(Luck.told(item.luck)) + ".")
 	if item.has("air"):
 		out.append(Senses._first(Air.told(item.air)) + ".")
 	if item.has("cells"):
@@ -346,7 +352,7 @@ static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
 
 ## Can someone do something with it?
 static func answers_to_touch(item: Dictionary) -> bool:
-	return Pastime.is_due(item) or item.has("needs") or item.has("stuff") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
+	return Pastime.is_due(item) or item.has("needs") or item.has("stuff") or item.has("luck") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
 
 
 ## Something was put on it or taken off.
@@ -474,7 +480,7 @@ func live_alone(item: Dictionary, delta: float) -> void:
 	if not _living.has(int(item.id)):
 		wake_for_checks(item)
 		touch(item)
-	elif _living[int(item.id)].is_gone():
+	if not _living.has(int(item.id)) or _living[int(item.id)].is_gone(): # that touch may have changed it
 		return
 	_live(_living[int(item.id)], delta, world.walkers())
 
@@ -762,6 +768,23 @@ func _throw_bits(l: Living) -> void:
 		bit.linear_velocity = Vector3(randf_range(-1.6, 1.6), randf_range(2.0, 3.6), randf_range(-1.6, 1.6))
 		bit.set_meta("born", Time.get_ticks_msec())
 		bits.append(bit)
+
+
+## So many tries. Returns true if it's one of the rare ones now.
+func try_luck(item: Dictionary, times := 1) -> bool:
+	if not Luck.roll(item.luck, times):
+		return false
+	if item.has("becomes"): # it stays like this, whatever it was going to be
+		item.erase("becomes")
+	world.change_shape(item, Luck.rare(item.recipe, item.luck.color))
+	if not item.has("air"):
+		item.air = {"way": "swirl", "stuff": "stars", "colors": Air.STUFF.stars[1].duplicate(), "when": "always", "because": item.luck.because}
+	if _living.has(int(item.id)):
+		_throw_bits(_living[int(item.id)])
+	changed(item)
+	world.sounds.sing(Vector3(item.at[0], 0.9, item.at[1]), item)
+	lucky.emit(item)
+	return true
 
 
 ## A small one falls out of it, as heavy and as bouncy as what it's made of. It breaks if that breaks.

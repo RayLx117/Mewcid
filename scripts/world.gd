@@ -881,6 +881,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("air")
 	if item.has("stuff") and not Stuff.is_sound(item.stuff):
 		item.erase("stuff")
+	if item.has("luck") and not Luck.is_sound(item.luck):
+		item.erase("luck")
 	if item.has("law") and not LawField.is_sound(item.law):
 		item.erase("law")
 	if item.has("seen") and not (item.seen is Dictionary and item.seen.values().all(func(s: Variant) -> bool: return s is Dictionary and s.get("says") is String and s.get("guess") is String)):

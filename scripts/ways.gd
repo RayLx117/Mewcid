@@ -29,6 +29,7 @@ const LIST := {
 	"window": {"what": "make a window that looks at the sky over %s", "trick": "look at the sky of a faraway place", "takes": "a place on the map", "makes": true},
 	"law": {"what": "make things move around %s like they move there", "trick": "make it feel like another place, around a thing", "takes": "how it is there: the pull, the wind, the air"},
 	"stuff": {"what": "make %s out of what it's really made of", "trick": "give a thing its real weight and feel", "takes": "what a page said it's made of"},
+	"luck": {"what": "find out how rare one like %s is, and let it try to be one of those", "trick": "give a thing real odds, and try again and again", "takes": "how rare something is, from a page"},
 	"air": {"what": "put in the air over %s what is in the air there", "trick": "make something fall or fly over a thing", "takes": "what a page said moves in the air"},
 	"count": {"what": "build the numbers of %s, each as tall as it is", "trick": "build numbers as towers", "takes": "a list of numbers on a page", "makes": true},
 	"pace": {"what": "walk how long %s really is", "trick": "walk how long something really is", "takes": "how long a page said it is"},
@@ -93,6 +94,7 @@ func could(way: String, about: String) -> bool:
 		"land", "window": return s.has("at")
 		"law": return s.has("law")
 		"stuff": return s.has("stuff") and Cards.can_make(about)
+		"luck": return s.has("luck") and Cards.can_make(about)
 		"air": return s.has("air")
 		"count": return s.has("chart")
 		"pace": return s.has("long")
@@ -107,7 +109,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "stuff": 1.7, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "see": 1.5, "bond": 1.9, "become": 1.9, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "stuff": 1.7, "luck": 1.8, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "see": 1.5, "bond": 1.9, "become": 1.9, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -217,6 +219,8 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"law": s.law.duplicate()})
 		"stuff":
 			back.call({"stuff": s.stuff.duplicate()})
+		"luck":
+			back.call({"luck": s.luck.duplicate()})
 		"count":
 			back.call({"chart": s.chart.duplicate(true), "recipe": Chart.recipe(about, s.chart, Cards.of(about).get("colors", SoftThing.family_colors("ember", "tide").map(func(c: Color) -> String: return c.to_html(false))))})
 		"air":
@@ -472,6 +476,9 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 		item.stuff = got.stuff.duplicate()
 		expect = Stuff.told(got.stuff)
 		_world.life.drop_small(item)
+	if got.has("luck") and item.has("recipe"):
+		item.luck = got.luck.duplicate()
+		expect = Luck.told(got.luck)
 	if got.has("chart"):
 		item.chart = got.chart.duplicate(true)
 		expect = Chart.told(got.chart)
