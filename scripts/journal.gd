@@ -18,6 +18,7 @@ var _leaf := 0                # of the notebook: the cat's, what it thinks of yo
 var _lines := []              # what the lines about you are about
 var _shown := 0               # whose insides F3 shows: 0 nobody, 1 the cat, 2 the raccoon
 var _side := 0          # of the computer, when you sit there
+var _web: Web           # your own page, when you do
 var _eyes_were := Transform3D.IDENTITY
 
 @onready var main: Node3D = get_parent()
@@ -121,15 +122,17 @@ func _computer_hint() -> String:
 		return "(this copy has no browser in it)"
 	if not web.on:
 		return "(the internet is off, see the menu)"
-	return "use the computer" if web.in_use == "" else "ask for a turn"
+	return "use the computer" if main.world.whoever_is_at(int(_target.computer)) == null else "ask for a turn"
 
 
 func sit_down(side: int) -> void:
 	var player: Player = main.player
-	var web: Web = main.world.web
-	if not web.take("you"):
-		if web.in_use != "":
-			main.world.whoever_is_at_the_keys().you_want_a_turn()
+	var there: CatMind = main.world.whoever_is_at(side)
+	if there:
+		there.you_want_a_turn()
+		return
+	_web = main.world.web.sit("you", side)
+	if _web == null:
 		return
 	_side = side
 	player.seated = true
@@ -146,7 +149,8 @@ func stand_up() -> void:
 	if not player.seated:
 		return
 	player.seated = false
-	main.world.web.give_back("you")
+	if _web:
+		_web.give_back("you")
 	player.body.visible = true
 	create_tween().set_trans(Tween.TRANS_SINE).tween_property(player.camera, "transform", _eyes_were, 0.4)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -154,7 +158,7 @@ func stand_up() -> void:
 
 ## Everything goes to the page. Only Esc is yours: it lets go.
 func _at_the_keys(event: InputEvent) -> void:
-	var web: Web = main.world.web
+	var web := _web
 	if event is InputEventKey:
 		if event.keycode == KEY_ESCAPE:
 			if event.pressed:

@@ -33,8 +33,8 @@ var _halo: ComputerLights
 var _st: SurfaceTool
 var _side := 0
 var _screens: Array[ShaderMaterial] = []
-var _on_web := 0.0
-var _shown: Texture2D
+var _on_web: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _shown: Array = [null, null, null, null]
 
 
 func _ready() -> void:
@@ -69,26 +69,26 @@ func _process(delta: float) -> void:
 	_halo.position.y = TOP + 0.5 + 0.08 * sin(Time.get_ticks_msec() * 0.0006)
 
 
+## Whoever sits at a side has their page on the screens there. The other sides go on showing the time.
 func _show_web(delta: float) -> void:
-	var page: Texture2D = web.picture() if web and web.is_open() else null
-	_on_web = move_toward(_on_web, 1.0 if page else 0.0, delta * 1.8)
-	if page and page != _shown:
-		_shown = page
-		for m in _screens:
-			m.set_shader_parameter("page", page)
-	if _on_web <= 0.0:
-		if _shown:
-			_shown = null
-			for m in _screens:
-				m.set_shader_parameter("web", 0.0)
-				m.set_shader_parameter("page", null)
-		return
-	var paw := Vector3(-1, -1, 0)
-	if web.in_use != "" and web.in_use != "you":
-		paw = Vector3(web.pointer.x / Web.VIEW.x, (web.pointer.y + Web.BAR) / Web.VIEW.y, float(web.is_pressing()))
-	for m in _screens:
-		m.set_shader_parameter("web", _on_web)
-		m.set_shader_parameter("paw", paw)
+	for side in 4:
+		var there: Web = web.at_side(side) if web else null
+		var page: Texture2D = there.picture() if there and there.is_open() else null
+		if page == null and _on_web[side] <= 0.0 and _shown[side] == null:
+			continue
+		_on_web[side] = move_toward(_on_web[side], 1.0 if page else 0.0, delta * 1.8)
+		var paw := Vector3(-1, -1, 0)
+		if page and there.in_use != "you":
+			paw = Vector3(there.pointer.x / Web.VIEW.x, (there.pointer.y + Web.BAR) / Web.VIEW.y, float(there.is_pressing()))
+		if page:
+			_shown[side] = page
+		elif _on_web[side] <= 0.0 or not is_instance_valid(_shown[side]):
+			_shown[side] = null
+			_on_web[side] = 0.0
+		for m: ShaderMaterial in [_screens[side * 2], _screens[side * 2 + 1]]:
+			m.set_shader_parameter("page", _shown[side])
+			m.set_shader_parameter("web", _on_web[side])
+			m.set_shader_parameter("paw", paw)
 
 
 ## Where your eyes are when you use a side yourself: close, straight at the small screen.

@@ -1,7 +1,8 @@
 class_name Web
 extends Node
 ## A real web browser (Chromium), drawn onto a surface in this world. The animals and you use the
-## very same one, with the same mouse and the same keyboard.
+## very same one, at the same time if you like: whoever sits at a side of the computer has a page of their own there, see sit().
+## Where people keep private things, and all else it remembers, is shared.
 ##
 ## It comes as an addon, see addons/README.md. Without it, or without internet, the computer only shows
 ## the time.
@@ -13,6 +14,7 @@ const VIEW := Vector2i(1120, 672)               # all of it
 const BAR := 40                                  # the address bar on top
 const SIZE := Vector2i(1120, 632)               # the page. Places on it are counted from its own corner
 const HOME := "https://safe.duckduckgo.com/"    # a search engine that keeps no profile, always in its strict mode
+const MOST := 3                                  # pages at once: you, the cat and the raccoon
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
 const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|account)(/|\\?|$|\\.)"
@@ -22,12 +24,22 @@ static var stand_in: Callable
 
 static var _private: RegEx
 
-var on := true                  # the switch in the menu
+var on := true:                 # the switch in the menu
+	get:
+		return first.on if first else on
+	set(value):
+		on = value
+var first: Web                  # the others belong to this one. It has none itself
+var side := -1                  # of the computer, where this page is
+var strain: Strain
 var in_use := ""                # who has it: "", "you", or an animal's name
 var yours := {}                 # hosts where you filled in something private; animals stay away
 var pointer := Vector2(SIZE) * Vector2(0.5, 0.8)
 var ready_at := 0.0             # when the page that's there now had loaded, 0 while it's loading
 
+var _others: Array[Web] = []
+var _last := ""                 # who had it last
+var _left := {}                 # who -> where they were
 var _browser: Control
 var _view: SubViewport
 var _script := ""
@@ -53,6 +65,64 @@ func is_open() -> bool:
 	return _view != null and in_use != ""
 
 
+## Everyone's pages, this one first.
+func pages() -> Array[Web]:
+	var out: Array[Web] = [self]
+	out.append_array(_others)
+	return out
+
+
+func is_busy() -> bool:
+	return pages().any(func(w: Web) -> bool: return w.in_use != "")
+
+
+## Who sits at a side of the computer, with a page open. null if nobody does.
+func at_side(which: int) -> Web:
+	for w in pages():
+		if w.in_use != "" and w.side == which:
+			return w
+	return null
+
+
+## A page each is the heaviest thing in this world. When it gets too much, the animals take turns. You never have to.
+func has_room(who: String) -> bool:
+	var busy := pages().filter(func(w: Web) -> bool: return w.in_use != "" and w.in_use != who).size()
+	return is_there() and (who == "you" or busy < (1 if strain and strain.is_full else MOST))
+
+
+## Takes a seat at a side, with a page of its own. null if it's taken, or there are too many already.
+func sit(who: String, which := -1) -> Web:
+	var there := at_side(which) if which >= 0 else null
+	if not has_room(who) or (there and there.in_use != who):
+		return null
+	var pick: Web = null
+	var free: Array[Web] = []
+	for w in pages():
+		if w.in_use == who:
+			pick = w
+		elif w.in_use == "":
+			free.append(w)
+	if pick == null: # the one it had before, or one with nothing in it
+		for w in free:
+			if w._last == who or (w._browser == null and (pick == null or pick._last != who)):
+				pick = w
+	if pick == null and _others.size() < MOST - 1:
+		pick = Web.new()
+		pick.first = self
+		pick.yours = yours
+		pick._left = _left
+		pick.set_process(false) # this one does that
+		_others.append(pick)
+		add_child(pick)
+	if pick == null:
+		if free.is_empty():
+			return null
+		pick = free[0]
+		pick._drop()
+	pick.side = which
+	return pick if pick.take(who) else null
+
+
 func is_pressing() -> bool:
 	return _buttons != 0
 
@@ -71,6 +141,7 @@ func take(who: String) -> bool:
 	if not is_there() or (in_use != "" and in_use != who):
 		return false
 	in_use = who
+	_last = who
 	_wake()
 	_browser.grab_focus()
 	return true
@@ -80,6 +151,8 @@ func give_back(who: String) -> void:
 	if in_use == who:
 		if _buttons:
 			press(false)
+		if who == "you" and _browser and str(_browser.get("url")).begins_with("http"):
+			_left[who] = str(_browser.get("url")) # you come back to where you were
 		in_use = ""
 		_idle = 0.0
 
@@ -94,7 +167,7 @@ func _wake() -> void:
 		add_child(_view)
 		_script = FileAccess.get_file_as_string("res://web/eyes.js")
 		_browser = stand_in.call() if stand_in.is_valid() else ClassDB.instantiate("CefTexture")
-		_browser.set("url", HOME)
+		_browser.set("url", _left.get(in_use, HOME))
 		_browser.set("background_color", Color("f4f1ea"))
 		_browser.set("popup_policy", 2)          # a new window opens here instead, if someone clicked for it
 		_browser.set("permission_policy", 0)     # no camera, no microphone, no place, nothing
@@ -170,6 +243,8 @@ static func address_for(words: String) -> String:
 
 
 func _process(delta: float) -> void:
+	for w in _others:
+		w._process(delta)
 	_clock += delta
 	if stand_in.is_valid() and _browser:
 		_browser.call("pass_time", delta)
@@ -186,10 +261,15 @@ func _process(delta: float) -> void:
 		_browser.set("browser_hidden", true)
 		_browser.call("set_audio_muted", true)
 	if _idle > SLEEPS_AFTER: # give the memory back
+		_drop()
+
+
+func _drop() -> void:
+	if _view:
 		_view.queue_free()
-		_view = null
-		_browser = null
-		ready_at = 0.0
+	_view = null
+	_browser = null
+	ready_at = 0.0
 
 
 # --- Going somewhere ----------------------------------------------------------------------

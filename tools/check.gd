@@ -486,7 +486,7 @@ func _check_games(number: int) -> void:
 	for i in 200000:
 		for m: CatMind in [world.mind, world.friend]:
 			m.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		wants += int(g.is_on() and not was)
 		was = g.is_on()
@@ -528,7 +528,7 @@ func _check_feasts(number: int) -> void:
 	_check(Feast.learn(lantern) and not Feast.learn(lantern) and Feast.today() == lantern, "it knows what day it is", true)
 	for i in 72000:
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 	var did := mind._feasting.counts
 	var hung := world.items.filter(func(i: Dictionary) -> bool: return i.has("feast"))
@@ -557,7 +557,7 @@ func _check_visitors(number: int) -> void:
 	main.player.position = Vector3(30, 0, 30)
 	for i in 40000:
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		if world.items.any(func(it: Dictionary) -> bool: return it.type == "piece"):
 			break
@@ -579,7 +579,7 @@ func _check_visitors(number: int) -> void:
 		if i % 12000 == 1000:
 			world.live.happened(rules[0].of, "Lake Balaton, Hungary")
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		world.life.live_alone(item, CatMind.STEP)
 		var before := world.visitors.all.size()
@@ -676,7 +676,23 @@ func _check_controls() -> void:
 	_key(KEY_ENTER, false)
 	await _frames(3)
 	_check(browser.url.ends_with("?q=owl%20was") and player.position == where, "you can type there, and letters don't walk you away (%s)" % browser.url)
-	_check(not Surfing.new(main.mind).tick(0.1) == false, "the cat waits while you're there")
+	main.mind._seat = 1
+	_check(Surfing.new(main.mind).tick(0.1), "the cat can't sit where you are")
+	main.mind._seat = 2
+	var its := Surfing.new(main.mind)
+	_check(not its.tick(0.1) and its._web != web and web.in_use == "you" and its._web.in_use == "cat" and its._web._browser != browser, "but it can sit at another side, with a page of its own")
+	for i in 12:
+		web._process(0.1)
+		computer._process(0.1)
+	_check(computer._shown[1] == web.picture() and computer._shown[2] == its._web.picture() and computer._shown[0] == null, "every side shows what is done there")
+	main.world.strain.is_full = true
+	_check(not web.has_room("raccoon") and web.has_room("you"), "when it gets too much, they take turns")
+	main.world.strain.is_full = false
+	_check(web.has_room("raccoon") and web.sit("raccoon", 2) == null and web.sit("raccoon", 3) != null and not web.has_room("another"), "three can sit there at once")
+	its._web.yours["shared.example"] = true
+	_check(web.yours.has("shared.example"), "and what is private for one is private for all")
+	its.leave()
+	web.at_side(3).give_back("raccoon")
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
 	await _frames(2)
@@ -1199,7 +1215,7 @@ func _check_doors(number: int) -> void:
 			mind.feelings.now.energy = 0.8
 			mind.tick(CatMind.STEP)
 			world.bonds.tick(CatMind.STEP)
-			if world.web.in_use != "":
+			if world.web.is_busy():
 				world.web._process(CatMind.STEP)
 			waited += 1
 		_check(not world.bonds.times.is_empty(), "it made one, and they found each other after %d min" % (waited / 1200))
@@ -1372,7 +1388,7 @@ func _check_pastimes(number: int) -> void:
 	while mind._practice.finished < 3 and steps < 400000:
 		mind.tick(CatMind.STEP)
 		Pastime.ahead += CatMind.STEP * (8.0 if mind._practice.under_way().size() > 0 and mind._practice.due().is_empty() else 1.0)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		var due := mind._practice.due()
 		if not helped and not due.is_empty() and mind.doing != "past" and mind.doing != "past_go":
@@ -1427,7 +1443,7 @@ func _check_lived(number: int) -> void:
 			last[who.whose] = [who.doing, l[1] + 1 if l[0] == who.doing else 0]
 			if l[1] * CatMind.STEP > longest.get(who.whose, [0.0, ""])[0]:
 				longest[who.whose] = [l[1] * CatMind.STEP, l[0]]
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		if i % 6000 == 0: # you come and go, and stand in the way
 			var at: Vector2 = main.mind._here() if you.randf() < 0.3 else world.ground.random_place(Vector2.ZERO, 24.0, you)
@@ -1620,7 +1636,7 @@ func _check_you(number: int) -> void:
 				return i
 			mind.tick(CatMind.STEP)
 			hands._process(CatMind.STEP)
-			if world.web.in_use != "":
+			if world.web.is_busy():
 				world.web._process(CatMind.STEP)
 		return steps
 	live.call(4000, func() -> bool: return world.items.size() >= 1)
@@ -1666,7 +1682,7 @@ func _check_you(number: int) -> void:
 	while i < 300000 and (said < 7 or not item.has("called")):
 		mind.tick(CatMind.STEP)
 		hands._process(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		_stay_near(main)
 		if not hands.question.is_empty() and mind._timer < 20.0:
@@ -1702,7 +1718,7 @@ func _check_you(number: int) -> void:
 	while i < 260000 and w.gave == 0:
 		mind.feelings.you.gratitude = 1.0
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		if not hands.question.is_empty():
 			hands.answer(false if hands.question.kind != "pick" else 0)
@@ -1810,7 +1826,7 @@ func _check_visions(number: int) -> void:
 	var steps := 0
 	while steps < 260000 and (mind._imagining.plays.get(story.title, {"times": 0}).times == 0 or world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and Cards.of(World.name_of(i)).has("vision")).size() < 5):
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		steps += 1
 	Brain.pretend = Callable()
@@ -1861,7 +1877,7 @@ func _check_two(goal: int, number: int) -> void:
 				if apart < closest:
 					closest = apart
 					how = "%s and %s" % [mind.doing + (" walking" if mind._walking else ""), world.friend.doing + (" walking" if world.friend._walking else "")]
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		seconds += CatMind.STEP
 		i += 1
@@ -1942,7 +1958,7 @@ func _check_long_life(goal: int, number: int) -> void:
 	var i := 0
 	while world.items.size() < goal and seconds < goal * 1500.0:
 		mind.tick(CatMind.STEP)
-		if world.web.in_use != "":
+		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
 		seconds += CatMind.STEP
 		since_new += CatMind.STEP
@@ -1992,7 +2008,7 @@ func _check_long_life(goal: int, number: int) -> void:
 			names[item.recipe.name] = true
 		var area := World.area_of(item)
 		for other in areas:
-			_check(not area.intersects(other), "things never overlap", true)
+			_check(not area.intersects(other), "things never overlap: %s %s at %s and %s" % [item.get("kind", item.type), item.get("beside", item.get("part", "")), area, other], true)
 		areas.append(area)
 	_check(types.size() == 3, "makes different kinds of things: %s, %d subjects" % [types, names.size()])
 	# From where the cat is, it must be able to reach the front of everything it made.

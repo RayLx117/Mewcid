@@ -80,6 +80,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	tiles.setup(self)
 	add_child(tiles)
 	add_child(strain)
+	web.strain = strain
 	add_child(web)
 	add_child(brain)
 	services.web = web
@@ -183,8 +184,12 @@ func other_of(who: String) -> CatMind:
 	return friend if who == "cat" else mind
 
 
-func whoever_is_at_the_keys() -> CatMind:
-	return friend if friend and friend._desk != null else mind
+## Who sits at a side of the computer, or is about to. null if none of them does.
+func whoever_is_at(side: int) -> CatMind:
+	for m: CatMind in [mind, friend]:
+		if m and m._seat == side and m.doing in ["tap_up", "tap", "tap_down"]:
+			return m
+	return null
 
 
 ## The one you're closest to. For things that can only go to one of them.

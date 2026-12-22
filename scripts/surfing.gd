@@ -91,8 +91,12 @@ func _init(mind: CatMind, goal := "") -> void:
 	_f = mind.feelings
 	_rng = mind._rng
 	_world = mind._world
-	_web = _world.web
 	_name = mind.whose
+	_web = _world.web.sit(_name, mind._seat)
+	if _web == null: # somebody was quicker
+		_web = _world.web
+		_state = "over"
+		return
 	_goal = goal
 	var hour := Days.hour()
 	# Late at night one thing leads to another for much too long.
@@ -101,8 +105,6 @@ func _init(mind: CatMind, goal := "") -> void:
 	_left = _rng.randf_range(150.0, 360.0) * (1.6 if late else 1.0)
 	_web.arrived.connect(_on_arrived)
 	_web.lost.connect(_on_lost)
-	if not _web.take(_name):
-		_state = "over"
 
 
 func leave() -> void:

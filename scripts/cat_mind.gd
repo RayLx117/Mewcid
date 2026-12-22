@@ -520,10 +520,7 @@ func _decide() -> void:
 			_go(_beside_you())
 		"avoid": _get_away()
 		"arrange": _plan_arranging()
-		"browse":
-			_seat = _free_side()
-			doing = "tap_go"
-			_go(_flat(_world.computer.seat(_seat, 3.5).origin))
+		"browse": go_surfing(_errand)
 		"revisit":
 			_old = _pick_old()
 			_think_of([_shape_of(_old)])
@@ -568,7 +565,7 @@ func _choose() -> String:
 			_errand = _world.address_of(about) if hobby.begins_with("site:") else Days.name_of(hobby).trim_prefix("reading about ")
 			return what
 	var wishes := feelings.wishes(senses.unheard < 20.0 and senses.distance < 14.0, true, _order.untidy())
-	wishes.furniture *= 1.0 + minf(_order.bare(), 5) * 0.6
+	wishes.furniture *= 1.0 + minf(_order.bare(), 5) * 0.45
 	if not _world.strain.is_full:
 		_made_room = 0
 	elif _made_room > 0:
@@ -786,10 +783,25 @@ func _one_of_mine(name: String) -> Dictionary:
 # What it does there is in surfing.gd.
 
 func _can_surf() -> bool:
-	return not _world.away and _world.web.is_there() and _world.web.in_use == ""
+	return not _world.away and _world.web.has_room(whose)
+
+
+## errand: an address, or words to look up, or nothing.
+func go_surfing(errand := "") -> void:
+	_errand = errand
+	_seat = _free_side()
+	doing = "tap_go"
+	_go(_flat(_world.computer.seat(_seat, 3.5).origin))
 
 
 func _get_up_on_it() -> void:
+	if _world.web.at_side(_seat): # you sat down there first
+		if not _can_surf():
+			_rest()
+			return
+		_seat = _free_side()
+		_go(_flat(_world.computer.seat(_seat, 3.5).origin))
+		return
 	_climb = 0.0
 	_from_seat = Transform3D(Basis(Vector3.UP, cat.rotation.y), cat.position)
 	_be("tap_up", 1.3)
@@ -2650,12 +2662,13 @@ func _squeeze_past(delta: float) -> void:
 			return
 
 
-## A side of the computer where the other one isn't.
+## A side of the computer where nobody is.
 func _free_side() -> int:
 	var side := _rng.randi() % 4
 	var o := _world.other_of(whose)
 	for i in 4:
-		if o == null or o._here().distance_to(_flat(_world.computer.seat(side, 3.5).origin)) > 1.5:
+		var at := _flat(_world.computer.seat(side, 3.5).origin)
+		if not _world.web.at_side(side) and (o == null or (o._here().distance_to(at) > 1.5 and not (o.doing == "tap_go" and o._seat == side))) and _flat(_player.position).distance_to(at) > 1.5:
 			break
 		side = (side + 1) % 4
 	return side

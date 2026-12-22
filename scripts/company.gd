@@ -24,6 +24,7 @@ var _thing := {}              # what this is about
 var _since := {}              # kind -> age when it last did that
 var _with := false            # the other stopped for this, too
 var _page := ""               # what it read over the other's shoulder
+var _page_at := ""             # its address
 var _page_about := ""
 
 
@@ -99,8 +100,9 @@ func start(what: String) -> bool:
 			if o._desk == null:
 				return false
 			_page = ""
+			_page_at = ""
 			_page_about = ""
-			_go("along_go", CatMind._flat(_m._world.computer.seat((o._seat + (1 if _m._rng.randf() < 0.5 else 3)) % 4, 2.7).origin))
+			_go("along_go", _beside_the_keys(o))
 		"help":
 			if not _can_help(o):
 				return false
@@ -168,6 +170,7 @@ func tick(delta: float) -> void:
 				_m._timer = 0.0
 			elif o._desk._page:
 				_page = o._desk._page.title
+				_page_at = o._desk._page.address
 				if o._desk.best.get("name", "") != "":
 					_page_about = o._desk.best.name
 
@@ -181,16 +184,14 @@ func look_at() -> Vector3:
 	if _m.doing == "help" and not o.job.is_empty():
 		return Vector3(o.job.at[0], 0.8, o.job.at[1])
 	if _m.doing == "along":
-		return _m._world.computer.face_of(_side_of_me())
+		return _m._world.computer.face_of(o._seat)
 	return o.cat.position + Vector3(0, 1.1, 0)
 
 
-func _side_of_me() -> int:
-	var best := 0
-	for side in 4:
-		if _m.cat.position.distance_to(_m._world.computer.seat(side, 2.7).origin) < _m.cat.position.distance_to(_m._world.computer.seat(best, 2.7).origin):
-			best = side
-	return best
+## Next to the other one, where the same screen can be seen.
+func _beside_the_keys(o: CatMind) -> Vector2:
+	var seat := _m._world.computer.seat(o._seat, 3.6)
+	return CatMind._flat(seat.origin + seat.basis.x * (1.25 if _m._rng.randf() < 0.5 else -1.25))
 
 
 # --- Meeting -------------------------------------------------------------------------------
@@ -392,6 +393,9 @@ func _read_enough(o: CatMind) -> void:
 	if o._desk:
 		o.feelings.feel("%s read along" % o.feelings.their_name(), {"company": 0.12, "calm": -0.05 if o.feelings.who.open < -0.2 else 0.03, "them.liking": 0.015})
 		if _m._rng.randf() < 0.5 and f.now.interest > 0.0:
+			if _m._can_surf(): # there is a side for everyone. Often it wants to see that same page for itself
+				_m.go_surfing(_page_at if _m._rng.randf() < 0.7 else "")
+				return
 			o.other_wants_a_turn()
 	_m._rest()
 
