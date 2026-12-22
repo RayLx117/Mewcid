@@ -94,3 +94,11 @@ vec4 sample_blocks(sampler2D atlas, vec2 pixel, vec4 grid, vec4 cell, vec2 first
 	f = smoothstep(vec2(0.5 - s), vec2(0.5 + s), f);
 	return textureLod(atlas, (cell.xy + floor(p) + f + 0.5) / vec2(textureSize(atlas, 0)), 0.0);
 }
+
+// How much of a reflection is left. Close to where a thing stands it's clear, higher up it gets lost, like on a
+// polished floor instead of a mirror. eye: how high the camera is. spot, thing: how far away the floor and the thing
+// seen in it are, both straight ahead.
+float gloss(float eye, float spot, float thing) {
+	float height = max(eye * (thing / max(spot, 0.01) - 1.0), 0.0);
+	return mix(1.0, 0.22, smoothstep(0.0, 2.8, height));
+}

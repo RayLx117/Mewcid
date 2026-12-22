@@ -16,7 +16,7 @@ const DEFAULTS := {
 	"floor_light": 0.8,
 	"rim": 0.3,
 	"glow": 0.35,
-	"reflection": 0.6,
+	"reflection": 0.27,
 	"glitch": 0.5,
 	"fringe": 0.5,
 	"mouse": 1.0,
@@ -86,6 +86,8 @@ func _remember_settings() -> void:
 		for key: String in DEFAULTS:
 			if was.get(key) is float and is_finite(was[key]):
 				settings[key] = clampf(was[key], 0.0, 12.0)
+		if not was.has("look"): # kept before the floor became less of a mirror
+			settings.reflection = DEFAULTS.reflection
 		settings.pace = maxf(settings.pace, 0.25)
 		settings.block_size = clampf(settings.block_size, 0.02, 0.12)
 		if was.get("full") == true:
@@ -101,6 +103,7 @@ func keep_settings() -> void:
 	if file:
 		var all := settings.duplicate()
 		all.full = is_full()
+		all.look = 2
 		file.store_string(JSON.stringify(all, "  "))
 
 

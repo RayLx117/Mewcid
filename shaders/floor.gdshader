@@ -7,7 +7,7 @@ render_mode unshaded, fog_disabled;
 
 uniform sampler2D mirror_mask : filter_nearest, repeat_disable;
 uniform float filter_on = 1.0;
-uniform float reflection = 0.6;
+uniform float reflection = 0.27;
 uniform float floor_light = 0.8;
 uniform float tile_size = 1.7;
 // What the animals laid in their places, a quarter of a tile per dot. See scripts/flooring.gd.
@@ -72,7 +72,8 @@ void fragment() {
 	int thing = mask_id(m);
 	if (thing == SOLID_ID) {
 		vec3 seen = mix(to_linear(mask_color(m)), BACKDROP, haze(m.r * MASK_DEPTH_RANGE));
-		col = mix(col, seen, reflection);
+		float spot = -(VIEW_MATRIX * vec4(world_pos, 1.0)).z;
+		col = mix(col, seen, reflection * gloss(CAMERA_POSITION_WORLD.y, spot, m.r * MASK_DEPTH_RANGE));
 	} else if (thing > 0 && filter_on < 0.5) {
 		col = mix(col, vec3(0.7), reflection * 0.8);
 	}

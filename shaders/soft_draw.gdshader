@@ -71,7 +71,7 @@ void fragment() {
 		// Reflections only appear on the floor, and behind the reflections of solid things.
 		float height = (INV_VIEW_MATRIX * vec4(v.xyz, 1.0)).y;
 		bool behind = mask_id(here) == SOLID_ID && here.r * MASK_DEPTH_RANGE < dist;
-		shown = abs(height) < 0.004 + scene * 0.0008 && !behind ? strength : 0.0;
+		shown = abs(height) < 0.004 + scene * 0.0008 && !behind ? strength * gloss(CAMERA_POSITION_WORLD.y, scene, dist) : 0.0;
 	} else {
 		shown = scene > dist - slack ? 1.0 : 0.0;
 	}

@@ -78,4 +78,4 @@ func _process(delta: float) -> void:
 
 
 func _key(code: Key) -> bool:
-	return Input.is_physical_key_pressed(code)
+	return Input.is_physical_key_pressed(code) and not get_viewport().gui_get_focus_owner() is LineEdit # typing isn't walking
