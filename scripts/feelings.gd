@@ -198,7 +198,7 @@ func look() -> Dictionary:
 # --- Deciding ------------------------------------------------------------------------------
 
 ## How much it wants to do each thing right now. near: it knows where you are.
-func wishes(near: bool, has_work: bool) -> Dictionary:
+func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	var rested := clampf(0.8 + now.energy * 0.6, 0.15, 1.3)
 	var w := {
@@ -209,6 +209,7 @@ func wishes(near: bool, has_work: bool) -> Dictionary:
 		"act": 1.7 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,
 		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
+		"arrange": (1.1 + 2.2 * untidy) * (1.0 + 0.8 * who.tidy + 0.3 * up.call(-now.calm)) * rested,
 		"tap": 0.8 * (1.0 + 0.5 * who.playful + 0.7 * up.call(-now.interest)),
 		"sleep": 14.0 * up.call(-now.energy - 0.45),
 		"visit": 0.0,
@@ -236,6 +237,8 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array) -> Array:
 	var top := -1.0
 	var next := -1.0
 	for name: String in subjects:
+		if not StarterDesigns.TAGS.has(name):
+			continue # not something it can picture
 		var s: Dictionary = subjects[name]
 		var pull: float = (s.interest + 0.25 * s.fondness) * rng.randf_range(0.6, 1.4) * (0.15 if recent.has(name) else 1.0)
 		if pull > top:
@@ -248,7 +251,9 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array) -> Array:
 			second = name
 	var s: Dictionary = subjects[best]
 	var why := "I felt like it."
-	if s.has("from") and s.interest > s.base:
+	if s.has("wanted"):
+		why = "\"%s\" isn't finished without one." % s.wanted
+	elif s.has("from") and s.interest > s.base:
 		why = "%s made me think of it." % The(s.from)
 	elif s.fondness > 0.35:
 		why = "I keep coming back to %s." % plural(best)
@@ -309,6 +314,7 @@ func made(subject: String, score: float) -> String:
 	s.made = int(s.made) + 1
 	s.interest *= 0.25
 	s.erase("from")
+	s.erase("wanted")
 	s.fondness = clampf(s.fondness + (score - 0.45) * 0.5, -1.0, 1.0)
 	s.base = clampf(s.base + (score - 0.5) * 0.15, 0.05, 1.0)
 	return spark(subject, 0.2 + 0.3 * score)
@@ -377,6 +383,8 @@ func say(text: String, tone: String, urge: float) -> void:
 	if urge < bar:
 		return
 	text = _freshest(text, said)
+	if said.slice(-8).has(text):
+		return # it said that already
 	_spoke_at = age
 	said.append(text)
 	if said.size() > 60:

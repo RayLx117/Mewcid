@@ -4,13 +4,18 @@ extends StaticBody3D
 ## Furnishings in the quiet look: clean edges, one muted colour, faint squares, no glow.
 ## See shaders/solid.gdshader.
 
-@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks", "notebook") var kind := "bench":
+@export_enum("rug", "bed", "lamp", "bench", "shelf", "stool", "easel", "blocks", "notebook", "sign", "low wall", "hedge", "posts", "stones") var kind := "bench":
 	set(value):
 		kind = value
 		_rebuild()
 @export var color := Color("8a7a68"):
 	set(value):
 		color = value
+		_rebuild()
+## What it says, on a sign.
+@export var text := "":
+	set(value):
+		text = value
 		_rebuild()
 ## How visible the faint squares are.
 @export_range(0.0, 1.0) var squares := 0.6:
@@ -66,6 +71,29 @@ const PARTS := {
 		[Vector3(0, 0.62, -0.02), Vector3(1.2, 0.07, 0.2), 0.6],
 		[Vector3(0, 1.22, -0.03), Vector3(1.3, 1.1, 0.06), 1.15],
 	],
+	"sign": [
+		[Vector3(-0.5, 0.55, 0), Vector3(0.09, 1.1, 0.09), 0.5],
+		[Vector3(0.5, 0.55, 0), Vector3(0.09, 1.1, 0.09), 0.5],
+		[Vector3(0, 1.12, -0.02), Vector3(1.5, 0.62, 0.1), 0.42],
+	],
+	"low wall": [
+		[Vector3(0, 0.25, 0), Vector3(2.2, 0.5, 0.26), 0.7],
+		[Vector3(0, 0.54, 0), Vector3(2.34, 0.08, 0.36), 0.95],
+	],
+	"hedge": [
+		[Vector3(-0.62, 0.36, 0), Vector3(0.9, 0.72, 0.5), 0.8],
+		[Vector3(0.3, 0.3, 0.02), Vector3(0.94, 0.6, 0.54), 0.95],
+		[Vector3(0.92, 0.4, 0), Vector3(0.5, 0.8, 0.46), 0.7],
+	],
+	"posts": [
+		[Vector3(0, 0.4, 0), Vector3(0.24, 0.8, 0.24), 0.6],
+		[Vector3(0, 0.88, 0), Vector3(0.2, 0.16, 0.2), 2.0],
+	],
+	"stones": [
+		[Vector3(0, 0.22, 0), Vector3(0.66, 0.44, 0.52), 0.7],
+		[Vector3(0.05, 0.54, 0.02), Vector3(0.44, 0.22, 0.38), 0.9],
+		[Vector3(0.0, 0.72, 0.0), Vector3(0.24, 0.14, 0.24), 1.05],
+	],
 	"notebook": [
 		[Vector3(0, 0.03, 0), Vector3(0.5, 0.06, 0.4), 0.4],
 		[Vector3(0, 0.5, 0.02), Vector3(0.1, 0.92, 0.1), 0.5],
@@ -87,6 +115,15 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		add_to_group("solids")
 	_rebuild()
+
+
+## The same in fewer pieces, for a distance: [box, color] each.
+static func plain_boxes(which: String, tint: Color) -> Array:
+	var out := []
+	for part: Array in PARTS[which]:
+		var lit: bool = part[2] > 1.5
+		out.append([AABB(part[0] - part[1] * 0.5, part[1]), Color("ffd9a0") if lit else tint * lerpf(0.5, 1.12, minf(part[2], 1.0))])
+	return out
 
 
 static func box_of(which: String) -> AABB:
@@ -129,9 +166,26 @@ func _rebuild() -> void:
 		mi.set_instance_shader_parameter("seed", number + float(get_index()) * 7.0)
 		mi.set_instance_shader_parameter("lamp", 1.0 if lit else 0.0)
 		add_child(mi, false, Node.INTERNAL_MODE_BACK)
+		if kind == "sign" and number == 3.0:
+			_letter(size)
 		if size.y > 0.05: # you can walk over rugs
 			var shape := CollisionShape3D.new()
 			shape.shape = BoxShape3D.new()
 			shape.shape.size = size
 			shape.position = part[0]
 			add_child(shape, false, Node.INTERNAL_MODE_BACK)
+
+
+func _letter(board: Vector3) -> void:
+	var lines := Words.split(text, 9)
+	for i in lines.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = Words.build(lines[i])
+		var scale_by := minf(1.0, (board.x - 0.16) / maxf(lines[i].length() * 6.0 * Words.PIXEL, 0.1))
+		mi.scale = Vector3.ONE * scale_by
+		mi.position = Vector3(0, PARTS.sign[2][0].y + (lines.size() * 0.5 - i - 1.0) * 0.25 + 0.035, -0.08)
+		mi.rotation.y = PI
+		mi.material_override = ShaderMaterial.new()
+		mi.material_override.shader = preload("res://shaders/lettering.gdshader")
+		mi.material_override.set_shader_parameter("ink", color.lightened(0.6))
+		add_child(mi, false, Node.INTERNAL_MODE_BACK)

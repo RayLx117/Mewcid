@@ -40,6 +40,9 @@ static func from_recipe(recipe: Dictionary) -> Design:
 		if _yes(part.get("mirror")):
 			d._add_part(part, -1.0)
 	d._finish()
+	if _yes(recipe.get("flat")) and d.order.size() >= MIN_CUBES: # only for drawing, so it needn't stand up
+		if d.problem.begins_with("has pieces") or d.problem.begins_with("would fall"):
+			d.problem = ""
 	return d
 
 
@@ -58,6 +61,22 @@ static func colors_of(recipe: Dictionary) -> Array[Color]:
 ## Metres, before turning.
 func footprint() -> Vector2:
 	return Vector2(size.x, size.z) * CUBE
+
+
+## One big cube for every few small ones: [middle in metres, how big, color number] each.
+func coarse(step: int) -> Array:
+	var votes := {}
+	for c in order:
+		var p := Vector3i((Vector3(c - low) / step).floor())
+		if not votes.has(p):
+			votes[p] = [0, cells[c]]
+		votes[p][0] += 1
+	var out := []
+	for p: Vector3i in votes:
+		if votes[p][0] >= step:
+			var mid := (Vector3(p) + Vector3.ONE * 0.5) * step - Vector3(size.x, 0, size.z) * 0.5
+			out.append([mid * CUBE, step * CUBE, votes[p][1]])
+	return out
 
 
 func height() -> float:

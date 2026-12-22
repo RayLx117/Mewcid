@@ -325,6 +325,10 @@ It has a system, it is its own, and it gets better at it.
   Far away: only a dot on the map, though the cat still remembers it. Tiles load a little at a time as you walk. The cat also
   keeps house: it stores, recycles or merges old things it no longer cares about. We test this with worlds of many
   hundreds of things before calling step 4 done.
+- **It knows what the computer can carry.** The game is made for a medium PC, and may get heavy late on, when there is a huge
+  amount in the world. It measures how hard the computer works. Past 85% the cat stops adding: it moves, repaints and takes
+  apart old things it no longer needs, and only makes something new where something old went. A light PC simply gets there
+  sooner, and can always start a new world.
 - **It cares about the result.** A mess it made bothers a tidy cat. A well placed piece pleases it.
 
 ### The rest
@@ -444,7 +448,7 @@ still be deepened later; section 11 holds what comes next for each.
 | **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | It looks right up close and far away |
 | **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
 | **3. It feels and wonders** (built) | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
-| **4. It is organized** | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
+| **4. It is organized** (built) | Paths and loose plots around the computer, relations between things, sections, walls, rearranging, taste that learns, an endless world in tiles that stays light | You can tell the sections apart without being told, two worlds are laid out differently, and a world with hundreds of things runs as smoothly as a new one |
 | **5. It gets curious** | The big computer, days and daily hobbies, its own word puzzle, the internet dice roll, filter, the switchboard with its first few services, understanding cards, wandering from idea to idea | You can stand at the screen and follow what it finds, and next day it comes back to its hobby. 100 rolls in a row give a chain that is odd but followable, and for most subjects that move, the cat acts them out in a fitting way that nobody wrote for it |
 | **6. It imagines** | The AI brain: "what would I do?" events, choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
 | **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
@@ -492,11 +496,13 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
 - Embarrassed after a fall; sulking with its back to you; making up afterwards
 - Favorite spots, a favorite toy, a comfort object
 
-**For step 4, order**
-- Collections it wants to complete; a shelf for small things; a corner for failures it can't throw away
-- Swapping one thing and stepping back to look, again and again, until it's right
-- Naming its sections; paths worn into the floor where it walks most
-- A map of its own world, drawn by hand
+**For step 4 again, order** (built: named places with signs and fences, paths laid and worn, collections, a corner for failures,
+swapping and stepping back, repainting, taking apart, a map drawn by hand)
+- A shelf for small things; tiny copies of big pieces
+- A quiet spot far out that it tells nobody about; a place just for you
+- Places that change with its life: a sad corner it avoids, a place it stops visiting and later finds again
+- Rows by size or color that it has to redo because one thing doesn't fit
+- Bridges and platforms, so the world also grows up
 
 **For step 5, the computer**
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses

@@ -17,11 +17,21 @@ var _baked := 0
 var _body := StaticBody3D.new()
 
 
-## colors: four main ones and two accents.
-func _init(from: Design, colors: Array[Color], paint_seed: int) -> void:
+var _ready_made := {}
+
+
+## colors: four main ones and two accents. ready_made: from prepare(), which can run on another thread.
+func _init(from: Design, colors: Array[Color], paint_seed: int, ready_made := {}) -> void:
 	design = from
 	_seed = float(paint_seed % 97)
-	_choose_colors(colors, paint_seed)
+	_ready_made = ready_made
+	_colors = ready_made.paint if ready_made.has("paint") else choose_colors(design, colors, paint_seed)
+
+
+## All the slow parts of showing a finished piece.
+static func prepare(from: Design, colors: Array[Color], paint_seed: int, count: int) -> Dictionary:
+	var paint := choose_colors(from, colors, paint_seed)
+	return {"paint": paint, "count": count, "faces": faces_of(from, paint, 0, count), "boxes": boxes_of(from, count)}
 
 
 func _ready() -> void:
@@ -51,7 +61,7 @@ func place(count: int) -> void:
 ## Middle of a cube, in this node's space.
 func cube_position(index: int) -> Vector3:
 	var c := design.order[clampi(index, 0, design.order.size() - 1)]
-	return _corner(c) + Vector3.ONE * Design.CUBE * 0.5
+	return _corner(design, c) + Vector3.ONE * Design.CUBE * 0.5
 
 
 func cube_color(index: int) -> Color:
@@ -60,6 +70,10 @@ func cube_color(index: int) -> Color:
 
 ## The outside faces of some of the cubes, as one mesh.
 func build_mesh(from: int, count: int) -> Array:
+	return faces_of(design, _colors, from, count)
+
+
+static func faces_of(design: Design, paint: Dictionary, from: int, count: int) -> Array:
 	var there := {}
 	for i in count:
 		there[design.order[i]] = true
@@ -70,7 +84,7 @@ func build_mesh(from: int, count: int) -> Array:
 	var indices: PackedInt32Array = []
 	for i in range(from, count):
 		var c := design.order[i]
-		var at := _corner(c)
+		var at := _corner(design, c)
 		for dir in Design.DIRECTIONS:
 			var n := c + dir
 			# Inside cubes are never placed, but once finished nobody can see that.
@@ -84,7 +98,7 @@ func build_mesh(from: int, count: int) -> Array:
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				verts.append(mid + (u * corner.x + v * corner.y) * 0.5 * Design.CUBE)
 				normals.append(d)
-				colors.append(_colors[c])
+				colors.append(paint[c])
 			for k: int in [0, 2, 1, 0, 3, 2]:
 				indices.append(first + k)
 	var arrays := []
@@ -96,7 +110,7 @@ func build_mesh(from: int, count: int) -> Array:
 	return arrays
 
 
-func _corner(c: Vector3i) -> Vector3:
+static func _corner(design: Design, c: Vector3i) -> Vector3:
 	var p := Vector3(c - design.low)
 	return (p - Vector3(design.size.x, 0, design.size.z) * 0.5) * Design.CUBE
 
@@ -108,25 +122,31 @@ func _bake() -> void:
 	_recent_mesh.clear_surfaces()
 	_mesh.clear_surfaces()
 	if placed > 0:
-		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, build_mesh(0, placed))
-	# Solid boxes for the player to bump into: one per band of rows.
+		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ready_made.faces if _ready_made.get("count") == placed else build_mesh(0, placed))
 	for child in _body.get_children():
 		child.free()
-	var bands := {}
-	for i in placed:
-		var c := design.order[i]
-		var band := (c.y - design.low.y) / 4
-		var box := AABB(_corner(c), Vector3.ONE * Design.CUBE)
-		bands[band] = box if not bands.has(band) else bands[band].merge(box)
-	for box: AABB in bands.values():
+	for box: AABB in _ready_made.boxes if _ready_made.get("count") == placed else boxes_of(design, placed):
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
 		shape.shape.size = box.size
 		shape.position = box.get_center()
 		_body.add_child(shape)
+	_ready_made = {}
 
 
-func _choose_colors(colors: Array[Color], paint_seed: int) -> void:
+## Solid boxes for the player to bump into: one per band of rows.
+static func boxes_of(design: Design, count: int) -> Array:
+	var bands := {}
+	for i in count:
+		var c := design.order[i]
+		var band := (c.y - design.low.y) / 4
+		var box := AABB(_corner(design, c), Vector3.ONE * Design.CUBE)
+		bands[band] = box if not bands.has(band) else bands[band].merge(box)
+	return bands.values()
+
+
+static func choose_colors(design: Design, colors: Array[Color], paint_seed: int) -> Dictionary:
+	var paint := {}
 	var noise := FastNoiseLite.new()
 	noise.seed = paint_seed
 	noise.frequency = 0.11
@@ -138,4 +158,5 @@ func _choose_colors(colors: Array[Color], paint_seed: int) -> void:
 		if number < 4 and absf(n) > 0.34: # patches of a neighbouring colour
 			pick = posmod(number + (1 if n > 0.0 else -1), 4)
 		var color := colors[pick]
-		_colors[c] = color.lightened(n * 0.12) if n > 0.0 else color.darkened(-n * 0.16)
+		paint[c] = color.lightened(n * 0.12) if n > 0.0 else color.darkened(-n * 0.16)
+	return paint

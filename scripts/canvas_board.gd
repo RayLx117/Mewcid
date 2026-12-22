@@ -32,9 +32,14 @@ var _point := 0
 var _along := 0.0
 
 
-func _init(what: Sketch, paper: int, with_legs := false) -> void:
+## ready_ink: a finished drawing from ink_of(), which can run on another thread.
+func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null) -> void:
 	sketch = what
-	length = sketch.total_length()
+	if ready_ink:
+		_ink = ready_ink
+		_texture.set_image(_ink)
+	if sketch:
+		length = sketch.total_length()
 	var mesh := QuadMesh.new()
 	mesh.size = SIZE
 	_quad.mesh = mesh
@@ -80,7 +85,7 @@ func draw_on(amount: float) -> bool:
 		amount -= step
 		drawn += step
 		var p := a.lerp(b, _along / maxf(a.distance_to(b), 0.001))
-		_dab(p, s)
+		_dab(_ink, p, s)
 		pen = Vector3((0.5 - p.x / PIXELS.x) * SIZE.x, (0.5 - p.y / PIXELS.y) * SIZE.y, -0.1)
 		pen_color = s.color
 	return _stroke >= sketch.strokes.size()
@@ -90,7 +95,20 @@ func show_ink() -> void:
 	_texture.update(_ink)
 
 
-func _dab(p: Vector2, s: Sketch.Stroke) -> void:
+## The whole drawing at once.
+static func ink_of(what: Sketch) -> Image:
+	var ink := Image.create_empty(PIXELS.x, PIXELS.y, false, Image.FORMAT_RGBAF)
+	for s in what.strokes:
+		for i in s.points.size() - 1:
+			var a := s.points[i]
+			var b := s.points[i + 1]
+			var steps := ceili(a.distance_to(b) / 0.5)
+			for k in range(1, steps + 1):
+				_dab(ink, a.lerp(b, float(k) / steps), s)
+	return ink
+
+
+static func _dab(ink: Image, p: Vector2, s: Sketch.Stroke) -> void:
 	var r := s.width * 0.5
 	for x in range(int(p.x - r - 1.0), int(p.x + r + 1.0) + 1):
 		for y in range(int(p.y - r - 1.0), int(p.y + r + 1.0) + 1):
@@ -99,9 +117,9 @@ func _dab(p: Vector2, s: Sketch.Stroke) -> void:
 			var a := clampf(r + 0.5 - Vector2(x + 0.5, y + 0.5).distance_to(p), 0.0, 1.0) * s.strength
 			if a <= 0.0:
 				continue
-			var old := _ink.get_pixel(x, y)
+			var old := ink.get_pixel(x, y)
 			a *= 0.55 # each spot gets a few dabs
-			_ink.set_pixel(x, y, Color(old.r * (1.0 - a) + s.color.r * a, old.g * (1.0 - a) + s.color.g * a,
+			ink.set_pixel(x, y, Color(old.r * (1.0 - a) + s.color.r * a, old.g * (1.0 - a) + s.color.g * a,
 					old.b * (1.0 - a) + s.color.b * a, old.a + (1.0 - old.a) * a))
 
 

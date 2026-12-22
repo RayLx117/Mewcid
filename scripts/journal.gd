@@ -131,6 +131,8 @@ func story(item: Dictionary) -> String:
 	var lines := PackedStringArray([item.get("why", "I don't remember why I made this.")])
 	if item.has("verdict"):
 		lines.append(item.verdict)
+	if item.has("here"):
+		lines.append(item.here)
 	var fond: float = item.fondness
 	lines.append("I love it." if fond > 0.8 else ("I like it." if fond > 0.5 else ("It's all right." if fond > 0.25 else "I'd rather not look at it.")))
 	if item.care < 0.4 and fond > 0.5:

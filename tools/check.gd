@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "life" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "life", "order" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -27,6 +27,9 @@ func _run() -> void:
 		await _check_noticing(number)
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
+	if part in ["", "order"]:
+		_check_ground(number)
+		await _check_full_world(number)
 	if part in ["", "saving"]:
 		await _check_saving()
 	_clear_folder()
@@ -364,8 +367,7 @@ func _check_long_life(goal: int, number: int) -> void:
 				in_range = in_range and is_finite(v) and absf(v) <= 1.0
 			if mind.in_bed:
 				continue
-			for wall in world.ground._walls:
-				closest = minf(closest, here.distance_to(here.clamp(wall.position, wall.end)))
+			closest = minf(closest, world.ground.room_at(here))
 	_check(made >= goal, "made %d things in %.1f simulated hours (longest wait %.0f min)" % [made, seconds / 3600.0, longest / 60.0])
 	_check(mind.experiments > goal / 5, "played with physics %d times" % mind.experiments)
 	_check(mind.performances > goal / 20, "acted things out %d times" % mind.performances)
@@ -410,7 +412,125 @@ func _check_long_life(goal: int, number: int) -> void:
 		for open: Rect2 in world.computer.open_ground():
 			in_the_way += int(open.intersects(World.area_of(item)))
 	_check(in_the_way == 0, "the computer and the ways to it stay clear")
+	_look_at_order(world, mind)
 	await _close_world(main)
+
+
+# --- Order ---------------------------------------------------------------------------------
+
+func _check_ground(number: int) -> void:
+	var g := Ground.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var there: Array[Rect2] = []
+	for i in 60:
+		var spot := g.find_plot(Vector2(2, 2), Vector2.ZERO, [], rng)
+		var area := Rect2(spot - Vector2.ONE, Vector2(2, 2))
+		_check(spot.is_finite() and g.is_free(area), "there is room for everything", true)
+		g.add(area)
+		there.append(area)
+	var middle := there[10].get_center()
+	_check(not g.is_walkable(middle), "can't walk through things", true)
+	_check(g.remove(there[10]) and g.is_walkable(middle) and not g.is_walkable(there[11].get_center()), "taking one thing away frees only its own place")
+	_check(not g.remove(there[10]), "nothing is taken away twice", true)
+	g.add(there[10])
+	var far := g.extent
+	g.grow()
+	_check(g.extent > far and not g.is_walkable(middle) and g.all_plots().size() == 60, "the world grows and everything stays")
+
+
+## Hundreds of things, and a computer that can't take any more.
+func _check_full_world(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	var worst := 0
+	while world.items.size() < 300:
+		mind.job = {}
+		var pick: Array = world.feelings.pick_subject(mind._rng, world.names_made(4))
+		mind._idea = {"recipe": StarterDesigns.varied(mind._rng, [], pick[0]), "why": pick[2]}
+		if world.items.size() % 4 == 3:
+			mind._plan_furniture()
+		if mind.job.is_empty():
+			mind._plan_piece()
+		if mind.job.is_empty():
+			continue
+		var item: Dictionary = mind.job
+		item.placed = -1 if item.type == "furniture" else mind._total()
+		mind.job = {}
+		world._take_in(item)
+		world.tiles.add(item)
+		mind._node.queue_free()
+		mind._after_adding(item)
+	_check(world.order.reach() < 95.0, "300 things fit within %.0f m, in %d places" % [world.order.reach(), world.order.parts.size()])
+	for i in 1200:
+		var started := Time.get_ticks_usec()
+		world.tiles._process(0.016)
+		worst = maxi(worst, Time.get_ticks_usec() - started)
+		OS.delay_msec(2)
+		await process_frame
+		if world.tiles.is_settled():
+			break
+	_check(world.tiles.is_settled() and world.tiles.shown() < 160, "only the %d nearest are shown in full" % world.tiles.shown())
+	_check(worst < 40000, "loading them never takes long (%.1f ms at worst)" % (worst / 1000.0))
+	main.player.position = Vector3(300, 0, 300)
+	for i in 400:
+		world.tiles._process(0.3)
+		OS.delay_msec(1)
+	_check(world.tiles.shown() == 0, "what is far away isn't kept in view")
+	world.strain.pretend = 0.95
+	world.strain.take_in(0.95)
+	mind.job = {}
+	for i in 120000:
+		mind.tick(CatMind.STEP)
+	_check(world.items.size() <= 301 and mind.taken_apart >= 2, "a computer at its limit gets no more things: %d now, %d taken apart, %d moved" % [world.items.size(), mind.taken_apart, mind.moved])
+	_check(world.kept.size() == mind.taken_apart, "what's gone is remembered")
+	var before := world.items.size()
+	world.strain.pretend = 0.3
+	world.strain.take_in(0.3)
+	for i in 60000:
+		mind.tick(CatMind.STEP)
+	_check(world.items.size() > before - 2, "and when it can take more, there is more again (%d)" % world.items.size())
+	_check(mind.rescues == 0, "the cat never got stuck among all that")
+	VoxelPiece.skip_meshes = false
+	await _close_world(main)
+
+
+## Is there any order in this, and is it the cat's own?
+func _look_at_order(world: World, mind: CatMind) -> void:
+	var order := world.order
+	var inside := 0.0
+	var outside := 0.0
+	var pairs := Vector2.ZERO
+	var placed := 0
+	var made := world.items.filter(func(i: Dictionary) -> bool: return i.type != "furniture")
+	for a: Dictionary in made:
+		placed += int(not order.part(int(a.get("part", -1))).is_empty())
+		for b: Dictionary in made:
+			if is_same(a, b):
+				continue
+			if int(a.part) == int(b.part):
+				inside += order.closeness(a, b)
+				pairs.x += 1
+			else:
+				outside += order.closeness(a, b)
+				pairs.y += 1
+	print("      places: %s" % ", ".join(PackedStringArray(order.parts.map(func(p: Dictionary) -> String: return "%s (%d, %.0f m)" % [p.name, order.members(p).size(), Order.area(p).get_center().length()]))))
+	print("      sorts by %s, its eye %s" % [order.sorting, order.eye])
+	_check(placed == made.size(), "everything has a place it belongs to")
+	_check(order.parts.size() >= 4, "%d places" % order.parts.size())
+	_check(pairs.x > 0 and inside / pairs.x > outside / maxf(pairs.y, 1.0) + 0.15, "things in one place belong together (%.2f, against %.2f)" % [inside / maxf(pairs.x, 1.0), outside / maxf(pairs.y, 1.0)])
+	_check(mind.moved > 0 or made.size() < 32, "moved %d things to where they sit better, took %d apart" % [mind.moved, mind.taken_apart])
+	_check(order.parts.filter(func(p: Dictionary) -> bool: return p.way).size() >= order.parts.size() / 2, "paths lead to its places (%d stones)" % world.ground.paved().size())
+	_check(order.reach() < 60.0, "stays near the computer (%.0f m)" % order.reach())
+	var ids := {}
+	for item in world.items:
+		ids[int(item.id)] = true
+	_check(ids.size() == world.items.size(), "everything has its own number")
 
 
 # --- Saving --------------------------------------------------------------------------------
@@ -467,6 +587,7 @@ func _check_saving() -> void:
 	var before: int = main.world.items.size()
 	var old: Dictionary = main.world.items[0].duplicate(true)
 	old.at = [0.3, 0.2]
+	old.erase("id")
 	main.world.items.append(old)
 	main.world.save()
 	main.world.items.pop_back()
@@ -479,7 +600,7 @@ func _check_saving() -> void:
 		moved = moved and not main.world.computer.ground_area().intersects(World.area_of(item))
 	_check(moved, "things that stood where the computer is now move aside")
 	# One bad thing in a good save is left out; the rest stays.
-	main.world.items.append({"type": "piece", "at": [0, 0], "turn": 0})
+	main.world.items.append({"id": 9999, "type": "piece", "at": [0, 0], "turn": 0})
 	var good: int = main.world.items.size() - 1
 	main.world.save()
 	main.world.items.pop_back()

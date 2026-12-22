@@ -132,6 +132,29 @@ const LINKS := {
 }
 
 
+## What kind of thing it is, most important first.
+const TAGS := {
+	"fish": ["sea"], "whale": ["sea"], "boat": ["sea"], "lighthouse": ["sea", "stone"],
+	"owl": ["woods", "night"], "tree": ["woods"], "mushroom": ["woods"], "snail": ["woods"], "cactus": ["garden"],
+	"moon": ["night"], "eye": ["night", "odd"], "arch": ["stone", "odd"], "stairs to nowhere": ["stone", "odd"], "teapot": ["garden"],
+}
+## What the cat calls a place for them. The later ones are for when there is more than one.
+const PLACES := {
+	"sea": ["the sea", "deep end", "harbor", "low tide", "far shore"],
+	"woods": ["the woods", "moss", "under leaves", "quiet trees", "roots"],
+	"garden": ["garden", "warm corner", "tea time", "sunny side", "pots"],
+	"night": ["night", "late", "moon side", "dark end", "shh"],
+	"stone": ["old stones", "ruins", "steps", "heavy things", "gray row"],
+	"odd": ["odd things", "questions", "sideways", "why not", "other"],
+	"drawings": ["drawings", "gallery", "flat things", "paper row", "pictures"],
+	"unsure": ["not sure", "maybes", "sorry corner", "half good", "later"],
+}
+
+
+static func tags_of(name: String) -> Array:
+	return TAGS.get(name, [])
+
+
 ## What it can't help telling you about something it loves. "/" starts a new line.
 const FACTS := {
 	"mushroom": "the mushroom is only the fruit./the rest is underground.",

@@ -2,39 +2,120 @@ class_name Ground
 extends RefCounted
 ## Knows what stands where. Nothing gets built without a plot from here, which is what
 ## keeps pieces from overlapping, blocking a way through, or trapping anyone.
+##
+## The world has no edge. This only covers the part in use, and grows when that fills up.
 
 const CELL := 0.5
-const EXTENT := 30.0      # the world is this many metres in every direction from the middle
+const GROW := 12.0        # metres added on every side at a time
+const TILE := 10.0        # plots are looked up by square tiles, so more of them costs nothing
 const BODY := 0.62        # how much room the cat needs around it
 const GAP := 1.5          # always left free between two plots
 
+## How far it reaches from the middle, for now.
+var extent := 30.0
+
 var _grid := AStarGrid2D.new()
-var _walls: Array[Rect2] = []  # can't be walked through
-var _plots: Array[Rect2] = []  # can't be built on (walls included)
+var _tiles := {}               # Vector2i -> plots touching it: [area, walk over, passable gap]
+var _worn := {}
+var _paved := {}               # Vector2i cells with a path on them
 
 
 func _init() -> void:
-	var cells := int(EXTENT / CELL)
-	_grid.region = Rect2i(-cells, -cells, cells * 2 + 1, cells * 2 + 1)
 	_grid.cell_size = Vector2(CELL, CELL)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_rebuild()
+
+
+func _rebuild() -> void:
+	var cells := int(extent / CELL)
+	_grid.region = Rect2i(-cells, -cells, cells * 2 + 1, cells * 2 + 1)
 	_grid.update()
+	_grid.fill_weight_scale_region(_grid.region, 1.35) # paths are nicer to walk on
+	for c: Vector2i in _worn:
+		if _grid.region.has_point(c):
+			_grid.set_point_weight_scale(c, 1.12)
+	for c: Vector2i in _paved:
+		if _grid.region.has_point(c):
+			_grid.set_point_weight_scale(c, 1.0)
+	for plot: Array in all_plots():
+		if not plot[1]:
+			_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
 
 
-func add(area: Rect2, walk_over := false) -> void:
-	_plots.append(area)
+func grow() -> void:
+	extent += GROW
+	_rebuild()
+
+
+## walk_over: can be walked on. gap: room kept free around it.
+func add(area: Rect2, walk_over := false, gap := GAP) -> void:
+	while not Rect2(-extent, -extent, extent * 2, extent * 2).grow(-1.0).encloses(area) and not walk_over:
+		grow()
+	var plot := [area, walk_over, gap]
+	for t in _tiles_of(area):
+		if not _tiles.has(t):
+			_tiles[t] = []
+		_tiles[t].append(plot)
 	if not walk_over:
-		_walls.append(area)
 		_grid.fill_solid_region(_cells(area.grow(BODY)), true)
 
 
-## True if nothing else is, or is reserved, within the usual gap.
-func is_free(area: Rect2) -> bool:
-	if not Rect2(-EXTENT, -EXTENT, EXTENT * 2, EXTENT * 2).grow(-2.0).encloses(area):
+## Takes a plot away again. False if there is none like it.
+func remove(area: Rect2) -> bool:
+	var found := []
+	for t in _tiles_of(area):
+		for plot: Array in _tiles.get(t, []):
+			if found.is_empty() and plot[0].is_equal_approx(area):
+				found = plot
+		if not found.is_empty() and _tiles.has(t):
+			_tiles[t] = _tiles[t].filter(func(p: Array) -> bool: return not is_same(p, found))
+	if found.is_empty():
 		return false
-	for plot in _plots:
-		if plot.grow(GAP).intersects(area):
-			return false
+	if not found[1]:
+		_grid.fill_solid_region(_cells(area.grow(BODY)), false)
+		for plot in plots_near(area.grow(BODY * 2.0 + CELL)):
+			if not plot[1]:
+				_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
+	return true
+
+
+## Every plot touching an area, each once.
+func plots_near(area: Rect2) -> Array:
+	var out := []
+	for t in _tiles_of(area):
+		for plot: Array in _tiles.get(t, []):
+			if plot[0].intersects(area, true) and not out.any(func(p: Array) -> bool: return is_same(p, plot)):
+				out.append(plot)
+	return out
+
+
+func all_plots() -> Array:
+	var out := []
+	for t: Vector2i in _tiles:
+		for plot: Array in _tiles[t]:
+			if _tiles_of(plot[0])[0] == t: # counted in its first tile only
+				out.append(plot)
+	return out
+
+
+static func _tiles_of(area: Rect2) -> Array[Vector2i]:
+	var from := Vector2i((area.position / TILE).floor())
+	var to := Vector2i((area.end / TILE).floor())
+	var out: Array[Vector2i] = []
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## True if nothing else is, or is reserved, within the usual gap.
+func is_free(area: Rect2, less := 0.0) -> bool:
+	if not Rect2(-extent, -extent, extent * 2, extent * 2).grow(-2.0).encloses(area):
+		return false
+	for t in _tiles_of(area.grow(GAP)):
+		for plot: Array in _tiles.get(t, []):
+			if plot[0].grow(maxf(plot[2] - less, 0.0)).intersects(area):
+				return false
 	return true
 
 
@@ -65,7 +146,7 @@ func reachable(from: Vector2) -> int:
 
 ## A free spot of this size, as near to a place as possible. Vector2.INF if there is none.
 func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomNumberGenerator) -> Vector2:
-	for ring in 14:
+	for ring in 24:
 		for i in 10:
 			var reach := 1.5 + ring * 2.0
 			var spot := near + Vector2.from_angle(rng.randf() * TAU) * reach * rng.randf_range(0.6, 1.1)
@@ -78,6 +159,8 @@ func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomN
 				crowded = crowded or area.grow(1.0).has_point(p)
 			if not crowded and keeps_ways_open(area):
 				return spot
+		if ring == 16 and extent < 400.0:
+			grow() # full; the world gets a little bigger
 	return Vector2.INF
 
 
@@ -125,10 +208,56 @@ func random_place(near: Vector2, reach: float, rng: RandomNumberGenerator) -> Ve
 
 
 func overlaps_a_wall(area: Rect2) -> bool:
-	for wall in _walls:
-		if wall.intersects(area):
+	for plot in plots_near(area):
+		if not plot[1] and plot[0].grow(-0.01).intersects(area):
 			return true
 	return false
+
+
+## Distance to the nearest thing that can't be walked through, up to 5 metres.
+func room_at(p: Vector2) -> float:
+	var room := 5.0
+	for plot in plots_near(Rect2(p, Vector2.ZERO).grow(5.0)):
+		if not plot[1]:
+			room = minf(room, p.distance_to(p.clamp(plot[0].position, plot[0].end)))
+	return room
+
+
+# --- Paths ---------------------------------------------------------------------------------
+
+## A tidy way between two places: straight pieces, using paths that are already there.
+func plan_way(from: Vector2, to: Vector2) -> Array[Vector2i]:
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	var cells := _grid.get_id_path(_cell(nearest_free(from)), _cell(nearest_free(to)))
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	return cells
+
+
+func is_paved(c: Vector2i) -> bool:
+	return _paved.has(c)
+
+
+func paved() -> Array:
+	return _paved.keys()
+
+
+## Bare floor, but nicer to walk on than the rest.
+func like_walking(c: Vector2i) -> void:
+	_worn[c] = true
+	if _grid.region.has_point(c) and not _paved.has(c):
+		_grid.set_point_weight_scale(c, 1.12)
+
+
+## A stone of path. Nothing gets built on it.
+func pave(c: Vector2i) -> void:
+	if _paved.has(c):
+		return
+	_paved[c] = true
+	if _grid.region.has_point(c):
+		_grid.set_point_weight_scale(c, 1.0)
+	add(Rect2(Vector2(c) * CELL, Vector2.ZERO).grow(CELL * 0.5), true, 0.7)
 
 
 func _cell(p: Vector2) -> Vector2i:

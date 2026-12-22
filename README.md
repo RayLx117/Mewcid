@@ -2,7 +2,7 @@
 
 A place you walk into, where a cat lives and slowly builds a world of its own. Things in it are
 seen through a filter that turns them into soft, slowly shifting blocks of color. The full idea is
-in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 3 are built.** The cat does things:
+in [docs/PLAN.md](docs/PLAN.md). **Steps 1 to 4 are built.** The cat does things:
 
 - **Sculpts** from cubes, one at a time, at a marked-out work site
 - **Draws** freehand at its easel, in a style that belongs to that one cat
@@ -23,6 +23,12 @@ decide what it does next:
   run at it and it bolts
 - Every world's cat has its own personality and taste
 - It keeps a **notebook** on a stand near the easel
+
+And it is **organized**, in its own way. It decides what belongs together (by subject, color, kind or feeling, each cat differently),
+gives every place a name, a sign, a fence and a stone path to the middle, wants to complete its collections, and now and then steps
+back and carries something to a better spot. What it likes to look at slowly changes its taste. The world has no edge, but it fills
+up from the middle; only what is near you is drawn in full. When your computer is working hard (above 85%), the cat stops adding
+and changes, moves and takes apart old things instead.
 
 In the middle stands a **big computer** with a terminal and a giant screen on every side, and a beam of light you can find it by.
 It shows the time, the date and a map. The cat likes to get up on the keyboard and tap nonsense; it learns to really use it in step 5.
@@ -82,7 +88,10 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/words.gd`, `shaders/words.gdshader` | Its floating words, and a style for each emotion |
 | `scripts/journal.gd` | Notebook, stories, and the F3 screen |
 | `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |
+| `scripts/order.gd` | What belongs together, the places in its world, and where things look right |
 | `scripts/world.gd` | Everything it has made, and saving |
+| `scripts/tiles.gd` | Shows only what is near, and simpler shapes further away |
+| `scripts/strain.gd` | How hard the computer is working |
 | `scripts/design.gd`, `starter_designs.gd` | Turns a short recipe into cubes and checks that it can stand; the 14 starters |
 | `scripts/voxel_piece.gd`, `work_site.gd` | A cube sculpture, whole or part-way; the outline, ghost and pile |
 | `scripts/sketch.gd`, `canvas_board.gd` | Turns a picture into the cat's own pen strokes; the canvas |

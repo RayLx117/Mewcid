@@ -26,6 +26,16 @@ const SHOTS := {
 	"world": {"things": 14, "overview": 9.0},
 	"world_white": {"things": 14, "overview": 9.0, "filter": false},
 	"crowded": {"fill": 75, "things": 75, "overview": 13.0},
+	# These need a world that has been lived in: set MEWCID_WORLD to its folder.
+	"above": {"above": 34.0},
+	"above_far": {"above": 75.0},
+	"place": {"place": 1},
+	"place2": {"place": 2},
+	"place3": {"place": 3},
+	"carry": {"carry": true},
+	"yard": {"place": "yard"},
+	"way": {"way": true},
+	"hundreds": {"fill": 400, "things": 400, "overview": 13.0},
 	"near_piece": {"things": 6, "near": "piece"},
 	"near_drawing": {"things": 8, "near": "drawing"},
 	"tower": {"things": 1, "play": "tower", "step": 3, "stage": "wonder"},
@@ -65,8 +75,11 @@ func _run() -> void:
 	World.folder = "user://capture_world_%d" % OS.get_process_id()
 	for shot: String in names:
 		var o: Dictionary = SHOTS[shot]
-		_clear()
-		if o.has("things"):
+		if OS.has_environment("MEWCID_WORLD"):
+			World.folder = OS.get_environment("MEWCID_WORLD")
+		else:
+			_clear()
+		if o.has("things") and not OS.has_environment("MEWCID_WORLD"):
 			await _live(o)
 		var main: Node3D = load("res://scenes/main.tscn").instantiate()
 		var started := Time.get_ticks_msec()
@@ -180,6 +193,36 @@ func _run() -> void:
 			var picture := Sketch.picture_of(World.design_of(recipe), Design.colors_of(recipe), 80, 80)
 			main.world.computer.screen.show_page(o.page, StarterDesigns.FACTS[o.page], picture)
 			main.world.computer.screen._clock += 9.0
+		if o.has("above"): # not something you can do in the game
+			main.player.set_process(false)
+			main.player.position = Vector3(0, o.above, o.above * 0.62)
+			main.player.pitch = -1.05
+			main.player.rotation.y = 0.0
+		if o.has("place"):
+			var parts: Array = main.world.order.parts.filter(func(p: Dictionary) -> bool: return p.kind == "yard" if o.place is String else p.kind == "things")
+			parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return main.world.order.members(a).size() > main.world.order.members(b).size())
+			var p: Dictionary = parts[0 if o.place is String else o.place - 1]
+			var door := Order.door(p)
+			var middle := Order.area(p).get_center()
+			var back := door + (door - middle).normalized() * 3.2 + (door - middle).normalized().orthogonal() * 1.6
+			main.player.position = Vector3(back.x, 0, back.y)
+			_look(main.player, Vector3(middle.x, 1.0, middle.y))
+		if o.has("carry"):
+			var mind: CatMind = main.mind
+			var pick: Dictionary = main.world.items.filter(func(i: Dictionary) -> bool: return i.type == "piece" and i.care > 0.5)[0]
+			mind._walking = false
+			mind.cat.position = Vector3(mind._in_front_of(pick).x, 0, mind._in_front_of(pick).y)
+			main.player.position = mind.cat.position + Vector3(3, 0, 3)
+			await _settle(main)
+			mind._hold = {"item": pick, "from": {"at": World.spot_of(pick), "turn": int(pick.turn), "part": int(pick.part)}, "to": {"at": Vector2(3, 8), "turn": 0, "part": int(pick.part)}, "swapped": false}
+			mind._lift()
+			_pass(main, 190)
+			main.player.position = mind.cat.position + mind.cat.basis * Vector3(-3.6, 0, -2.6)
+			_look(main.player, mind.cat.position + Vector3(0, 1.9, 0))
+		if o.has("way"):
+			main.player.position = Vector3(1.0, 0, 13.0)
+			_look(main.player, Vector3(-1.0, 2.0, 0))
+		await _settle(main)
 		main.set_filter(o.get("filter", true))
 		main.show_menu(o.get("menu", false))
 		await _frames(8)
@@ -210,17 +253,21 @@ func _live(o: Dictionary) -> void:
 	main.world.rng.seed = 7
 	main.player.position = Vector3(20, 0, 20)
 	while main.world.items.size() < o.get("fill", 0): # no waiting, just put things there
+		mind.job = {}
 		if main.world.items.size() % 3 == 2:
 			mind._plan_furniture()
-		else:
+		if mind.job.is_empty():
+			var pick: Array = main.world.feelings.pick_subject(mind._rng, main.world.names_made(4))
+			mind._idea = {"recipe": StarterDesigns.varied(mind._rng, [], pick[0]), "why": pick[2]}
 			mind._plan_piece()
 		if mind.job.is_empty():
-			main.world._move_on()
 			continue
 		mind.job.placed = -1 if mind.job.type == "furniture" else mind._total()
 		mind._node.place(mind.job.placed) if mind.job.type == "piece" else null
-		main.world.keep(mind.job, mind._node)
+		var item: Dictionary = mind.job
 		mind.job = {}
+		main.world.keep(item, mind._node)
+		mind._after_adding(item)
 	while true:
 		mind.tick(CatMind.STEP)
 		if main.world.items.size() < o.things:
@@ -271,7 +318,19 @@ func _pass(main: Node3D, count: int) -> void:
 			node._process(1.0 / 30.0)
 
 
+## Waits until everything around the player is there.
+func _settle(main: Node3D) -> void:
+	RenderingServer.render_loop_enabled = false
+	for i in 3000:
+		await process_frame
+		if i > 20 and main.world.tiles.is_settled():
+			break
+	RenderingServer.render_loop_enabled = true
+
+
 func _clear() -> void:
+	if OS.has_environment("MEWCID_WORLD"):
+		return
 	if DirAccess.dir_exists_absolute(World.folder):
 		for file in DirAccess.get_files_at(World.folder):
 			DirAccess.remove_absolute(World.folder.path_join(file))

@@ -70,7 +70,7 @@ func face_of(side: int) -> Vector3:
 
 ## Ground that stays open, though anyone can walk on it.
 func open_ground() -> Array[Rect2]:
-	var far := Ground.EXTENT
+	var far := 200.0
 	return [
 		Rect2(position.x - PLAZA, position.z - PLAZA, PLAZA * 2.0, PLAZA * 2.0),
 		Rect2(-far, position.z - LANE, far * 2.0, LANE * 2.0),

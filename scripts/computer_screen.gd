@@ -186,14 +186,17 @@ func _play_side(tint: Color) -> void:
 ## Everything it has made, as seen from above.
 func _map_side(tint: Color) -> void:
 	var middle := Vector2(80, 57)
-	var zoom := 40.0 / Ground.EXTENT
-	for ring: float in [10.0, 20.0, 30.0]:
-		draw_rect(Rect2(middle - Vector2.ONE * ring * zoom, Vector2.ONE * ring * zoom * 2.0).grow(0.5), PANEL, false, 1.0)
+	var world: Dictionary = things.call() if things.is_valid() else {"things": [], "parts": [], "reach": 30.0}
+	var zoom: float = 42.0 / world.reach # it fits, however big the world gets
+	for part: Array in world.parts:
+		var c: Color = part[1]
+		var box := Rect2(middle + part[0].position * zoom, part[0].size * zoom)
+		draw_rect(box, Color(c, 0.18))
+		draw_rect(box, Color(c.lightened(0.2), 0.6), false, 1.0)
 	draw_rect(Rect2(middle.x - 40, middle.y, 80, 1), PANEL)
 	draw_rect(Rect2(middle.x, middle.y - 40, 1, 80), PANEL)
-	if things.is_valid():
-		for thing: Array in things.call():
-			draw_rect(Rect2((middle + thing[0] * zoom).round() - Vector2.ONE, Vector2.ONE * thing[2]), thing[1])
+	for thing: Array in world.things:
+		draw_rect(Rect2((middle + thing[0] * zoom).round() - Vector2.ONE, Vector2.ONE * thing[2]), thing[1])
 	draw_rect(Rect2(middle - Vector2.ONE * 2.0, Vector2.ONE * 5.0), tint if fmod(_clock, 1.6) < 1.1 else INK)
 
 

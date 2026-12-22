@@ -70,9 +70,19 @@ var _side_look := Vector2(5, 0)
 var in_bed := false
 var _idea := {}               # what it is thinking about doing
 var _old := {}                # the piece it is visiting
-var _bed: Node3D
+var _bed := Transform3D.IDENTITY
+var _has_bed := false
 var _bedside := Vector2.ZERO
 var _climb := 0.0
+var _hold := {}               # what it is moving: {"item", "node", "from", "to", "swapped"}
+var _way: Array[Vector2i] = []
+var _step := Vector2i.ZERO
+var _looking: Array = []
+var _find := {}
+var _way_part := {}
+var _made_room := 0           # how many new things a full world has room for
+var moved := 0
+var taken_apart := 0
 var _notice_timer := 0.0
 var _dream_timer := 0.0
 var _seat := 0           # of the computer
@@ -141,11 +151,11 @@ func _process(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
-	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit", "tap"] else 1.0))
+	feelings.live(delta, -1.0 if doing == "sleep" else (0.0 if doing in ["rest", "ponder", "visit", "revisit", "tap", "look", "consider"] else 1.0))
 	_notice_timer -= delta
 	if _notice_timer <= 0.0:
 		_notice_timer = 0.25
-		senses.notice(0.25, cat, _player, _world.items, doing in ["work", "draw"], with_pictures)
+		senses.notice(0.25, cat, _player, _world.items_in(Rect2(_flat(_player.position), Vector2.ZERO).grow(5.0)), doing in ["work", "draw"], with_pictures)
 		_look = feelings.look()
 		if senses.startled:
 			cat.hop = 1.0 # even a bold cat jumps
@@ -153,6 +163,12 @@ func tick(delta: float) -> void:
 			_get_away()
 		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go", "tap", "tap_go"]:
 			_get_away()
+	var cell := Vector2i((_here() / Ground.CELL).round())
+	if cell != _step:
+		_step = cell
+		_world.wear(_here(), 0.02)
+		if doing == "pave":
+			_lay_stones(1.3)
 	if _flight > 0.0:
 		_flight -= delta / 0.9
 		if _flight <= 0.0:
@@ -173,10 +189,10 @@ func tick(delta: float) -> void:
 	if doing == "climb_in" or doing == "climb_out":
 		_climb = minf(_climb + delta / 1.3, 1.0)
 		var t := smoothstep(0.0, 1.0, _climb if doing == "climb_in" else 1.0 - _climb)
-		var at := _bedside.lerp(_flat(_bed.global_position), t)
+		var at := _bedside.lerp(_flat(_bed.origin), t)
 		cat.position = Vector3(at.x, cat.position.y, at.y)
 		cat.pose = Vector4(0.4 * minf(t * 2.0, 1.0) + sin(t * PI) * 0.15, 0, 0, 0.0)
-		cat.rotation.y = lerp_angle(cat.rotation.y, _bed.global_rotation.y + PI * 0.5, 0.05)
+		cat.rotation.y = lerp_angle(cat.rotation.y, _bed.basis.get_euler().y + PI * 0.5, 0.05)
 	if doing in ["tap_up", "tap", "tap_down"]:
 		_at_the_keys(delta)
 	if doing == "sleep":
@@ -225,6 +241,17 @@ func _next() -> void:
 		"watch": _see_what_happened()
 		"react": _what_next()
 		"tidy": _tidy()
+		"pave_go": _start_paving()
+		"pave": _way_is_done()
+		"look_go": _start_looking()
+		"look": _look_at_next()
+		"lift_go": _lift()
+		"lift": _carry()
+		"carry": _set_down()
+		"step_back": _be("consider", _rng.randf_range(3.0, 6.0))
+		"consider": _is_it_better()
+		"apart_go": _start_taking_apart()
+		"apart": _take_apart()
 		"act_go": _be("act", _rng.randf_range(11.0, 20.0))
 		"act": _stop_acting()
 
@@ -287,6 +314,7 @@ func _decide() -> void:
 			doing = "visit_go"
 			_go(_beside_you())
 		"avoid": _get_away()
+		"arrange": _plan_arranging()
 		"tap":
 			_seat = _rng.randi() % 4
 			doing = "tap_go"
@@ -302,7 +330,18 @@ func _decide() -> void:
 func _choose() -> String:
 	if _world.items.is_empty():
 		return "piece"
-	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true)
+	var wishes := feelings.wishes(senses.unseen < 20.0 and senses.distance < 14.0, true, _world.order.untidy())
+	wishes.furniture *= 1.0 + minf(_world.order.bare(), 5) * 0.35
+	if not _world.strain.is_full:
+		_made_room = 0
+	elif _made_room > 0:
+		wishes.piece *= 2.0 # something new can stand where something old went
+	else:
+		# This is as much as the computer can carry. It lives with what it has, and changes that.
+		for more: String in ["piece", "drawing", "furniture"]:
+			wishes[more] = 0.0
+		wishes.arrange = wishes.arrange * 2.0 + 0.6
+		wishes.revisit *= 1.5
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
@@ -321,6 +360,11 @@ func _ponder(what: String) -> void:
 	_idea = {"what": what}
 	var shapes := []
 	match what:
+		"drawing" when _wants_a_map():
+			_idea.recipe = _world.order.map_recipe()
+			_idea.why = "I wanted to see all of it at once."
+			_idea.map = true
+			shapes = [_shape(_idea.recipe)]
 		"piece", "drawing":
 			var pick := feelings.pick_subject(_rng, _world.names_made(4))
 			_idea.recipe = StarterDesigns.varied(_rng, [], pick[0])
@@ -351,7 +395,7 @@ func _ponder(what: String) -> void:
 func _land_on_idea() -> void:
 	_decided = true
 	thought.make_up_mind()
-	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings.subjects[_idea.recipe.name].interest if _idea.has("recipe") else 0.0)
+	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings.subjects[_idea.recipe.name].interest if _idea.has("recipe") and not _idea.has("map") else 0.0)
 
 
 func _made_up_its_mind() -> void:
@@ -364,7 +408,7 @@ func _made_up_its_mind() -> void:
 		_rest()
 		return
 	thought.make_up_mind()
-	if _idea.has("recipe"):
+	if _idea.has("recipe") and not _idea.has("map"):
 		var name: String = _idea.recipe.name
 		feelings.feel("it had an idea about %s" % Feelings.a(name), {"interest": 0.1 + 0.3 * feelings.subjects[name].interest})
 	match _idea.what:
@@ -378,7 +422,6 @@ func _made_up_its_mind() -> void:
 		"drawing": _plan_drawing()
 		"piece": _plan_piece()
 	if job.is_empty():
-		_world.area_center = _world.ground.random_place(Vector2.ZERO, Ground.EXTENT * 0.7, _rng)
 		thought.forget()
 		_rest() # no room here; try somewhere else next time
 	else:
@@ -543,6 +586,10 @@ func _remember() -> void:
 		if next != "" and _rng.randf() < 0.35:
 			feelings.write("%s makes me think of %s." % [Feelings.The(name), Feelings.a(next)])
 	else:
+		if _old.has("colors") and not _old.has("map") and _rng.randf() < 0.4:
+			_repaint(_old)
+			_rest()
+			return
 		_old.fondness = maxf(_old.fondness - 0.1, 0.0)
 		feelings.feel("%s looked worse than it remembered" % Feelings.the(name), {"pride": -0.15, "interest": 0.1},
 				"I don't know what I saw in %s.|%s looked better in my head." % [Feelings.the(name), Feelings.The(name)])
@@ -553,22 +600,29 @@ func _remember() -> void:
 
 func _go_to_bed() -> void:
 	thought.forget()
-	_bed = null
+	_has_bed = false
+	var beds: Array[Transform3D] = []
 	for solid: Node in get_tree().get_nodes_in_group("solids"):
 		if solid is Furniture and solid.kind == "bed" and solid != _node:
-			if _bed == null or _here().distance_to(_flat(solid.global_position)) < _here().distance_to(_flat(_bed.global_position)):
-				_bed = solid
+			beds.append(solid.global_transform)
+	for item in _world.items: # it remembers beds that are too far away to be shown
+		if item.type == "furniture" and item.kind == "bed":
+			beds.append(Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], 0, item.at[1])))
+	for bed in beds:
+		if not _has_bed or _here().distance_to(_flat(bed.origin)) < _here().distance_to(_flat(_bed.origin)):
+			_bed = bed
+			_has_bed = true
 	doing = "bed_go"
-	if _bed:
-		_bedside = _world.ground.nearest_free(_flat(_bed.global_transform * Vector3(0, 0, 1.7)))
+	if _has_bed:
+		_bedside = _world.ground.nearest_free(_flat(_bed * Vector3(0, 0, 1.7)))
 		_go(_bedside)
 	else:
 		_timer = 0.5
 
 
 func _climb_in() -> void:
-	if _bed == null or _here().distance_to(_bedside) > 0.5:
-		_bed = null
+	if not _has_bed or _here().distance_to(_bedside) > 0.5:
+		_has_bed = false
 		_fall_asleep() # right where it is
 		return
 	in_bed = true
@@ -579,7 +633,7 @@ func _climb_in() -> void:
 func _fall_asleep() -> void:
 	feelings.asleep = true
 	cat.asleep = true
-	cat.pose = Vector4(0.4 if _bed else 0.0, 0, 0, 0)
+	cat.pose = Vector4(0.4 if _has_bed else 0.0, 0, 0, 0)
 	_dream_timer = 25.0
 	_dream = []
 	_be("sleep", clampf((0.9 - feelings.now.energy) / 0.0085, 30.0, 260.0))
@@ -618,7 +672,7 @@ func _wake_up() -> void:
 		for name: String in _dream:
 			feelings.subjects[name].interest = minf(feelings.subjects[name].interest + 0.25, 1.0)
 	feelings.feel("it slept", {"calm": 0.35, "joy": 0.1, "interest": 0.15, "safety": 0.3}, note)
-	if _bed:
+	if _has_bed:
 		_climb = 0.0
 		_be("climb_out", 1.4)
 	else:
@@ -638,9 +692,11 @@ func _new_job(type: String) -> Dictionary:
 func _add_subject(item: Dictionary) -> void:
 	item.recipe = _idea.recipe
 	item.why = _idea.why
+	if _idea.has("map"):
+		item.map = true
 	item.hope = 0.7
 	var colors := Design.colors_of(item.recipe)
-	if colors.is_empty() or _rng.randf() < 0.2: # sometimes it makes up its own colours
+	if colors.is_empty() or (_rng.randf() < 0.2 and not _idea.has("map")): # sometimes it makes up its own colours
 		var names := SoftThing.FAMILIES.keys()
 		colors = SoftThing.family_colors(names[_rng.randi() % names.size()], names[_rng.randi() % names.size()])
 	item.colors = colors.map(func(c: Color) -> String: return c.to_html(false))
@@ -656,24 +712,51 @@ func _plan_piece() -> void:
 
 func _plan_furniture() -> void:
 	var item := _new_job("furniture")
-	var kinds := ["lamp", "bench", "shelf", "stool", "blocks", "rug", "lamp", "bed"]
-	item.kind = kinds[_rng.randi() % kinds.size()]
-	item.color = FURNITURE_COLORS[_rng.randi() % FURNITURE_COLORS.size()]
-	_find_place(item)
+	var order := _world.order
+	var parts := order.parts.duplicate()
+	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return hash([a.id, item.seed]) < hash([b.id, item.seed]))
+	for p: Dictionary in parts:
+		item.kind = order.lacks(p, _rng)
+		if item.kind == "":
+			continue
+		# Everything that marks out one part has the same color.
+		item.color = FURNITURE_COLORS[hash(str(p.id)) % FURNITURE_COLORS.size()]
+		if item.kind == "sign":
+			item.text = p.name
+		var place := order.furnish_spot(item, p, _not_on(), _rng)
+		if not place.is_empty():
+			_take_place(item, place)
+			return
 
 
 func _find_place(item: Dictionary) -> void:
-	var avoid: Array[Vector2] = [_here(), _flat(_player.position)]
-	var size := World.size_of(item)
-	var spot := _world.ground.find_plot(Vector2.ONE * maxf(size.x, size.y), _world.area_center, avoid, _rng)
-	if not spot.is_finite():
-		return
-	item.at = [spot.x, spot.y]
-	item.turn = World.turn_toward(spot, _world.area_center)
+	var place := _world.order.place(item, _not_on(), _rng)
+	if not place.is_empty():
+		_take_place(item, place)
+
+
+## Nothing gets put where someone is standing.
+func _not_on() -> Array:
+	return [_here(), _flat(_player.position)]
+
+
+func _take_place(item: Dictionary, place: Dictionary) -> void:
+	_settle_on(item, place)
 	job = item
 	_world.reserve(job)
 	_count = 0
 	_open_site()
+
+
+func _settle_on(item: Dictionary, place: Dictionary) -> void:
+	item.at = [place.at.x, place.at.y]
+	item.turn = place.turn
+	item.part = place.part
+	if place.why != "":
+		item.here = place.why
+	if place.new:
+		var p := _world.order.part(place.part)
+		feelings.feel("it started a new place", {"interest": 0.25, "joy": 0.1}, "I'm starting a place over here. I'll call it \"%s\". %s" % [p.name, p.why])
 
 
 func _plan_drawing() -> void:
@@ -722,7 +805,7 @@ func _pile_spot(area: Rect2) -> Vector2:
 func _job_colors() -> Array[Color]:
 	if job.type == "furniture":
 		return [Color(str(job.color)), Color(str(job.color)).lightened(0.2)]
-	return World._colors(job)
+	return World.colors_of(job)
 
 
 func _go_to_work() -> void:
@@ -931,6 +1014,8 @@ func _judge() -> void:
 		feelings.feel("%s came out wrong" % thing, {"joy": -0.25, "pride": -0.35 - (0.4 - score), "calm": -0.15}, "%s %s done. %s" % [thing, be, verdict.reason])
 	else:
 		feelings.feel("it finished %s" % Feelings.the(name), {"joy": 0.1, "pride": 0.08, "calm": 0.05}, "%s %s done." % [thing, be])
+	if job.has("map"):
+		return
 	var next := feelings.made(name, score)
 	if next != "" and _rng.randf() < 0.5:
 		feelings.write("It makes me think of %s." % Feelings.a(next))
@@ -947,18 +1032,17 @@ func _finish() -> void:
 	job = {}
 	_node = null
 	_world.keep(item, node)
+	_after_adding(item)
 	_rest()
 
 
 ## The canvas floats along beside the cat to where it will stand.
 func _carry_drawing() -> void:
-	var avoid: Array[Vector2] = [_here(), _flat(_player.position)]
-	var spot := _world.ground.find_plot(Vector2(1.4, 1.4), _world.area_center, avoid, _rng)
-	if not spot.is_finite():
+	var place := _world.order.place(job, _not_on(), _rng)
+	if place.is_empty():
 		_drop_job() # nowhere to put it
 		return
-	job.at = [spot.x, spot.y]
-	job.turn = World.turn_toward(spot, _world.area_center)
+	_settle_on(job, place)
 	doing = "hang"
 	_go(_side(0))
 
@@ -977,6 +1061,7 @@ func _hang() -> void:
 	board.position = Vector3(item.at[0], 1.225, item.at[1])
 	board.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)
 	_world.keep(item, board)
+	_after_adding(item)
 	_rest()
 
 
@@ -992,7 +1077,10 @@ func _drop_job() -> void:
 func _give_up() -> void:
 	given_up += 1
 	thought.forget()
-	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "tap_go"]:
+	if doing in ["bed_go", "visit_go", "revisit_go", "avoid", "act_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"]:
+		if not _hold.is_empty() and _hold.has("node"):
+			_world.put_down(_hold.item, _hold.node, _hold.from)
+		_hold = {}
 		_rest()
 		return
 	feelings.feel("it couldn't get where it wanted to go", {"calm": -0.3})
@@ -1016,6 +1104,7 @@ func _give_up() -> void:
 func _leave_ruin() -> void:
 	job.care = 0.12
 	job.unfinished = true
+	_made_room = maxi(_made_room - 1, 0)
 	var item := job
 	var node := _node
 	job = {}
@@ -1024,19 +1113,302 @@ func _leave_ruin() -> void:
 	_rest()
 
 
+# --- Keeping order -------------------------------------------------------------------------
+
+func _wants_a_map() -> bool:
+	return _world.order.parts.size() >= 4 and _rng.randf() < 0.12 and not _world.items.slice(-25).any(func(i: Dictionary) -> bool: return i.has("map"))
+
+
+## A path first, then whatever bothers it most.
+func _plan_arranging() -> void:
+	_hold = {}
+	var order := _world.order
+	var unloved := _least_loved()
+	_way_part = order.needs_way()
+	if not _way_part.is_empty() and (unloved.is_empty() or _rng.randf() < 0.3):
+		var door := _world.ground.nearest_free(Order.door(_way_part))
+		_way = _world.ground.plan_way(door, _nearest_gate(door))
+		doing = "pave_go"
+		_go(door)
+		return
+	if not unloved.is_empty():
+		_hold = {"item": unloved}
+		doing = "apart_go"
+		_go(_in_front_of(unloved))
+		return
+	for item in order.clear_empty():
+		_world.forget(item) # the last of a place that has moved on
+	_looking = []
+	var stray := order.stray()
+	if not stray.is_empty():
+		_looking = [stray]
+		_hold = {"item": stray}
+		doing = "look_go"
+		_go(_in_front_of(stray))
+		return
+	var p := order.to_look_over()
+	if p.is_empty():
+		_rest()
+		return
+	p.looked = feelings.age
+	_looking = order.members(p)
+	_looking.shuffle()
+	_looking = _looking.slice(0, 6)
+	doing = "look_go"
+	_go(_world.ground.nearest_free(Order.door(p)))
+
+
+## Where the open ground around the computer begins, on the side it's coming from.
+func _nearest_gate(from: Vector2) -> Vector2:
+	var best := Vector2(0, Computer.PLAZA)
+	for gate: Vector2 in [Vector2(0, -Computer.PLAZA), Vector2(Computer.PLAZA, 0), Vector2(-Computer.PLAZA, 0)]:
+		if gate.distance_to(from) < best.distance_to(from):
+			best = gate
+	return best
+
+
+func _start_paving() -> void:
+	if _way.is_empty():
+		_way_part.way = true # it's right there already
+		_rest()
+		return
+	doing = "pave"
+	_lay_stones(1.3)
+	_go(Vector2(_way[-1]) * Ground.CELL)
+
+
+## Two stones wide, and three on the main ways.
+func _lay_stones(near: float) -> void:
+	while not _way.is_empty() and _here().distance_to(Vector2(_way[0]) * Ground.CELL) < near:
+		var c: Vector2i = _way.pop_front()
+		var beside: Array[Vector2i] = [Vector2i.ZERO]
+		if absi(c.x) <= 1:
+			beside = [Vector2i(-1 - c.x, 0), Vector2i(-c.x, 0), Vector2i(1 - c.x, 0)]
+		elif absi(c.y) <= 1:
+			beside = [Vector2i(0, -1 - c.y), Vector2i(0, -c.y), Vector2i(0, 1 - c.y)]
+		for b in beside:
+			if _world.ground.is_walkable(Vector2(c + b) * Ground.CELL):
+				_world.lay_stone(c + b)
+
+
+func _way_is_done() -> void:
+	_lay_stones(INF)
+	_way_part.way = true
+	feelings.feel("it laid a path", {"calm": 0.15, "pride": 0.12}, "Now there is a way from the tower to \"%s\"." % _way_part.name)
+	_rest()
+
+
+## It stands back and lets its eyes go from one thing to the next.
+func _start_looking() -> void:
+	_find = {}
+	_hold = {}
+	_be("look", 1.0)
+
+
+func _look_at_next() -> void:
+	if not _looking.is_empty():
+		var item: Dictionary = _looking.pop_back()
+		_hold = {"item": item}
+		if not _world.by_id(int(item.id)).is_empty():
+			var better := _world.order.improve(item, _not_on(), _rng)
+			if not better.is_empty() and better.gain > _find.get("gain", 0.0):
+				_find = better
+				_find.item = item
+		_be("look", _rng.randf_range(1.2, 2.6))
+		return
+	var bother: float = _find.get("gain", 0.0)
+	_world.order.mess = clampf(bother, 0.0, 1.0)
+	if bother < 0.18 - 0.1 * feelings.who.tidy - (0.1 if _world.strain.is_full else 0.0):
+		feelings.feel("everything was in its place", {"calm": 0.1 + 0.08 * feelings.who.tidy, "pride": 0.06})
+		_hold = {}
+		_rest()
+		return
+	var item: Dictionary = _find.item
+	if bother > 0.5 and feelings.who.tidy > 0.0:
+		feelings.feel("%s was in the wrong place" % Feelings.the(World.name_of(item)), {"calm": -0.12 * (1.0 + feelings.who.tidy)})
+	_hold = {"item": item, "to": _find, "from": {"at": World.spot_of(item), "turn": int(item.turn), "part": int(item.get("part", -1))}, "swapped": false}
+	doing = "lift_go"
+	_go(_in_front_of(item))
+
+
+func _lift() -> void:
+	_hold.node = _world.lift(_hold.item)
+	_be("lift", 1.6)
+
+
+func _carry() -> void:
+	doing = "carry"
+	var item: Dictionary = _hold.item
+	var size := World.size_of(item)
+	var to: Vector2 = _hold.to.at
+	_go(_world.ground.nearest_free(to + Vector2(0, -1).rotated(-int(_hold.to.turn) * PI * 0.5) * (maxf(size.x, size.y) * 0.5 + 1.2)))
+
+
+func _set_down() -> void:
+	var item: Dictionary = _hold.item
+	var size := World.size_of(item)
+	var spot := Rect2(_hold.to.at - Vector2.ONE * maxf(size.x, size.y) * 0.5, Vector2.ONE * maxf(size.x, size.y))
+	if spot.grow(0.35).has_point(_flat(_player.position)):
+		_timer = 0.5 # you're standing there
+		return
+	if not _world.ground.is_free(spot) and not _hold.swapped:
+		_hold.to = _hold.from
+	_world.put_down(item, _hold.node, _hold.to)
+	_hold.erase("node")
+	moved += 1
+	cat.hop = 0.6
+	doing = "step_back"
+	var out := (_here() - spot.get_center()).normalized()
+	_go(_world.ground.nearest_free(_here() + out * 2.0))
+
+
+func _is_it_better() -> void:
+	var item: Dictionary = _hold.item
+	var name := World.name_of(item)
+	var delight := _rng.randfn(0.35, 0.4) + 0.3 * float(_hold.to.get("gain", 0.0))
+	if delight < 0.0 and not _hold.swapped and _hold.from.part >= 0:
+		_world.order.learn(item, delight)
+		feelings.feel("it looked better before", {"calm": -0.06, "interest": 0.05}, "No. %s was better where it was." % Feelings.The(name))
+		_hold.to = _hold.from
+		_hold.swapped = true
+		_lift()
+		return
+	if _hold.swapped:
+		feelings.feel("it put %s back" % Feelings.the(name), {"calm": 0.1})
+	else:
+		_world.order.learn(item, delight)
+		item.care = minf(item.care + 0.2, 1.0)
+		item.fondness = minf(item.fondness + 0.05, 1.0)
+		if _hold.to.get("why", "") != "":
+			item.here = _hold.to.why
+		if _hold.to.get("new", false):
+			var fresh := _world.order.part(_hold.to.part)
+			feelings.write("%s has a place of its own now. I'll call it \"%s\"." % [Feelings.The(name), fresh.name])
+		else:
+			feelings.write("I moved %s. %s" % [Feelings.the(name), _hold.to.get("why", "")])
+		feelings.feel("%s sits better now" % Feelings.the(name), {"calm": 0.14 + 0.06 * feelings.who.tidy, "pride": 0.12, "joy": 0.06})
+	_update_name(_world.order.part(int(_hold.from.part)))
+	_update_name(_world.order.part(int(item.part)))
+	_hold = {}
+	_rest()
+
+
+## Its parts are called after what is in them, and the signs keep up.
+func _update_name(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	var before: String = p.name
+	if _world.order.rename(p) and before != "":
+		if _world.order.members(p).size() > 2:
+			feelings.write("It isn't \"%s\" anymore. It's \"%s\"." % [before, p.name])
+	for sign in _world.order.furnishings(p, "sign"):
+		if sign.get("text") != p.name:
+			sign.text = p.name
+			_world.tiles.refresh(sign)
+
+
+func _after_adding(item: Dictionary) -> void:
+	_made_room = maxi(_made_room - 1, 0)
+	var order := _world.order
+	var p := order.part(int(item.get("part", -1)))
+	if p.is_empty() or item.type == "furniture" or item.has("map"):
+		return
+	order.learn(item, float(item.get("score", 0.5)) - 0.4)
+	_update_name(p)
+	# A place with nearly everything in it makes it want the rest.
+	var missing := order.missing(p)
+	if missing.size() in [1, 2]:
+		var name: String = missing[_rng.randi() % missing.size()]
+		var s: Dictionary = feelings._meet(name)
+		s.interest = minf(s.interest + 0.3, 1.0)
+		s.wanted = p.name
+	elif missing.is_empty() and not p.has("complete"):
+		p.complete = true
+		feelings.feel("%s has everything now" % p.name, {"pride": 0.4, "joy": 0.35}, "\"%s\" has everything in it now. I counted twice." % p.name)
+		feelings.say("that's all of them.", "happy", 0.95)
+
+
+## Something old it wouldn't miss. Nothing, unless it's time for that.
+func _least_loved() -> Dictionary:
+	var full := _world.strain.is_full
+	if _world.items.size() < 12 or (not full and (_world.items.size() < 40 or _rng.randf() > 0.2)) or (full and _rng.randf() < 0.5) or _made_room > 1:
+		return {}
+	var best := {}
+	var top := 0.32 if not full else INF
+	for i in range(0, _world.items.size() - 6):
+		var item := _world.items[i]
+		if item.type == "furniture":
+			continue
+		var worth: float = item.fondness + 0.4 * item.care + (0.3 if item.has("map") else 0.0) - (0.25 if item.has("unfinished") else 0.0) + _rng.randf() * 0.1
+		if worth < top:
+			top = worth
+			best = item
+	return best
+
+
+func _start_taking_apart() -> void:
+	_hold.left = 1.0
+	_be("apart", 2.0)
+
+
+func _take_apart() -> void:
+	var item: Dictionary = _hold.item
+	_hold.left -= 0.025
+	var node := _world.tiles.node_of(item)
+	if node is VoxelPiece:
+		node.place(int(node.design.order.size() * maxf(_hold.left, 0.0)))
+	elif node:
+		node.scale = Vector3.ONE * maxf(_hold.left, 0.02)
+	if _hold.left > 0.0:
+		_timer = 0.12
+		return
+	var name := World.name_of(item)
+	_world.keep_in_mind(item)
+	_world.forget(item)
+	taken_apart += 1
+	_made_room += 1
+	feelings.feel("it took %s apart" % Feelings.the(name), {"calm": 0.12, "interest": 0.12, "joy": -0.04},
+			"I took %s apart. I kept the good cubes.|%s is gone now. There's room again.|I didn't need %s anymore. I'll remember it." % [Feelings.the(name), Feelings.The(name), Feelings.the(name)])
+	_update_name(_world.order.part(int(item.get("part", -1))))
+	_hold = {}
+	_rest()
+
+
+## New colors for something it had gone off.
+func _repaint(item: Dictionary) -> void:
+	var names := SoftThing.FAMILIES.keys()
+	item.colors = SoftThing.family_colors(names[_rng.randi() % names.size()], names[_rng.randi() % names.size()]).map(func(c: Color) -> String: return c.to_html(false))
+	item.fondness = clampf(item.fondness + _rng.randf_range(0.05, 0.4), 0.0, 1.0)
+	item.care = 1.0
+	_world.tiles.refresh(item)
+	cat.hop = 0.8
+	var name := World.name_of(item)
+	feelings.feel("it gave %s new colors" % Feelings.the(name), {"interest": 0.15, "joy": 0.12}, "I gave %s new colors. Now I can look at it again.|%s was the wrong color all along." % [Feelings.the(name), Feelings.The(name)])
+
+
 # --- Playing and wondering ------------------------------------------------------------------
 
 func _plan_play() -> void:
-	var avoid: Array[Vector2] = [_flat(_player.position)]
+	# In its yard, once it has one. Before that, wherever there is room.
 	var middle := Vector2.INF
+	var yard := {}
+	for p in _world.order.parts:
+		if p.kind == "yard":
+			yard = p
+	if yard.is_empty() and experiments >= 3:
+		yard = _world.order.start_yard(_rng)
+		if not yard.is_empty():
+			feelings.feel("it made room to play", {"joy": 0.15, "interest": 0.1}, "I need a place where falling over is allowed. It's called \"%s\"." % yard.name)
+	if not yard.is_empty():
+		middle = Order.area(yard).get_center()
 	for size: float in [6.0, 5.0]:
 		if not middle.is_finite():
-			middle = _world.ground.find_plot(Vector2.ONE * size, _world.area_center if _rng.randf() < 0.6 else _here(), avoid, _rng)
+			middle = _world.ground.find_plot(Vector2.ONE * size, _here(), [_flat(_player.position)], _rng)
 	if not middle.is_finite():
 		thought.forget()
 		_rest()
 		return
-	var turn := World.turn_toward(middle, _world.area_center + Vector2(0.1, 0.0)) # away from the crowd
+	var turn := World.turn_toward(middle, Vector2(0.1, 0.0)) # away from the crowd
 	var away := Vector2(0, -1).rotated(-turn * PI * 0.5)
 	var stand := (middle - away * 2.5).snappedf(Ground.CELL)
 	var idea: Array = _idea.try
@@ -1147,6 +1519,14 @@ func _tidy() -> void:
 	_rest()
 
 
+## Somewhere worth performing: beside something of the same kind, or by the computer.
+func _stage() -> Vector2:
+	for i in range(_world.items.size() - 1, maxi(_world.items.size() - 30, -1), -1):
+		if World.name_of(_world.items[i]) == acting_as:
+			return _in_front_of(_world.items[i])
+	return Vector2(2.0, 5.0)
+
+
 # --- Acting --------------------------------------------------------------------------------
 
 ## Pretends to be something it recently made or drew.
@@ -1155,7 +1535,7 @@ func _start_act() -> void:
 	_act = Acting.ACTS[acting_as]
 	_act_time = 0.0
 	doing = "act_go"
-	_go(_world.ground.random_place(_world.area_center, 5.0, _rng))
+	_go(_world.ground.random_place(_stage(), 3.0, _rng))
 
 
 func _act_out(delta: float) -> void:
@@ -1320,6 +1700,12 @@ func _show(delta: float) -> void:
 	if _site and job.get("type") == "piece" and doing in ["imagine", "work", "move", "go"]:
 		var clear := clampf(1.0 - _timer / 6.0, 0.0, 1.0) if doing == "imagine" else (1.0 if job.placed > 0 or doing == "work" else 0.0)
 		_site.show_ghost(_node, clear)
+	if _hold.has("node") and doing in ["lift", "carry"]:
+		# Held up over its head, so it fits past everything.
+		var up: float = 0.0 if _hold.item.type == "piece" else 1.2
+		var over_it := cat.position + Vector3(0, 2.25 + up + sin(feelings.age * 2.0) * 0.06, 0)
+		_hold.node.position = _hold.node.position.lerp(over_it, 1.0 - exp(-3.0 * delta))
+		_hold.node.rotation.y = lerp_angle(_hold.node.rotation.y, cat.rotation.y, 1.0 - exp(-1.5 * delta))
 	if doing == "hang" and _node:
 		var beside := cat.global_transform * Vector3(0, 1.9, -1.6)
 		_node.global_position = _node.global_position.lerp(beside, 0.06)
@@ -1342,6 +1728,10 @@ func _show(delta: float) -> void:
 		look = _player.position + Vector3(0, 1.5, 0) if thought.showing and thought.clarity < 0.6 else cat.position + Vector3(_side_look.x, 1.2, _side_look.y)
 	elif doing in ["tap", "tap_up"]:
 		look = _world.computer.face_of(_seat)
+	elif doing == "look" and not _hold.is_empty():
+		look = Vector3(_hold.item.at[0], 0.9, _hold.item.at[1])
+	elif doing in ["consider", "apart"] and not _hold.is_empty():
+		look = Vector3(_hold.item.at[0], 1.0, _hold.item.at[1])
 	elif doing == "revisit" and not _old.is_empty():
 		look = Vector3(_old.at[0], 1.1, _old.at[1])
 	elif doing == "admire" and job.get("score", 0.0) > 0.58 and senses.sees and senses.distance < 8.0 and _timer > 2.0 and _timer < 3.6:
@@ -1360,6 +1750,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit"] and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart"] and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)
