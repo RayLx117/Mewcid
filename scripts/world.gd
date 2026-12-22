@@ -67,6 +67,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		order = Order.newborn(self, rng)
 		feelings.write("I woke up here. It's empty. I could put something in it.")
 		mind.begin({})
+	puzzle.turn(Days.day_number())
 	save()
 
 

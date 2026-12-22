@@ -6,7 +6,7 @@ extends RefCounted
 
 const IT_DOES := {
 	"swim": "it swims.", "glide": "it glides.", "fly": "it flies.", "flutter": "it flutters.", "hover": "it stays up in one place.", "crawl": "it crawls.", "scuttle": "it runs sideways.",
-	"slither": "it goes in curves.", "hop": "it jumps.", "run": "it's fast.", "walk": "it walks around.", "stomp": "it's heavy when it walks.", "climb": "it climbs.", "dig": "it digs.",
+	"slither": "it goes in curves.", "hop": "it jumps.", "run": "it's fast.", "walk": "it walks around.", "stomp": "it's heavy.", "climb": "it climbs.", "dig": "it digs.",
 	"stalk": "it sneaks.", "rest": "it lies still for a long time.", "hide": "it hides.", "grow": "it gets bigger.", "sway": "it moves in the wind.", "spin": "it turns around and around.",
 	"tumble": "it rolls.", "burn": "it's hot.", "erupt": "it holds it in, and then it doesn't.", "float": "it floats.", "shine": "it shines.", "ring": "it rings.", "tick": "it goes left, right, left, right.",
 	"pour": "something comes out.", "sing": "it makes music.", "drive": "it has somewhere to be.", "chug": "it goes on and on.", "flow": "it never stops moving.", "launch": "three, two, one.",
@@ -33,6 +33,7 @@ var _how := ""
 var _typed := 0
 var _answer: Variant = null    # null while waiting
 var _picture: Variant = null
+var _question := 0         # an answer that comes after it gave up waiting is not for the next question
 var _card := {}
 var _view := {}
 var _liking := 0.0
@@ -133,6 +134,7 @@ func _show_offers() -> void:
 func _ask(title: String, how: String) -> void:
 	_how = how
 	_asked = title
+	_question += 1
 	_answer = null
 	_picture = null
 	_state = "typing"
@@ -220,16 +222,20 @@ func _type() -> void:
 	_timer = 1.1
 	var known := Cards.of(_asked)
 	var title: String = known.get("title", _asked)
-	_mind._world.switchboard.ask("article", title, func(found: Dictionary) -> void: _answered(found))
+	var question := _question
+	_mind._world.switchboard.ask("article", title, func(found: Dictionary) -> void: _answered(found, question))
 
 
-func _answered(found: Dictionary) -> void:
+func _answered(found: Dictionary, question: int) -> void:
+	if question != _question or _state != "wait":
+		return
 	if found.get("picture", "") == "":
 		_answer = found
 		return
 	_mind._world.switchboard.ask_picture(found.picture, func(picture: Variant) -> void:
-		_picture = picture
-		_answer = found)
+		if question == _question and _state == "wait":
+			_picture = picture
+			_answer = found)
 
 
 ## The page is here. What is it?
@@ -322,7 +328,7 @@ func _from_memory() -> void:
 		var some: Array = others.slice(0, 2).map(func(n: String) -> String: return Feelings.the(n))
 		lines.append("it goes with %s." % " and ".join(PackedStringArray(some)))
 	_mind._world.puzzle.pick_up(" ".join(PackedStringArray(lines)) + " " + _card.name)
-	_show_page("a bit like %s" % Feelings.a(_card.plan) if _card.plan != _card.name else "one of the first things I knew", lines, "FROM ITS OWN HEAD" if _card.fact == "" or not _card.has("colors") else "WIKIPEDIA, CC BY-SA, REMEMBERED")
+	_show_page("a bit like %s" % Feelings.a(_card.plan) if _card.plan != _card.name else "one of the first things I knew", lines, "FROM ITS OWN HEAD" if _card.fact == "" or not _card.has("colors") else "WIKIPEDIA, CC BY-SA, FROM MEMORY")
 
 
 func _show_page(about: String, lines: Array, from: String) -> void:

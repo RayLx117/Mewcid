@@ -541,6 +541,9 @@ swapping and stepping back, repainting, taking apart, a map drawn by hand)
 - With the AI brain (step 6) the cards get stranger and better; without it, they come from the page's own words
 
 **For step 5, the computer**
+- Real dailies from the internet, only from places that openly let programs in: Lichess's chess puzzle of the day, NASA's
+  picture of the day, Wikipedia's article of the day. The real Wordle belongs to the New York Times and has no official way
+  in that we know of, so the cat and you share our own word of the day instead
 - You can play the same daily puzzle next to it; it is proud, or jealous, or peeks at your guesses
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Bookmarks and favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page

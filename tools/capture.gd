@@ -18,9 +18,10 @@ const SHOTS := {
 	"computer_tap": {"things": 3, "tap": 2, "after": 34},
 	"look_page": {"things": 6, "at": Vector3(-2.2, 0, 8.6), "to": Vector3(0, 3.9, 0), "page": "teapot"},
 	"look_known": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "page": "aloe vera", "line": 1},
+	"look_live": {"at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "page": "Sea otter", "line": 1},
 	"look_offers": {"things": 6, "at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "offers": true},
-	"word_puzzle": {"things": 6, "at": Vector3(2.0, 0, 8.0), "to": Vector3(0, 3.9, 0), "puzzle": 7},
-	"your_puzzle": {"at": Vector3(3.6, 0, -0.35), "to": Vector3(1.5, 1.45, 0), "puzzle": 3, "yours": ["whale", "moist", "tiger"]},
+	"word_puzzle": {"at": Vector3(-1.4, 0, 8.0), "to": Vector3(0, 3.9, 0), "puzzle": 7},
+	"your_puzzle": {"at": Vector3(2.75, 0, 0), "to": Vector3(1.5, 1.6, 0), "puzzle": 3, "yours": ["whale", "moist", "tiger"]},
 	"computer_page": {"things": 8, "at": Vector3(-2.6, 0, 8.4), "to": Vector3(0, 3.7, 0), "page": "owl"},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
@@ -193,6 +194,7 @@ func _run() -> void:
 		if o.has("to"):
 			_look(main.player, o.to)
 		if o.has("page"): # as it will look in step 5
+			main.mind.set_process(false)
 			var b := Browsing.new(main.mind, o.page)
 			main.mind._desk = b
 			main.mind._at_desk = "browse"
@@ -200,6 +202,8 @@ func _run() -> void:
 				if b._state == "read" and b._timer < 1.0 and b._view.line >= o.get("line", 0):
 					break
 				b.tick(0.05)
+				if not Switchboard.pretend and b._state == "wait": # a real answer takes real time
+					await create_timer(0.05).timeout
 				main.world.computer.screen._clock += 0.05
 			await create_timer(0.4).timeout
 			main.world.computer.screen._clock += 4.0
