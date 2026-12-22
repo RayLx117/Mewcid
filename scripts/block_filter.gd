@@ -29,7 +29,6 @@ var _atlas := SubViewport.new()
 var _rects: Array[ColorRect] = []
 var _sprites: Array[MeshInstance3D] = []
 var _quad := QuadMesh.new()
-var _warned := false
 
 
 func _ready() -> void:
@@ -124,30 +123,33 @@ func _process(_delta: float) -> void:
 	_show(entries)
 
 
+## The nearest things get a number and are filtered; any beyond the limit are drawn plainly.
 func _numbered_things() -> Array[SoftThing]:
-	var used := {}
+	var eye := get_viewport().get_camera_3d().global_position
 	var things: Array[SoftThing] = []
 	for thing: SoftThing in get_tree().get_nodes_in_group("soft_things"):
 		if thing.is_visible_in_tree():
 			things.append(thing)
-			used[thing.thing_id] = true
 		else:
 			thing.thing_id = 0
+	if things.size() > MAX_THINGS:
+		things.sort_custom(func(a: SoftThing, b: SoftThing) -> bool:
+			return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	var used := {}
+	for i in things.size():
+		things[i].plain = i >= MAX_THINGS
+		if things[i].plain:
+			things[i].thing_id = 0
+		used[things[i].thing_id] = true
+	things.resize(mini(things.size(), MAX_THINGS))
 	var next := 1
-	var numbered: Array[SoftThing] = []
 	for thing in things:
 		if thing.thing_id == 0:
 			while used.has(next):
 				next += 1
-			if next > MAX_THINGS:
-				if not _warned:
-					push_warning("More than %d soft things are visible; the rest are not drawn." % MAX_THINGS)
-					_warned = true
-				continue
 			thing.thing_id = next
 			used[next] = true
-		numbered.append(thing)
-	return numbered
+	return things
 
 
 ## Works out where a thing is on screen, and which blocks cover it.

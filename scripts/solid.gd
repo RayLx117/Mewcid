@@ -18,6 +18,7 @@ var _shape := CollisionShape3D.new()
 
 
 func _ready() -> void:
+	add_to_group("solids")
 	_mesh.mesh = BoxMesh.new()
 	_mesh.material_override = preload("res://scenes/solid.tres")
 	_mesh.layers = 1 | 16 # seen directly and in the floor, see scripts/block_filter.gd
@@ -26,6 +27,14 @@ func _ready() -> void:
 	add_child(_mesh)
 	add_child(_shape)
 	_update()
+
+
+## The ground it takes up, or nothing if you can walk underneath.
+func ground_area() -> Rect2:
+	if global_position.y > 2.5:
+		return Rect2()
+	var box := global_transform * AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 
 
 func _update() -> void:

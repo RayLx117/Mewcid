@@ -99,6 +99,19 @@ var _eyes: Array[Node3D] = []
 var _eye_material := ShaderMaterial.new()
 var _walk := 0.0
 var _time := 0.0
+## Everything about the cat runs this many times faster. See the menu.
+var pace := 1.0
+## Set to 1 for a happy little hop.
+var hop := 0.0
+## 0 to 1: holds its front right paw out.
+var paw := 0.0
+## 0 to 1: tilts its head this way and that, wondering.
+var wonder := 0.0
+## What the whole body does while acting: lift, roll, lean, crouch. See acting.gd.
+var pose := Vector4.ZERO
+var _paw := 0.0
+var _wonder := 0.0
+var _pose := Vector4.ZERO
 ## The cat turns its head toward this point, in world space. INF means nothing.
 var look_target := Vector3.INF
 var _look := Vector2.ZERO
@@ -117,22 +130,33 @@ func set_mask(mask: Texture2D) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= pace
+	hop = maxf(hop - delta * 1.6, 0.0)
+	_paw = lerpf(_paw, paw, 1.0 - exp(-9.0 * delta))
+	_wonder = lerpf(_wonder, wonder, 1.0 - exp(-3.0 * delta))
+	_pose = _pose.lerp(pose, 1.0 - exp(-6.0 * delta))
+	position.y = absf(sin(hop * TAU)) * 0.14 + _pose.x
+	rotation.z = _pose.y
+	rotation.x = _pose.z
+	var fold := acos(clampf(1.0 - _pose.w / 0.68, 0.0, 1.0))
 	_time += delta
 	_walk = fmod(_walk + speed * delta * STRIDE_RATE, TAU)
 	var stride := clampf(speed / 1.6, 0.0, 1.0)
 	for i in _hips.size():
 		# Diagonal legs move together.
 		var phase := _walk + (0.0 if i == 0 or i == 3 else PI)
-		_hips[i].rotation.x = sin(phase) * 0.42 * stride
-		_knees[i].rotation.x = -maxf(cos(phase), 0.0) * 0.75 * stride # lift on the way forward
+		_hips[i].rotation.x = sin(phase) * 0.42 * stride + fold
+		_hips[i].position.y = 0.72 - _pose.w
+		_knees[i].rotation.x = -maxf(cos(phase), 0.0) * 0.75 * stride - fold * 2.0 # lift on the way forward
+	_hips[1].rotation.x += _paw * 1.25
 	var bob := absf(cos(_walk)) * stride
-	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * 0.05
+	_body.position.y = sin(_time * 1.6) * 0.008 - 0.04 * stride + bob * 0.05 - _pose.w
 	_head.position.y = 1.2 - bob * 0.02
 	_look = _look.lerp(_look_angles(), 1.0 - exp(-3.5 * delta))
 	_head.rotation = Vector3(
 		sin(_time * 1.1) * 0.015 + sin(_walk * 2.0) * 0.03 * stride + _look.y,
 		sin(_time * 0.5) * 0.06 * (1.0 - stride * 0.7) + _look.x,
-		0.0)
+		sin(_time * 0.9) * 0.3 * _wonder)
 	for i in _tail.size():
 		var idle := sin(_time * 1.2 - i * 0.45) * 0.028
 		var walking := sin(_walk - i * 0.45) * 0.055

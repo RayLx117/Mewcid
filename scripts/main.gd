@@ -2,6 +2,7 @@ extends Node3D
 ## The world: connects the player, the cat and the filter, and holds the look settings.
 
 const DEFAULTS := {
+	"pace": 1.0,
 	"block_size": 0.05,
 	"block_soft": 0.3,
 	"shift_speed": 1.0,
@@ -29,6 +30,8 @@ var _shift_time := 0.0
 @onready var filter: BlockFilter = $BlockFilter
 @onready var player: Player = $Player
 @onready var cat: MewCat = $Cat
+@onready var mind: CatMind = $Cat/Mind
+@onready var world: World = $World
 @onready var panel: CanvasLayer = $Panel
 @onready var floor_mat: ShaderMaterial = $Floor.material_override
 @onready var backdrop: MeshInstance3D = $Player/Camera/Backdrop
@@ -39,7 +42,7 @@ var _shift_time := 0.0
 func _ready() -> void:
 	floor_mat.set_shader_parameter("mirror_mask", filter.mirrored_picture())
 	cat.set_mask(filter.painted_picture())
-	$Cat/Stroll.player = player
+	world.setup(player, cat, mind)
 	apply_settings()
 	set_filter(true)
 	show_menu(false)
@@ -62,6 +65,7 @@ func apply_settings() -> void:
 		RenderingServer.global_shader_parameter_set(key, settings[key])
 	env.glow_intensity = settings.glow
 	env.glow_enabled = settings.glow > 0.01
+	mind.pace = settings.pace
 	filter.block_size = settings.block_size
 	filter.set_look(settings.rim, settings.glitch, settings.reflection)
 	floor_mat.set_shader_parameter("reflection", settings.reflection)

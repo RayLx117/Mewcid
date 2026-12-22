@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Slider panel for tuning the look live.
 
 const SLIDERS := [
+	["pace", "Cat's pace", 0.25, 12.0],
 	["block_size", "Block size", 0.02, 0.12],
 	["block_soft", "Block softness", 0.0, 1.0],
 	["shift_speed", "Shift speed", 0.0, 4.0],
@@ -71,6 +72,14 @@ func _ready() -> void:
 	_button(row, "Reset").pressed.connect(func() -> void:
 		for key: String in _sliders:
 			_sliders[key].value = main.DEFAULTS[key])
+	var fresh := _button(box, "Start a new world")
+	fresh.pressed.connect(func() -> void:
+		if fresh.text.begins_with("Sure"):
+			main.world.start_over()
+			return
+		fresh.text = "Sure? The old one is kept as a file"
+		await get_tree().create_timer(4.0).timeout
+		fresh.text = "Start a new world")
 
 
 func _label(parent: Node, text: String) -> Label:

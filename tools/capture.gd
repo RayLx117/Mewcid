@@ -2,22 +2,33 @@ extends SceneTree
 ## Saves pictures of the world, for checking the look without playing it.
 ## godot --path . --fixed-fps 30 --script tools/capture.gd -- <output folder> [shot ...]
 
+## Each shot first lets the cat live for a while, very fast, in a folder of its own.
+
 # at: where you stand, yaw: which way you face, look: up or down. Angles in degrees.
+# things: how many things the cat has made already. job: what it is in the middle of, and
+# how far. watch: stand and look at that work, from this far away.
 const SHOTS := {
-	"default": {},
-	"white": {"filter": false},
+	"start": {},
 	"menu": {"menu": true},
 	"beside": {"at": Vector3(1.9, 0, 3.0), "yaw": -8.0, "look": -6.0},
-	"near_cat": {"at": Vector3(0.6, 0, 1.75), "yaw": 15.0},
-	"scale": {"at": Vector3(0, 0, -1.6), "yaw": 0.0, "look": -4.0},
-	"near_thing": {"at": Vector3(-3.3, 0, -4.2), "yaw": 0.0, "look": -8.0},
-	"behind_podium": {"at": Vector3(-3.4, 0, -7.3), "yaw": 200.0, "look": -8.0},
-	"far": {"at": Vector3(-6, 0, 6), "yaw": -65.0},
-	"down": {"at": Vector3(0.4, 0, 5), "look": -62.0},
+	"plan": {"things": 2, "job": "piece", "done": 0.0, "watch": 4.6},
+	"building": {"things": 3, "job": "piece", "done": 0.45, "watch": 4.6},
+	"drawing": {"things": 1, "job": "drawing", "done": 0.6, "watch": 3.2},
+	"making_furniture": {"things": 4, "job": "furniture", "done": 0.5, "watch": 4.0},
+	"world": {"things": 14, "overview": 9.0},
+	"world_white": {"things": 14, "overview": 9.0, "filter": false},
+	"crowded": {"fill": 75, "things": 75, "overview": 13.0},
+	"near_piece": {"things": 6, "near": "piece"},
+	"near_drawing": {"things": 8, "near": "drawing"},
+	"tower": {"things": 1, "play": "tower", "step": 3, "stage": "wonder"},
+	"tower_falls": {"things": 1, "play": "tower", "step": 4, "stage": "watch", "after": 22},
+	"dominoes": {"things": 1, "play": "dominoes", "step": 1, "stage": "watch", "after": 26},
+	"roll": {"things": 1, "play": "roll", "step": 3, "stage": "watch", "after": 40},
+	"drop": {"things": 1, "play": "drop", "step": 3, "stage": "watch", "after": 24},
+	"drift": {"things": 1, "play": "drift", "step": 4, "stage": "watch", "after": 60},
+	"act_whale": {"things": 2, "act": "whale", "after": 50},
+	"act_snail": {"things": 2, "act": "snail", "after": 50},
 	"nap_corner": {"at": Vector3(-2.6, 0, -1.6), "yaw": 62.0, "look": -8.0},
-	"paint_corner": {"at": Vector3(-2.2, 0, 3.4), "yaw": 62.0, "look": -6.0},
-	"work_corner": {"at": Vector3(2.2, 0, 3.6), "yaw": -72.0, "look": -8.0},
-	"later": {"frames": 150},
 }
 
 
@@ -28,21 +39,151 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var names: Array = args.slice(1) if args.size() > 1 else SHOTS.keys()
+	World.folder = "user://capture_world_%d" % OS.get_process_id()
 	for shot: String in names:
 		var o: Dictionary = SHOTS[shot]
+		_clear()
+		if o.has("things"):
+			await _live(o)
 		var main: Node3D = load("res://scenes/main.tscn").instantiate()
+		var started := Time.get_ticks_msec()
 		root.add_child(main)
 		await process_frame
+		print("%s: %d things opened in %d ms" % [shot, main.world.items.size(), Time.get_ticks_msec() - started])
 		main.player.position = o.get("at", main.player.position)
 		main.player.rotation_degrees.y = o.get("yaw", main.player.rotation_degrees.y)
 		main.player.pitch = deg_to_rad(o.get("look", 0.0))
-		main.get_node("Cat/Stroll").active = false
+		if o.has("watch"):
+			# Let it walk back to its work and get going again.
+			for i in 4000:
+				main.mind.tick(CatMind.STEP)
+				if main.mind._node and main.mind.doing in ["work", "draw"] and (o.job == "drawing" or main.mind._flight > 0.0):
+					break
+			for i in 8:
+				main.mind.tick(CatMind.STEP)
+			_stand_near(main, main.mind._node.global_position, o.watch)
+		if o.has("overview"):
+			var best := 0.0
+			for i in 60: # wherever there is the most open space in front
+				var spot: Vector2 = Vector2.from_angle(0.3 + i * 0.043) * o.overview
+				var open := 9.0
+				for item: Dictionary in main.world.items:
+					open = minf(open, Vector2(item.at[0], item.at[1]).distance_to(spot * 0.85))
+				if open > best and main.world.ground.is_walkable(spot):
+					best = open
+					main.player.position = Vector3(spot.x, 0, spot.y)
+			_look(main.player, Vector3(0, 1.0, 0))
+		if o.has("play"):
+			var mind: CatMind = main.mind
+			main.player.position = Vector3(20, 0, 20)
+			mind._plan_play()
+			mind._play.kind = o.play
+			mind._play.step = o.step
+			mind.set_process(false)
+			for i in 9000: # no physics needed until the push
+				if mind.doing == o.stage:
+					break
+				mind.tick(CatMind.STEP)
+			mind.set_process(true)
+			var play := mind._play
+			main.player.position = play.global_transform * Vector3(-3.2, 0, 0.6)
+			_look(main.player, play.global_transform * Vector3(0.2, 0.9, -1.2))
+			await _frames(o.get("after", 1))
+		if o.has("act"):
+			var mind: CatMind = main.mind
+			mind.acting_as = o.act
+			mind._act = Acting.ACTS[o.act]
+			mind._walking = false
+			mind._be("act", 30.0)
+			await _frames(o.after)
+			_look(main.player, main.cat.position + Vector3.UP)
+			main.player.position = main.cat.position + main.player.basis.z * 3.6
+			_look(main.player, main.cat.position + Vector3.UP)
+		if o.has("near"):
+			for item: Dictionary in main.world.items:
+				if item.type == o.near:
+					var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5) * 2.4
+					main.player.position = Vector3(item.at[0] + front.x + front.y * 0.2, 0, item.at[1] + front.y - front.x * 0.2)
+					_look(main.player, Vector3(item.at[0], 1.2, item.at[1]))
 		main.set_filter(o.get("filter", true))
 		main.show_menu(o.get("menu", false))
-		for i in o.get("frames", 12):
-			await process_frame
+		await _frames(8)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(args[0].path_join(shot + ".png"))
 		main.queue_free()
 		await process_frame
+	_clear()
 	quit()
+
+
+func _live(o: Dictionary) -> void:
+	VoxelPiece.skip_meshes = true
+	var main: Node3D = load("res://scenes/main.tscn").instantiate()
+	main.get_node("Cat/Mind").set_process(false)
+	root.add_child(main)
+	await process_frame
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(int(o.get("seed", 7)))
+	main.world.rng.seed = 7
+	main.player.position = Vector3(20, 0, 20)
+	while main.world.items.size() < o.get("fill", 0): # no waiting, just put things there
+		if main.world.items.size() % 3 == 2:
+			mind._plan_furniture()
+		else:
+			mind._plan_piece()
+		if mind.job.is_empty():
+			main.world._move_on()
+			continue
+		mind.job.placed = -1 if mind.job.type == "furniture" else mind._total()
+		mind._node.place(mind.job.placed) if mind.job.type == "piece" else null
+		main.world.keep(mind.job, mind._node)
+		mind.job = {}
+	while true:
+		mind.tick(CatMind.STEP)
+		if main.world.items.size() < o.things:
+			continue
+		if not o.has("job"):
+			break
+		if mind.job.get("type") == o.job and mind.doing in ["work", "draw"] and mind._node and mind._flight <= 0.0:
+			var total: float = mind._node.length if o.job == "drawing" else float(mind._total())
+			if mind.job.placed >= total * o.done:
+				break
+	main.world.save()
+	VoxelPiece.skip_meshes = false
+	main.queue_free()
+	await process_frame
+
+
+func _stand_near(main: Node3D, what: Vector3, away: float) -> void:
+	# Beside the line between the cat and its work, so both are in view.
+	var to_cat: Vector3 = main.cat.position - what
+	to_cat.y = 0
+	var best := -1.0
+	for turn: float in [1.05, -1.05, 1.4, -1.4, 0.8, -0.8]:
+		var spot := Vector3(what.x, 0, what.z) + to_cat.normalized().rotated(Vector3.UP, turn) * away
+		var open := 9.0
+		for item: Dictionary in main.world.items: # not with something right in front of us
+			open = minf(open, Vector2(item.at[0], item.at[1]).distance_to(Vector2(spot.x, spot.z)))
+		if open > best + 0.5:
+			best = open
+			main.player.position = spot
+	_look(main.player, Vector3(what.x, 1.0, what.z) + to_cat * 0.35)
+
+
+func _look(player: Player, at: Vector3) -> void:
+	var d := at - player.position - Vector3(0, 1.5, 0)
+	player.rotation.y = atan2(-d.x, -d.z)
+	player.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _clear() -> void:
+	if DirAccess.dir_exists_absolute(World.folder):
+		for file in DirAccess.get_files_at(World.folder):
+			DirAccess.remove_absolute(World.folder.path_join(file))
+		DirAccess.remove_absolute(World.folder)

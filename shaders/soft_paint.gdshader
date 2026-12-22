@@ -10,6 +10,7 @@ const int MAX_PATCHES = 14;
 instance uniform float vivid : hint_range(0.0, 1.0) = 1.0;
 instance uniform int thing_id = 0;
 uniform bool dark = false; // pupils
+uniform bool cube_colors = false; // colours come from the mesh, one per cube
 // From mesh space to this part's paint box, where each side is at -1 or 1.
 uniform mat4 to_paint = mat4(1.0);
 uniform vec3 paint_size = vec3(1.0); // half size of the paint box, in metres
@@ -26,10 +27,14 @@ global uniform float patch_wander;
 varying vec3 paint_pos;
 varying vec3 world_normal;
 varying float view_dist;
+varying vec3 cube_color;
+varying vec3 metres_pos;
 
 void vertex() {
 	paint_pos = (to_paint * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	cube_color = COLOR.rgb;
+	metres_pos = VERTEX;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
@@ -39,6 +44,14 @@ vec3 drift(vec3 c, float id, float along) {
 	pace += sign(pace) * 0.1;
 	float a = sin(shift_time * pace.x) + 0.6 * sin(shift_time * pace.y);
 	return turn_hue(c, a * color_drift + along * 0.16);
+}
+
+// Cubes keep their own colour; whole patches of them drift together.
+vec3 paint_cubes() {
+	vec3 patch_id = floor(metres_pos / 0.37 + seed);
+	vec3 col = drift(cube_color, seed + hash12(patch_id.xy + patch_id.z * 7.0) * 40.0, 0.0);
+	float tone = sin(shift_time * 0.3 + hash12(patch_id.zy + patch_id.x * 5.0) * TAU);
+	return col * (1.0 + tone * 0.06);
 }
 
 vec3 paint() {
@@ -78,7 +91,10 @@ void fragment() {
 		float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		ALBEDO = dark ? vec3(0.03) : vec3(mix(0.62, 1.15, facing)) * mix(0.3, 1.0, vivid);
 	} else {
-		vec3 col = patch_count == 0 ? base_color : paint() * shade;
-		ALBEDO = pack_mask(view_dist, apply_vivid(col, vivid), thing_id);
+		vec3 col = (cube_colors ? paint_cubes() : (patch_count == 0 ? base_color : paint())) * shade;
+		col = apply_vivid(col, vivid);
+		// Things without a number are far away: drawn directly, without blocks.
+		ALBEDO = thing_id > 0 ? pack_mask(view_dist, col, thing_id)
+				: mix(to_linear(col) * brightness, BACKDROP, haze(view_dist));
 	}
 }

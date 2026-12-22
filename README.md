@@ -2,8 +2,16 @@
 
 A place you walk into, where a cat lives and slowly builds a world of its own. Things in it are
 seen through a filter that turns them into soft, slowly shifting blocks of color. The full idea is
-in [docs/PLAN.md](docs/PLAN.md). **Step 1 is built:** you can walk around, the cat strolls about and
-looks at you, and every thing can be anywhere from dull to bright.
+in [docs/PLAN.md](docs/PLAN.md). **Steps 1 and 2 are built.** The cat now does things:
+
+- **Sculpts** from cubes, one at a time, at a marked-out work site
+- **Draws** freehand at its easel, in a style that belongs to that one cat
+- **Experiments** with physics: towers, dominoes, ramps, dropping things, changing gravity. It guesses first, and
+  remembers what it learned
+- **Acts** like things it has made, such as a whale or a snail
+- **Furnishes** its place, wanders, rests, and looks at its old work
+
+It chooses at random for now. Feelings come next. Everything is saved when you quit.
 
 ![The test scene](docs/look_test.png)
 
@@ -23,7 +31,8 @@ looks at you, and every thing can be anywhere from dull to bright.
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |
 
-**Copy settings** in the menu puts the current slider values on the clipboard.
+A sculpture takes the cat a few minutes. **Cat's pace** in the menu speeds it up if you want to see more, and
+**Start a new world** begins again (the old world is kept as a file). **Copy settings** puts the current slider values on the clipboard.
 
 ## How it works
 
@@ -36,8 +45,8 @@ looks at you, and every thing can be anywhere from dull to bright.
 3. The blocks are drawn over the scene with soft edges, a pale light on the left, a dark one on the
    right, and glow. The floor gets a mirrored copy.
 
-Each thing has a `vivid` value: 1 is full glowing color, 0 is faded and grayish.
-Only the cat uses every color; other things each use one color family.
+Each thing has a `vivid` value: 1 is full glowing color, 0 is faded and grayish. Things fade slowly as the cat
+moves on to newer ones. Only the cat uses every color.
 
 **Furniture** has a quieter look: clean edges, one muted color, faint squares, no glow.
 The **environment** (floor, walls, podiums) has no squares at all.
@@ -47,8 +56,14 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scenes/main.tscn` | The room and where everything stands |
 | `scripts/soft_thing.gd` | Base for every thing: model parts, paint, `vivid` |
 | `scripts/cat.gd` | The cat's model, walk, and **patch colors for each body part** |
-| `scripts/cat_stroll.gd` | Placeholder behavior until the cat gets its mind |
-| `scripts/sculpture.gd` | A few test sculptures |
+| `scripts/cat_mind.gd` | What the cat does and when: choosing, walking, working, playing, acting |
+| `scripts/ground.gd` | Who stands where: free plots, open paths, finding a way |
+| `scripts/world.gd` | Everything it has made, and saving |
+| `scripts/design.gd`, `starter_designs.gd` | Turns a short recipe into cubes and checks that it can stand; the 14 starters |
+| `scripts/voxel_piece.gd`, `work_site.gd` | A cube sculpture, whole or part-way; the outline, ghost and pile |
+| `scripts/sketch.gd`, `canvas_board.gd` | Turns a picture into the cat's own pen strokes; the canvas |
+| `scripts/play.gd` | Physics toys, and what the cat learns from them |
+| `scripts/acting.gd` | How it moves when it pretends to be something |
 | `scripts/furniture.gd` | Rug, bed, lamp, bench, shelf, stool, easel, blocks |
 | `shaders/solid.gdshader` | The quiet look of furniture and environment |
 | `scripts/solid.gd` | A plain environment box with collision |
@@ -63,10 +78,11 @@ The **environment** (floor, walls, podiums) has no squares at all.
 godot --headless --path . --fixed-fps 30 --script tools/check.gd
 ```
 
-It tests the controls, collisions, and 20 minutes of the cat strolling. `tools/capture.gd` saves pictures.
+It tests the controls, designs, physics, a few hours of the cat's life at high speed, and saving. Add `-- 50 3` for 50
+things made and random seed 3. `tools/capture.gd` saves pictures.
 
 ## Known limits
 
 - It needs a graphics card with Vulkan, Direct3D 12, or Metal support.
-- At most 62 soft things can be visible at once.
-- Nothing is saved yet, and the ground is flat.
+- The nearest 62 things get the soft blocks; any beyond that are drawn plainly.
+- The ground is flat, and the world is 60 by 60 metres.

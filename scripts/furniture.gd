@@ -18,6 +18,12 @@ extends StaticBody3D
 		squares = value
 		_rebuild()
 
+## How many parts are there yet, while the cat is putting it together. -1 is all of them.
+var shown_parts := -1:
+	set(value):
+		shown_parts = value
+		_rebuild()
+
 # Boxes as [centre, size, shade], in metres. y = 0 is the ground. A shade of 2 is lit up.
 const PARTS := {
 	"rug": [
@@ -71,7 +77,22 @@ const PARTS := {
 
 
 func _ready() -> void:
+	if not Engine.is_editor_hint():
+		add_to_group("solids")
 	_rebuild()
+
+
+static func box_of(which: String) -> AABB:
+	var all := AABB()
+	for part: Array in PARTS[which]:
+		var box := AABB(part[0] - part[1] * 0.5, part[1])
+		all = box if not all.has_volume() else all.merge(box)
+	return all
+
+
+func ground_area() -> Rect2:
+	var box := global_transform * box_of(kind)
+	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 
 
 func _rebuild() -> void:
@@ -81,6 +102,8 @@ func _rebuild() -> void:
 		child.free()
 	var number := 0.0
 	for part: Array in PARTS[kind]:
+		if shown_parts >= 0 and number >= shown_parts:
+			break
 		number += 1.0
 		var size: Vector3 = part[1]
 		var mi := MeshInstance3D.new()

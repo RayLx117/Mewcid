@@ -1,0 +1,194 @@
+class_name Design
+extends RefCounted
+## A thing made of cubes, worked out from a short recipe of simple shapes.
+## Later the cat's AI will write recipes in this same format.
+##
+## A recipe is {"name": text, "parts": [part, ...]}. A part is one of:
+##   {"shape": "box" | "ball" | "cone" | "tube", "at": [x, y, z], "size": [w, h, d], "color": 0-5}
+##   {"shape": "line", "from": [x, y, z], "to": [x, y, z], "thick": 1, "color": 0-5}
+## Units are cubes. x and z are measured from the middle, y from the ground up to the part's
+## bottom. Use odd sizes for symmetry. Extras: "mirror": true also adds the part at -x,
+## "carve": true removes instead of adding, "axis": "x" or "z" lays a cone or tube on its side.
+## Colours 0-3 are the main ones, 4 and 5 the accents. "colors" in the recipe may name all
+## six, fitting the subject; they are nudged to match this world.
+
+const CUBE := 0.1 # metres
+const MAX_SIZE := Vector3i(25, 30, 25)
+const MIN_CUBES := 12
+const MAX_CUBES := 6000
+
+var title := ""
+var cells := {}                 # Vector3i -> colour number, including hidden inside cubes
+var order: Array[Vector3i] = [] # visible cubes, in the order to place them
+var low := Vector3i.ZERO
+var size := Vector3i.ZERO
+var problem := ""               # empty if it can be built
+
+
+static func from_recipe(recipe: Dictionary) -> Design:
+	var d := Design.new()
+	d.title = str(recipe.get("name", "thing")).left(40)
+	var parts: Variant = recipe.get("parts")
+	if not parts is Array or parts.is_empty() or parts.size() > 80:
+		d.problem = "has no usable parts"
+		return d
+	for part: Variant in parts:
+		if not part is Dictionary:
+			d.problem = "has a part that makes no sense"
+			return d
+		d._add_part(part, 1.0)
+		if _yes(part.get("mirror")):
+			d._add_part(part, -1.0)
+	d._finish()
+	return d
+
+
+## The recipe's own six colours, or an empty list if it has none.
+static func colors_of(recipe: Dictionary) -> Array[Color]:
+	var out: Array[Color] = []
+	var named: Variant = recipe.get("colors")
+	if named is Array and named.size() >= 6:
+		for i in 6:
+			if not Color.html_is_valid(str(named[i])):
+				return []
+			out.append(SoftThing.harmonize(Color(str(named[i]))))
+	return out
+
+
+## Metres, before turning.
+func footprint() -> Vector2:
+	return Vector2(size.x, size.z) * CUBE
+
+
+func height() -> float:
+	return size.y * CUBE
+
+
+func _add_part(part: Dictionary, side: float) -> void:
+	var color := clampi(int(_number(part.get("color"), 0.0)), 0, 5)
+	var carve := _yes(part.get("carve"))
+	var shape := str(part.get("shape", "box"))
+	if shape == "line":
+		var a := _vector(part.get("from"))
+		var b := _vector(part.get("to"))
+		var r := clampf(_number(part.get("thick"), 1.0), 1.0, 9.0) * 0.5
+		var steps := int(clampf(a.distance_to(b), 1.0, 60.0) * 2.0)
+		var last := Vector3i.MAX
+		for i in steps + 1:
+			var p := a.lerp(b, float(i) / steps)
+			# One unbroken row of cubes along the middle, touching side to side.
+			var c := Vector3i(Vector3(p.x * side, p.y, p.z).round())
+			for axis in 3:
+				if last != Vector3i.MAX and last[axis] != c[axis]:
+					last[axis] = c[axis]
+					if carve: cells.erase(last)
+					else: cells[last] = color
+			last = c
+			if carve: cells.erase(c)
+			else: cells[c] = color
+			_fill(Vector3(p.x * side, p.y - r + 0.5, p.z), Vector3.ONE * r * 2.0, "ball", "y", color, carve)
+		return
+	var at := _vector(part.get("at"))
+	at.x *= side
+	_fill(at, _vector(part.get("size"), 1.0), shape, str(part.get("axis", "y")), color, carve)
+
+
+func _fill(at: Vector3, dims: Vector3, shape: String, axis: String, color: int, carve: bool) -> void:
+	at = at.clamp(Vector3.ONE * -40.0, Vector3.ONE * 40.0)
+	var half := dims.clamp(Vector3.ONE, Vector3.ONE * 40.0) * 0.5
+	var mid := at + Vector3(0, half.y - 0.5, 0)
+	var from := Vector3i((mid - half).floor())
+	var to := Vector3i((mid + half).ceil())
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			for z in range(from.z, to.z + 1):
+				var p := (Vector3(x, y, z) - mid) / half
+				if absf(p.x) > 0.999 or absf(p.y) > 0.999 or absf(p.z) > 0.999:
+					continue
+				# q.y runs along the axis, q.x and q.z across it.
+				var q := Vector3(p.y, p.x, p.z) if axis == "x" else (Vector3(p.x, p.z, p.y) if axis == "z" else p)
+				var inside := true
+				match shape:
+					"ball": inside = p.length() <= 1.0
+					"tube": inside = Vector2(q.x, q.z).length() <= 1.0
+					"cone": inside = Vector2(q.x, q.z).length() <= 1.05 - (q.y + 1.0) * 0.5
+				if inside:
+					if carve:
+						cells.erase(Vector3i(x, y, z))
+					else:
+						cells[Vector3i(x, y, z)] = color
+
+
+func _finish() -> void:
+	for c: Vector3i in cells.keys():
+		if c.y < 0:
+			cells.erase(c) # below the ground
+	if cells.size() < MIN_CUBES:
+		problem = "is too small to be anything"
+		return
+	if cells.size() > MAX_CUBES:
+		problem = "needs too many cubes"
+		return
+	low = cells.keys()[0]
+	var high := low
+	for c: Vector3i in cells:
+		low = Vector3i(mini(low.x, c.x), mini(low.y, c.y), mini(low.z, c.z))
+		high = Vector3i(maxi(high.x, c.x), maxi(high.y, c.y), maxi(high.z, c.z))
+	size = high - low + Vector3i.ONE
+	if size.x > MAX_SIZE.x or size.y > MAX_SIZE.y or size.z > MAX_SIZE.z:
+		problem = "is too big"
+		return
+
+	# Grow it from the ground up, always taking the lowest cube that touches what's there.
+	var rows: Array[Array] = []
+	rows.resize(size.y)
+	var seen := {}
+	var base := Rect2()
+	var weight := Vector2.ZERO
+	for c: Vector3i in cells:
+		weight += Vector2(c.x, c.z)
+		if c.y == low.y:
+			rows[0].append(c)
+			var spot := Rect2(Vector2(c.x, c.z) - Vector2(0.5, 0.5), Vector2.ONE)
+			base = spot if seen.is_empty() else base.merge(spot)
+			seen[c] = true
+	var row := 0
+	while row < rows.size():
+		if rows[row].is_empty():
+			row += 1
+			continue
+		var c: Vector3i = rows[row].pop_back()
+		var hidden := true
+		for dir in DIRECTIONS:
+			var n := c + dir
+			if not cells.has(n):
+				hidden = false
+			elif not seen.has(n):
+				seen[n] = true
+				rows[n.y - low.y].append(n)
+				row = mini(row, n.y - low.y)
+		if not hidden:
+			order.append(c)
+	if seen.size() < cells.size():
+		problem = "has pieces floating in the air"
+	elif not base.grow(1.0).has_point(weight / cells.size()):
+		problem = "would fall over"
+
+
+const DIRECTIONS: Array[Vector3i] = [
+	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
+]
+
+
+static func _yes(v: Variant) -> bool:
+	return v is bool and v
+
+
+static func _number(v: Variant, otherwise: float) -> float:
+	return float(v) if (v is float or v is int) and is_finite(v) else otherwise
+
+
+static func _vector(v: Variant, otherwise := 0.0) -> Vector3:
+	if not v is Array or v.size() < 3:
+		return Vector3.ONE * otherwise
+	return Vector3(_number(v[0], otherwise), _number(v[1], otherwise), _number(v[2], otherwise))

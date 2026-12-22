@@ -26,8 +26,20 @@ const FAMILIES := {
 ## Set by BlockFilter.
 var thing_id := 0:
 	set(value):
+		if thing_id == value:
+			return
 		thing_id = value
 		_set_on_meshes("thing_id", value)
+
+## Drawn directly, without the filter. Set by BlockFilter when too many things are in view.
+var plain := false:
+	set(value):
+		if plain == value or reflection_only:
+			return
+		plain = value
+		for mi in _meshes:
+			if mi.layers & 2 or mi.layers == 1:
+				mi.layers = 1 if plain else BODY_LAYERS
 
 ## The space the whole model needs, in its own coordinates, including movement.
 var bounds := AABB()
@@ -44,12 +56,31 @@ func _ready() -> void:
 			var box := _to_self(mi) * mi.get_aabb()
 			bounds = box if not bounds.has_volume() else bounds.merge(box)
 	vivid = vivid
+	_set_on_meshes("thing_id", 0)
 	add_to_group("soft_things")
 
 
 ## The block grid is pinned to this point, so blocks don't crawl over the model.
 func anchor() -> Vector3:
 	return global_transform * bounds.get_center()
+
+
+## Brings any colour into this world's range, so that things from outside fit in while
+## keeping the colours they are known for.
+static func harmonize(c: Color) -> Color:
+	var s := c.ok_hsl_s
+	var l := clampf(c.ok_hsl_l, 0.3, 0.9)
+	if s < 0.1: # never plain gray, always a slight warm or cool cast
+		return Color.from_ok_hsl(0.12 if l > 0.6 else 0.72, 0.16, l)
+	return Color.from_ok_hsl(c.ok_hsl_h, clampf(s, 0.38, 0.82), l)
+
+
+## Six colours from two families, for when the cat makes up its own.
+static func family_colors(main: String, accent: String) -> Array[Color]:
+	var out: Array[Color] = []
+	for hex: String in FAMILIES[main] + FAMILIES[accent].slice(0, 2):
+		out.append(Color(hex))
+	return out
 
 
 ## A random paint job: one main colour, with a few large patches from the same family

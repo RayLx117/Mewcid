@@ -4,6 +4,20 @@ A place you walk into, not a game you win. A cat lives there. It gets interested
 things from the internet, builds and paints its own versions of them out of voxels, gets
 bored, gets sad, changes its mind, and slowly turns an empty world into its own.
 
+## The core rules
+
+Everything we add has to serve at least one of these, and break none.
+
+1. **It feels.** Everything that happens leaves a mark on it, and the mark has a cause.
+2. **It wonders.** It has questions of its own, guesses, tries, and can be surprised.
+3. **It does things.** Making objects is only one of them. It also plays, experiments, acts, rests, tidies, watches.
+4. **It is organized.** Things have a place, and the place has a reason. This is what keeps chaos from being noise.
+5. **It learns.** What it likes and knows comes from what it lived through, so no two cats end up alike.
+6. **It is free, but it can't break itself.**
+
+New ideas go on the list in section 11 first. We finish one mechanic at a time, foundations before details, and
+come back to each one later to take it further.
+
 ## 1. The rule that holds it together
 
 **Color is how much the cat cares.**
@@ -16,6 +30,9 @@ Every *thing* has the soft color squares, on a scale from dull to bright:
 - Only the cat wears every color. Each thing it makes has its own small color family, so pieces
   look different from each other and the cat always stands out.
 - **Furniture** has a quieter look: clean edges, one muted color, faint squares, no glow.
+- **Nothing from outside is shown as it came.** Anything found online is rebuilt from the cat's own cubes, keeps
+  only the main colors it is known for (nudged to fit this world), and goes through the same squares as the cat.
+  You should never be able to tell where something came from.
 - The **environment** (ground, walls, podiums) has no squares. It is the place, not a thing in it.
 
 Nobody has to explain this to the player. You can look across the world and see what
@@ -123,7 +140,32 @@ Every design is checked before building: does it stand up, does it fit, is it mo
 lump? A bad one becomes a failed attempt, which the cat has feelings about. Failure is
 part of the story, not an error message.
 
-I will also make a **starter pack** of designs myself, so the first versions need no AI key.
+The **starter pack** has 14 subjects made by hand, each coming out a little different every time, so
+none of this needs an AI key.
+
+### It is an artist, not only a builder
+The same interest can come out in many ways. Which one depends on its mood, its taste, and what it did last.
+
+| Way | What it does |
+|---|---|
+| **Sculpts** (first version built) | Cube by cube |
+| **Draws** (first version built) | Freehand, on canvas. It looks at a picture, finds the shapes, and redraws them with its own strokes: outline, hatching, darker lines. Every cat has its own hand, chosen once: shaky or sure, tight or loose, careful or careless. The style should also grow with practice, and spread to paper, walls and floors |
+| **Performs** (first version built) | Pretends to *be* something: swims like a whale, creeps like a snail, stands like a cactus. Later: whole scenes with props it made, dances, little shows with light |
+| **Recreates a scene or a motion** | A storm, a train arriving, a tide, a football match, a volcano, using moving parts, toys and light |
+| **Makes effects** | Rain of squares, drifting lights, patterns on the floor, a sky that changes |
+| **Makes sounds** | Small tunes and noises that belong to a piece or a room |
+| **Writes small programs** | Not real code, but a tiny safe language of its own: "when someone walks by, light up", "turn slowly", "copy that movement". It builds contraptions and toys that keep working by themselves |
+| **Calls something online** | From a fixed list of free, safe services: today's weather, a picture of space, where the space station is, a random fact, the moon's phase. It turns the answer into something in the world. If a service is down, it shrugs and does something else |
+
+### Playing and experimenting (first version built)
+The cat has real physics toys and is curious about them. It picks something it can't predict yet, sets it up, wonders,
+makes a guess, tries it, and compares. Surprised, it hops and often tries again or changes something. Once it
+can predict the result, it gets bored of it. What it learns is saved.
+
+Built so far: towers, dominoes, a ball on a ramp, dropping light and heavy things, and changing gravity.
+Further: seesaws and catapults, chain reactions, swings, balancing, bridges that may not hold, floating and sinking,
+magnets, bounce, ice, wind, knocking over its own old work and minding or not minding, inventing its own
+experiments out of toys, and using what it learned when it builds.
 
 ## 5. Watching it think and work
 
@@ -159,6 +201,24 @@ It takes breaks: steps back to look, naps, fixes a block, gets distracted. It wo
 piece at a time, with at most two others left waiting.
 
 ## 6. The world
+
+### An organized cat
+It has a system, it is its own, and it gets better at it.
+
+- **It knows what belongs together.** Every pair of things has a closeness, from subject (whale and boat), color, size,
+  kind (drawings with drawings), when they were made, and how it felt about them.
+- **Sections.** Close things become a section with a purpose: a sea corner, a gallery of drawings, a play yard, a quiet spot.
+- **Walls, paths and space.** It puts up low walls and dividers between sections, lines things up along walls, keeps
+  the middle open, leaves clear paths, and gives its favorites room to breathe.
+- **It rearranges.** Now and then it steps back, looks, and moves something because it would sit better elsewhere.
+  Outgrown sections get split, and thin ones get merged.
+- **It learns its own taste.** Every layout is scored on a handful of qualities: closeness to related things, lined up or loose,
+  open or cozy, symmetry, color harmony, wall or center, clear views. Each cat weighs these differently. It
+  notices what it keeps coming back to and enjoys, and the weights shift. A tiny brain: a few dozen numbers,
+  no internet, saved with the world, and you can watch its taste drift over weeks.
+- **It cares about the result.** A mess it made bothers a tidy cat. A well placed piece pleases it.
+
+### The rest
 
 - Starts as one empty studio on the checkered floor.
 - When several pieces belong together, the cat founds a room for them. When it wants a
@@ -250,36 +310,41 @@ rebuilding the cat.
 
 ## 9. Build order
 
-Each step ends with something you can open and judge. The riskiest things come first.
+Each step ends with something you can open and judge. The foundations come first. A step that is done can
+still be deepened later; section 11 holds what comes next for each.
 
 | Step | What gets built | It's done when |
 |---|---|---|
-| **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
-| **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves, and first furnishing of its own work spot | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
-| **3. It feels** | Thinking pose and the blurry idea shape, all the feeling scales with causes, moods, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
-| **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
-| **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |
-| **6. It paints and finds** | Paintings, found 3D models, remixes, dreams | Rooms have variety |
-| **7. It knows you** | Its own questions, learning about you, handing it files, requests, giving back | You give it a photo and it makes something of it, or clearly doesn't care |
-| **8. It settles** | Rooms, sorting, revisiting, moving on, life while you're away | A world left running for hours looks lived in |
-| **9. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
+| **1. Walk in** (built) | First-person view. The filter works on many things at once, each from dull to bright, in a plain environment. | It looks right up close and far away |
+| **2. It does things** (built) | Sculpting from cubes, work sites, freehand drawing, furnishing, physics experiments, acting, safe saves | You watch it work at a nice pace, quit, come back, and it's all there. Long automatic runs never overlap things or trap the cat |
+| **3. It feels and wonders** | All the feeling scales with causes, moods, personality, boredom, the thinking pose and blurry thought shape, the notebook. Feelings choose what it does | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
+| **4. It is organized** | Relations between things, sections, walls and paths, rearranging, taste that learns | You can tell the sections apart without being told, and two worlds are laid out differently |
+| **5. It gets curious** | The internet dice roll, filter, wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
+| **6. It imagines** | The AI brain: choose, design, reflect, and invent acts and experiments | It builds something nobody prepared, and you can recognize most of them |
+| **7. It is an artist** | Drawing from real pictures, found 3D models rebuilt in cubes, scenes, effects, small programs, sounds, online services | Two interests in a row come out in completely different forms |
+| **8. It knows you** | Its own questions, learning about you, handing it files, requests, giving back | You give it a photo and it makes something of it, or clearly doesn't care |
+| **9. It lives on** | Rooms and new places, revisiting old work, life while you're away | A world left running for hours looks lived in |
+| **10. Polish** | Sound, petting, menus, long unattended tests | You'd show it to someone |
 
-At step 8 I can run many worlds quickly without graphics and compare them. That is how we
-prove that every world turns out different, and none gets stuck.
+Steps 3 and 4 come before the internet because everything later leans on them: feelings decide *what* it does,
+and order decides *where*. Both work with no connection and no key.
+
+At step 9 many worlds can be run quickly without graphics and compared, to prove that every
+world turns out different and none gets stuck.
 
 ### What is needed from you
-- **Steps 1 to 4:** only your opinion on how it looks and feels.
-- **Step 5:** a free Gemini API key from Google AI Studio, typed into the game on your computer. Never paste it in chat.
-- **Step 6, optional:** a free Poly Pizza account.
+- **Steps 1 to 5:** only your opinion on how it looks and feels.
+- **Step 6:** a free Gemini API key from Google AI Studio, typed into the game on your computer. Never paste it in chat.
+- **Step 7, optional:** a free Poly Pizza account.
 
 ## 10. What could go wrong
 
 - **Up to 62 soft things can be drawn at once.** Each now has its own block size, which was the biggest
-  unknown and works. A full world will need far things merged or skipped; we handle that in step 2.
-- **AI sculptures may look like lumps.** We test this early in step 5 with about 30 subjects before
+  unknown and works. In a fuller world the nearest 62 get the squares and the rest are drawn plainly; far away the difference is small.
+- **AI sculptures may look like lumps.** We test this early in step 6 with about 30 subjects before
   building on it. Fallbacks: let it correct its own design once, or use more found objects.
 - **Wandering from idea to idea is not proven yet.** Wikipedia's limits stopped the first test. It gets
-  tested properly in step 4. Wikipedia also asks programs to give a contact address, so we need to
+  tested properly in step 5. Wikipedia also asks programs to give a contact address, so we need to
   choose one that isn't personal.
 - **Truly unscripted questions need an AI.** Without one, the cat builds questions from its real memories
   and feelings, which stays personal but is less surprising. An AI running on the player's own computer closes that gap.
@@ -288,3 +353,42 @@ prove that every world turns out different, and none gets stuck.
 - **Speed.** Still untested on a real graphics card.
 - **Voxels.** We only need gallery-sized pieces, so we write a small system of our own and avoid
   depending on a large add-on.
+
+## 11. The idea list
+
+Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
+
+**For step 3, feeling and wondering**
+- Wondering out loud: a thought shape showing what it *expects* to happen, then what did
+- Questions that stay open for days, and come back when something reminds it
+- Superstitions: it links two things that happened together, and may be wrong
+- Little habits and rituals that grow by themselves, such as always circling a finished piece
+- Being startled, embarrassed after a fall, sulking, showing off when you watch
+- Favorite spots, a favorite toy, a comfort object
+- Dreams made of the day's leftovers
+
+**For step 4, order**
+- Collections it wants to complete; a shelf for small things; a corner for failures it can't throw away
+- Swapping one thing and stepping back to look, again and again, until it's right
+- Naming its sections; paths worn into the floor where it walks most
+- A map of its own world, drawn by hand
+
+**For step 2 again, doing**
+- Combining toys into its own machines; keeping a favorite setup standing
+- Using a sculpture in an experiment (will the whale roll?), and being upset if it breaks
+- Repairing, extending and remixing old pieces; building on top of an old one
+- Hide and seek, chasing a moving light, napping in a patch of light, watching something for no reason
+- Cooking, gardening, sailing, football and other pretend activities, with props it makes for them
+- Teaching itself: its towers get steadier because it learned what falls
+- You can join in: bump the tower, roll the ball back
+
+**For step 7, the artist**
+- Several drawings of one thing, each looser; a comic strip of something that happened
+- A painting so big it becomes a wall; drawings that move a little
+- Portraits of you, based on what it believes about you
+- Its own lettering, its own signature on everything it's proud of
+
+**For later**
+- Weather and seasons that come from its feelings; day and night
+- Letters it leaves for you while you're away
+- Visiting another player's cat, through a saved file, with no server
