@@ -54,6 +54,7 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Space | Jump. In some corners you jump much higher |
 | Mouse | Look around |
 | E | Read the notebook, or what the cat thinks of the thing in front of you. At the computer: use it (Esc gets you up again) |
+| T | Touch a thing that reacts to it, or give it what it needs |
 | F3 | Show every feeling, and why |
 | H or Esc | Menu with the look sliders; click the world to go back |
 | F | Filter on/off, to see the plain models |

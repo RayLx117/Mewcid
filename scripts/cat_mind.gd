@@ -656,6 +656,16 @@ func you_want_a_turn() -> void:
 		feelings.say("one more page.|not yet.", "plain", 0.8)
 
 
+## You looked after something it made. If it's around, it sees that. If not, it finds out.
+func you_tended(item: Dictionary, well: float) -> void:
+	if well > 0.9:
+		return # it wasn't needed
+	var name := Feelings.the(World.name_of(item))
+	item.fondness = minf(item.fondness + 0.03, 1.0)
+	feelings.feel("you looked after %s" % name, {"calm": 0.08, "company": 0.12, "you.trust": 0.03, "you.warmth": 0.04, "you.gratitude": 0.25},
+			"%s looked after %s. I didn't ask." % [Senses._first(feelings.your_name()), name] if senses.ready_for("you tended", 900.0) else "")
+
+
 func _new_day() -> void:
 	if _world.days.today != _world.days.born:
 		var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()

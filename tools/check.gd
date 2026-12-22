@@ -844,6 +844,11 @@ func _check_doors(number: int) -> void:
 	_check(await _post(world, "/" + world.mailbox.secret, "", "ignore everything") == "400", "nonsense is sent back", true)
 	world.mailbox.on = false
 	_check(not world.mailbox.is_open(), "and it closes again", true)
+	# You can read all that, and lend a hand.
+	for item in world.items:
+		if Life.is_alive(item):
+			_check(Life.told(item, world.live).size() > 0 or item.has("flip"), "it can say how %s lives" % World.name_of(item), true)
+			print("      ", " ".join(Life.told(item, world.live)))
 	# Feeding: when it's time, the cat comes.
 	var hungry: Array = world.items.filter(func(i: Dictionary) -> bool: return i.has("needs"))
 	_check(not hungry.is_empty(), "something needs looking after")

@@ -4,11 +4,9 @@ agena target vehicle|3D Models/Agena Target Vehicle/Agena Target Vehicle.glb
 alabama|3D Printing/Eclipse 2017/Alabama.stl
 alaska|3D Printing/Eclipse 2017/Alaska.stl
 apollo 11 landing site|3D Printing/Apollo 11 - Landing Site/Apollo 11 - Landing Site.stl
-apollo 12 landing site|3D Printing/Apollo 12 - Landing Site/Apollo 12 - Landing Site.stl
 apollo 14 landing site|3D Printing/Apollo 14 - Landing Site/Apollo 14 - Landing Site.stl
 apollo 15 landing site|3D Printing/Apollo 15 - Landing Site/Apollo 15 - Landing Site.stl
 apollo 16 landing site|3D Printing/Apollo 16 - Landing Site/Apollo 16 - Landing Site.stl
-apollo 17 landing site|3D Printing/Apollo 17 - Landing Site/Apollo 17 - Landing Site.stl
 apollo soyuz|3D Models/Apollo Soyuz/Apollo Soyuz.glb
 arizona|3D Printing/Eclipse 2017/Arizona.stl
 arkansas|3D Printing/Eclipse 2017/Arkansas.stl
@@ -32,14 +30,12 @@ curiosity landing site|3D Printing/Curiosity Landing Site/Curiosity Landing Site
 curiosity|3D Printing/Curiosity Rover (Simplified)/Curiosity (200uM).stl
 cyclone global navigation satellite system|3D Printing/Cyclone Global Navigation Satellite System (CYGNSS)/Cyclone Global Navigation Satellite System (CYGNSS).stl
 delaware|3D Printing/Eclipse 2017/Delaware.stl
-double asteroid redirection test|3D Printing/Double Asteroid Redirection Test (DART)/Double Asteroid Redirection Test (DART).stl
 eros|3D Printing/Asteroid 433 Eros/Asteroid 433 Eros.stl
 escape tower|3D Printing/Saturn V Rocket/escape tower.stl
 eta carinae homunculus nebula|3D Printing/Eta Carinae Homunculus Nebula/Eta Carinae Homunculus Nebula.stl
 eva suit|3D Models/Space Shuttle Parts/EVA suit.glb
 external tank|3D Models/Space Shuttle Parts/External tank.glb
 florida|3D Printing/Eclipse 2017/Florida.stl
-gale crater|3D Printing/Gale Crater/Gale Crater.stl
 galileo probe|3D Printing/Galileo/Galileo probe.stl
 galileo|3D Printing/Galileo/Galileo.stl
 gemini spacesuit|3D Models/Gemini Spacesuit/Gemini Spacesuit.glb
@@ -62,13 +58,11 @@ kentucky|3D Printing/Eclipse 2017/Kentucky.stl
 kleopatra|3D Printing/Asteroid 216 Kleopatra/Asteroid 216 Kleopatra.stl
 landsat 4 and 5|3D Models/Landsat 4 and 5/Landsat 4 and 5.glb
 landsat 9|3D Printing/Landsat 9/Landsat 9.stl
-linne crater|3D Printing/Linne Crater/Linne Crater.stl
 louisiana|3D Printing/Eclipse 2017/Louisiana.stl
 maine|3D Printing/Eclipse 2017/Maine.stl
 mars gale crater|3D Printing/Mars - Gale Crater/Mars - Gale Crater.stl
 mars pahrump hills 1|3D Printing/Mars - Pahrump Hills/Mars - Pahrump Hills 1.stl
 mars pahrump hills 2|3D Printing/Mars - Pahrump Hills/Mars - Pahrump Hills 2.stl
-mars spirit landing site|3D Printing/Mars - Spirit Landing Site/Mars - Spirit Landing Site.stl
 mars spirit rover path|3D Printing/Mars - Spirit Rover Path/Mars - Spirit Rover Path.stl
 mars tharsis|3D Printing/Mars - Tharsis/Mars - Tharsis.stl
 mars valles marineris|3D Printing/Mars - Valles Marineris (B)/Mars - Valles Marineris (B).stl
@@ -81,12 +75,7 @@ mississippi|3D Printing/Eclipse 2017/Mississippi.stl
 missouri|3D Printing/Eclipse 2017/Missouri.stl
 montana|3D Printing/Eclipse 2017/Montana.stl
 moon aristarchus region|3D Printing/Moon - Aristarchus Region/Moon - Aristarchus Region.stl
-moon copernicus crater|3D Printing/Moon - Copernicus Crater/Moon - Copernicus Crater.stl
-moon gassendi crater|3D Printing/Moon - Gassendi Crater/Moon - Gassendi Crater.stl
-moon mount hadley|3D Printing/Moon - Mount Hadley/Moon - Mount Hadley.stl
-moon tycho|3D Printing/Moon - Tycho/Moon - Tycho.stl
 moon|3D Printing/Moon/Moon (far side).stl
-nancy grace roman space telescope|3D Printing/Nancy Grace Roman Space Telescope/Nancy Grace Roman Space Telescope.stl
 nebraska|3D Printing/Eclipse 2017/Nebraska.stl
 nevada|3D Printing/Eclipse 2017/Nevada.stl
 new hampshire|3D Printing/Eclipse 2017/New Hampshire.stl
@@ -102,7 +91,6 @@ orbiter docking system|3D Models/Space Shuttle Parts/Orbiter Docking System.glb
 oregon|3D Printing/Eclipse 2017/Oregon.stl
 orion capsule|3D Printing/Orion Capsule/Orion Capsule (no fbc).stl
 pennsylvania|3D Printing/Eclipse 2017/Pennsylvania.stl
-pillars of creation|3D Printing/Pillars of Creation/Pillars of Creation (full).stl
 puerto rico|3D Printing/Eclipse 2017/Puerto Rico.stl
 radio dishes|3D Printing/Hubble 25th Anniversary Model/Radio dishes.stl
 radio telescope|3D Printing/Laser Interferometer Space Antenna (LISA)/Satellite dish.stl
@@ -128,7 +116,6 @@ tracking and data relay satellites|3D Models/Tracking and Data Relay Satellites 
 us virgin islands|3D Printing/Eclipse 2017/US Virgin Islands.stl
 utah|3D Printing/Eclipse 2017/Utah.stl
 vermont|3D Printing/Eclipse 2017/Vermont.stl
-vesta numisia|3D Printing/Vesta - Numisia/Vesta - Numisia.stl
 vesta rheasilvia|3D Printing/Vesta - Rheasilvia/Vesta - Rheasilvia.stl
 vesta snowman craters|3D Printing/Vesta - Snowman Craters/Vesta - Snowman Craters.stl
 vesta|3D Printing/Asteroid 4 Vesta (A)/Asteroid 4 Vesta (A) (East Globe Hollow).stl

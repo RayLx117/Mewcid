@@ -13,7 +13,7 @@ const WHO := "VirtualPet/1.0 (Godot game; asks one thing at a time)"
 const APART := 1.2              # seconds between questions
 const A_DAY := 600              # for each place
 const PATIENCE := 15.0
-const MOST := 14 * 1024 * 1024  # bytes in one answer
+const MOST := 20 * 1024 * 1024  # bytes in one answer
 const KEEP_DAYS := 30.0
 const KEEP_BYTES := 150 * 1024 * 1024
 

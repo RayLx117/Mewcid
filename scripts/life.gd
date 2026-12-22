@@ -291,6 +291,30 @@ static func is_alive(item: Dictionary) -> bool:
 	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip")
 
 
+## What the cat would say about how this lives, a sentence each.
+static func told(item: Dictionary, live: LiveNumbers) -> PackedStringArray:
+	var out := PackedStringArray()
+	for r: Dictionary in item.get("life", []):
+		out.append("It %s." % describe(r, "", live).strip_edges())
+	if item.has("needs"):
+		var well := wellbeing(item, Time.get_unix_time_from_system())
+		out.append("%s it every %s. %s" % [str(item.needs.care).capitalize(), span_words(item.needs.every), "It's doing well." if well > 0.75 else ("It could use some now." if well > 0.35 else "It isn't well.")])
+	if item.has("law"):
+		out.append("Things fall %s next to it." % ("slowly" if item.law.gravity < 9.0 else ("hard" if item.law.gravity > 10.6 else "as always")))
+	if item.has("cells"):
+		out.append("The little squares follow their own rules.")
+	if item.has("tune_name"):
+		out.append("It knows a tune: \"%s\"." % item.tune_name)
+	if item.get("credit", "") != "":
+		out.append("I got its voice from %s." % ("you" if item.credit == "from you" else item.credit))
+	return out
+
+
+## Can someone do something with it?
+static func answers_to_touch(item: Dictionary) -> bool:
+	return item.has("needs") or item.get("life", []).any(func(r: Dictionary) -> bool: return r.when == "touch")
+
+
 ## Something was put on it or taken off.
 func changed(item: Dictionary) -> void:
 	var id := int(item.get("id", 0))

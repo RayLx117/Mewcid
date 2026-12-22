@@ -77,7 +77,10 @@ func _process(_delta: float) -> void:
 	_find_target()
 	_hint.visible = not _open and not _target.is_empty() and not main.panel.visible
 	if _hint.visible:
-		_hint.text = "E   " + ("read its notebook" if _target.has("notebook") else (_computer_hint() if _target.has("computer") else _target.name))
+		var hand := ""
+		if _target.has("item") and Life.answers_to_touch(_target.item):
+			hand = "      T   " + (_target.item.needs.care if _target.item.has("needs") else "touch it")
+		_hint.text = "E   " + ("read its notebook" if _target.has("notebook") else (_computer_hint() if _target.has("computer") else _target.name)) + hand
 	if _open and (_target.is_empty() or _target.has("computer")):
 		close()
 	if _meters.visible:
@@ -96,6 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and not main.player.seated:
 		match event.physical_keycode:
 			KEY_E: close() if _open else open()
+			KEY_T: touch()
 			KEY_F3:
 				_meters.visible = not _meters.visible
 				_whys.visible = _meters.visible
@@ -187,6 +191,17 @@ func open() -> void:
 	_page.reset_size()
 
 
+## Your own hand on a thing. If it needs something, that's what you do.
+func touch() -> void:
+	if not _target.has("item") or not Life.answers_to_touch(_target.item):
+		return
+	main.world.life.touch(_target.item)
+	if _target.item.has("needs"):
+		var well := Life.wellbeing(_target.item, Time.get_unix_time_from_system())
+		_target.item.needs.last = Time.get_unix_time_from_system()
+		main.mind.you_tended(_target.item, well)
+
+
 func notebook_page(count: int) -> String:
 	var f: Feelings = main.world.feelings
 	var lines := PackedStringArray()
@@ -208,6 +223,7 @@ func story(item: Dictionary) -> String:
 		lines.append(item.verdict)
 	if item.has("here"):
 		lines.append(item.here)
+	lines.append_array(Life.told(item, main.world.live))
 	var fond: float = item.fondness
 	lines.append("I love it." if fond > 0.8 else ("I like it." if fond > 0.5 else ("It's all right." if fond > 0.25 else "I'd rather not look at it.")))
 	if item.care < 0.4 and fond > 0.5:
@@ -255,7 +271,15 @@ func meters() -> String:
 			out += "  %-10s %s %+.2f\n" % [key, "-".repeat(at) + "|" + "-".repeat(14 - at), v]
 	var names: Array = f.subjects.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
-	out += "\non its mind: %s\n\nwhy\n" % ", ".join(PackedStringArray(names.slice(0, 4)))
+	out += "\non its mind: %s\n" % ", ".join(PackedStringArray(names.slice(0, 4)))
+	if f.obsession != "":
+		out += "can't let go of: %s\n" % f.obsession
+	var ways := PackedStringArray()
+	for way: String in main.world.ways.record:
+		ways.append("%s %d/%d" % [way, main.world.ways.record[way].worked, main.world.ways.record[way].tried])
+	if not ways.is_empty():
+		out += "ways that worked: %s\n" % ", ".join(ways)
+	out += "\nwhy\n"
 	for reason: Dictionary in f.reasons.slice(-7):
 		var parts := PackedStringArray()
 		for key: String in reason.changes:
