@@ -32,7 +32,7 @@ void fragment() {
 	int place = int(mod(floor(turn + 0.5) + 8.0, 8.0));
 	float side = (0.5 - abs(turn - floor(turn + 0.5))) * TAU / 8.0 * r; // how far to the next place
 	float lit = light[place];
-	float out_to = outer + 14.0 * smoothstep(0.55, 1.0, lit);
+	float out_to = outer + block * 2.0 * smoothstep(0.55, 1.0, lit);
 	float n = slow(cell * 0.31 + vec2(float(place) * 7.1 + shift_time * 0.09, float(place) * 3.3 - shift_time * 0.05));
 	int which = n < 0.42 ? 0 : (n < 0.66 ? 1 : 2);
 	vec3 col = colors[place * 3 + which].rgb;

@@ -6,9 +6,9 @@ extends CanvasLayer
 
 const AROUND := 7
 const SHADER := preload("res://shaders/wheel_ui.gdshader")
-const ACROSS := 480.0           # pixels
-const MIDDLE := 160.0           # where the words are, from the middle of it
-const WORD := Vector2(108, 60)
+const DOTS := 78                # blocks across
+const INNER := 0.20             # of all of it
+const OUTER := 0.465
 const ORDER := [0, 1, 7, 2, 6, 3, 5] # the top first; 4 is the bottom
 const COLORS := [["7a5aac", "b27ec4", "4d468c"], ["3f70b4", "62b2ca", "35508e"], ["5f9160", "98ba6c", "3f6e66"], ["c4523f", "e08a58", "8e3c4c"]]
 
@@ -20,12 +20,13 @@ var _all: Array[Dictionary] = []
 var _ring := ColorRect.new()
 var _light := PackedFloat32Array()
 var _paint := PackedColorArray()
-var _words: Array[Label] = []
-var _name: Label
+var _words: Array[SoftUi.Written] = []
+var _name := SoftUi.Written.new()
 var _pages: Label
 var _middle := Control.new()
 var _pointer := Vector2.ZERO
 var _open := 0.0
+var _across := 624.0            # pixels, by how big your window is
 
 @onready var main: Node3D = get_parent()
 
@@ -36,8 +37,6 @@ func _ready() -> void:
 	_middle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_middle)
-	_ring.size = Vector2.ONE * ACROSS
-	_ring.position = Vector2.ONE * ACROSS * -0.5
 	_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ring.material = ShaderMaterial.new()
 	_ring.material.shader = SHADER
@@ -45,17 +44,12 @@ func _ready() -> void:
 	_light.resize(8)
 	_paint.resize(24)
 	for i in 8:
-		var l := SoftUi.label(_middle)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.size = WORD
-		l.position = Vector2.UP.rotated(i * TAU / 8.0) * MIDDLE - WORD * 0.5
+		var l := SoftUi.Written.new()
+		_middle.add_child(l)
 		_words.append(l)
-	_name = SoftUi.label(_middle, 20)
-	_name.position = Vector2(-120, -18)
-	_name.size.x = 240
-	_pages = SoftUi.label(_middle, 10, 0.7)
-	_pages.position = Vector2(-120, 10)
+	_middle.add_child(_name)
+	_pages = SoftUi.label(_middle, 20, 0.9)
+	_pages.position = Vector2(-120, 38)
 	_pages.size.x = 240
 
 
@@ -81,6 +75,7 @@ func choices(m: CatMind) -> Array[Dictionary]:
 func open(m: CatMind) -> void:
 	who = m
 	_all = choices(m)
+	_measure()
 	page = 0
 	chosen = -1
 	_pointer = Vector2.ZERO
@@ -104,20 +99,54 @@ func many() -> int:
 
 
 func _fill() -> void:
-	_name.text = "the " + who.whose
+	_name.write("the " + who.whose, maxi(2, int(_across / 150.0)), func(half: Vector2) -> bool: return half.length() < INNER * _across - 14.0)
 	_pages.text = "%d of %d" % [page + 1, many()] if many() > 1 else ""
 	for i in 8:
-		_words[i].text = ""
+		_write(i, "")
 		_color(i, SoftUi.DIM)
-	_words[4].text = "X"
+	_write(4, "X")
 	_color(4, COLORS[3])
 	for n in AROUND:
 		var k := page * AROUND + n
 		if k < _all.size():
-			_words[ORDER[n]].text = _all[k].label.left(40)
-			_words[ORDER[n]].add_theme_font_size_override("font_size", 20 if _all[k].label.length() < 18 else 10)
+			_write(ORDER[n], _all[k].label.left(40))
 			_color(ORDER[n], COLORS[k % 3])
 	_ring.material.set_shader_parameter("colors", _paint)
+
+
+## Tries the biggest letters first, and a little further out or in.
+func _write(place: int, text: String) -> void:
+	var way := Vector2.UP.rotated(place * TAU / 8.0)
+	var from := INNER * _across
+	var to := OUTER * _across
+	var l := _words[place]
+	var found := [way * lerpf(from, to, 0.52)]
+	l.write(text, maxi(2, int(_across / 112.0)), func(half: Vector2) -> bool:
+		for t: float in [0.52, 0.58, 0.64, 0.46, 0.7]:
+			if fits(way * lerpf(from, to, t), half, place, from, to):
+				found[0] = way * lerpf(from, to, t)
+				return true
+		return false)
+	l.position = found[0].round()
+
+
+## All four corners inside of that place, and not too close to its edge.
+static func fits(at: Vector2, half: Vector2, place: int, from: float, to: float) -> bool:
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p := at + half * corner
+		var off := absf(wrapf(p.angle() + PI * 0.5 - place * TAU / 8.0, -PI, PI))
+		if p.length() > to - 10.0 or off > TAU / 16.0 or p.length() * sin(TAU / 16.0 - off) < 8.0:
+			return false
+	return (at.length() - absf(half.dot((at / at.length()).abs()))) > from + 6.0
+
+
+func _measure() -> void:
+	var dot := clampf(roundf(get_viewport().get_visible_rect().size.y * 0.74 / DOTS), 6.0, 24.0)
+	_across = dot * DOTS
+	_ring.size = Vector2.ONE * _across
+	_ring.position = Vector2.ONE * _across * -0.5
+	for of: Array in [["across", _across], ["block", dot], ["inner", INNER * _across], ["outer", OUTER * _across]]:
+		_ring.material.set_shader_parameter(of[0], of[1])
 
 
 func _color(place: int, three: Array) -> void:

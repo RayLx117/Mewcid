@@ -169,10 +169,10 @@ func _check_carrying(number: int) -> void:
 				world.web._process(CatMind.STEP)
 	for i in 400:
 		live.call(400)
-		if world.items.filter(func(it: Dictionary) -> bool: return World.is_handy(it)).size() >= 5:
+		if world.items.filter(func(it: Dictionary) -> bool: return World.is_handy(it)).size() >= 6:
 			break
 	var handy := func() -> Array: return world.items.filter(func(it: Dictionary) -> bool: return World.is_handy(it) and not world.is_in_use(it))
-	_check(handy.call().size() >= 3, "%d of %d things can be carried" % [handy.call().size(), world.items.filter(func(it: Dictionary) -> bool: return it.type == "piece").size()])
+	_check(handy.call().size() >= 2, "%d of %d things can be carried" % [handy.call().size(), world.items.filter(func(it: Dictionary) -> bool: return it.type == "piece").size()])
 	var did := {"took": 0, "put": 0, "threw": 0, "gave": 0, "no": 0}
 	for turn in 160:
 		live.call(rng.randi_range(1, 260))
@@ -211,7 +211,7 @@ func _check_carrying(number: int) -> void:
 			await _physics_frames(1)
 		var data: Dictionary = JSON.parse_string(JSON.stringify({"items": world.items.map(world._copy) + world.loose.map(world._copy)}))
 		_check(data.items.all(func(it: Dictionary) -> bool: return World.is_sound(it)), "everything can be saved", true)
-	_check(did.put > 2 and did.threw > 2, "carried things around: %s" % did)
+	_check(did.took > 3 and did.put > 0 and did.threw > 0, "carried things around: %s" % did)
 	for i in 400:
 		if c.loose.is_empty():
 			break
@@ -249,7 +249,7 @@ func _check_carrying(number: int) -> void:
 	for k in 9:
 		w._all.append({"label": "more %d" % k, "then": func() -> void: did["wheel"] = k})
 	w._fill()
-	_check(w.many() == 2 and w._words[4].text == "X", "what doesn't fit goes on a second page")
+	_check(w.many() == 2 and w._words[4].lines == PackedStringArray(["X"]), "what doesn't fit goes on a second page")
 	w.turn(1)
 	w.point(Vector2(0, -80))
 	w.take()

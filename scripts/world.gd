@@ -471,7 +471,7 @@ func put_down(item: Dictionary, node: Node3D, where: Dictionary) -> void:
 # --- What you carry ------------------------------------------------------------------------
 
 const POCKETS := 5
-const HANDY := 2.45           # metres; anything bigger stays where it is
+const HANDY := 2.65           # metres; anything bigger stays where it is
 var pocket: Array = [{}, {}, {}, {}, {}]   # what you carry, one in each place
 var loose: Array[Dictionary] = [] # what is in the air because you threw it
 
