@@ -23,6 +23,8 @@ decide what it does next:
   run at it and it bolts
 - Every world's cat has its own personality and taste
 - The raccoon is an **architect**: he puts houses with roofs, windows, stairs and second floors around the places here, in a style he learns from pages and pictures. Say "build me a brick house for owls" in the chat and he does.
+  He plans the whole city: an open square around the computer, four main roads out of it and side streets to the smaller places, each paved in a manner of
+  its own, with gardens, plants that need water, big buildings and a small model of it all. You can watch every step
 - After a while a **raccoon** moves in: a second mind with its own likes, places and moods. They meet, help, show each other
   things, swipe, give presents and make up again
 - **Anything can sprout.** When one of them reads about something people do (gardening, baking, kites, pottery), it takes the
@@ -49,13 +51,13 @@ And **what isn't possible yet, they can ask for.** They read what people do with
 a Claude Code session on your computer writes that one missing piece, and it comes into the running game. The animal notices, and tries it. To link it:
 menu (H), **What they wish for**. How it works is in [the plan](docs/PLAN.md#asking-the-creator-what-isnt-possible-yet-built-claude-code-on-windows-still-has-to-be-tried-on-a-real-pc).
 
-Everything is saved when you quit.
+Everything is saved when you quit, in the folder `world` next to the game. Copy the whole game folder to another computer, and your world comes along.
 
 ![The cat pushing a tower over](docs/look_test.png)
 
 ## Try it on Windows
 
-1. On GitHub, open **Actions**, click the newest **Windows version** with a green check, and download **Mewcid-Windows** at the bottom.
+1. Download [Mewcid-Windows.zip](https://github.com/RayLx117/Mewcid/releases/download/newest/Mewcid-Windows.zip). You need this only once: from then on the game updates itself.
 2. Unpack the whole folder and read `READ_ME_FIRST.txt`. Then start `Mewcid.exe`.
 
 **Or with Godot:** get [Godot 4.8](https://godotengine.org/download) (standard version), download this project, run `tools/get_addons.sh` once for the

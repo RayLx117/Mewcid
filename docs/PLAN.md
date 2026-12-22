@@ -738,6 +738,11 @@ and hiding things, racing, a drawing half each, being awake at night)
 - The folder `update` next to the game shows how it's going: `state.json` (version, speed, memory, who does what, what went wrong), written every two seconds
 - `do.json` in there asks for something once: `{"try": true}` asks every service one harmless question and the model one thing (answers in `tried.json`), `{"look": true}` puts a picture into `look.png`, `{"surf": "cat"}`, `{"pace": 4.0}`, `{"stand": [0.0, 8.0, 0.0]}`.
   Nothing you look at yourself is written down or pictured
+- The world is kept in `world` next to the game, not in Windows' own folders, so the game folder can be copied to another computer as it is (`World.live_beside`)
+- `state.json` also tells how many questions the small model answered (`thoughts`), and what an animal at the computer did last and sees (`who.….surfing`)
+- **Tried so far** (Windows 11, RTX 5060 Ti): 165 pictures a second, about 2.5 GB of memory; two updates came in by themselves, 2 seconds each; the browser, the ad
+  list, the model (half a second for a thought) and 13 of 14 services work. Found and mended there: the model's answers were never waited for, answers full of
+  blanks, going round in circles on two pages, typing behind what already stood in the search box
 
 What to look at, in this order: does it start and how fast is it; does an update come in while it runs; a real page on one side; both animals and you
 at the computer at once; does the model wake up, and how long is a thought; can you hear them; which services answer; one wish through Claude Code.
