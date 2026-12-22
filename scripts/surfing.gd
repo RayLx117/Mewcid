@@ -10,8 +10,8 @@ extends RefCounted
 ## Doors into the web. Where they lead, and what comes of it, nobody knows beforehand. A door that is
 ## boring or closed is forgotten, a page it loves becomes a door of its own.
 const DOORS := [
-	["https://en.wikipedia.org/wiki/Special:Random", "a page nobody chose"],
-	["https://simple.wikipedia.org/wiki/Special:Random", "a page in easy words"],
+	["https://en.wikipedia.org/wiki/Wikipedia:Unusual_articles", "pages nobody believes"],
+	["https://simple.wikipedia.org/wiki/Main_Page", "the same in easy words"],
 	["https://en.wikipedia.org/wiki/Main_Page", "what the big book shows today"],
 	["https://wiby.me/surprise/", "somebody's own old website"],
 	["https://www.nytimes.com/games/wordle/index.html", "Wordle, a new word every day"],

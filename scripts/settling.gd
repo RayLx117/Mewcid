@@ -342,6 +342,8 @@ func _build_on(item: Dictionary) -> bool:
 
 ## Something that stands there becomes what it's working on. False if it no longer fits where it is.
 func _make_job_of(item: Dictionary, recipe: Dictionary, placed: int) -> bool:
+	if item.has("on"): # up there is no room to build
+		return false
 	var trial := item.duplicate()
 	trial.recipe = recipe
 	var ground: Ground = _m._world.ground

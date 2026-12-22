@@ -76,6 +76,14 @@ func still() -> void:
 		_set_on_meshes("tint", Color(0, 0, 0, 0))
 
 
+func is_moving() -> bool:
+	return _moved and _moving.transform != Transform3D.IDENTITY
+
+
+func moved_to() -> Transform3D:
+	return _moving.transform
+
+
 ## Middle of a cube, in this node's space.
 func cube_position(index: int) -> Vector3:
 	var c := design.order[clampi(index, 0, design.order.size() - 1)]

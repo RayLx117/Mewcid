@@ -66,8 +66,8 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Shift | Run |
 | Space | Jump, higher if you hold it. In some corners you jump much higher |
 | Mouse | Look around |
-| E | Does what the small E box is on: pick up a thing, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; + or Ctrl+D keeps a page, = shows what all three of you kept, ! shows your page to the cat and the raccoon) |
-| Left click | Place what you hold, where the green shape stands. Red means something is in the way. R turns it |
+| E | Does what the small E box is on: pick up a thing, a drawing or small furniture, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; + or Ctrl+D keeps a page, = shows what all three of you kept, ! shows your page to the cat and the raccoon) |
+| Left click | Place what you hold, where the green shape stands, also on top of other things. Red means something is in the way. R turns it |
 | Right button, held | Throw it. The longer, the further |
 | 1 to 5, mouse wheel | What is in your hand |
 | Enter | Say something. If they understand it, they answer |

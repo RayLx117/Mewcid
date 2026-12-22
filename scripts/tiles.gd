@@ -227,7 +227,7 @@ static func _build_far(todo: Array, origin: Vector3) -> Dictionary:
 			shape = simple_shape(item)
 			simple[row[0]] = shape
 		var turn := Basis(Vector3.UP, int(item.turn) * PI * 0.5)
-		var at_item := Vector3(item.at[0], 0, item.at[1]) - origin
+		var at_item := Vector3(item.at[0], item.get("up", 0.0), item.at[1]) - origin
 		for block: Array in shape:
 			var half: Vector3 = block[1] * 0.5
 			for dir in Design.DIRECTIONS:

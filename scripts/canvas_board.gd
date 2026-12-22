@@ -4,6 +4,7 @@ extends Node3D
 
 const PIXELS := Vector2i(96, 80)
 const SIZE := Vector2(1.3, 1.083) # metres
+const UP := 1.225             # how high its middle is
 const PAPERS: Array[Color] = [Color("cfc6b2"), Color("c9ccc8"), Color("2b2d42"), Color("d2bfae")]
 
 ## Dark ink on pale paper, pale ink on dark paper.

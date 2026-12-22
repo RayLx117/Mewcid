@@ -107,7 +107,7 @@ func pass_time(delta: float) -> void:
 		if offline:
 			load_error.emit(url, -106, "no internet")
 			return
-		if url.contains("Special:Random"):
+		if url.contains("Unusual_articles") or url.contains("simple.wikipedia.org/wiki/Main_Page"):
 			_at = "https://en.wikipedia.org/wiki/" + _all().keys()[randi() % _all().size()].replace(" ", "_")
 		_page = _look_up(url)
 		_cells = given

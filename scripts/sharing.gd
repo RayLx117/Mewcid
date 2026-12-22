@@ -101,6 +101,9 @@ func takes(item: Dictionary) -> bool:
 	if not _m.is_free_for_you():
 		_m.talking.speak("my paws are full.|in a minute.|put it down. i'll look later.", "plain")
 		return false
+	if item.type == "furniture":
+		_m.talking.speak("put it where you like it.|i have nowhere to carry that." if _m.whose == "cat" else "that's furniture. i have standards.|you carry that. i'll watch.", "plain")
+		return false
 	if f.you.hurt > 0.55 and not _is_its(item):
 		_m.talking.speak("i don't want it.|no.", "plain")
 		return false

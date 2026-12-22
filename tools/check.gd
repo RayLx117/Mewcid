@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -58,6 +58,8 @@ func _run() -> void:
 	if part in ["", "hands"]:
 		await _check_keys(number)
 		await _check_carrying(number)
+	if part in ["", "stacks"]:
+		await _check_stacking(number)
 	if part in ["", "talk"]:
 		_check_understanding()
 		await _check_talking(number)
@@ -501,6 +503,183 @@ func _check_carrying(number: int) -> void:
 	world = main.world
 	_check(world.pocket.map(func(it: Dictionary) -> String: return World.name_of(it) if not it.is_empty() else "") == had and world.items.size() == many, "your pockets are as they were")
 	_check(main.player.body.colors.shoes == "ff0000" and main.player.can.jump == Player.CAN.jump[2], "and so are you")
+	await _close_world(main)
+	_clear_folder()
+
+
+## Things on things. Nothing may hang in the air, stand in something else, be there twice or get lost.
+func _check_stacking(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	main.panel.visible = false
+	for m in world.minds():
+		m.with_pictures = false
+		m.set_process(false)
+	main.mind.use_rng_seed(number)
+	main.cat.position = Vector3(0, 0, 40)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number * 13
+	var now := {"world": world, "c": main.carrying, "player": main.player} # what's below looks here, also after the restart
+	var c: Carrying = main.carrying
+	main.player.set_physics_process(false)
+	var n := [900]
+	var add := func(type: String, what: Variant, spot: Vector2) -> Dictionary:
+		n[0] += 1
+		var it := {"id": n[0], "type": type, "at": [spot.x, spot.y], "turn": rng.randi() % 4, "care": 1.0, "fondness": 0.5, "placed": 9, "seed": 5.0, "part": -1}
+		if type == "furniture":
+			it.merge({"kind": what, "color": "4a4f63", "placed": 99})
+		else:
+			var recipe := {"name": what[0], "colors": StarterDesigns.LIST[0].colors, "parts": [{"shape": "box", "at": [0, 0, 0], "size": what[1], "color": n[0] % 6}]}
+			it.merge({"recipe": recipe, "colors": recipe.colors.duplicate(), "podium": 0.0, "paper": 0}, true)
+			it.placed = World.design_of(recipe).order.size()
+		_check(World.is_sound(it), "the %s makes sense" % World.name_of(it), true)
+		World.size_of(it)
+		now.world.reserve(it)
+		now.world._take_in(it)
+		now.world.tiles.add(it)
+		return it
+	var look_at := func(p: Vector3, from: Vector2) -> void:
+		now.player.position = Vector3(p.x + from.x, 0, p.z + from.y)
+		now.player.rotation.y = atan2(from.x, from.y)
+		await _physics_frames(1)
+		var to: Vector3 = p - now.player.camera.global_position
+		now.player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		now.player.camera.rotation = Vector3(now.player.pitch, 0, 0)
+		await _physics_frames(1)
+	var all_right := func(when: String) -> void:
+		var ids := {}
+		for it: Dictionary in now.world.items + now.world.pocket + now.world.loose:
+			if not it.is_empty():
+				_check(not ids.has(int(it.id)), "nothing is there twice, %s" % when, true)
+				ids[int(it.id)] = true
+		_check(range(901, n[0] + 1).all(func(i: int) -> bool: return ids.has(i)), "nothing is lost, %s" % when, true)
+		for it: Dictionary in now.world.items:
+			if it.has("on"):
+				var base: Dictionary = now.world.by_id(int(it.on))
+				_check(not base.is_empty() and now.world.stacks.of(base).has(it), "it stands on something that's there, %s" % when, true)
+				if not base.is_empty():
+					var there: Dictionary = now.world.stacks.fits(it, base, World.spot_of(it), int(it.turn), it.up - base.get("up", 0.0))
+					_check(there.ok and absf(there.up - it.up) < 0.01, "and stands well there, %s: %s %s" % [when, there, it.up], true)
+			for other: Dictionary in now.world.items:
+				if int(other.id) > int(it.id) and not it.has("on") and not other.has("on") and int(it.id) > 900:
+					_check(not World.area_of(it).grow(-0.06).intersects(World.area_of(other).grow(-0.06)), "on the ground they stand next to each other, %s" % when, true)
+			var node: Node3D = now.world.tiles.node_of(it)
+			if node and int(it.id) > 900 and not node.has_meta("falls") and not node.has_meta("flies"):
+				_check(node.position.distance_to(World.rest_of(it).origin) < 0.01, "you see it where it is, %s" % when, true)
+	var crate: Dictionary = add.call("piece", ["crate", [10, 6, 10]], Vector2(-6, 14))
+	var box: Dictionary = add.call("piece", ["box", [7, 5, 7]], Vector2(-3, 14))
+	var cup: Dictionary = add.call("piece", ["cup", [4, 4, 4]], Vector2(-1, 14))
+	var slab: Dictionary = add.call("piece", ["slab", [20, 4, 20]], Vector2(3, 14))
+	var bench: Dictionary = add.call("furniture", "bench", Vector2(7, 14))
+	var shelf: Dictionary = add.call("furniture", "shelf", Vector2(10, 14))
+	var sheet: Dictionary = add.call("drawing", ["sheet", [7, 5, 7]], Vector2(14, 14))
+	for it: Dictionary in [crate, box, cup, slab, bench, sheet]:
+		_check(World.is_handy(it), "the %s can be carried" % World.name_of(it), true)
+	var put_on := func(it: Dictionary, base: Dictionary) -> bool:
+		now.c.pick_up(it)
+		await _frames(24)
+		if not is_same(now.c.held(), it):
+			return false
+		var top: float = base.get("up", 0.0) + (World.design_of(base.recipe).height() + base.podium if base.type == "piece" else Furniture.box_of(base.kind).end.y)
+		await look_at.call(Vector3(base.at[0], top, base.at[1]), Vector2(0, 1.9))
+		var plan: Dictionary = now.c.planned()
+		return plan.get("on", -1) == int(base.id) and plan.ok and now.c.put_down()
+	_check(await put_on.call(box, crate) and box.has("on") and absf(box.up - 0.6) < 0.01, "a box on a crate: %s" % c.planned())
+	_check(await put_on.call(cup, box) and absf(cup.up - 1.1) < 0.01, "a cup on the box")
+	await _frames(30)
+	all_right.call("as a tower")
+	_check(world.items_in(World.area_of(crate)).size() == 3 and not world.ground.is_free(World.area_of(crate)), "all on the ground of one", true)
+	# Tomorrow it still stands.
+	world.save(false)
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	world = main.world
+	c = main.carrying
+	now.merge({"world": world, "c": c, "player": main.player}, true)
+	main.player.set_physics_process(false)
+	main.panel.visible = false
+	for m in world.minds():
+		m.with_pictures = false
+		m.set_process(false)
+	var by := func(i: int) -> Dictionary: return now.world.by_id(i)
+	crate = by.call(901); box = by.call(902); cup = by.call(903); slab = by.call(904); bench = by.call(905); shelf = by.call(906); sheet = by.call(907)
+	_check(box.get("on", -1) == 901 and cup.get("on", -1) == 902 and absf(cup.up - 1.1) < 0.01, "tomorrow the tower still stands")
+	all_right.call("tomorrow")
+	# The middle goes, and what was on it comes down.
+	c.pick_up(box)
+	await _frames(60)
+	_check(not cup.has("on") and is_same(c.held(), box) and world.stacks.of(crate).is_empty(), "take the box out, and the cup comes down")
+	all_right.call("after that")
+	c.choose(1)
+	_check(await put_on.call(cup, bench) and absf(cup.up - Furniture.box_of("bench").end.y) < 0.3, "a cup on the bench: %s" % cup.get("up"))
+	_check(not await put_on.call(slab, cup), "a slab doesn't stand on a cup")
+	_check(is_same(c.held(), slab), "so you still have it", true)
+	await _frames(20)
+	all_right.call("in between")
+	for i in World.POCKETS: # and what you still carry goes down somewhere
+		c.choose(i)
+		for k in 12:
+			if c.held().is_empty():
+				break
+			await look_at.call(Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(20, 28)), Vector2(0, 2.4))
+			c.put_down()
+	await _frames(40)
+	# A drawing and a bench come along, too, and a pile of anything on anything.
+	var did := {"up": 0, "down": 0, "no": 0}
+	for turn in 70:
+		var all: Array = world.items.filter(func(i: Dictionary) -> bool: return int(i.id) > 900)
+		var it: Dictionary = all[rng.randi() % all.size()]
+		var base: Dictionary = all[rng.randi() % all.size()]
+		c.choose(turn)
+		if c.held().is_empty():
+			c.pick_up(it)
+			await _frames(rng.randi_range(1, 22))
+		if not c.held().is_empty() and not is_same(base, c.held()) and world.items.has(base):
+			var high: float = base.get("up", 0.0) + (0.0 if rng.randf() < 0.3 else Stacking.size_of(base).y)
+			await look_at.call(Vector3(base.at[0] + rng.randf_range(-0.4, 0.4), high, base.at[1] + rng.randf_range(-0.4, 0.4)), Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.2, 2.4))
+			c.turned = rng.randi() % 4
+			var on: bool = c.planned().has("on")
+			if c.put_down():
+				did["up" if on else "down"] += 1
+			else:
+				did.no += 1
+				await look_at.call(Vector3(rng.randf_range(-9, 9), 0, rng.randf_range(18, 30)), Vector2(0, 2.4)) # then somewhere on the ground
+				did.down += int(c.put_down())
+		if rng.randf() < 0.1:
+			var one: Dictionary = all[rng.randi() % all.size()]
+			if not one.has("lifted") and world.items.has(one): # an animal carries it around and puts it back
+				var from := World.place_of(one)
+				one.lifted = true
+				var node := world.lift(one)
+				await _frames(3)
+				one.erase("lifted")
+				world.put_down(one, node, from)
+		await _frames(rng.randi_range(0, 20))
+		if turn % 4 == 0:
+			all_right.call("after %d" % turn)
+	await _frames(40)
+	all_right.call("in the end")
+	_check(did.up > 5 and did.down > 0, "piled things up: %s, came down %d times" % [did, world.stacks.fallen])
+	# A save that makes no sense.
+	var data: Dictionary = JSON.parse_string(JSON.stringify({"items": world.items.map(world._copy)}))
+	for it: Dictionary in world.items:
+		if int(it.id) > 900:
+			it.on = [int(it.id), 99999, 901, 902][rng.randi() % 4]
+			it.up = rng.randf_range(0.0, 4.0)
+	world.save(false)
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	world = main.world
+	now.merge({"world": world, "c": main.carrying, "player": main.player}, true)
+	n[0] = 900 # one may really not have had room
+	c = main.carrying
+	await _frames(50)
+	all_right.call("after nonsense")
+	_check(world.items.filter(func(i: Dictionary) -> bool: return int(i.id) > 900).size() >= data.items.filter(func(i: Dictionary) -> bool: return int(i.id) > 900).size() - 1, "nonsense in the save is put on the ground")
 	await _close_world(main)
 	_clear_folder()
 

@@ -19,6 +19,7 @@ var style := {}
 var halls := Halls.new()   # the ways between places, and what lies on them
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
+var stacks := Stacking.new(self) # what stands on something else
 var ambience := Ambience.new()
 var floors := Flooring.new() # what they laid on the ground
 var strain := Strain.new()
@@ -134,6 +135,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 
 func _process(delta: float) -> void:
 	floors.update(delta)
+	stacks.ride()
 	_since_save += delta
 	if _since_save > SAVE_EVERY:
 		save(false)
@@ -165,6 +167,7 @@ func change_shape(item: Dictionary, recipe: Dictionary) -> void:
 	item.placed = design.order.size()
 	item.tall = design.height() + item.podium
 	tiles.refresh(item)
+	stacks.after_change(item)
 
 
 ## Everything standing in an area, or partly in it.
@@ -324,6 +327,26 @@ static func spot_of(item: Dictionary) -> Vector2:
 	return Vector2(item.at[0], item.at[1])
 
 
+## Where its node is when nothing moves it.
+static func rest_of(item: Dictionary) -> Transform3D:
+	var up: float = item.get("up", 0.0) + (item.podium if item.type == "piece" else (CanvasBoard.UP if item.type == "drawing" else 0.0))
+	return Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], up, item.at[1]))
+
+
+## The middle of it, for whoever looks at it.
+static func middle_of(item: Dictionary) -> Vector3:
+	var low: float = item.get("podium", 0.0)
+	return Vector3(item.at[0], item.get("up", 0.0) + low + (item.get("tall", low + Stacking.size_of(item).y) - low) * 0.5, item.at[1])
+
+
+## Everything about where it stands, to put it back there.
+static func place_of(item: Dictionary) -> Dictionary:
+	var out := {"at": spot_of(item), "turn": int(item.turn), "part": int(item.get("part", -1))}
+	if item.has("on"):
+		out.merge({"on": int(item.on), "up": float(item.up)})
+	return out
+
+
 ## Which way to turn a thing at "at" so that its front looks toward a point.
 static func turn_toward(at: Vector2, point: Vector2) -> int:
 	var d := point - at
@@ -331,6 +354,8 @@ static func turn_toward(at: Vector2, point: Vector2) -> int:
 
 
 func reserve(item: Dictionary) -> void:
+	if item.has("on"): # that takes no ground
+		return
 	ground.add(area_of(item), item.type == "furniture" and item.kind == "rug")
 
 
@@ -338,12 +363,11 @@ func reserve(item: Dictionary) -> void:
 ## ready: the slow parts, if they were done before by preparation().
 func spawn(item: Dictionary, ready := {}) -> Node3D:
 	var node: Node3D
-	var height := 0.0
 	match item.type:
 		"piece":
 			var piece := VoxelPiece.new(ready.design if ready.has("design") else design_of(item.recipe), colors_of(item), int(item.seed), ready)
 			piece.place(int(item.placed))
-			height = item.podium
+			var height: float = item.podium
 			if height > 0.0:
 				var podium := Solid.new()
 				var size := piece.design.footprint() + Vector2(0.3, 0.3)
@@ -355,7 +379,6 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 				piece.add_child(podium)
 			node = piece
 		"drawing":
-			height = 1.225
 			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else _ink_for(item, design_of(item.recipe)))
 		"furniture":
 			var f := Furniture.new()
@@ -364,8 +387,7 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 			f.text = item.get("text", "")
 			f.shown_parts = int(item.placed)
 			node = f
-	node.position = Vector3(item.at[0], height, item.at[1])
-	node.rotation.y = int(item.turn) * PI * 0.5
+	node.transform = rest_of(item)
 	add_child(node)
 	return node
 
@@ -427,15 +449,21 @@ func _take_in(item: Dictionary) -> void:
 	items.append(item)
 
 
-## Takes something out of the world for good.
-func forget(item: Dictionary) -> void:
-	tiles.remove(item)
-	ground.remove(area_of(item))
+## Takes something out of the world for good. keep_node: you get what one sees of it, if there is something.
+func forget(item: Dictionary, keep_node := false) -> Node3D:
+	var node := tiles.remove(item, keep_node)
+	Stacking.still(node)
+	if item.has("on"):
+		stacks.off(item)
+	elif not item.has("lifted"):
+		ground.remove(area_of(item))
 	_by_id.erase(int(item.id))
 	for i in items.size():
 		if is_same(items[i], item):
 			items.remove_at(i)
-			return
+			break
+	stacks.clear(item)
+	return node
 
 
 ## Gone, but not forgotten: a few words about it stay.
@@ -447,8 +475,13 @@ func keep_in_mind(item: Dictionary) -> void:
 
 ## Lifts something off the ground, to carry it. Returns its node.
 func lift(item: Dictionary) -> Node3D:
-	ground.remove(area_of(item))
+	if item.has("on"):
+		stacks.off(item)
+	else:
+		ground.remove(area_of(item))
 	var node := tiles.remove(item, true)
+	Stacking.still(node)
+	stacks.clear(item)
 	return node if node else spawn(item)
 
 
@@ -457,14 +490,15 @@ func put_down(item: Dictionary, node: Node3D, where: Dictionary) -> void:
 	item.at = [where.at.x, where.at.y]
 	item.turn = where.turn
 	item.part = where.part
-	if item.type == "piece" and not ground.is_free(area_of(item).grow(-0.05), Ground.GAP): # you put something there while it was up
+	if stacks.still_goes(item, where):
+		stacks.put(item, int(where.on), where.up)
+	elif not ground.is_free(area_of(item).grow(-0.05), Ground.GAP): # you put something there while it was up
 		var spot := room_for(item, where.at)
 		if spot.is_finite():
 			item.at = [spot.x, spot.y]
 			item.part = -1
 	reserve(item)
-	node.position = Vector3(item.at[0], node.position.y, item.at[1])
-	node.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)
+	node.transform = rest_of(item)
 	tiles.add(item, node)
 
 
@@ -475,27 +509,50 @@ const HANDY := 2.65           # metres; anything bigger stays where it is
 var pocket: Array = [{}, {}, {}, {}, {}]   # what you carry, one in each place
 var loose: Array[Dictionary] = [] # what is in the air because you threw it
 
+## Furniture that is only there to be nice. A bed, a sign, a fence: somebody needs those where they are.
+const MOVABLE := ["lamp", "bench", "shelf", "stool", "blocks"]
+
 ## Not everything can be picked up: only what is finished, not too big, and isn't part of the ground it stands on.
 static func is_handy(item: Dictionary) -> bool:
-	if item.is_empty() or item.type != "piece" or ["unfinished", "making", "lifted", "map", "law", "cells", "sky", "chart"].any(func(k: String) -> bool: return item.has(k)):
+	if item.is_empty() or ["unfinished", "making", "lifted", "map", "law", "cells", "sky", "chart"].any(func(k: String) -> bool: return item.has(k)):
 		return false
+	if item.type == "furniture":
+		return item.kind in MOVABLE
+	if item.type == "drawing":
+		return true
 	var size := size_of(item)
 	return maxf(size.x, size.y) <= HANDY + (0.3 if item.podium > 0.0 else 0.0) and item.get("tall", 9.0) - item.podium <= HANDY
 
 
 ## Nobody has it in their paws, and nobody is in the middle of something with it.
 func is_in_use(item: Dictionary) -> bool:
+	if stacks.of(item).any(is_in_use): # or with what stands on it
+		return true
 	return abilities.runs.any(func(r: Abilities.Run) -> bool: return r.kit.thing() == int(item.id) or r.kit._held.has(int(item.id))) \
 			or minds().any(func(m: CatMind) -> bool: return m.is_busy_with(item))
 
 
-## Out of the world and into one of your five places. While it's there, nobody else can find it.
-func pocket_it(item: Dictionary, place: int) -> void:
-	forget(item)
-	item.erase("size") # it won't stand on a podium any more
+## Out of the world and into one of your five places. While it's there, nobody else can find it. Returns what one sees
+## of it, or null.
+func pocket_it(item: Dictionary, place: int) -> Node3D:
+	life.changed(item)
+	var node := forget(item, true)
+	item.erase("lifted")
+	off_its_podium(item, node)
+	pocket[place] = item
+	return node
+
+
+## It won't stand on a podium any more.
+static func off_its_podium(item: Dictionary, node: Node3D) -> void:
+	if item.type != "piece":
+		return
+	item.erase("size")
 	item.podium = 0.0
 	size_of(item)
-	pocket[place] = item
+	for child in node.get_children() if node else []:
+		if child is Solid:
+			child.free()
 
 
 ## Where something you hold would stand, close to a point, or INF.
@@ -517,17 +574,27 @@ func unpocket(place: int, spot: Vector2, turn: int) -> Node3D:
 	return settle_in(item, spot, turn)
 
 
-func settle_in(item: Dictionary, spot: Vector2, turn: int) -> Node3D:
+## on: {"on", "up"} if it stands on something. node: what one saw of it so far, if that should stay.
+func settle_in(item: Dictionary, spot: Vector2, turn: int, on := {}, node: Node3D = null) -> Node3D:
 	item.at = [spot.x, spot.y]
 	item.turn = turn
 	var p := order.part(int(item.get("part", -1)))
 	if p.is_empty() or not Order.area(p).has_point(spot):
 		item.part = -1
+		for other in order.parts if item.type == "furniture" else []: # it belongs to wherever it stands
+			if other.kind == "things" and Order.area(other).has_point(spot):
+				item.part = int(other.id)
 	item.let_be = Pastime.now() + 1500.0 # you put it there. That counts for a while
-	reserve(item)
 	_take_in(item)
-	var node := spawn(item)
+	if on.has("on"):
+		stacks.put(item, int(on.on), on.up)
+	reserve(item)
+	if node == null:
+		node = spawn(item)
 	tiles.add(item, node)
+	var hall := halls.by_id(int(item.hall)) if item.has("hall") else {}
+	if item.has("hall") and (hall.is_empty() or not halls.beside(hall).has(item)):
+		item.erase("hall")
 	save(false)
 	return node
 
@@ -858,7 +925,7 @@ func _load() -> bool:
 					var spot := ground.find_plot(area_of(item).size, spot_of(item), [], rng)
 					if spot.is_finite():
 						item.at = [spot.x, spot.y]
-			if is_sound(item) and _has_room(item):
+			if is_sound(item) and (item.has("on") or _has_room(item)):
 				reserve(item)
 				_take_in(item)
 				tiles.add(item)
@@ -884,6 +951,7 @@ func _load() -> bool:
 		mind.begin(data.job if is_sound(data.job) and not ground.overlaps_a_wall(area_of(data.job)) else {})
 		if data.get("raccoon") is Dictionary:
 			arrive(data.raccoon)
+		stacks.begin()
 		presents.from_data(data.get("presents"), minds())
 		return true
 	return false
@@ -930,6 +998,9 @@ static func is_sound(item: Variant) -> bool:
 	for key: String in ["turn", "care", "fondness", "placed"]:
 		if not (item.get(key) is float or item.get(key) is int):
 			return false
+	if item.has("on") and not (item.on is float or item.on is int) or item.has("on") != item.has("up") or item.has("up") and not (item.up is float and item.up >= 0.0 and item.up < 9.0):
+		item.erase("on")
+		item.erase("up")
 	if item.has("life") and not Life.is_sound(item.life):
 		item.erase("life")
 	if item.has("let_be") and not item.let_be is float:

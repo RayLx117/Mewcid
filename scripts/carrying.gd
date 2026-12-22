@@ -11,13 +11,13 @@ const SHOWN := 0.25             # metres, the longest side of what is in your ha
 var chosen := 0
 var loose: Array[Dictionary] = [] # what flies: {"item", "body", "age", "still"}
 
-var plan := {}                  # where it would stand now: {"spot", "turn", "ok"}, or nothing
+var plan := {}                  # where it would stand now: {"spot", "turn", "ok"}, and "on" and "up" if that is on top of something. Or nothing
 var turned := 0                 # quarter turns, with R
 
 var _holo: MeshInstance3D       # and what that looks like
 var _holo_of := {}
 var _checked := {}              # the last place looked at, and since when
-var _held: VoxelPiece           # what you see in your hand
+var _held: Node3D               # what you see in your hand
 var _held_item := {}
 var _in := 0.0                  # 0 to 1: how far it has come up into your view
 var _flights: Array[Dictionary] = []
@@ -95,7 +95,7 @@ func aimed(reach := REACH) -> Dictionary:
 	var near := reach
 	for item: Dictionary in main.world.items_in(Rect2(from.x, from.z, 0, 0).grow(reach + 0.5)):
 		var area := World.area_of(item)
-		var hit: Variant = AABB(Vector3(area.position.x, 0, area.position.y), Vector3(area.size.x, item.get("tall", 1.0), area.size.y)).grow(0.04).intersects_ray(from, along)
+		var hit: Variant = AABB(Vector3(area.position.x, item.get("up", 0.0), area.position.y), Vector3(area.size.x, item.tall if item.type == "piece" else Stacking.size_of(item).y, area.size.y)).grow(0.04).intersects_ray(from, along)
 		if hit is Vector3 and from.distance_to(hit) < near:
 			near = from.distance_to(hit)
 			best = item
@@ -162,11 +162,11 @@ func tell(text: String, seconds := 2.2) -> void:
 # --- Picking up ------------------------------------------------------------------------------
 
 func pick_up(item: Dictionary) -> bool:
-	if item.is_empty() or item.type != "piece":
+	if item.is_empty():
 		return false
 	var world: World = main.world
 	if not World.is_handy(item):
-		tell("too big to carry" if not item.has("unfinished") and not item.has("making") else "it isn't finished")
+		tell("that belongs right there" if item.type == "furniture" else ("too big to carry" if not item.has("unfinished") and not item.has("making") else "it isn't finished"))
 		return true
 	if world.is_in_use(item):
 		tell("somebody is busy with it")
@@ -184,8 +184,10 @@ func pick_up(item: Dictionary) -> bool:
 	for m in world.minds():
 		m.sharing.you_took(item)
 	var node := world.tiles.node_of(item)
-	var from := node.global_transform if node else Transform3D(Basis.IDENTITY, Vector3(item.at[0], item.podium, item.at[1]))
-	world.pocket_it(item, place)
+	var from := node.global_transform if node else World.rest_of(item)
+	var left := world.pocket_it(item, place)
+	if left:
+		left.queue_free()
 	chosen = place
 	_bright = 3.0
 	world.sounds.cube(from.origin)
@@ -193,7 +195,13 @@ func pick_up(item: Dictionary) -> bool:
 	return true
 
 
-func _piece_of(item: Dictionary) -> VoxelPiece:
+func _look_of(item: Dictionary) -> Node3D:
+	if item.type != "piece":
+		var node: Node3D = main.world.spawn(item)
+		for body in node.find_children("*", "CollisionObject3D", true, false):
+			body.collision_layer = 0
+		node.remove_from_group("solids") # nobody has to walk around it
+		return node
 	var design := World.design_of(item.recipe)
 	var piece := VoxelPiece.new(design, World.colors_of(item), int(item.seed))
 	piece.placed = design.order.size()
@@ -204,8 +212,8 @@ func _piece_of(item: Dictionary) -> VoxelPiece:
 
 
 static func small(item: Dictionary) -> float:
-	var s: Vector3i = World.design_of(item.recipe).size
-	return SHOWN / (maxi(s.x, maxi(s.y, s.z)) * Design.CUBE)
+	var s := Stacking.size_of(item)
+	return SHOWN / maxf(s.x, maxf(s.y, s.z))
 
 
 func _take_in_hand(from := Transform3D()) -> void:
@@ -215,7 +223,7 @@ func _take_in_hand(from := Transform3D()) -> void:
 	_held_item = held()
 	if _held_item.is_empty():
 		return
-	_held = _piece_of(_held_item)
+	_held = _look_of(_held_item)
 	_in = 0.0
 	if from != Transform3D():
 		_in = 1.0
@@ -253,7 +261,12 @@ func planned() -> Dictionary:
 	var item := held()
 	var eye: Camera3D = main.player.camera
 	var along := -eye.global_basis.z
-	if item.is_empty() or along.y > -0.1 or not is_free():
+	if item.is_empty() or not is_free():
+		return {}
+	var up_there := _planned_on_top(item, eye.global_position, along)
+	if not up_there.is_empty():
+		return up_there
+	if along.y > -0.1:
 		return {}
 	var you := Vector2(eye.global_position.x, eye.global_position.z)
 	var flat := Vector2(along.x, along.z)
@@ -264,15 +277,41 @@ func planned() -> Dictionary:
 	return {"spot": spot, "turn": turn, "ok": _can_stand(item, spot, turn)}
 
 
+## If you look at the top of something: up there.
+func _planned_on_top(item: Dictionary, from: Vector3, along: Vector3) -> Dictionary:
+	var world: World = main.world
+	var near := FAR
+	var base := {}
+	var found := {}
+	var to := Vector2(from.x + along.x * FAR, from.z + along.z * FAR)
+	for it: Dictionary in world.items_in(Rect2(from.x, from.z, 0, 0).expand(to)):
+		var hit := Stacking.hit(it, from, along) if it.type in ["piece", "furniture"] and not it.has("lifted") else {}
+		if not hit.is_empty() and from.distance_to(hit.at) < near:
+			near = from.distance_to(hit.at)
+			base = it
+			found = hit
+	if base.is_empty() or not found.top or not Stacking.can_carry(base) or world.is_in_use(base):
+		return {}
+	var turn := posmod(World.turn_toward(Vector2(found.at.x, found.at.z), Vector2(from.x, from.z)) + turned, 4)
+	var spot := Stacking.snap(item, base, Vector2(found.at.x, found.at.z), turn)
+	var key := [int(item.id), int(base.id), spot, turn, found.level]
+	var now := Time.get_ticks_msec()
+	if _checked.get("key") != key or now - _checked.at > 250:
+		var look := PhysicsRayQueryParameters3D.create(from, from + along * maxf(near - 0.3, 0.01), 1)
+		var there := world.stacks.fits(item, base, spot, turn, found.level)
+		_checked = {"key": key, "at": now, "ok": there.ok and main.get_world_3d().direct_space_state.intersect_ray(look).is_empty(), "up": there.up}
+	return {"spot": spot, "turn": turn, "ok": _checked.ok, "on": int(base.id), "up": _checked.up}
+
+
 ## Nothing in the way, nobody there, and nobody is locked in by it.
 func _can_stand(item: Dictionary, spot: Vector2, turn: int) -> bool:
 	var now := Time.get_ticks_msec()
 	if _checked.get("spot") == spot and _checked.get("turn") == turn and _checked.get("id") == int(item.id) and now - _checked.at < 250:
 		return _checked.ok
 	var world: World = main.world
-	var copy := {"type": item.type, "recipe": item.recipe, "podium": item.podium, "at": [spot.x, spot.y], "turn": turn}
-	if item.has("size"):
-		copy.size = item.size
+	var copy := item.duplicate()
+	copy.at = [spot.x, spot.y]
+	copy.turn = turn
 	var area := World.area_of(copy)
 	var you := Vector2(main.player.position.x, main.player.position.z)
 	var ok: bool = world.ground.is_free(area, Ground.GAP) and not (world.walkers() + [you]).any(func(p: Vector2) -> bool: return area.grow(0.3).has_point(p)) and world.ground.keeps_ways_open(area)
@@ -284,12 +323,12 @@ func put_down() -> bool:
 	var to := planned()
 	var item := held()
 	_checked = {}
-	if to.is_empty() or not _can_stand(item, to.spot, to.turn):
+	if to.is_empty() or not (planned().ok if to.has("on") else _can_stand(item, to.spot, to.turn)):
 		return false
 	_have_it_in_hand()
 	var from := _in_hand()
 	main.world.pocket[chosen] = {}
-	_let_go_of(item, _held, from, to.spot, to.turn)
+	_let_go_of(item, _held, from, to.spot, to.turn, to)
 	_let_go()
 	_throw = 0.35
 	return true
@@ -313,15 +352,8 @@ func _show_plan(delta: float) -> void:
 			_holo.material_override.set_shader_parameter("there", 1.0)
 			_holo.visible = false
 			main.world.add_child(_holo)
-		var design := World.design_of(item.recipe)
-		var paint := {}
-		for c: Vector3i in design.order:
-			paint[c] = Color.WHITE
-		var mesh := ArrayMesh.new()
-		if not VoxelPiece.skip_meshes:
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, VoxelPiece.faces_of(design, paint, 0, design.order.size()))
-		_holo.mesh = mesh
-	var to := Transform3D(Basis(Vector3.UP, plan.turn * PI * 0.5), Vector3(plan.spot.x, item.podium + 0.01, plan.spot.y))
+		_holo.mesh = _ghost_of(item)
+	var to := Transform3D(Basis(Vector3.UP, plan.turn * PI * 0.5), Vector3(plan.spot.x, plan.get("up", 0.0) + item.get("podium", 0.0) + 0.01, plan.spot.y))
 	var mat: ShaderMaterial = _holo.material_override
 	if not _holo.visible:
 		_holo.transform = to
@@ -330,13 +362,34 @@ func _show_plan(delta: float) -> void:
 	mat.set_shader_parameter("free", 1.0 if plan.ok else 0.0)
 
 
-## It gets as big as it was on the way there.
-func _let_go_of(item: Dictionary, piece: VoxelPiece, from: Transform3D, spot: Vector2, turn := -1) -> void:
+static func _ghost_of(item: Dictionary) -> Mesh:
+	var mesh := ArrayMesh.new()
+	if VoxelPiece.skip_meshes:
+		return mesh
+	if item.type == "piece":
+		var design := World.design_of(item.recipe)
+		var paint := {}
+		for c: Vector3i in design.order:
+			paint[c] = Color.WHITE
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, VoxelPiece.faces_of(design, paint, 0, design.order.size()))
+		return mesh
+	var all := SurfaceTool.new()
+	for part: AABB in Stacking.boxes_of(item):
+		var box := BoxMesh.new()
+		box.size = part.size
+		all.append_from(box, 0, Transform3D(Basis.IDENTITY, part.get_center()))
+	return all.commit()
+
+
+## It gets as big as it was on the way there. on: {"on", "up"} if that is on top of something.
+func _let_go_of(item: Dictionary, piece: Node3D, from: Transform3D, spot: Vector2, turn := -1, on := {}) -> void:
 	var world: World = main.world
 	var you := Vector2(main.player.position.x, main.player.position.z)
-	var node := world.settle_in(item, spot, turn if turn >= 0 else World.turn_toward(spot, you))
+	var node := world.settle_in(item, spot, turn if turn >= 0 else World.turn_toward(spot, you), on)
 	node.visible = false
-	piece.grain = 1.0
+	node.set_meta("flies", true)
+	if piece is VoxelPiece:
+		piece.grain = 1.0
 	_flights.append({"node": piece, "from": from, "to": node.transform, "t": 0.0, "long": 0.45, "real": node, "item": item})
 
 
@@ -347,10 +400,11 @@ func _stands(f: Dictionary) -> void:
 		f.node.queue_free()
 	if is_instance_valid(f.real):
 		f.real.visible = true
+		f.real.remove_meta("flies")
 	if item.has("stuff"):
-		Stuff.sound(main.world.sounds, Vector3(spot.x, 0, spot.y), item.stuff, 0.5)
+		Stuff.sound(main.world.sounds, Vector3(spot.x, item.get("up", 0.0), spot.y), item.stuff, 0.5)
 	else:
-		main.world.sounds.cube(Vector3(spot.x, 0, spot.y))
+		main.world.sounds.cube(Vector3(spot.x, item.get("up", 0.0), spot.y))
 	for m in main.world.minds():
 		m.sharing.you_put(item)
 
@@ -359,6 +413,9 @@ func throw(power: float) -> void:
 	_have_it_in_hand()
 	var item := held()
 	if item.is_empty() or _held == null:
+		return
+	if item.type != "piece":
+		tell("that one doesn't fly")
 		return
 	var world: World = main.world
 	var eye: Camera3D = main.player.camera
@@ -434,7 +491,9 @@ func _watch_loose(delta: float) -> void:
 		loose.erase(one)
 		main.world.loose.erase(one.item)
 		var here := Vector2(one.item.at[0], one.item.at[1])
-		var spot: Vector2 = main.world.room_for(one.item, here)
+		var you := Vector2(main.player.position.x, main.player.position.z)
+		var on: Dictionary = main.world.stacks.below(one.item, here, World.turn_toward(here, you), body.global_position.y - World.design_of(one.item.recipe).height() * 0.5) if body.global_position.y > 0.3 else {}
+		var spot: Vector2 = on.at if not on.is_empty() else main.world.room_for(one.item, here)
 		if not spot.is_finite(): # nowhere at all: back to you
 			var place: int = main.world.pocket.find_custom(func(p: Dictionary) -> bool: return p.is_empty())
 			if place >= 0:
@@ -446,7 +505,7 @@ func _watch_loose(delta: float) -> void:
 		var from := piece.global_transform
 		piece.reparent(main.world)
 		body.queue_free()
-		_let_go_of(one.item, piece, from, spot)
+		_let_go_of(one.item, piece, from, spot, on.get("turn", -1), on)
 
 
 ## They decide whether they take it.
@@ -490,18 +549,19 @@ func _process(delta: float) -> void:
 	for f: Dictionary in _flights.duplicate():
 		f.t = minf(f.t + delta / f.long, 1.0)
 		var t := smoothstep(0.0, 1.0, f.t)
-		var to: Transform3D = f.to if f.has("to") else _in_hand()
+		var to: Transform3D = _in_hand() if not f.has("to") else (f.real.transform if is_instance_valid(f.real) else f.to)
 		if is_instance_valid(f.node):
 			f.node.global_transform = (f.from as Transform3D).interpolate_with(to, t)
 			f.node.global_position.y += sin(t * PI) * 0.16
-			if not f.has("to"):
+			if not f.has("to") and f.node is VoxelPiece:
 				f.node.grain = lerpf(1.0, 0.36, t)
 		if f.t >= 1.0:
 			_land(f)
 	if _held and _to_hand.is_empty():
 		_held.visible = main.player.body.is_visible_in_tree() and main.hands._pet == null # you pet with an empty hand
 		_held.global_transform = _in_hand()
-		_held.grain = 0.36
+		if _held is VoxelPiece:
+			_held.grain = 0.36
 	_show_plan(delta)
 	_show_places(delta)
 	_dot.visible = free and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
@@ -512,6 +572,20 @@ func _process(delta: float) -> void:
 	_dot.color = Color(1, 1, 1, 0.85 if can_do else 0.3)
 	_hint_left -= delta
 	_hint.visible = _hint_left > 0.0
+
+
+## Furniture from the front, for its place down there.
+static func _drawn(kind: String) -> Image:
+	var out := Image.create_empty(24, 24, false, Image.FORMAT_RGBA8)
+	var all := Furniture.box_of(kind)
+	var by := 22.0 / maxf(all.size.x, all.size.y)
+	var parts := Furniture.plain_boxes(kind, Color("aab4cc"))
+	parts.sort_custom(func(a: Array, b: Array) -> bool: return a[0].position.z > b[0].position.z)
+	for part: Array in parts:
+		var box: AABB = part[0]
+		var from := Vector2(12.0 + (box.position.x - all.get_center().x) * by, 23.0 - (box.end.y - all.position.y) * by)
+		out.fill_rect(Rect2i(Vector2i(from.round()), Vector2i((Vector2(box.size.x, box.size.y) * by).round()).max(Vector2i.ONE)), part[1])
+	return out
 
 
 ## Your right hand holds it up a little, reaches out for what you take, and swings when you throw.
@@ -544,8 +618,10 @@ func _show_places(delta: float) -> void:
 			_icons[i].texture = null
 			_slots[i].paint(SoftUi.DIM)
 			if not item.is_empty():
-				var colors := World.colors_of(item)
-				_icons[i].texture = ImageTexture.create_from_image(Sketch.picture_of(World.design_of(item.recipe), colors, 24, 24))
+				var colors: Array[Color] = [Color("7f8fb0"), Color("6b7a9e"), Color("8a97b8")]
+				if item.has("recipe"):
+					colors = World.colors_of(item)
+				_icons[i].texture = ImageTexture.create_from_image(Sketch.picture_of(World.design_of(item.recipe), colors, 24, 24) if item.has("recipe") else _drawn(item.kind))
 				_slots[i].paint([colors[0].darkened(0.45).to_html(false), colors[1].darkened(0.5).to_html(false), colors[2].darkened(0.4).to_html(false)])
 		_slots[i].light_up(0.95 if i == chosen else (0.35 if not item.is_empty() else 0.1))
 		_slots[i].there = 0.85 if i == chosen or not item.is_empty() or _bright > 0.0 else 0.45

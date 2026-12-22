@@ -321,7 +321,7 @@ func take(id: int) -> bool:
 	if item.is_empty() or item.type != "piece" or item.has("lifted") or item.has("unfinished") or _held.size() > 5:
 		return false
 	_deeds += 1
-	_homes[id] = {"at": World.spot_of(item), "turn": int(item.turn), "part": item.get("part")}
+	_homes[id] = World.place_of(item)
 	item.lifted = true
 	var node := _world.lift(item)
 	for child in node.get_children():
@@ -758,7 +758,8 @@ func _put_back(id: int) -> void:
 		return
 	var spot: Vector2 = home.at
 	var size_now := World.size_of(item)
-	if not _world.ground.is_free(Rect2(spot - size_now * 0.5, size_now), Ground.GAP - 0.4) or _is_somebody_at(spot, size_now):
+	var up_there := _world.stacks.still_goes(item, home) # on top of something
+	if not up_there and (not _world.ground.is_free(Rect2(spot - size_now * 0.5, size_now), Ground.GAP - 0.4) or _is_somebody_at(spot, size_now)):
 		spot = _world.ground.find_plot(size_now, spot, _world.walkers(), _world.rng)
 		if not spot.is_finite():
 			spot = home.at
@@ -771,7 +772,7 @@ func _put_back(id: int) -> void:
 		body.collision_layer = 1
 	item.erase("lifted")
 	node.position.y = item.get("podium", 0.0)
-	_world.put_down(item, node, {"at": spot, "turn": home.turn, "part": home.part})
+	_world.put_down(item, node, home if up_there else {"at": spot, "turn": home.turn, "part": home.part})
 
 
 func _is_somebody_at(spot: Vector2, size_now: Vector2) -> bool:

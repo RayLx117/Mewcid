@@ -11,6 +11,8 @@ extends Node
 
 const WHO := "VirtualPet/1.0 (Godot game; asks one thing at a time)"
 const APART := 1.2              # seconds between questions
+const SLOWLY := 7.0             # and for Wikipedia and its family, who ask programs to take it easy
+const FAMILY := "wikimedia.org|wikipedia.org|wikidata.org|wiktionary.org"
 const A_DAY := 600              # for each place
 const PATIENCE := 15.0
 const MOST := 20 * 1024 * 1024  # bytes in one answer
@@ -57,6 +59,7 @@ var _waiting: Array = []        # [need or "file" or "feed", about or address, c
 var _busy := false
 var _http := HTTPRequest.new()
 var _next_at := 0.0
+var _family_at := 0.0
 var _rest := {}                 # host -> [quiet until, how long next time]
 var _asked := {}                # host -> how often today
 var _day := ""
@@ -216,6 +219,9 @@ func _bring(address: String, kinds: String) -> PackedByteArray:
 	if _asked.get(host, 0) >= A_DAY:
 		trouble = "that's enough for one day"
 		return PackedByteArray()
+	var kin := Array(FAMILY.split("|")).any(func(f: String) -> bool: return host == f or host.ends_with("." + f))
+	if kin and _now() < _family_at:
+		await get_tree().create_timer(_family_at - _now(), true, false, true).timeout
 	_asked[host] = _asked.get(host, 0) + 1
 	_code = 0
 	_next_at = _now() + APART
@@ -224,6 +230,8 @@ func _bring(address: String, kinds: String) -> PackedByteArray:
 		return PackedByteArray()
 	var r: Array = await _http.request_completed
 	_next_at = _now() + APART
+	if kin:
+		_family_at = _now() + SLOWLY
 	var code: int = r[1]
 	_code = code
 	if r[0] == HTTPRequest.RESULT_SUCCESS and code == 200:

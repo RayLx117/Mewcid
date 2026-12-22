@@ -571,7 +571,7 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 			"pulse": size *= 1.0 + 0.13 * s * sin(t * TAU * (hz if hz > 0.0 else 0.5))
 			"glow":
 				var c := Color(r.get("color", "ffe9a8"))
-				var flick := 1.0 if hz <= 0.0 else 0.5 + 0.5 * sin(t * TAU * hz)
+				var flick := 1.0 if hz <= 0.0 else 0.5 + 0.5 * sin(t * TAU * minf(hz, 2.5)) # quicker light can make people ill
 				glow = Color(c.r * 1.3, c.g * 1.3, c.b * 1.3, maxf(glow.a, 0.5 * s * flick)) # bright, but what it is can still be seen
 			"warm":
 				var c := Color(r.color) if r.has("color") else Color.from_ok_hsl(fposmod(t * 0.03, 1.0), 0.8, 0.65)

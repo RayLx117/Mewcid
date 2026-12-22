@@ -2234,7 +2234,7 @@ func _look_at_next() -> void:
 	var item: Dictionary = _find.item
 	if bother > 0.5 and feelings.who.tidy > 0.0:
 		feelings.feel("%s was in the wrong place" % Feelings.the(World.name_of(item)), {"calm": -0.12 * (1.0 + feelings.who.tidy)})
-	_hold = {"item": item, "to": _find, "from": {"at": World.spot_of(item), "turn": int(item.turn), "part": int(item.get("part", -1))}, "swapped": false}
+	_hold = {"item": item, "to": _find, "from": World.place_of(item), "swapped": false}
 	doing = "lift_go"
 	_go(_in_front_of(item))
 

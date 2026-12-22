@@ -38,7 +38,7 @@ func look() -> Dictionary:
 		return {"kind": "animal", "at": who.cat.global_position + Vector3(0, 2.0, 0), "then": func() -> void: main.wheel.open(who)}
 	var item: Dictionary = main.carrying.aimed()
 	if World.is_handy(item):
-		return {"kind": "thing", "at": Vector3(item.at[0], item.podium + (item.get("tall", 1.0) - item.podium) * 0.5, item.at[1]), "then": func() -> void: main.carrying.pick_up(item)}
+		return {"kind": "thing", "at": World.middle_of(item), "then": func() -> void: main.carrying.pick_up(item)}
 	var target: Dictionary = journal._target
 	if target.has("computer") or target.has("notebook"):
 		return {"kind": "place", "at": target.get("spot", Vector3.INF), "then": journal.open}
