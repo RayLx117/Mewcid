@@ -70,6 +70,14 @@ Wikipedia article is safer, but very many are minor athletes and small villages.
    then eye, then owl. This is what makes the chaos make sense, because each idea has a path back.
 5. **Jump** when it is bored: a fresh roll, somewhere new.
 
+**The idea list ships with the game**, and only the chosen subject is looked up online, a few
+small requests per idea. Wikipedia limits how fast programs may ask, and it refused most
+requests in a December 2026 test from a shared cloud machine. This way the cat never waits on it.
+Looked-up pages are kept, so with no connection it wanders through what it already knows.
+
+Rolls lean toward things with a shape. An unweighted roll of the astronomy list gave gems like "Eagle Nebula"
+and "Life on Mars", but also "Luminosity distance".
+
 Abstract subjects are allowed. "Gravity" or "Tuesday" can't be copied, so the cat has to
 invent something. Those may be the best pieces.
 
@@ -82,7 +90,7 @@ always remembers exactly what happened in it.
 |---|---|---|---|
 | **Designs it** (main) | The AI returns a short recipe of simple shapes: boxes, domes, cones, mirrored parts. Our code turns that into voxels. | Free allowance, or roughly a cent | Most sculptures |
 | **Paints it** | Shrinks a freely licensed picture to a small grid in the cat's own palette, or the AI draws the grid. | Free | Paintings |
-| **Finds it** | Downloads a free 3D model and rebuilds it in voxels. | Free with an account | Rare "found objects" |
+| **Finds it** | Downloads a free 3D model and rebuilds it in voxels. Poly Haven has about 520 and needs no account; Poly Pizza reportedly has over 10,000 and needs a key. | Free for hobby use | Rare "found objects" |
 | **Remixes it** | Bends, stacks, recolors or merges its own old pieces. | Free, works offline | Dreams, moods, no connection |
 
 Why recipes and not AI-made 3D model files: recipes are tiny and cheap, match the voxel
@@ -94,7 +102,40 @@ part of the story, not an error message.
 
 I will also make a **starter pack** of designs myself, so the first versions need no AI key.
 
-## 5. The world
+## 5. Watching it think and work
+
+### Thinking
+When an idea lands, the cat stops, tilts its head and looks up at nothing. Its patches swirl
+slowly. A small, blurry shape made of the same soft blocks forms above its head.
+
+- The shape is a **hint, not a label**: a rough outline of the subject, never text.
+- It starts as a smudge and gets a little clearer as the cat becomes sure.
+- It flickers between shapes when the cat is torn between ideas, and falls apart when it drops one.
+- While the cat walks around, the shape trails behind it faintly and comes and goes.
+
+### Work sites
+You can tell from a distance that something is being made somewhere:
+
+- The cat paces out the spot, then marks the ground with a faint glowing outline.
+- A pale ghost of the plan hovers there, incomplete and slightly wrong.
+- A small pile of loose blocks appears beside it, and the piece rises bit by bit.
+- If the cat leaves for a while, the site stays, dimmer. If it gives up, the site goes gray and
+  either stays as a ruin or gets cleared, depending on the cat.
+
+### Pace
+Slow enough to be calm, busy enough to be worth watching. Starting points, to be tuned by eye:
+
+| Moment | Roughly |
+|---|---|
+| Wandering and noticing things | 1 to 4 minutes |
+| Thinking an idea over | 20 to 60 seconds |
+| Small piece | 5 to 10 minutes |
+| Big piece | 30 minutes or more, over several visits |
+
+It takes breaks: steps back to look, naps, fixes a block, gets distracted. It works on one main
+piece at a time, with at most two others left waiting.
+
+## 6. The world
 
 - Starts as one empty studio on the checkered floor.
 - When several pieces belong together, the cat founds a room for them. When it wants a
@@ -103,13 +144,34 @@ I will also make a **starter pack** of designs myself, so the first versions nee
 - It revisits, repairs, extends, moves or knocks down old work.
 - Everything is saved. When you come back, it has done a sensible amount while you were gone.
 
+The whole place is the cat's to shape: floors, walls, paths, hills, light and sky color, as well as sculptures.
+
 **You** walk around in first person. You can watch, sit nearby, pet it, and leave it a gift: a
 block, or a single word it may or may not care about. You can't give it orders.
 It gets used to you over time.
 
 A **notebook** in the world holds its short notes, so you can find out why something exists.
 
-## 6. What it costs
+## 7. Free, but it can't break itself
+
+The cat decides **what** it wants. A separate, strict builder decides **whether and where** it can
+happen. The AI never touches the world directly; it can only make requests.
+
+- **Reserved plots.** Before building, the cat claims an area with a margin around it. Two pieces can't
+  claim the same space, unless the cat chooses to extend or merge an old one on purpose.
+- **Checked before the first block.** Size limits, no overlap, stands up, and a clear way in and out.
+- **Paths stay open.** A block that would wall in the cat, you, or a doorway is refused.
+- **Never stuck.** If the cat makes no progress for a while it tries another route, then backs off,
+  then abandons the task. As a last resort it naps and wakes somewhere safe.
+- **Every job can stop at any moment** and either resume or be cleaned up, block by block.
+- **Bad AI answers are harmless.** Wrong or missing answers are thrown away and it uses its own ideas.
+- **Safe saves.** Regular saves with several older copies, so one bad save can't lose a world.
+- **Limits** on blocks and glowing pieces near you, so a busy world stays smooth.
+
+Each of these gets an automatic test, and worlds are run at high speed for many simulated days
+to catch problems before you ever see them.
+
+## 8. What it costs
 
 Prices and limits change; these were looked up in December 2026.
 
@@ -136,15 +198,15 @@ rebuilding the cat.
 - Wikipedia text and most pictures need credit. The game will keep a credits list automatically.
 - Your key stays on your computer, outside the project, and never goes to GitHub.
 
-## 7. Build order
+## 9. Build order
 
 Each step ends with something you can open and judge. The riskiest things come first.
 
 | Step | What gets built | It's done when |
 |---|---|---|
 | **1. Walk in** | First-person view. The filter works on many objects at once, plus plain gray ones. | You can stand beside the cat, near a glowing object and a gray podium, and it looks right up close and far away |
-| **2. It builds** | Voxel pieces, the starter pack, the cat placing blocks, saving | You watch it build something, quit, come back, and it's still there |
-| **3. It feels** | Moods with causes, boredom, giving up, color as caring, personality | You can tell its mood from across the room, and the notebook says why |
+| **2. It builds** | Voxel pieces, the starter pack, reserved plots, work sites, the cat placing blocks, safe saves | You watch it build at a nice pace, quit, come back, and it's still there. 200 fast automatic builds never overlap or trap the cat |
+| **3. It feels** | Thinking pose and the blurry idea shape, moods with causes, boredom, giving up, color as caring, personality | You can tell its mood, and roughly what is on its mind, from across the room, and the notebook says why |
 | **4. It gets curious** | The internet dice roll, filter, and wandering from idea to idea | 100 rolls in a row give a chain that is odd but followable |
 | **5. It imagines** | The AI brain: choose, design, reflect | It builds something nobody prepared, and you can recognize most of them |
 | **6. It paints and finds** | Paintings, found 3D models, remixes, dreams | Rooms have variety |
@@ -154,12 +216,20 @@ Each step ends with something you can open and judge. The riskiest things come f
 At step 7 I can run many worlds quickly without graphics and compare them. That is how we
 prove that every world turns out different, and none gets stuck.
 
-## 8. What could go wrong
+### What is needed from you
+- **Steps 1 to 4:** only your opinion on how it looks and feels.
+- **Step 5:** a free Gemini API key from Google AI Studio, typed into the game on your computer. Never paste it in chat.
+- **Step 6, optional:** a free Poly Pizza account.
+
+## 10. What could go wrong
 
 - **The filter is built around one cat.** All blocks are sized from its distance. A whole world needs
   blocks sized by each object's distance. This is the biggest technical unknown, so it is step 1.
 - **AI sculptures may look like lumps.** We test this early in step 5 with about 30 subjects before
   building on it. Fallbacks: let it correct its own design once, or use more found objects.
+- **Wandering from idea to idea is not proven yet.** Wikipedia's limits stopped the first test. It gets
+  tested properly in step 4. Wikipedia also asks programs to give a contact address, so we need to
+  choose one that isn't personal.
 - **It could feel random instead of alive.** Causes, memory and followable idea chains are the cure.
   They matter more than how clever the AI is.
 - **Speed.** Still untested on a real graphics card.
