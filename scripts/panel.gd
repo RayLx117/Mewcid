@@ -1,0 +1,85 @@
+extends CanvasLayer
+## Slider panel for tuning the look live.
+
+const SLIDERS := [
+	["block_size", "Block size", 0.015, 0.15],
+	["patch_size", "Color patch size", 0.12, 1.2],
+	["color_spread", "Rainbow spread", 0.0, 1.0],
+	["color_mix", "Color randomness", 0.0, 1.0],
+	["shift_speed", "Shift speed", 0.0, 3.0],
+	["move_shift", "Shift from movement", 0.0, 3.0],
+	["body_lock", "Stick to body", 0.0, 1.0],
+	["brightness", "Brightness", 0.4, 2.0],
+	["glow", "Glow", 0.0, 2.0],
+	["reflection", "Floor reflection", 0.0, 1.0],
+	["glitch", "Glitch", 0.0, 1.5],
+	["fringe", "Color fringe", 0.0, 2.0],
+]
+
+var _sliders := {}
+
+@onready var main: Node3D = get_parent()
+
+
+func _ready() -> void:
+	var panel := PanelContainer.new()
+	panel.position = Vector2(12, 12)
+	panel.self_modulate = Color(1, 1, 1, 0.85)
+	add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	panel.add_child(margin)
+	var box := VBoxContainer.new()
+	margin.add_child(box)
+	_label(box, "F  filter on/off      H  hide this panel\nWASD  walk      E  auto-walk\nDrag  look around      Wheel  zoom")
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	box.add_child(grid)
+	for def: Array in SLIDERS:
+		var key: String = def[0]
+		_label(grid, def[1])
+		var s := HSlider.new()
+		s.custom_minimum_size = Vector2(130, 0)
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		s.focus_mode = Control.FOCUS_NONE # keep arrow keys for walking
+		s.min_value = def[2]
+		s.max_value = def[3]
+		s.step = 0.001
+		s.value = main.settings[key]
+		grid.add_child(s)
+		var number := _label(grid, "%.3f" % s.value)
+		s.value_changed.connect(func(v: float) -> void:
+			main.settings[key] = v
+			number.text = "%.3f" % v
+			main.apply_settings())
+		_sliders[key] = s
+
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var copy := _button(row, "Copy settings")
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(JSON.stringify(main.settings, "  "))
+		copy.text = "Copied!"
+		await get_tree().create_timer(1.2).timeout
+		copy.text = "Copy settings")
+	_button(row, "Reset").pressed.connect(func() -> void:
+		for key: String in _sliders:
+			_sliders[key].value = main.DEFAULTS[key])
+
+
+func _label(parent: Node, text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 13)
+	parent.add_child(l)
+	return l
+
+
+func _button(parent: Node, text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	parent.add_child(b)
+	return b

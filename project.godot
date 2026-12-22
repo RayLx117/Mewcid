@@ -1,0 +1,62 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Mewcid"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+
+block_px={
+"type": "float",
+"value": 10.0
+}
+block_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+filter_on={
+"type": "float",
+"value": 1.0
+}
+fx_time={
+"type": "float",
+"value": 0.0
+}
+fx_motion={
+"type": "float",
+"value": 0.0
+}
+patch_size={
+"type": "float",
+"value": 0.3
+}
+color_spread={
+"type": "float",
+"value": 0.35
+}
+color_mix={
+"type": "float",
+"value": 0.35
+}
+body_lock={
+"type": "float",
+"value": 0.85
+}
+brightness={
+"type": "float",
+"value": 0.95
+}
