@@ -27,6 +27,7 @@ var brain := Brain.new()
 var services := Services.new() # what has no page
 var live := LiveNumbers.new()
 var visitors := Visitors.new()
+var playing := Playing.new(self)
 var wonder_about := ""    # something somebody said in passing, that one of them wants to look up
 var ways := Ways.new()       # everything that could come in
 var life := Life.new()
@@ -96,6 +97,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		Cards.from_data(null)
 		Pastime.from_data(null)
 		Feast.from_data(null)
+		Game.from_data(null)
 		Show.from_data(null)
 		Cards.scraps_from_data(null)
 		rng.randomize()
@@ -580,7 +582,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "items": items.map(func(i: Dictionary) -> Dictionary: return i.duplicate()), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(), "pastimes": Pastime.known.duplicate(), "special_days": Feast.known.duplicate(), "games": Game.known.duplicate(), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
@@ -668,6 +670,8 @@ func _load() -> bool:
 		Cards.from_data(data.get("cards"))
 		Pastime.from_data(data.get("pastimes"))
 		Feast.from_data(data.get("special_days"))
+		Game.from_data(data.get("games"))
+		playing.from_data(data.get("played"))
 		Show.from_data(data.get("shows"))
 		mind._practice = Practice.new(mind)
 		mind._practice.from_data(data.get("does"))

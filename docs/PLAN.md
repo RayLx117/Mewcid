@@ -143,13 +143,14 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | Something happening right now | A tremble, a flicker, **a small visitor** (built): somebody out there sees an owl, and a small owl comes by, goes once around and leaves again. They meet it, wonder where it came from, and look the place up | Live streams of events, news of a site |
 | A pattern with rules | Cubes that live by these rules | Collections of such patterns |
 | How people do something | A pastime with steps, needs and results (built) | Any page |
+| A game people play | **A game for two, or with you** (built): tag, hiding, repeating, racing, throwing closest, with its own rules: hopping, closed eyes, having to stop. From two games they know they make one nobody has ever played | Any page about a game |
 | A holiday, a festival, a "day of something" | **A special day** (built): kept here on the real date, with what people do then: lights over things, songs, dances, something given away, what belongs to it. The day after, it is all taken down | Any page that says when it is; on an ordinary day the cat looks up what tomorrow is |
 | A story, a ballet, a poem | A play: who is in it and what they do, scene by scene, acted out by the animal (built) | Any page that tells one |
 | The shape of a place | A small landscape | Open height maps |
 | Something from you | A present | A file dropped on the window |
 | Something from another program | An event | A small mailbox on your own computer, off until you turn it on |
 
-Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, voices, tunes, real shapes, blown-up
+Built so far: behavior from words, borrowing from another thing, wires to live numbers and events, threads to numbers on any page, visitors, copied movements, reliefs, places in the colors of a picture, special days, games, voices, tunes, real shapes, blown-up
 pictures, land, laws, walking out how big something is, living patterns, flip-books, pastimes, plays, what is in the air, ways of drawing, scenes, number towers, presents and the mailbox.
 
 - **Obsession is the motor.** When a subject won't let go of it for days, it becomes a project: which ways are there to get this into

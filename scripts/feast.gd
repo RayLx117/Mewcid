@@ -10,7 +10,7 @@ const MONTHS := ["january", "february", "march", "april", "may", "june", "july",
 const WEEKDAYS := ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
 const WEEKS := {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4, "last": -1}
 const IS_ONE := "(?i)\\b(?:holidays?|festivals?|festivit\\w+|celebrat\\w+|observance|feast|day of|national day|international day|world \\w+ day|\\w+ day)\\b"
-const KEEPS := "(?i)\\b(?:celebrat\\w+|observed|held|holiday|festival|takes? place|taking place|annual\\w*|every year|each year|falls? on|marked|day)\\b"
+const KEEPS := "(?i)\\b(?:celebrat\\w+|observed|held|holiday|festival|takes? place|taking place|annual\\w*|every year|each year|falls? on|begins?|starts?|marked|day)\\b"
 ## Days that are about something too heavy to play.
 const NOT_OURS := "(?i)\\b(?:wars?|victory|remembrance|memorial|martyrs?|independence|liberation|revolution\\w*|armed|army|navy|veterans?|soldiers?|genocide|victims?|disasters?|mourning|elections?|political|party congress|suicide|cancer|aids|disease|abuse|fasting|fast day|atonement|crucifixion|slavery|holocaust|massacre|hunger|poverty|birthday of (?:the )?(?:king|queen|president|leader))\\b"
 ## What people do then, and the words for it.
@@ -65,7 +65,7 @@ static func in_page(page: Page, text: String) -> Dictionary:
 	for word in Gate.plain(text).to_lower().replace("\n", " ").replace(",", " ").replace(".", " ").split(" ", false).slice(0, 700):
 		for w: String in [word, Reader._one(word)]:
 			var card := Cards.named(w)
-			if card != "" and not things.has(card) and things.size() < 6 and not name.containsn(w + " day"):
+			if card != "" and not things.has(card) and things.size() < 6:
 				things.append(card)
 	out.things = things
 	return out if is_sound(out) else {}
@@ -144,6 +144,14 @@ static func in_days(days: int) -> Dictionary:
 
 static func today() -> Dictionary:
 	return in_days(0)
+
+
+## What it is a day of: "World Turtle Day" is about a turtle. May be nothing one can build.
+static func subject(c: Dictionary) -> String:
+	var w := RegEx.create_from_string("(?i)\\b(?:world|international|national|annual|day|days|festival|holiday|the|of|week|eve)\\b|'s\\b").sub(c.name, " ", true).strip_edges().to_lower()
+	while w.contains("  "):
+		w = w.replace("  ", " ")
+	return Reader._one(w) if w.length() > 2 and w.length() < 30 else ""
 
 
 ## "December 25", "the second Sunday in May"

@@ -59,6 +59,7 @@ func _run() -> void:
 	if part in ["", "life"]:
 		await _check_long_life(goal, number)
 	if part in ["", "two"]:
+		await _check_games(number)
 		await _check_two(goal, number)
 	if part in ["", "order"]:
 		_check_ground(number)
@@ -405,6 +406,93 @@ func _check_threads(number: int) -> void:
 	await _close_world(main)
 
 
+## Games come from pages. They are played by two, or with you.
+func _check_games(number: int) -> void:
+	const PAGES_OF := {
+		"Tag (game)": ["Playground game", "Tag is a playground game involving two or more players chasing other players in an attempt to tag them, usually by touching with a hand. The player who is it chases the others. When a player is caught, that player becomes it.", "chase"],
+		"Hide-and-seek": ["Children's game", "Hide-and-seek is a popular children's game in which at least two players hide themselves in the environment, to be found by one or more seekers. The seeker counts to ten with closed eyes and then looks for the hidden players.", "seek"],
+		"Simon Says": ["Children's game", "Simon Says is a children's game for three or more players. One player gives commands and the other players imitate the action. Players must follow the commands and repeat them. The first to score 2 points wins.", "copy"],
+		"Statues": ["Children's game", "Statues is a popular children's game. The curator stands at the end of a field. The other players race towards the curator. When the curator turns around, players must freeze and stand still like statues. Whoever moves goes back.", "race"],
+		"Quoits": ["Traditional game", "Quoits is a traditional game in which players throw rings over a set distance, usually to land closest to a spike. The players throw in turns, and the ring nearest to the target scores.", "toss"],
+		"Hopscotch tag": ["Playground game", "It is a playground game in which children hop on one leg while one chases the others. A child that is tagged has to hop after the others.", "chase"],
+	}
+	Game.from_data(null)
+	for title: String in PAGES_OF:
+		var card := Game.from_text(title, PAGES_OF[title][0], PAGES_OF[title][1])
+		_check(card.get("play") == PAGES_OF[title][2] and Game.learn(card), "%s: %s" % [title, Game.told(card) if not card.is_empty() else "not a game"])
+	_check(Game.known.has("tag") and Game.known.has("statues") and Game.known.statues.still and Game.known["hopscotch tag"].goes == "hop" and int(Game.known["simon says"].to) == 2, "with the right rules", true)
+	_check(Game.from_text("Space Chase", "Video game", "Space Chase is a video game in which players chase ships.").is_empty() and Game.from_text("Owl", "Bird", "An owl hides by day. People find owls in trees and chase them.").is_empty() and Game.from_text("Poker", "Card game", "Poker is a card game in which players bet and throw cards.").is_empty(), "and not everything is a game for here", true)
+	var new := Game.mix(Game.known.tag, Game.known["hopscotch tag"])
+	_check(new.get("name") == "tag on one leg" and Game.is_sound(new), "two games can become a new one", true)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(Game.known))
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	Game.from_data(kept)
+	var world: World = main.world
+	world.arrive()
+	for m: CatMind in [world.mind, world.friend]:
+		m.with_pictures = false
+		m.use_rng_seed(number + int(m == world.friend))
+		m.set_process(false)
+	main.player.position = Vector3(40, 0, 40)
+	var g := world.playing
+	var wild := 0
+	for name: String in Game.known.keys() + [""]:
+		var with_you := name == ""
+		if with_you:
+			name = "tag"
+			World.alone = false
+			world.feelings.you.warmth = 0.8
+			world.feelings.you.trust = 0.8
+		var before := g.played
+		var steps := 0
+		while g.played == before and steps < 60000:
+			if not g.is_on():
+				for m: CatMind in [world.mind, world.friend]:
+					m.feelings.them.liking = 0.7
+					m.feelings.now.energy = 0.5
+					m._walking = false
+					m._be("rest", 30.0)
+				g._asked = {}
+				world.friend.cat.position = world.mind.cat.position + Vector3(3, 0, 0)
+				if with_you:
+					main.player.position = world.mind.cat.position + Vector3(-4, 0, 0)
+				if g.start(world.mind):
+					g.card = Game.known[name]
+			elif with_you and g._phase == "go": # you run after the cat, or stand there
+				var to := Vector3(world.mind.cat.position.x, 0, world.mind.cat.position.z)
+				main.player.position = main.player.position.move_toward(to, (4.0 if g._is_it() == "you" else 0.3) * CatMind.STEP)
+			for m: CatMind in [world.mind, world.friend]:
+				m.tick(CatMind.STEP)
+				wild += int(g.is_on() and not world.ground.is_walkable(m._here()))
+			steps += 1
+		_check(g.played > before and g.last.name == name and (not with_you or g.last.with.has("you")), "%s%s: %s in %d s" % [name, " with you" if with_you else "", g.last.get("score"), steps / 20])
+	World.alone = true
+	_check(wild < 200, "nobody walks through things (%d)" % wild, wild == 0)
+	_check(g.record.cat.size() >= 6 and world.mind.hurry == 1.0 and world.mind._days.things.has("game:tag"), "they remember how it went", true)
+	g.from_data(JSON.parse_string(JSON.stringify(g.to_data())))
+	_check(g.record.raccoon.tag.played >= 1, "also tomorrow", true)
+	# And it wants to by itself.
+	main.player.position = Vector3(40, 0, 40)
+	var had := g.played
+	var wants := 0
+	var was := false
+	for i in 100000:
+		for m: CatMind in [world.mind, world.friend]:
+			m.tick(CatMind.STEP)
+		if world.web.in_use != "":
+			world.web._process(CatMind.STEP)
+		wants += int(g.is_on() and not was)
+		was = g.is_on()
+		if g.played >= had + 2:
+			break
+	_check(g.played > had, "they ask each other to play: %d times, %s" % [wants, g.last])
+	Game.from_data(null)
+	await _close_world(main)
+	_clear_folder()
+
+
 ## Special days come from pages, and are kept on the real date.
 func _check_feasts(number: int) -> void:
 	var read := func(title: String, about: String, text: String) -> Dictionary:
@@ -419,6 +507,7 @@ func _check_feasts(number: int) -> void:
 	var last := {"month": 5, "week": -1, "weekday": 1}
 	_check(Feast.is_on(last, {"year": 2026, "month": 5, "day": 25, "weekday": 1}) and not Feast.is_on(last, {"year": 2026, "month": 5, "day": 18, "weekday": 1}), "the last Monday is the last one", true)
 	_check(read.call("Victory Day", "Holiday", "Victory Day is celebrated on May 9 to remember the war.").is_empty() and read.call("Owl", "Bird", "Owls were first seen on May 3 in a park. Every day they sleep.").is_empty() and read.call("December 25", "Day", "December 25 is a day. Christmas is celebrated on December 25.").is_empty(), "not everything with a date is one", true)
+	_check(Feast.subject({"name": "World Turtle Day"}) == "turtle" and Feast.subject({"name": "Owl Day"}) == "owl", "and knows what it is a day of", true)
 	# Living through one.
 	seed(number)
 	var main := _open_world()

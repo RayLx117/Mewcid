@@ -40,6 +40,7 @@ var _with_you: WithYou        # how it is with you
 var petting: Petting         # your hand on its fur
 var _hosting: Hosting        # small visitors
 var _feasting: Feasting      # special days
+var hurry := 1.0             # how much faster than usual, in a game
 var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
 var _rng := RandomNumberGenerator.new()
@@ -265,6 +266,8 @@ func tick(delta: float) -> void:
 	_settling.tick(delta)
 	_hosting.tick(delta)
 	_feasting.tick(delta)
+	if _world.playing.host == self:
+		_world.playing.tick(delta)
 	petting.tick(delta)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
@@ -382,6 +385,8 @@ func _next() -> void:
 				_hosting.next(doing)
 			elif doing in ["feast", "feast_go"]:
 				_feasting.next(doing)
+			elif doing in ["game", "game_go"]:
+				_world.playing.next(self, doing)
 
 
 func _be(what: String, seconds := 0.0) -> void:
@@ -459,6 +464,10 @@ func _decide() -> void:
 		return
 	if what == "feast":
 		if not _feasting.start():
+			_rest()
+		return
+	if what == "game":
+		if not _world.playing.start(self):
 			_rest()
 		return
 	match what:
@@ -562,6 +571,7 @@ func _choose() -> String:
 	_settling.wish(wishes)
 	_hosting.wish(wishes)
 	_feasting.wish(wishes)
+	_world.playing.wish(self, wishes)
 	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -1562,6 +1572,9 @@ func _drop_job() -> void:
 
 ## It can't get there. A started piece stays as a dull ruin; anything else is dropped.
 func _give_up() -> void:
+	if doing == "game": # it can't get there. It thinks of somewhere else
+		_be("game", 0.2)
+		return
 	given_up += 1
 	thought.forget()
 	if doing in ["give_go", "tend_go", "measure_go"]:
@@ -1574,7 +1587,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing) or Feasting.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Hosting.GOING.has(doing) or Feasting.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -2431,10 +2444,10 @@ func _walk(delta: float) -> void:
 	else:
 		# It turns first and mostly walks the way it faces, so it never slides sideways.
 		var facing := atan2(-way.x, -way.y)
-		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-4.0 * delta))
+		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-4.0 * hurry * delta))
 		var ahead := -cat.basis.z
 		var dir := Vector3(way.x, 0, way.y).normalized()
-		_velocity = _velocity.lerp(dir * SPEED * _look.walk * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
+		_velocity = _velocity.lerp(dir * SPEED * _look.walk * hurry * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
 	cat.position += _velocity * delta
 	_squeeze_past(delta)
 	_shoulder_past(delta)
@@ -2502,6 +2515,8 @@ func _free_side() -> int:
 
 ## Who stands where it wants to walk, if anyone.
 func _in_front(way: Vector2) -> Vector2:
+	if doing == "game": # nobody is polite in a game
+		return Vector2.INF
 	var to := _flat(_player.position) - _here()
 	if (_tries < 2 or _player.seated) and to.length() < 1.5 and to.normalized().dot(way.normalized()) > 0.3:
 		return _flat(_player.position)
@@ -2644,6 +2659,8 @@ func _show(delta: float) -> void:
 		look = _player.position + Vector3(0, 1.5, 0)
 	if _hosting.look_at().is_finite():
 		look = _hosting.look_at()
+	if doing == "game":
+		look = _world.playing.look_at(self)
 	if doing == "petted":
 		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
 	cat.look_target = look
@@ -2651,6 +2668,6 @@ func _show(delta: float) -> void:
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node:
 		var to := _flat(_node.global_position) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.05)
-	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES and look.is_finite():
+	if not _walking and doing in ["visit", "revisit", "look", "consider", "apart", "give", "check", "tend", "past", "game"] + Company.STATES + WithYou.STATES + Settling.STATES + Hosting.STATES and look.is_finite():
 		var to := _flat(look) - _here()
 		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-to.x, -to.y), 0.04)

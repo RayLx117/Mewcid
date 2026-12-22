@@ -882,6 +882,9 @@ func _take_in() -> void:
 	var name := learn_from(_page, said)
 	_mind._practice.read(_page, said, _liking)
 	_mind._imagining.heard(_page, said, _liking)
+	var game := Game.from_text(short_title(_page.title), _page.about, said)
+	if not game.is_empty() and Game.learn(game):
+		_f.feel("it read about a game", {"interest": 0.2, "joy": 0.08}, "There's a game called \"%s\". %s. I want to try that with somebody." % [game.name, Senses._first(Game.told(game))])
 	var special := Feast.in_page(_page, said)
 	if not special.is_empty() and Feast.learn(special):
 		_f.write("There's a day called \"%s\". It's %s. They %s then. I'll remember that." % [special.name, Feast.date_of(special), Feast.told(special)])

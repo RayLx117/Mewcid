@@ -45,6 +45,8 @@ func look_at_the_calendar() -> void:
 	var next := Feast.in_days(1)
 	if not next.is_empty() and _told.get("tomorrow", 0) != day:
 		_told.tomorrow = day
+		if Feast.subject(next) != "" and not Cards.can_make(Cards.named(Feast.subject(next))) and _m._world.wonder_about == "":
+			_m._world.wonder_about = Feast.subject(next)
 		f.feel("tomorrow is a special day", {"interest": 0.25, "calm": -0.05}, "Tomorrow is \"%s\". I have to think about what I need for that." % next.name)
 
 
@@ -83,7 +85,7 @@ func _begin(what: String) -> bool:
 		"give":
 			return _m._company.other() != null and _m._company.start("gift")
 		"make":
-			var things: Array = _card.things.filter(func(n: String) -> bool: return Cards.can_make(n))
+			var things: Array = (_card.things + [Cards.named(Feast.subject(_card))]).filter(func(n: String) -> bool: return Cards.can_make(n))
 			if things.is_empty() or w.strain.is_full or not _m.job.is_empty():
 				return false
 			_m._about = things[_m._rng.randi() % things.size()]
