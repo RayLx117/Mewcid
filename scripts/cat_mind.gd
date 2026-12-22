@@ -91,6 +91,7 @@ var _errand := ""          # what it goes to the computer for, if it has somethi
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
 var _try: Trying           # what it is trying to bring in, see trying.gd
+var _presents: Array = []  # from you, not looked at yet
 var tried := 0
 var tended := 0
 var _found := ""           # a picture it saw and wants to make its own, see World.finds
@@ -112,6 +113,8 @@ func begin(saved_job: Dictionary) -> void:
 	words = Words.new()
 	_world.add_child(words)
 	_world.life.did.connect(_something_happened)
+	_world.mailbox.got.connect(_got_mail)
+	_world.presents.unpacked.connect(_got_present)
 	feelings.spoke.connect(_speak)
 	if not _world.ground.is_walkable(_here()): # it was in bed
 		var free := _world.ground.nearest_free(_here())
@@ -336,6 +339,10 @@ func _decide() -> void:
 				_rest()
 			else:
 				_ponder(what)
+		"present":
+			_try = Trying.with_present(self, _presents.pop_front())
+			_think_of([_shape(_try.got.recipe) if _try.got.has("recipe") else _sign("you")])
+			_wait_for_it()
 		"tend":
 			_old = _neediest()
 			doing = "tend_go"
@@ -369,6 +376,8 @@ func _decide() -> void:
 func _choose() -> String:
 	if _world.items.is_empty():
 		return "piece"
+	if not _presents.is_empty():
+		return "present"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
 	if _about != "" and _rng.randf() < (0.35 if _world.strain.is_full and _made_room <= 0 else 0.85):
@@ -1186,7 +1195,7 @@ func _finish() -> void:
 	_node = null
 	_world.keep(item, node)
 	_after_adding(item)
-	if _try and item.has("tried") and item.type == "piece":
+	if _try and item.has("tried"):
 		_watch(item)
 		return
 	_rest()
@@ -1218,6 +1227,9 @@ func _hang() -> void:
 	board.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)
 	_world.keep(item, board)
 	_after_adding(item)
+	if _try and item.has("tried"):
+		_watch(item)
+		return
 	_rest()
 
 
@@ -1306,12 +1318,16 @@ func _wait_for_it() -> void:
 		return
 	if not _try.needs_new_thing():
 		thought.forget()
-		_old = Trying.thing_about(_world, _try.about)
+		_old = Trying.thing_for(_world, _try.about)
 		doing = "give_go"
 		_go(_in_front_of(_old))
 		return
 	_idea = {"what": "piece", "recipe": _try.got.recipe if _try.got.has("recipe") else Cards.recipe(_try.about, _rng), "why": _try.question()}
-	_plan_piece()
+	if _idea.recipe.has("flat"):
+		_idea.map = true # it draws what it saw, so the colors stay
+		_plan_drawing()
+	else:
+		_plan_piece()
 	if job.is_empty(): # no room for it here
 		_try = null
 		thought.forget()
@@ -1387,6 +1403,34 @@ func _measured() -> void:
 	feelings.feel("it found out how long %s is" % name, {"interest": 0.2, "joy": 0.12}, note)
 	_try = null
 	_rest()
+
+
+## Somebody gave it something. It looks, and then it's quiet for a moment.
+func _got_present(p: Dictionary) -> void:
+	var who := feelings.your_name()
+	cat.hop = 1.0
+	feelings.feel("you gave it something", {"joy": 0.3, "company": 0.25, "interest": 0.3, "you.warmth": 0.06, "you.trust": 0.03, "you.gratitude": 0.5}, "%s gave me \"%s\". For me. I'm keeping it." % [Senses._first(who), p.name])
+	feelings.say("for me?|mine now.", "surprise", 0.95)
+	if p.has("text"):
+		_world.read_words(p.text)
+	if p.kind == "picture" and not p.flat.is_empty():
+		_world.keep_find(p.flat, "%s gave me this." % Senses._first(who), 0.9)
+	if not p.got.is_empty() and _presents.size() < 5:
+		feelings._meet(p.name).interest = 0.7
+		_presents.append(p)
+
+
+## A note from some program of yours.
+func _got_mail(name: String, words: String) -> void:
+	_world.live.happened("mail", words if words != "" else name)
+	if words == "" or not senses.ready_for("got mail", 60.0):
+		return
+	feelings.feel("something came in the mailbox", {"interest": 0.15, "company": 0.05}, "Something came in the mailbox: \"%s\"." % words.trim_suffix("."))
+	for word in words.to_lower().replace(",", " ").replace(".", " ").split(" ", false):
+		var about := Cards.named(word)
+		if about != "":
+			var s := feelings._meet(about)
+			s.interest = minf(s.interest + 0.25, 1.0)
 
 
 ## Something it once tied to the world out there has moved.
@@ -1476,16 +1520,23 @@ func _plan_arranging() -> void:
 		doing = "look_go"
 		_go(_in_front_of(stray))
 		return
-	var p := order.to_look_over()
-	if p.is_empty():
+	if not _look_over(order.to_look_over()):
 		_rest()
-		return
+
+
+## Goes to one of its places to see whether everything stands right. False if there's nothing to compare.
+func _look_over(p: Dictionary) -> bool:
+	if p.is_empty() or p.kind != "things":
+		return false
+	_looking = _world.order.members(p)
+	if _looking.size() < 2:
+		return false
 	p.looked = feelings.age
-	_looking = order.members(p)
 	_looking.shuffle()
 	_looking = _looking.slice(0, 6)
 	doing = "look_go"
 	_go(_world.ground.nearest_free(Order.door(p)))
+	return true
 
 
 ## Where the open ground around the computer begins, on the side it's coming from.
@@ -1525,7 +1576,8 @@ func _way_is_done() -> void:
 	_lay_stones(INF)
 	_way_part.way = true
 	feelings.feel("it laid a path", {"calm": 0.15, "pride": 0.12}, "Now there is a way from the tower to \"%s\"." % _way_part.name)
-	_rest()
+	if not _look_over(_way_part): # it's standing there anyway
+		_rest()
 
 
 ## It stands back and lets its eyes go from one thing to the next.

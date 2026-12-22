@@ -91,6 +91,11 @@ func draw_on(amount: float) -> bool:
 	return _stroke >= sketch.strokes.size()
 
 
+## Another picture in place of this one, for the ones that move.
+func show_picture(ink: Image) -> void:
+	_texture.update(ink)
+
+
 func show_ink() -> void:
 	_texture.update(_ink)
 

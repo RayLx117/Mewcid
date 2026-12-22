@@ -37,7 +37,7 @@ func _ready() -> void:
 	panel.add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
-	_label(box, "WASD  walk      Shift  run      Space  jump      Mouse  look\nE  read, or use the computer      F  filter on/off\nClick the world, or press H or Esc, to go back")
+	_label(box, "WASD  walk      Shift  run      Space  jump      Mouse  look\nE  read, or use the computer      F  filter on/off\nDrop a picture, sound or 3D model on the window: a present\nClick the world, or press H or Esc, to go back")
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -78,6 +78,15 @@ func _ready() -> void:
 	# The web, and the small model that thinks. It runs on this computer and sends nothing anywhere.
 	var web := _tick(box, "Internet")
 	web.toggled.connect(func(on: bool) -> void: main.world.web.on = on)
+	var post := HBoxContainer.new()
+	box.add_child(post)
+	var mail := _tick(post, "Mailbox for your own programs")
+	var where := _button(post, "Copy address")
+	where.visible = false
+	mail.toggled.connect(func(on: bool) -> void:
+		main.world.mailbox.on = on
+		where.visible = main.world.mailbox.is_open())
+	where.pressed.connect(func() -> void: DisplayServer.clipboard_set(main.world.mailbox.address()))
 	var line := HBoxContainer.new()
 	box.add_child(line)
 	var brain := _tick(line, "Thinking model")
@@ -90,6 +99,8 @@ func _ready() -> void:
 	var how := _label(line, "")
 	visibility_changed.connect(func() -> void:
 		if visible:
+			mail.set_pressed_no_signal(main.world.mailbox.on)
+			where.visible = main.world.mailbox.is_open()
 			loud.set_value_no_signal(main.world.sounds.volume)
 			web.set_pressed_no_signal(main.world.web.on)
 			web.text = "Internet" if Web.exists() else "Internet (this copy has no browser in it)"

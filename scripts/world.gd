@@ -26,6 +26,8 @@ var services := Services.new() # what has no page
 var live := LiveNumbers.new()
 var ways := Ways.new()       # everything that could come in
 var life := Life.new()
+var mailbox := Mailbox.new() # for other programs on this computer
+var presents := Presents.new() # from you
 var sounds := Sounds.new()
 var days := Days.new()
 var places_online := {}   # pages it has been to: address -> {"address", "title", "liking", "visits", "last"}
@@ -73,6 +75,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(ways)
 	life.setup(self)
 	add_child(life)
+	add_child(mailbox)
+	add_child(presents)
 	if not _load():
 		Cards.from_data(null)
 		Cards.scraps_from_data(null)
@@ -451,7 +455,7 @@ func save(wait := true) -> void:
 		"order": order.to_data().duplicate(true), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys()}, "brain": {"on": brain.on, "size": brain.size},
-		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
+		"live": live.to_data(), "scraps": Cards.scraps.duplicate(), "ways": ways.to_data(), "sound": sounds.volume, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"job": mind.job.duplicate(),
 		"cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x, player.position.z, player.rotation.y],
@@ -530,6 +534,9 @@ func _load() -> bool:
 		ways.from_data(data.get("ways"))
 		if data.get("sound") is float:
 			sounds.volume = data.sound
+		if data.get("mailbox") is Dictionary and data.mailbox.get("secret") is String and data.mailbox.secret.length() == 24:
+			mailbox.secret = data.mailbox.secret
+			mailbox.on = data.mailbox.get("on") == true
 		days.from_data(data.get("days"))
 		_load_web(data)
 		live.from_data(data.get("live"))
@@ -608,6 +615,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("tune")
 	if item.has("cells") and not Automaton.is_sound(item.cells):
 		item.erase("cells")
+	if item.has("flip") and not Flipbook.is_sound(item.flip):
+		item.erase("flip")
 	if item.has("voice") and not item.voice is String:
 		item.erase("voice")
 	if item.has("law") and not (item.law is Dictionary and item.law.get("gravity") is float and item.law.gravity > 0.0 and item.law.gravity < 300.0):

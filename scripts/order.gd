@@ -132,6 +132,18 @@ func belongs(item: Dictionary, p: Dictionary) -> float:
 	return sum
 
 
+## How much this has in common with whatever happens to be here.
+func usual(item: Dictionary) -> float:
+	var sum := 0.0
+	var n := 0
+	for i in range(0, _world.items.size(), maxi(_world.items.size() / 40, 1)):
+		var other: Dictionary = _world.items[i]
+		if other.type != "furniture" and not is_same(other, item):
+			sum += closeness(item, other)
+			n += 1
+	return sum / n if n > 5 else 0.0
+
+
 # --- Where something goes ------------------------------------------------------------------
 
 ## Finds a place for something: {"part", "at", "turn", "score", "why", "new"}, or nothing if
@@ -139,7 +151,8 @@ func belongs(item: Dictionary, p: Dictionary) -> float:
 func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start := true) -> Dictionary:
 	var ranked := []
 	# The more places there are, the less picky it gets about starting yet another.
-	var enough := maxf(JOIN - 0.012 * maxf(parts.size() - 8.0, 0.0), 0.3)
+	# But sharing a part has to mean more to this cat than any two things here have in common anyway.
+	var enough := maxf(maxf(JOIN, usual(item) + 0.08) - 0.012 * maxf(parts.size() - 8.0, 0.0), 0.3)
 	for p in parts:
 		if p.kind == "things":
 			var fits := belongs(item, p)

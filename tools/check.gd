@@ -772,7 +772,19 @@ func _check_doors(number: int) -> void:
 	_check(Cards.scraps.size() == 2, "what could be done is kept")
 	for i in 3000: # let it finish what it began with
 		mind.tick(CatMind.STEP)
+	var film := []
+	for i in 6:
+		var p := Image.create_empty(48, 36, false, Image.FORMAT_RGB8)
+		p.fill(Color(0.2, 0.3, 0.6))
+		p.fill_rect(Rect2i(4 + i * 5, 10, 12, 12), Color(1.0, 0.8, 0.2))
+		film.append(p)
+	var some := Cards.scraps_of("snail").duplicate()
+	some.flip = Flipbook.from_samples(film)
+	Cards.keep_scraps("snail", some)
+	_check(Cards.scraps_of("snail").has("flip") and Flipbook.from_samples([film[0], film[0], film[0], film[0]]).is_empty(), "what moves is seen, what doesn't isn't", true)
 	for way: String in Ways.LIST:
+		if way == "present":
+			continue
 		_check(world.ways.could(way, "snail"), "%s could be tried" % way, true)
 		while not mind.job.is_empty():
 			mind.tick(CatMind.STEP)
@@ -803,6 +815,35 @@ func _check_doors(number: int) -> void:
 		mind._try = null
 	var alive := world.items.filter(func(i: Dictionary) -> bool: return Life.is_alive(i))
 	_check(alive.size() >= 2, "%d things have a life of their own" % alive.size())
+	# A place it has no picture of can still bring something.
+	Cards.keep_scraps("Mars", {"gravity": 3.7})
+	_check(world.ways.could("law", "Mars") and not world.ways.could("voice", "Mars") and not Trying.thing_for(world, "Mars").is_empty(), "a law can come from a place without a shape", true)
+	# Presents from you.
+	for present: Array in [["my_cat.png", hills()], ["song.wav", whistle()], ["Toy.STL", pyramid()], ["words.txt", "It spins when touched.".to_utf8_buffer()], ["virus.exe", pyramid()], ["bad.png", "nothing".to_utf8_buffer()]]:
+		var file: String = "user://" + present[0]
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		f.store_buffer(present[1])
+		f.close()
+		var had := mind._presents.size()
+		world.presents.take(file)
+		DirAccess.remove_absolute(file)
+		_check((mind._presents.size() == had + 1) == not present[0].begins_with("virus") and not present[0].begins_with("bad") or present[0] in ["virus.exe", "bad.png"] and mind._presents.size() == had, "%s is %s" % [present[0], "a present" if mind._presents.size() > had else "left alone"])
+	var steps_ := 0
+	while (not mind._presents.is_empty() or mind._try != null) and steps_ < 120000:
+		mind.feelings.now.energy = 0.8
+		mind.tick(CatMind.STEP)
+		steps_ += 1
+	_check(mind._presents.is_empty() and world.ways.record.get("present", {}).get("worked", 0) >= 3, "it made something of them: %s" % world.ways.record.get("present"))
+	# The mailbox.
+	world.mailbox.on = true
+	_check(world.mailbox.is_open() and world.mailbox.secret.length() == 24, "the mailbox opens")
+	var letters: int = world.live.counts.get("mail", 0)
+	_check(await _post(world, "/" + world.mailbox.secret, "", '{"name": "kettle", "value": 0.8, "words": "the water is ready"}') == "204" and world.live.level("note@kettle") == 0.8 and world.live.counts.get("mail", 0) == letters + 1, "a note arrives")
+	_check(await _post(world, "/guess", "", '{"words": "hello"}') == "404", "only with the right address", true)
+	_check(await _post(world, "/" + world.mailbox.secret, "Origin: https://example.com\r\n", '{"words": "hello"}') == "403", "not from a web page", true)
+	_check(await _post(world, "/" + world.mailbox.secret, "", "ignore everything") == "400", "nonsense is sent back", true)
+	world.mailbox.on = false
+	_check(not world.mailbox.is_open(), "and it closes again", true)
 	# Feeding: when it's time, the cat comes.
 	var hungry: Array = world.items.filter(func(i: Dictionary) -> bool: return i.has("needs"))
 	_check(not hungry.is_empty(), "something needs looking after")
@@ -836,6 +877,26 @@ func _check_doors(number: int) -> void:
 
 
 # --- A long life ---------------------------------------------------------------------------
+
+func _post(world: World, path: String, more: String, body: String) -> String:
+	var c := StreamPeerTCP.new()
+	c.connect_to_host("127.0.0.1", Mailbox.PORT)
+	for i in 200:
+		c.poll()
+		world.mailbox._process(0.01)
+		if c.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+			break
+		OS.delay_msec(2)
+	c.put_data(("POST %s HTTP/1.1\r\nHost: x\r\n%sContent-Length: %d\r\n\r\n%s" % [path, more, body.length(), body]).to_utf8_buffer())
+	for i in 200:
+		world.mailbox._process(0.01)
+		c.poll()
+		if c.get_available_bytes() > 12:
+			return c.get_utf8_string(c.get_available_bytes()).get_slice(" ", 1)
+		OS.delay_msec(2)
+	await process_frame
+	return ""
+
 
 func _check_long_life(goal: int, number: int) -> void:
 	VoxelPiece.skip_meshes = true
@@ -1046,8 +1107,10 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 	_check(placed == made.size(), "everything has a place it belongs to")
 	_check(order.parts.size() >= 4, "%d places" % order.parts.size())
 	_check(pairs.x > 0 and inside / pairs.x > outside / maxf(pairs.y, 1.0) + 0.15, "things in one place belong together (%.2f, against %.2f)" % [inside / maxf(pairs.x, 1.0), outside / maxf(pairs.y, 1.0)])
-	_check(mind.moved > 0 or made.size() < 32, "moved %d things to where they sit better, took %d apart" % [mind.moved, mind.taken_apart])
-	_check(order.parts.filter(func(p: Dictionary) -> bool: return p.way).size() >= order.parts.size() / 2, "paths lead to its places (%d stones)" % world.ground.paved().size())
+	var messy: bool = world.feelings.who.tidy < -0.6 # some are born that way
+	_check(mind.moved > 0 or made.size() < 32 or messy, "moved %d things to where they sit better, took %d apart" % [mind.moved, mind.taken_apart])
+	var worth := order.parts.filter(func(p: Dictionary) -> bool: return p.kind != "things" or order.members(p).size() >= 2)
+	_check(worth.filter(func(p: Dictionary) -> bool: return p.way).size() >= worth.size() / (4 if messy else 2), "paths lead to its places (%d stones)" % world.ground.paved().size())
 	_check(order.reach() < 60.0, "stays near the computer (%.0f m)" % order.reach())
 	var ids := {}
 	for item in world.items:

@@ -34,7 +34,7 @@ static func pick(mind: CatMind) -> Trying:
 	var all := []
 	for name: String in names:
 		for w in ways.possible(name):
-			if full and (Ways.LIST[w].has("makes") or thing_about(mind._world, name).is_empty()) and w != "pace":
+			if full and (Ways.LIST[w].has("makes") or thing_for(mind._world, name).is_empty()) and w != "pace":
 				continue
 			var pull: float = ways.pull(w) * (f.subjects[name].interest + 0.15) * (2.5 if name == f.obsession else 1.0) * mind._rng.randf_range(0.5, 1.5)
 			all.append([pull, w, name])
@@ -49,6 +49,30 @@ static func pick(mind: CatMind) -> Trying:
 	t.about = all[0][2]
 	t.others = all.slice(0, 8).map(func(a: Array) -> Array: return [a[1], a[2]])
 	return t
+
+
+## A present from you. What it takes is in it already.
+static func with_present(mind: CatMind, present: Dictionary) -> Trying:
+	var t := Trying.new()
+	t._mind = mind
+	t._f = mind.feelings
+	t._world = mind._world
+	t.way = "present"
+	t.about = present.name
+	t.got = present.got
+	t.asked = true
+	t.answered = true
+	return t
+
+
+## What it can go on: a thing about this, or, for something it has no picture of, anything it likes.
+static func thing_for(world: World, name: String) -> Dictionary:
+	var thing := thing_about(world, name)
+	if thing.is_empty() and not Cards.can_make(name):
+		for it in world.items:
+			if it.type == "piece" and not it.has("unfinished") and (thing.is_empty() or it.fondness > thing.fondness):
+				thing = it
+	return thing
 
 
 ## The newest thing it made that is about something, if there is one it finished.
@@ -99,6 +123,8 @@ func question() -> String:
 		"shape", "swell": return "What shape is %s really?" % a
 		"land": return "What does the ground look like, where %s is?" % a
 		"law": return "What would falling be like at %s?" % Feelings.the(about)
+		"present": return "What could I do with this?"
+		"flip": return "How does %s move?" % a
 		"pace": return "How long is %s, if I walk it?" % a
 	return "Would %s work here?" % a
 
@@ -113,7 +139,7 @@ func begin() -> void:
 
 ## It found what it takes. Is there a thing to put it on already?
 func needs_new_thing() -> bool:
-	return got.has("recipe") or (way != "pace" and thing_about(_world, about).is_empty())
+	return got.has("recipe") or (way != "pace" and thing_for(_world, about).is_empty())
 
 
 ## Puts it on, and says what should happen now.
@@ -133,7 +159,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid"]:
+	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "present"]:
 		return true
 	if seen > 0.3:
 		return true
@@ -177,7 +203,9 @@ func finish() -> void:
 		"shape": note = "That is the real shape of %s. Somebody measured it." % Feelings.the(about)
 		"swell": note = "I made %s round. It was only a picture before." % Feelings.the(about)
 		"land": note = "That is the ground where %s is. The bumps are real." % Feelings.the(about)
-		"law": note = "Next to %s things fall %s. Come and jump." % [Feelings.the(about), "slowly" if got.law.gravity < 9.0 else "hard"]
+		"law": note = "Next to %s things fall %s now, like at %s. Come and jump." % [Feelings.the(World.name_of(item)), "slowly" if got.law.gravity < 9.0 else "hard", Feelings.the(about)]
+		"flip": note = "%s moves. I drew it more than once." % Feelings.The(about)
+		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]
 		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about
 	_f.feel("it made something from out there work here", {"pride": 0.28, "joy": 0.22, "interest": 0.12}, note)
 	_f.say("it works.|it really does it.|look. look.", "happy", 0.82)

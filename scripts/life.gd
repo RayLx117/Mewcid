@@ -242,6 +242,8 @@ class Living extends RefCounted:
 	var cells: Automaton                 # what lives on it
 	var board: MultiMeshInstance3D
 	var cell_time := 0.0
+	var pages: Array[Image] = []         # of a flip-book
+	var page := 0
 
 	func _init(of: Dictionary, with: Node3D) -> void:
 		item = of
@@ -286,7 +288,7 @@ func touch(item: Dictionary) -> void:
 
 
 static func is_alive(item: Dictionary) -> bool:
-	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells")
+	return item.has("life") or item.has("needs") or item.has("law") or item.has("cells") or item.has("flip")
 
 
 ## Something was put on it or taken off.
@@ -478,6 +480,8 @@ func _live(l: Living, delta: float, walkers: Array[Vector2]) -> void:
 		_keep_field(l)
 	if l.item.has("cells"):
 		_live_cells(l, delta, closest)
+	if l.item.has("flip"):
+		_turn_page(l, delta)
 	if l.item.has("needs"):
 		size *= Vector3(1.0, lerpf(0.82, 1.0, well), 1.0)
 		if well < 0.35:
@@ -519,6 +523,23 @@ func _keep_field(l: Living) -> void:
 	shape.shape.height = 16.0
 	l.field.add_child(shape)
 	add_child(l.field)
+
+
+func _turn_page(l: Living, delta: float) -> void:
+	l.cell_time -= delta
+	if l.cell_time > 0.0:
+		return
+	l.cell_time = 0.32
+	l.page += 1
+	if not l.node is CanvasBoard or VoxelPiece.skip_meshes:
+		return
+	if l.pages.is_empty():
+		for i in l.item.flip.frames.size():
+			l.pages.append(Flipbook.ink(l.item.flip, i, l.item.colors))
+	# There and back again, so it never jumps.
+	var n := l.pages.size()
+	var at := l.page % maxi(n * 2 - 2, 1)
+	l.node.show_picture(l.pages[at if at < n else n * 2 - 2 - at])
 
 
 func _live_cells(l: Living, delta: float, closest: float) -> void:

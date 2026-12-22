@@ -32,6 +32,10 @@ static func recipe_from(picture: Image, name: String) -> Dictionary:
 			if seen.size() < 2: # one flat color is no picture
 				return {}
 			return {"name": name, "flat": true, "colors": palette.map(func(c: Color) -> String: return c.to_html(false)), "parts": parts}
+		if attempt == 7: # too busy to the end. The biggest pieces have to do.
+			var rest := parts.slice(1)
+			rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.size[0] * a.size[1] > b.size[0] * b.size[1])
+			return {"name": name, "flat": true, "colors": palette.map(func(c: Color) -> String: return c.to_html(false)), "parts": [parts[0]] + rest.slice(0, MOST_PARTS - 1)}
 		if attempt % 2 == 1:
 			w = maxi(w - 2, 7)
 			h = clampi(roundi(w * shape), 6, 24)
@@ -154,7 +158,7 @@ static func _boxes(grid: PackedInt32Array, w: int, h: int) -> Array:
 				for i in wide:
 					done[(y + j) * w + x + i] = 1
 			parts.append(_box(x, y, wide, high, n, w, h))
-			if parts.size() > MOST_PARTS:
+			if parts.size() > MOST_PARTS * 4:
 				return parts
 	return parts
 

@@ -67,7 +67,7 @@ static func about(key: String) -> String:
 
 static func exists(key: String) -> bool:
 	var b := base(key)
-	return FAR.has(b) or EVENTS.has(b) or NEAR.has(b)
+	return FAR.has(b) or EVENTS.has(b) or NEAR.has(b) or b == "note"
 
 
 func name_of(key: String) -> String:
@@ -76,6 +76,8 @@ func name_of(key: String) -> String:
 		return "somebody sees %s" % Feelings.a(about(key))
 	if b == "news":
 		return "there is something new on %s" % Page.host_of(about(key))
+	if b == "note":
+		return "the number \"%s\" from the mailbox" % about(key)
 	if EVENTS.has(b):
 		return EVENTS[b][0]
 	if FAR.has(b):
@@ -102,6 +104,8 @@ func level(key: String) -> float:
 		"busy": return clampf(_world.strain.now, 0.0, 1.0)
 		"joy", "calm", "interest", "energy", "company": return _world.feelings.now[b] * 0.5 + 0.5
 		"you": return clampf(_world.player.velocity.length() / 5.5, 0.0, 1.0) if _world.player is CharacterBody3D else 0.0
+	if b == "note":
+		return _world.mailbox.numbers.get(about(key), 0.0)
 	if not FAR.has(b):
 		return 0.0
 	want(key)
@@ -202,6 +206,13 @@ func _heard_back(key: String, b: String, found: Dictionary) -> void:
 ## What it can hang something on, for someone who is choosing.
 func all_near() -> Array:
 	return NEAR.keys()
+
+
+## Numbers other programs dropped in, and the mail itself.
+func from_mailbox() -> Array:
+	if not _world.mailbox.on:
+		return []
+	return ["mail"] + _world.mailbox.numbers.keys().map(func(n: String) -> String: return "note@" + n)
 
 
 func to_data() -> Dictionary:

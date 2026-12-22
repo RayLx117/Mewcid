@@ -11,7 +11,7 @@ const KEPT := 1200
 static var mine := {}
 
 ## What it could do with some of them: name -> what pages said about it that can become part of
-## this world, see ways.gd. {"life", "needs", "at", "long", "gravity", "cells", "file", "news", "solid"}, each only if it's known.
+## this world, see ways.gd. {"life", "needs", "at", "long", "gravity", "cells", "file", "news", "solid", "flip"}, each only if it's known.
 static var scraps := {}
 const SCRAPS_KEPT := 300
 
@@ -122,7 +122,11 @@ static func scraps_of(name: String) -> Dictionary:
 
 ## Keeps whatever a page says about a thing that could be done here. Newer things add to older ones.
 static func gather(name: String, page: Page, text: String) -> void:
-	var s: Dictionary = scraps_of(name).duplicate()
+	keep_scraps(name, scraps_in(page, text, scraps_of(name)))
+
+
+static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
+	var s: Dictionary = before.duplicate()
 	var life := Life.from_text(text)
 	if not life.is_empty():
 		var had: Array = s.get("life", [])
@@ -147,7 +151,7 @@ static func gather(name: String, page: Page, text: String) -> void:
 			s.file = f.to
 	if not page.feeds.is_empty():
 		s.news = page.feeds[0]
-	keep_scraps(name, s)
+	return s
 
 
 static func keep_scraps(name: String, s: Dictionary) -> void:
@@ -160,7 +164,7 @@ static func keep_scraps(name: String, s: Dictionary) -> void:
 
 
 static func scraps_are_sound(s: Variant) -> bool:
-	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)):
+	if not s is Dictionary or (s.has("life") and not Life.is_sound(s.life)) or (s.has("needs") and not Life.needs_are_sound(s.needs)) or (s.has("cells") and not Automaton.is_sound(s.cells)) or (s.has("flip") and not Flipbook.is_sound(s.flip)):
 		return false
 	if s.has("at") and not (s.at is Array and s.at.size() == 2 and s.at.all(func(v: Variant) -> bool: return v is float) and absf(s.at[0]) <= 90.0 and absf(s.at[1]) <= 180.0):
 		return false
@@ -216,6 +220,8 @@ static func is_sound(c: Variant) -> bool:
 
 static func _way(name: String) -> String:
 	var c := of(name)
+	if c.is_empty() and name.left(1) != name.left(1).to_lower(): # somewhere or someone with a name
+		return "p"
 	return c.grammar if not c.is_empty() else ("s" if name == "blocks" else "c")
 
 

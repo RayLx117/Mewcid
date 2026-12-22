@@ -22,6 +22,8 @@ const WHO := ["bold", "tidy", "kind", "patient", "open", "playful"]
 const YOU := {
 	"trust": 0.0, "warmth": 900.0, "curiosity": 60.0, "gratitude": 240.0, "hurt": 90.0, "missing": 0.0,
 }
+const USED_AFTER := 1200.0       # seconds until it is halfway used to a feeling
+const LONG_AGO := 1500.0         # seconds after which it starts to miss doing something
 const REASONS_KEPT := 60
 const NOTES_KEPT := 120
 
@@ -34,10 +36,13 @@ var subjects := {}
 var taste := {}
 ## How used it is to each activity, 0 fresh to 1 sick of it.
 var habits := {}
+var _last_did := {}             # activity -> when, as an age
+## How used it is to each feeling. One that has lasted for long moves it less, and it slides back sooner.
+var _used := {"joy": 0.0, "interest": 0.0, "pride": 0.0, "calm": 0.0}
 ## How good it has become at things, 0 to 1.
 var practice := {}
+var obsession := ""             # the subject that won't let go of it, if there is one
 ## Questions it carries around: {"q": text, "about": what, "step": n, "born": age}
-var obsession := ""
 var wonders: Array = []
 ## The latest causes: {"age": seconds, "cause": text, "changes": {}}
 var reasons: Array = []
@@ -90,6 +95,8 @@ func feel(cause: String, changes: Dictionary, note := "") -> void:
 		else:
 			# The closer to the end of the scale, the harder it is to push further.
 			var room: float = 1.0 - now[key] if by > 0.0 else 1.0 + now[key]
+			if by * _used.get(key, 0.0) > 0.0:
+				by *= 1.0 - 0.6 * absf(_used[key])
 			now[key] = clampf(now[key] + by * minf(room, 1.0), -1.0, 1.0)
 		real[key] = snappedf(by, 0.01)
 		# What it lives through shapes who it is, very slowly.
@@ -143,7 +150,9 @@ func live(delta: float, effort: float) -> void:
 	age += delta
 	for key: String in NOW:
 		if NOW[key] > 0.0:
-			now[key] = lerpf(home(key), now[key], pow(0.5, delta / (NOW[key] * 60.0)))
+			now[key] = lerpf(home(key) - 0.6 * _used.get(key, 0.0), now[key], pow(0.5, delta / (NOW[key] * 60.0)))
+	for key: String in _used:
+		_used[key] = lerpf(clampf(now[key] - home(key), -1.0, 1.0), _used[key], pow(0.5, delta / USED_AFTER))
 	now.energy = clampf(now.energy - delta * (0.0002 + 0.0005 * effort if effort >= 0.0 else -0.0085), -1.0, 1.0)
 	for key: String in YOU:
 		if YOU[key] > 0.0:
@@ -226,11 +235,17 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		w.act = 0.0
 	for key: String in w:
 		w[key] = up.call(w[key]) * (1.0 - 0.88 * habits.get(key, 0.0))
+	for key: String in ["play", "act", "arrange", "drawing", "furniture", "browse", "try", "revisit"]:
+		if not _last_did.has(key):
+			_last_did[key] = age
+		# What it hasn't done for a long time starts to pull at it.
+		w[key] *= 1.0 + clampf((age - _last_did[key]) / LONG_AGO, 0.0, 2.0)
 	return w
 
 
 func did(activity: String) -> void:
 	habits[activity] = minf(habits.get(activity, 0.0) * 0.8 + 0.5, 1.0)
+	_last_did[activity] = age
 
 
 ## Picks a subject by interest, unless it is settled already. Returns [name, runner-up, why].

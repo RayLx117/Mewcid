@@ -24,6 +24,8 @@ const LIST := {
 	"land": {"what": "build the ground where %s is", "takes": "how high the ground is there", "far": true, "makes": true},
 	"law": {"what": "make things fall around %s like they fall there", "takes": "how hard it pulls"},
 	"pace": {"what": "walk how long %s really is", "takes": "how long a page said it is"},
+	"flip": {"what": "draw %s so that it moves", "takes": "watching it move on a page", "makes": true},
+	"present": {"what": "make something of %s, which you gave me", "takes": "a file from you"},
 	"grid": {"what": "let %s live by its rules on a board", "takes": "the rules of a cell game", "makes": true},
 }
 
@@ -75,13 +77,15 @@ func could(way: String, about: String) -> bool:
 		"law": return s.has("gravity")
 		"pace": return s.has("long")
 		"grid": return s.has("cells")
+		"flip": return s.has("flip")
+		"present": return false # only when you bring one
 	return Cards.can_make(about)
 
 
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "law": 1.6, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "flip": 1.4, "present": 2.0}[way]
 	return fits * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
 
 
@@ -151,6 +155,8 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			back.call({"law": {"gravity": s.gravity}})
 		"pace":
 			back.call({"long": s.long})
+		"flip":
+			back.call({"recipe": Flipbook.recipe(s.flip, about), "flip": s.flip.duplicate(true)})
 		"grid":
 			back.call({"cells": s.cells.duplicate(true), "recipe": Automaton.board(about, s.cells)})
 		_:
@@ -202,7 +208,7 @@ func _find_wire(about: String, title: String, rng: RandomNumberGenerator, back: 
 		keys = []
 		keys.append_array(["quake", "sunstorm", "edit", "hour"])
 		keys.append_array(["wind", "rain", "station", "heat"])
-		for n: String in _world.live.all_near():
+		for n: String in _world.live.all_near() + _world.live.from_mailbox():
 			keys.append(n)
 	var of := keys[rng.randi() % keys.size()]
 	var deeds: Array = LIKELY.get(LiveNumbers.base(of), ["pulse"])
@@ -269,6 +275,10 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 	if got.has("law"):
 		item.law = got.law.duplicate()
 		expect = "things fall %s around it" % ("slower" if got.law.gravity < 9.0 else "harder")
+	if got.has("flip"):
+		item.flip = got.flip.duplicate(true)
+		item.colors = got.flip.colors.map(func(c: String) -> String: return SoftThing.harmonize(Color(c)).to_html(false))
+		expect = "it moves"
 	if got.has("cells"):
 		item.cells = got.cells.duplicate(true)
 		expect = "it lives by its rules"

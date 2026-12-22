@@ -74,6 +74,8 @@ var _last_guess := ""
 var _puzzle_rows := 0
 var _goal := ""
 var _asked := 0
+var _watched: Array = []          # the same spot on the page, a moment apart each
+var _watching := Rect2()
 var _door := ""                   # the one it came in by
 
 
@@ -365,11 +367,32 @@ func _read(delta: float) -> void:
 		return
 	var at := _page.seen_part(looks[_line])
 	_line += 1
+	_keep_watching()
 	_from = _web.pointer
 	_to = at.position + Vector2(minf(at.size.x * _rng.randf_range(0.2, 0.7), 500.0), minf(at.size.y * 0.7, 120.0))
 	_glide = 0.0
 	_long = _rng.randf_range(0.4, 0.9)
 	_timer = _long + _rng.randf_range(0.5, 1.8) * (0.6 + _liking)
+
+
+## While it reads, it sees from the corner of its eye whether the biggest picture moves.
+func _keep_watching() -> void:
+	if _liking < 0.5 or _page.pictures.is_empty() or _watched.size() >= 12:
+		return
+	var biggest := _page.seen_part(_page.pictures[0].at)
+	for p in _page.pictures:
+		var part := _page.seen_part(p.at)
+		if part.get_area() > biggest.get_area() and Gate.kind_words(p.words):
+			biggest = part
+	if biggest.size.x < 90.0 or biggest.size.y < 70.0:
+		return
+	if biggest != _watching:
+		_watching = biggest
+		_watched = []
+	var now := _web.piece(biggest)
+	if now:
+		now.resize(48, maxi(int(48.0 * now.get_height() / now.get_width()), 8), Image.INTERPOLATE_BILINEAR)
+		_watched.append(now)
 
 
 # --- Deciding ------------------------------------------------------------------------------
@@ -755,9 +778,22 @@ func _take_in() -> void:
 	_world.remember_page(title, _page.address, _liking)
 	if _world.places_online.get(page_key(_page.address), {}).get("visits", 0) > 1 or page_key(_page.address) == page_key(_door):
 		_world.days.enjoyed("site:" + title.replace(":", ""), _liking, _f)
+	var moving := Flipbook.from_samples(_watched) if _liking > 0.5 else {}
+	_watched = []
 	if _liking < 0.42:
 		return
-	var name := learn_from(_page, "\n".join(PackedStringArray(_lines.keys())))
+	var said := "\n".join(PackedStringArray(_lines.keys()))
+	var name := learn_from(_page, said)
+	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
+		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
+		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))
+		if not moving.is_empty():
+			some.flip = moving
+		some.erase("news") # nearly every page has that
+		if not some.is_empty():
+			Cards.keep_scraps(title, some)
+			var s := _f._meet(title, 0.3)
+			s.interest = maxf(s.interest, _liking * 0.75)
 	var find := ""
 	if _liking > 0.5:
 		# The picture that pulls it most: big, near the middle.
@@ -782,7 +818,11 @@ func _take_in() -> void:
 					if Cards.is_sound(card):
 						Cards.learn(card)
 	if name != "":
-		Cards.gather(name, _page, "\n".join(PackedStringArray(_lines.keys())))
+		Cards.gather(name, _page, said)
+		if not moving.is_empty():
+			var some := Cards.scraps_of(name).duplicate()
+			some.flip = moving
+			Cards.keep_scraps(name, some)
 		var s := _f._meet(name, clampf(_liking * 0.7, 0.05, 1.0))
 		s.interest = clampf(maxf(s.interest, 0.0) * 0.5 + _liking * 0.75, 0.0, 1.0)
 		if _liking > 0.65 and Cards.scraps_of(name).has("at"):
