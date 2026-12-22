@@ -489,6 +489,7 @@ func _choose() -> String:
 		wishes.drawing = 0.0
 	_company.wish(wishes)
 	_practice.wish(wishes)
+	_imagining.wish(wishes)
 	if Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":

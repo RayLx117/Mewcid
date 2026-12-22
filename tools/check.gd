@@ -1143,9 +1143,11 @@ func _check_visions(number: int) -> void:
 	mind.use_rng_seed(number)
 	world.rng.seed = number
 	main.player.position = Vector3(3, 0, 9)
+	# Only now: a new world starts without knowing any.
+	_check(Show.learn(story), "it knows the story", true)
 	mind._imagining.add_play(story.title, 1.0)
 	var steps := 0
-	while steps < 260000 and (not mind._imagining.plays.values().any(func(p: Dictionary) -> bool: return p.times > 0) or world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and Cards.of(World.name_of(i)).has("vision")).size() < 5):
+	while steps < 260000 and (mind._imagining.plays.get(story.title, {"times": 0}).times == 0 or world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and Cards.of(World.name_of(i)).has("vision")).size() < 5):
 		mind.tick(CatMind.STEP)
 		if world.web.in_use != "":
 			world.web._process(CatMind.STEP)
@@ -1155,6 +1157,7 @@ func _check_visions(number: int) -> void:
 	_check(seen.size() >= 5, "%d of its own ideas in %.1f hours: %s" % [seen.size(), steps / 72000.0, ", ".join(PackedStringArray(seen.map(func(i: Dictionary) -> String: return World.name_of(i))))])
 	_check(seen.any(func(i: Dictionary) -> bool: return i.has("life")), "with a life of their own")
 	_check(mind._imagining.asked > 0 and mind.feelings.notes.any(func(n: Dictionary) -> bool: return n.text.contains("a little higher")), "it asked itself what it would do, and wrote its own words")
+	_check(mind._imagining.plays.has(story.title) and mind._imagining.plays[story.title].times > 0, "put on the story it read", true)
 	_check(mind._imagining.plays.values().any(func(p: Dictionary) -> bool: return p.times > 0), "put on a play: %s" % ", ".join(PackedStringArray(mind._imagining.plays.keys().filter(func(t: String) -> bool: return mind._imagining.plays[t].times > 0))))
 	var repertoire := mind._imagining.plays.size()
 	print("      ", "\n      ".join(PackedStringArray(mind.feelings.notes.slice(-30).map(func(n: Dictionary) -> String: return n.text))))

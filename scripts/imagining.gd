@@ -199,6 +199,15 @@ func add_play(title: String, love: float) -> void:
 		plays.erase(least)
 
 
+## A story it loves and has never been in pulls at it, whatever else it keeps thinking of.
+func wish(wishes: Dictionary) -> void:
+	var most := 0.0
+	for t: String in plays:
+		if plays[t].times == 0:
+			most = maxf(most, plays[t].love)
+	wishes.act *= 1.0 + 1.5 * most
+
+
 ## What it wants to put on now, or {}.
 func a_play() -> Dictionary:
 	var rng := _m._rng

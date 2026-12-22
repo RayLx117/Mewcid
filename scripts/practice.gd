@@ -119,7 +119,8 @@ func wish(w: Dictionary) -> void:
 	if not due().is_empty():
 		w.pastime = 7.0 * (0.8 + 0.3 * f.who.tidy + 0.2 * f.now.interest) * clampf(1.1 + f.now.energy * 0.6, 0.3, 1.2)
 	elif _to_begin() != "":
-		w.pastime = 4.0 * record[_to_begin()].love * (1.0 + 0.6 * f.now.interest) * (1.0 - 0.7 * f.habits.get("pastime", 0.0)) * clampf(1.0 + f.now.energy * 0.7, 0.15, 1.2)
+		var new: bool = record[_to_begin()].runs == 0 # it has only read about it, and wants to know
+		w.pastime = (7.0 if new else 4.0) * record[_to_begin()].love * (1.0 + 0.6 * f.now.interest) * (1.0 - 0.7 * f.habits.get("pastime", 0.0)) * clampf(1.0 + f.now.energy * 0.7, 0.15, 1.2)
 
 
 ## The dearest one that has room for another go.
