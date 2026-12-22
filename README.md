@@ -13,7 +13,7 @@ in [docs/PLAN.md](docs/PLAN.md). **Steps 1 and 2 are built.** The cat now does t
 
 It chooses at random for now. Feelings come next. Everything is saved when you quit.
 
-![The test scene](docs/look_test.png)
+![The cat pushing a tower over](docs/look_test.png)
 
 ## Try it
 
