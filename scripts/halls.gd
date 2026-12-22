@@ -552,23 +552,57 @@ func lacks(whose: String) -> Dictionary:
 			continue
 		var long := long_of(h)
 		var kinds: Array = BESIDE[int(h.beside)]
-		var n := beside(h).size()
+		var n := beside(h).filter(func(i: Dictionary) -> bool: return i.type == "furniture").size()
 		if kinds.is_empty() or h.laid < long - 0.1 or long < 7.0 or n >= mini(2 + int(long / (3.2 if kinds.has("wall") else 5.0)), 9):
 			continue
 		return {"hall": h, "kind": kinds[n % kinds.size()]}
 	return {}
 
 
+## Pictures along a way: which hall of this animal's could take one more. One it has begun with comes first.
+func gallery_for(whose: String, rng: RandomNumberGenerator) -> Dictionary:
+	var could := []
+	for h in list:
+		var long := long_of(h)
+		if h.by != whose or h.get("full", false) or h.runs.is_empty() or h.laid < long - 0.1 or long < 9.0:
+			continue
+		var n := pictures(h).size()
+		if n >= mini(int(long / 3.0), 10):
+			continue
+		if n > 0:
+			return h
+		could.append(h)
+	return could[rng.randi() % could.size()] if not could.is_empty() else {}
+
+
+func pictures(h: Dictionary) -> Array[Dictionary]:
+	return beside(h).filter(func(i: Dictionary) -> bool: return i.type == "drawing")
+
+
+## Does it stand along a hall, so that it has its place although it's in none?
+func has_its_place(item: Dictionary) -> bool:
+	return item.type != "furniture" and item.has("hall") and not by_id(int(item.hall)).is_empty()
+
+
+## Where a hall goes, in words.
+func goes_to(h: Dictionary) -> String:
+	for id: int in [h.b, h.a]:
+		var p := _world.order.part(id)
+		if not p.is_empty():
+			return p.name
+	return "the tower"
+
+
 ## Beside the carpet, now left, now right, not too even. Where there's no room beside it, thin things stand on its edge.
 func spot_beside(item: Dictionary, h: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var long := long_of(h)
-	var box := Furniture.box_of(item.kind).size
+	var deep := Furniture.box_of(item.kind).size.z if item.type == "furniture" else World.size_of(item.merged({"turn": 0}, true)).y
 	for i in 30:
 		var along := at_length(h, rng.randf_range(1.0, long - 1.0))
 		var way: Vector2 = along[1]
 		var side := Vector2(-way.y, way.x) * (1.0 if (i + int(h.id) + beside(h).size()) % 2 == 0 else -1.0)
-		var on_it: bool = i >= 14 and item.kind in THIN
-		var off: float = h.wide * 0.5 + (0.45 + box.z * 0.5 if not on_it else -0.4)
+		var on_it: bool = i >= 14 and item.get("kind", "") in THIN
+		var off: float = h.wide * 0.5 + (0.45 + deep * 0.5 if not on_it else -0.4)
 		var at: Vector2 = (along[0] + side * off).snappedf(0.05)
 		if _world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(0.3).has_point(at) or Order.door(p).distance_to(at) < 2.4):
 			continue # that's for the place to say
@@ -585,7 +619,8 @@ func spot_beside(item: Dictionary, h: Dictionary, avoid: Array, rng: RandomNumbe
 			free = not _world.ground.plots_near(spot.grow(1.0)).any(func(plot: Array) -> bool: return not plot[1])
 		if free and _world.ground.keeps_ways_open(spot, 40):
 			return {"part": -1, "at": at, "turn": trial.turn, "why": "", "score": 0.0, "new": false}
-	h.full = true # nothing fits any more
+	if item.type == "furniture":
+		h.full = true # nothing fits any more
 	return {}
 
 

@@ -358,7 +358,8 @@ It has a system, it is its own, and it gets better at it.
     around it and space to walk; others keep their middle open
   - *Still a mind of its own:* a tidy animal follows this more than an untidy one, every place has its own numbers (size, which side stays
     open, how wide the way in is, a middle or not), and about one thing in nine stands wherever it likes
-  - *Still open:* second doors, rooms that open into each other, corners to read in, a hall as a gallery with pictures along it, roundabouts
+  - *Galleries (built):* now and then a drawing is hung along a way that is walked a lot. A hall that has begun with pictures gets more
+  - *Still open:* second doors, rooms that open into each other, corners to read in, roundabouts
 - **It rearranges.** Now and then it steps back, looks, and moves something because it would sit better elsewhere.
   Outgrown sections get split, and thin ones get merged.
 - **It learns its own taste.** Every layout is scored on a handful of qualities: closeness to related things, lined up or loose,
@@ -677,3 +678,11 @@ and hiding things, racing, a drawing half each, being awake at night)
 - Weather and seasons that come from its feelings; day and night
 - Letters it leaves for you while you're away
 - Visiting another player's cat, through a saved file, with no server
+
+## Trying it on your PC
+
+- The game looks for a new version every few minutes, waits for a quiet moment, saves, and comes back as the new one (`scripts/updates.gd`).
+  Every build that passes its checks is put up as `newest` on GitHub, so pushing here is all it takes
+- The folder `update` next to the game shows how it's going: `state.json` (version, speed, memory, who does what, what went wrong), written every two seconds
+- `do.json` in there asks for something once: `{"look": true}` puts a picture into `look.png`, `{"surf": "cat"}`, `{"pace": 4.0}`, `{"stand": [0.0, 8.0, 0.0]}`.
+  Nothing you look at yourself is written down or pictured

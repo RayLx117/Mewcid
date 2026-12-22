@@ -71,7 +71,16 @@ jobs:
           cat first_try.txt
           exit $bad
       - name: Put it together
-        run: ADDON_CACHE=~/fetched tools/build_windows.sh ~/godot/Godot*
+        run: |
+          echo "{\"number\": ${{ github.run_number }}, \"parts\": \"$(cat tools/get_addons.sh export_presets.cfg <(echo $GODOT) | sha256sum | cut -c1-12)\"}" > data/version.json
+          cat data/version.json
+          ADDON_CACHE=~/fetched tools/build_windows.sh ~/godot/Godot*
+          cp data/version.json build/version.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version
+          path: build/version.json
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Mewcid-Windows
@@ -105,3 +114,41 @@ jobs:
           & $godot --headless --path . --import 2>&1 | Out-Null
           & $godot --headless --path . --script tools/check_session.gd 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      - name: A new version takes the place of the old one
+        shell: bash
+        run: |
+          here=$(cygpath "$RUNNER_TEMP")/godot
+          tools/check_update.sh "$here"/*console.exe "$(cygpath "$RUNNER_TEMP")/update" "$here"/*win64.exe
+
+  # Running games look here for something newer (scripts/updates.gd), and it's one fixed address to download from.
+  newest:
+    needs: [build, session]
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mewcid-Windows
+          path: Mewcid
+      - uses: actions/download-artifact@v4
+        with:
+          name: version
+      - name: Put it up
+        run: |
+          gh release view newest > /dev/null 2>&1 || gh release create newest --prerelease --target "$GITHUB_SHA" --title "Newest test version for Windows" \
+            --notes "Mewcid-Windows.zip is the whole game: unpack it and start Mewcid.exe. The other files are for games that are already running, they fetch new versions by themselves."
+          cp Mewcid/Mewcid.pck "Mewcid-$NUMBER.pck"
+          jq -c --arg sha "$(sha256sum < Mewcid/Mewcid.pck | cut -c1-64)" --argjson size "$(stat -c %s Mewcid/Mewcid.pck)" '. + {sha256: $sha, size: $size}' version.json > newest.json
+          cat newest.json
+          zip -q -r Mewcid-Windows.zip Mewcid
+          # The announcement comes last, so it never speaks of a file that isn't there yet.
+          gh release upload newest "Mewcid-$NUMBER.pck" Mewcid-Windows.zip --clobber
+          gh release upload newest newest.json --clobber
+          gh release view newest --json assets --jq '.assets[].name' | grep '^Mewcid-[0-9]*\.pck$' | sort -t- -k2 -n | head -n -3 | while read -r old; do gh release delete-asset newest "$old" --yes; done

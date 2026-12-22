@@ -21,6 +21,7 @@ const DEFAULTS := {
 	"fringe": 0.5,
 	"mouse": 1.0,
 	"light": 0.0,
+	"updates": 1.0,
 }
 const KEPT := "user://settings.json"
 const LINE_SPEED := 0.5
@@ -28,6 +29,7 @@ const LINE_SPEED := 0.5
 var settings := DEFAULTS.duplicate()
 
 var hands: YourHands
+var updates := Updates.new()
 
 var _time := 0.0
 var _shift_time := 0.0
@@ -61,6 +63,9 @@ func _ready() -> void:
 	apply_settings()
 	set_filter(true)
 	show_menu(false)
+	updates.setup(self)
+	add_child(updates)
+	updates.come_back()
 	if world.away:
 		var time := Away.new(self, world.gone_for)
 		time.over.connect(func() -> void:
@@ -116,6 +121,7 @@ func set_full(on: bool) -> void:
 
 
 func leave() -> void:
+	updates.is_alive()
 	keep_settings()
 	world.save()
 	world.mind = null # so nothing saves again on the way out

@@ -113,6 +113,9 @@ func _first_page(box: VBoxContainer) -> void:
 		else:
 			main.world.brain.sleep())
 	var how := _label(box, "", 13, 0.55)
+	_tick(box, "New versions come in by themselves", func() -> bool: return main.settings.updates > 0.5, func(on: bool) -> void: _put("updates", float(on)))
+	var version := _label(box, "", 13, 0.55)
+	_wakes.append(func() -> void: version.text = "      " + main.updates.how_it_is())
 	var post := HBoxContainer.new()
 	box.add_child(post)
 	var where := Button.new()

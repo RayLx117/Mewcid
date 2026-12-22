@@ -118,6 +118,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/senses.gd` | What it notices about you |
 | `scripts/thought.gd` | The thought above its head |
 | `scripts/computer.gd`, `scripts/computer_screen.gd`, `scripts/computer_lights.gd` | The big computer in the middle, and its clock |
+| `scripts/updates.gd` | New versions come in while the game runs: fetch, save, swap, start again, go back if it doesn't work. `tools/check_update.sh` tries it |
 | `scripts/shelf.gd`, `shelf_list.gd` | Kept pages and history, shared by all three |
 | `scripts/side_by_side.gd` | "Look at this", comparing the puzzle of the day, pages all three know |
 | `scripts/web.gd` | The browser: who uses it, where animals may go, eyes and hands |

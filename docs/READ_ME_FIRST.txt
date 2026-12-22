@@ -10,6 +10,10 @@ WASD walk, Shift run, Space jump, mouse look, E use or read, T touch or look aft
 At the computer: E to use it, Esc to get up. It is a real browser, but less protected than your normal one,
 so please don't log in anywhere important with it.
 
+NEW VERSIONS come in by themselves while the game runs: it looks every few minutes, waits for a quiet moment, saves the
+world, closes and starts again after a few seconds. You can turn that off in the menu. If a new version doesn't start, the
+one before comes back.
+
 THE CREATOR. Sometimes the cat or the raccoon wants to do something that isn't possible here yet, and asks for it.
 Claude can then make it possible while the game runs.
 - Install Claude Code once: https://code.claude.com/docs/en/setup

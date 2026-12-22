@@ -1264,6 +1264,8 @@ func _settle_on(item: Dictionary, place: Dictionary) -> void:
 	item.at = [place.at.x, place.at.y]
 	item.turn = place.turn
 	item.part = place.part
+	if place.part >= 0 and item.type != "furniture":
+		item.erase("hall")
 	if place.why != "":
 		item.here = place.why
 	if place.new:
@@ -1637,7 +1639,9 @@ func _one_more(item: Dictionary) -> bool:
 
 ## The canvas floats along beside the cat to where it will stand.
 func _carry_drawing() -> void:
-	var place := _order.place(job, _not_on(), _rng)
+	var place := _along_a_hall(job)
+	if place.is_empty():
+		place = _order.place(job, _not_on(), _rng)
 	if place.is_empty():
 		_drop_job() # nowhere to put it
 		return
@@ -1646,9 +1650,25 @@ func _carry_drawing() -> void:
 	_go(_side(0))
 
 
+## Pictures look good along a way that is walked a lot. How often it thinks so is up to it.
+func _along_a_hall(item: Dictionary) -> Dictionary:
+	item.erase("hall")
+	if _rng.randf() > 0.35 + 0.25 * feelings.who.open + 0.2 * _order.eye.edge:
+		return {}
+	var hall := _world.halls.gallery_for(whose, _rng)
+	if hall.is_empty():
+		return {}
+	var place := _world.halls.spot_beside(item, hall, _not_on(), _rng)
+	if place.is_empty():
+		return {}
+	item.hall = int(hall.id)
+	place.why = "It hangs on the way to %s. Whoever walks there walks past it." % Feelings.the(_world.halls.goes_to(hall))
+	return place
+
+
 func _hang() -> void:
 	# Something may have changed on the way, so check once more.
-	if not _world.ground.is_free(World.area_of(job)) or _in_the_way():
+	if not _world.ground.is_free(World.area_of(job), 0.75 if job.has("hall") else Ground.GAP) or _in_the_way():
 		_carry_drawing()
 		return
 	_world.reserve(job)

@@ -891,13 +891,15 @@ func to_look_over() -> Dictionary:
 ## Something that has no place in all this yet.
 func stray() -> Dictionary:
 	for item in _world.made_by(whose):
-		if item.type != "furniture" and part(int(item.get("part", -1))).is_empty():
+		if item.type != "furniture" and part(int(item.get("part", -1))).is_empty() and not _world.halls.has_its_place(item):
 			return item
 	return {}
 
 
 ## Could it stand somewhere better? Returns the better place and how much better, or nothing.
 func improve(item: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Dictionary:
+	if _world.halls.has_its_place(item):
+		return {}
 	var p := part(int(item.get("part", -1)))
 	var here := World.area_of(item)
 	if not _world.ground.remove(here):

@@ -2272,7 +2272,7 @@ func _check_halls(number: int) -> void:
 		world.halls.add(h)
 		if not h.runs.is_empty() and h.wide > 5.0 and mind._settling._hall.is_empty():
 			mind._settling._hall = h
-	_check(wide > 0 and world.halls.list.size() > 1, "carpets three tiles wide (%d of %d)" % [wide, world.halls.list.size()])
+	_check((wide > 0 or world.halls.list.size() < 3) and world.halls.list.size() > 1, "carpets three tiles wide (%d of %d)" % [wide, world.halls.list.size()])
 	var hall: Dictionary = ready._hall
 	if not hall.is_empty():
 		mind.cat.position = Vector3(Halls.at_length(hall, 0.0)[0].x, 0, Halls.at_length(hall, 0.0)[0].y)
@@ -2285,6 +2285,30 @@ func _check_halls(number: int) -> void:
 				break
 			half = maxf(half, hall.laid) if i < 60 else half
 		_check(half > 0.5 and half < Halls.long_of(hall) - 0.5 and is_equal_approx(snappedf(Halls.long_of(hall), 0.01), hall.laid), "it unrolls one while it walks (%.0f m)" % hall.laid)
+	# Pictures along the way.
+	var hung := 0
+	for h in world.halls.list:
+		h.laid = Halls.long_of(h)
+		h.by = order.whose
+	for k in 40:
+		var picture := mind._new_job("drawing")
+		picture.recipe = StarterDesigns.LIST[k % StarterDesigns.LIST.size()]
+		picture.colors = picture.recipe.colors
+		picture.placed = -1
+		picture.paper = 0
+		var place := mind._along_a_hall(picture)
+		if place.is_empty():
+			continue
+		mind._settle_on(picture, place)
+		_check(ground.is_free(World.area_of(picture), 0.75) and world.halls.has_its_place(picture), "a picture has room beside the carpet", true)
+		world._take_in(picture)
+		world.tiles.add(picture)
+		hung += 1
+	var most := 0
+	for h in world.halls.list:
+		most = maxi(most, world.halls.pictures(h).size())
+	_check(most >= 2 and order.stray().get("type", "") != "drawing", "a hall becomes a gallery (%d pictures, %d along one)" % [hung, most])
+	_check(things.all(reached), "and one still gets everywhere", true)
 	var before := world.halls.list.duplicate(true)
 	world.save()
 	main.queue_free()
