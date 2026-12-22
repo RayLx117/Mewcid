@@ -131,6 +131,7 @@ func question() -> String:
 		"law": return "What would it be like to stand at %s?" % Feelings.the(about)
 		"present": return "What could I do with this?"
 		"flip": return "How does %s move?" % a
+		"hear": return "What would %s sound like, if it was notes?" % a
 		"window": return "What does the sky look like at %s, right now?" % Feelings.the(about)
 		"paint": return "What if I lived in the colors of %s?" % a
 		"moves": return "Can %s learn to move like that?" % a
@@ -168,7 +169,7 @@ func watch(delta: float) -> void:
 
 ## Returns true if it worked, false if not, null if only time will tell.
 func outcome() -> Variant:
-	if way in ["voice", "tune", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present"]:
+	if way in ["voice", "tune", "hear", "law", "shape", "swell", "land", "grid", "flip", "moves", "paint", "window", "air", "count", "present"]:
 		return true
 	if seen > 0.3:
 		return true
@@ -215,6 +216,7 @@ func finish() -> void:
 		"law": note = "Next to %s it's like at %s now: %s. Come and jump." % [Feelings.the(World.name_of(item)), Feelings.the(about), LawField.told(got.law)]
 		"count": note = "I built the numbers of %s. %s" % [Feelings.the(about), Chart.told(got.chart)]
 		"air": note = "Look up. %s. I read that it's like this with %s." % [Senses._first(expect), Feelings.a(about)]
+		"hear": note = "I turned %s into notes. Higher is more. It was in there the whole time." % got.tune_name
 		"window": note = "There's a window to %s now. %s. I put my nose on it." % [Feelings.the(about), Senses._first(expect)]
 		"paint": note = "%s. I took them out of a picture. It feels different to stand there." % Senses._first(expect)
 		"moves": note = "%s knows how to move now. %s." % [name, Senses._first(expect)]

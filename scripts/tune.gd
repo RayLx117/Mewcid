@@ -27,6 +27,40 @@ static func from_abc(text: String, key := "") -> Array:
 	return out.slice(0, MOST) if out.filter(func(n: Array) -> bool: return n[0] != REST).size() >= 6 else []
 
 
+## Anything that has more and less in it, as notes: higher is more. There and back again, so it ends where it began.
+## Numbers that are far apart are heard by how many times bigger they are, like the ear does it anyway.
+static func from_values(values: Array) -> Array:
+	if values.size() < 4:
+		return []
+	var least := INF
+	var most := -INF
+	for v: float in values:
+		least = minf(least, v)
+		most = maxf(most, v)
+	if most <= least:
+		return []
+	var far := least > 0.0 and most / least > 12.0
+	var out := []
+	for v: float in values.slice(0, MOST / 2):
+		var t := log(v / least) / log(most / least) if far else (v - least) / (most - least)
+		var step := roundi(t * 9.0)
+		out.append([float(Sounds.SCALE[step % 5] + 12 * (step / 5)), 1.0 if v < most else 2.0])
+	for i in range(out.size() - 2, -1, -1):
+		out.append(out[i].duplicate())
+	out[-1][1] = 3.0
+	return out
+
+
+## The colors of a picture: red is low, violet is high.
+static func from_paints(paints: Array) -> Array:
+	return from_values(paints.map(func(c: Variant) -> float: return Color(str(c)).h + 0.3 * Color(str(c)).v))
+
+
+## A movement: up is up.
+static func from_moves(m: Dictionary) -> Array:
+	return from_values(range(12).map(func(i: int) -> float: return Moves.at(m, i * 0.28).y + 0.4 * Moves.at(m, i * 0.28).x))
+
+
 static func _signature(key: String) -> Dictionary:
 	var hit := RegEx.create_from_string("(?i)^\\s*([A-G][#b]?)\\s*([a-z]*)").search(key)
 	var out := {}

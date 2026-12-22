@@ -146,6 +146,8 @@ Everything found becomes a **find** of one kind, and each doorway turns one kind
 | A game people play | **A game for two, or with you** (built): tag, hiding, repeating, racing, throwing closest, with its own rules: hopping, closed eyes, having to stop. From two games they know they make one nobody has ever played | Any page about a game |
 | A holiday, a festival, a "day of something" | **A special day** (built): kept here on the real date, with what people do then: lights over things, songs, dances, something given away, what belongs to it. The day after, it is all taken down | Any page that says when it is; on an ordinary day the cat looks up what tomorrow is |
 | A story, a ballet, a poem | A play: who is in it and what they do, scene by scene, acted out by the animal (built) | Any page that tells one |
+| Numbers, colors, or how something moves | **Notes** (built): how tall the mountains are, the colors of a painting or the swing of a pendulum as a small melody, higher is more | Any page |
+| What it is called elsewhere | **A word from far away** (built): it says it to its thing, now and then | Any page that tells it |
 | A place on the map | **A window** (built): the sky over that place right now, with its sun, its moon, its stars and somebody's lamp, worked out from the clock; clouds and rain from the weather there | Any page about a place |
 | The shape of a place | A small landscape | Open height maps |
 | Something from you | A present | A file dropped on the window |

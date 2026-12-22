@@ -37,9 +37,9 @@ func wish(w: Dictionary) -> void:
 	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
 		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
 	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
-		w.finish = 1.7 * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
+		w.finish = 1.7 * (1.0 + clampf(_ago("finish") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
 	if _ago("extend") > 1300.0 and not _loved().is_empty():
-		w.extend = 1.6 * up.call(0.6 + 0.6 * f.now.interest + 0.3 * f.who.playful)
+		w.extend = 1.6 * (1.0 + clampf(_ago("extend") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.6 + 0.6 * f.now.interest + 0.3 * f.who.playful)
 	# It needs a change: everything here is known, or somebody hurt it, or it simply wonders what is out there.
 	if _ago("leave") > 9000.0 and _m._order.my_parts().size() >= 5 and not _m._world.strain.is_full and not _m._around_player(8.0):
 		w.leave = 1.4 * up.call(0.35 + 0.5 * f.who.open - 0.5 * f.now.interest + 0.5 * f.you.hurt + 0.4 * f.them.hurt)
@@ -57,7 +57,10 @@ func start(what: String) -> bool:
 				_plan()
 			_order = Flooring.order_of(_part.floor, Order.door(_part))
 			_m._world.floors.hold(_part.floor)
-			_go("floor_go", Order.door(_part))
+			var door := _m._world.ground.nearest_free(Order.door(_part))
+			if _m._world.ground.path(_m._here(), door).is_empty(): # there is another way in
+				door = _m._world.ground.nearest_free(Order.area(_part).get_center())
+			_go("floor_go", door)
 		"leave":
 			_part = _m._order.start_far(_m._rng)
 			if _part.is_empty():
@@ -174,8 +177,13 @@ func _plan() -> void:
 
 func _follow() -> void:
 	_m.doing = "floor"
-	var ahead := mini(int(_done) + 40, _order.size() - 1)
-	_m._go(_m._world.ground.nearest_free(Flooring.spot_of(Flooring.tile_at(_part.floor, _order[ahead]))))
+	for ahead: int in [40, 15, 80, 120]:
+		var tile: int = _order[mini(int(_done) + ahead, _order.size() - 1)]
+		var spot := _m._world.ground.nearest_free(Flooring.spot_of(Flooring.tile_at(_part.floor, tile)))
+		if not _m._world.ground.path(_m._here(), spot).is_empty():
+			_m._go(spot)
+			return
+	_m._be("floor", 3.0) # it can't get to that corner. The tiles can
 
 
 func _floor_is_done() -> void:

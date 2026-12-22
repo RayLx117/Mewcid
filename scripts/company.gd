@@ -15,6 +15,7 @@ const SMALL := 2.0                                             # metres, what ca
 
 var helped := 0.0             # seconds the other still gives a paw
 var seen_together := 0        # how often they met
+var _followed := 0
 var counts := {}              # what it has done so far, for the checks
 
 var _m: CatMind
@@ -87,6 +88,7 @@ func start(what: String) -> bool:
 	_with = false
 	match what:
 		"meet":
+			_followed = 0
 			_go("meet_go", _beside(o, 1.95))
 		"peek":
 			_thing = _unseen()
@@ -195,7 +197,11 @@ func _side_of_me() -> int:
 
 func _face(o: CatMind) -> void:
 	if o._here().distance_to(_m._here()) > 4.5: # it had somewhere to be
-		_m._rest()
+		_followed += 1
+		if _followed < 4 and not o.in_bed:
+			_go("meet_go", _beside(o, 1.95)) # it goes after it
+		else:
+			_m._rest()
 		return
 	var f := _f()
 	if o.doing == "sleep":

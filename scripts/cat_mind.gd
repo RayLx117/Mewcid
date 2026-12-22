@@ -13,6 +13,8 @@ const WAITS := 25.0
 const HIS_WAY := {"play": 1.5, "act": 1.2, "arrange": 0.5, "furniture": 0.7, "drawing": 0.7, "try": 1.2, "wander": 1.3}
 const FURNITURE_COLORS: Array[String] = ["8a7c92", "7d6a86", "5f7a78", "a89a84", "6f8a84", "94795f", "7c6a58", "8a6a66", "6a7690"]
 
+const MUCH := 45.0             # all its wishes together, on a day with little to do
+
 var pace := 1.0
 var job := {}                 # what it is working on; saved with the world
 var doing := "rest"
@@ -584,6 +586,12 @@ func _choose() -> String:
 	var sum := 0.0
 	for w: float in wishes.values():
 		sum += w
+	# However much there is to do by now, you don't get lost in it.
+	for what: String in ["visit", "ask", "bring", "beside", "see"]:
+		if wishes.has(what):
+			var more: float = wishes[what] * clampf(sum / MUCH - 1.0, 0.0, 2.0)
+			wishes[what] += more
+			sum += more
 	var r := _rng.randf() * sum
 	for what: String in wishes:
 		r -= wishes[what]
@@ -974,7 +982,11 @@ func _remember() -> void:
 		_old.fondness = minf(_old.fondness + 0.05, 1.0)
 	if _old.has("sky"):
 		var there := FarSky.sun(_old.sky.at[0], _old.sky.at[1], Time.get_unix_time_from_system()).x
-		feelings.feel("it looked through the window", {"calm": 0.15, "interest": 0.12}, ("I looked at %s. It's dark there. Somebody has a light on." if there < -8.0 else "I looked at %s. The sun is up there. It isn't the same day everywhere.|I looked through the window. %s has its own sky.") % _old.sky.of if senses.ready_for("looked far", 900.0) else "")
+		feelings.feel("it looked through the window", {"calm": 0.15, "interest": 0.12}, ("I looked at %s. It's dark there. Somebody has a light on." if there < -8.0 else "I looked at %s. The sun is up there. It isn't the same day everywhere.|I looked through the window. %s has its own sky.").replace("%s", _old.sky.of) if senses.ready_for("looked far", 900.0) else "")
+	elif _old.type != "furniture" and Cards.scraps_of(name).has("word") and senses.ready_for("said a word", 700.0):
+		var word: Array = Cards.scraps_of(name).word
+		feelings.feel("it said a word from far away", {"joy": 0.12, "interest": 0.12, "calm": 0.05}, "In %s, %s is \"%s\". I said it to it. I think it knew." % [word[1], Feelings.the(name), word[0]])
+		feelings.say(str(word[0]) + ".", "idea", 0.85)
 	elif _old.type == "furniture":
 		feelings.feel("it checked on %s" % Feelings.the(name), {"calm": 0.1})
 	elif _old.fondness > 0.45:
@@ -1369,7 +1381,7 @@ func _work() -> void:
 func _land() -> void:
 	var batch := 1
 	if job.type == "piece":
-		batch = clampi(ceili(_total() / 170.0), 1, 12)
+		batch = clampi(ceili(_total() / 130.0), 1, 12)
 	job.placed = mini(int(job.placed) + batch, _total())
 	_put_off = 0
 	_world.sounds.cube(_to)
@@ -1387,7 +1399,7 @@ func _land() -> void:
 
 
 func _draw(delta: float) -> void:
-	var speed := 16.0
+	var speed := 20.0
 	var done: bool = _node.draw_on(speed * delta)
 	job.placed = _node.drawn
 	_pause_after -= speed * delta

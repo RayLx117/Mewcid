@@ -435,6 +435,26 @@ static func place_in(text: String) -> Array:
 	return out if out.size() == 2 and absf(out[0]) <= 90.0 and absf(out[1]) <= 180.0 else []
 
 
+const TONGUES := "Japanese|French|German|Spanish|Italian|Portuguese|Dutch|Swedish|Norwegian|Danish|Finnish|Icelandic|Welsh|Irish|Scottish Gaelic|Polish|Czech|Hungarian|Turkish|Hawaiian|Maori|M\u0101ori|Swahili|Latin|Old Norse|Old English|Indonesian|Malay|Filipino|Tagalog|Vietnamese|Greek|Russian|Hindi|Korean|Chinese|Arabic|Basque|Estonian|Quechua|Nahuatl|Zulu"
+
+## What it is called somewhere else: ["neko", "Japanese"], or nothing.
+static func word_elsewhere(text: String) -> Array:
+	const WORD := "([A-Za-z\u00e0-\u024f][a-z\u00e0-\u024f' -]{1,19})"
+	const OPEN := "[\"'\u201c\u2018]"
+	const SHUT := "[\"'\u201d\u2019]"
+	for pattern: String in [
+			"(?:" + TONGUES + "): (?:[^\\x00-\\x7f]+[,;]? )?(?:romanized: )?" + OPEN + "?" + WORD + SHUT + "?[,;)\\]]",
+			"(?:called|known as|named) (?:a |an |the )?" + OPEN + WORD + SHUT + " in (?:" + TONGUES + ")\\b",
+			"from (?:the )?(?:" + TONGUES + ") (?:word |name )?" + OPEN + "?" + WORD + SHUT + "?,? (?:meaning|which means|for)\\b"]:
+		var hit := _match(pattern, text.left(1500))
+		if hit:
+			var word := Gate.plain(hit.get_string(1)).strip_edges().to_lower()
+			var tongue := _match(TONGUES, hit.get_string())
+			if word.length() == hit.get_string(1).strip_edges().length() and word.length() >= 2 and not word.contains("  ") and word.count(" ") < 3 and Gate.kind_words(word) and not _match("^(?:the|a|an|and|or|of|in|is|was|for|word|name|meaning|language|people|art|style)\\b", word):
+				return [word, tongue.get_string()]
+	return []
+
+
 ## How long or tall something is, in metres, or 0.
 static func length_in(text: String) -> float:
 	const TO_METRES := {"mm": 0.001, "millimetre": 0.001, "millimeter": 0.001, "cm": 0.01, "centimetre": 0.01, "centimeter": 0.01, "m": 1.0, "metre": 1.0, "meter": 1.0, "ft": 0.3048, "feet": 0.3048, "foot": 0.3048, "in": 0.0254, "inch": 0.0254, "inche": 0.0254, "km": 1000.0, "kilometre": 1000.0, "kilometer": 1000.0}

@@ -1083,6 +1083,11 @@ func _check_doors(number: int) -> void:
 		_check(Air.is_sound(a) and a.stuff == page[2] and a.way == page[3] and a.when == page[4], "%s: %s" % [page[0], Air.told(a) if not a.is_empty() else "nothing"], true)
 	_check(Air.in_text("Teapot", "A teapot is used for making tea. Steam rises from it. It was made in a fire.").is_empty(), "what is only mentioned isn't in the air", true)
 	_check(not Air.is_sound({"way": "fall", "stuff": "knives", "colors": ["ffffff", "ffffff", "ffffff"], "when": "always", "because": ""}), "nothing else can fall", true)
+	for t: Array in [["The cat (Japanese: \u732b, neko) is a small animal.", ["neko", "Japanese"]], ["It is called \"Schmetterling\" in German.", ["schmetterling", "German"]], ["The word is derived from the Latin word \"ursus\", meaning bear.", ["ursus", "Latin"]],
+			["He was from the French countryside and lived there.", []], ["A kind of French bread, which is long.", []], ["Paris (French pronunciation: [pa\u0281i]) is the capital.", []]]:
+		_check(Reader.word_elsewhere(t[0]) == t[1], "a word from elsewhere: %s" % [t[1]], true)
+	var heard := Tune.from_values([8849.0, 8611.0, 8586.0, 8516.0])
+	_check(Tune.is_sound(heard) and heard[0][0] > heard[1][0] and heard[1][0] > heard[3][0] and heard[0][0] == heard[-1][0] and Tune.is_sound(Tune.from_values([0.05, 48.0, 88.0, 389.0])) and Tune.from_values([3.0, 3.0, 3.0, 3.0]).is_empty(), "numbers can be heard, higher is more", true)
 	var listed := Page.from_message('{"eyes":1,"size":[1120,632],"tables":[{"of":"Year","rows":[["a","1"],["b","2"],["c","3"],["d","4"]]},{"of":"Depth","rows":[["Baikal","1,642 m"],["Tanganyika","1,470 m"],["Malawi","706"],["Como","425.5"],["War lake","9"]]}]}')
 	var chart := Chart.in_page(listed)
 	_check(not chart.is_empty() and chart.rows.size() == 4 and chart.rows[0] == ["Baikal", 1642.0] and Chart.told(chart).contains("1,642"), "a list of numbers is understood: %s" % Chart.told(chart))

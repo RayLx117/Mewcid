@@ -20,6 +20,7 @@ const LIST := {
 	"guest": {"what": "leave a door open for %s, so a small one comes by whenever there is one somewhere", "trick": "call small visitors from far away", "takes": "somebody out there seeing one", "far": true},
 	"voice": {"what": "find out what %s sounds like and give it that voice", "trick": "give a thing its real voice", "takes": "a free recording", "far": true},
 	"tune": {"what": "find a tune called something like %s and teach it", "trick": "teach a thing a tune", "takes": "notes somebody wrote down", "far": true},
+	"hear": {"what": "find out what %s would be as notes", "trick": "turn numbers and colors into notes", "takes": "numbers, colors or a movement from a page"},
 	"shape": {"what": "build %s with its real shape", "trick": "build a thing with its real shape", "takes": "a 3D model somebody shares", "far": true, "makes": true},
 	"swell": {"what": "build %s out of a picture of it", "trick": "make a picture round", "takes": "a picture it stands clear on", "makes": true},
 	"land": {"what": "build the ground where %s is", "trick": "build the ground of a faraway place", "takes": "how high the ground is there", "far": true, "makes": true},
@@ -79,6 +80,7 @@ func could(way: String, about: String) -> bool:
 		"voice": return Cards.can_make(about)
 		"guest": return Cards.can_make(about) and (s.has("news") or is_alive(about))
 		"tune": return about.length() > 2
+		"hear": return s.has("chart") or s.has("paints") or s.has("moves")
 		"shape": return s.has("file") or shape_named(about) != ""
 		"swell": return s.has("solid")
 		"land", "window": return s.has("at")
@@ -97,7 +99,7 @@ func could(way: String, about: String) -> bool:
 ## How curious it is about trying one: what it never tried, what worked before, and what fits.
 func pull(way: String) -> float:
 	var r: Dictionary = record.get(way, {"tried": 0, "worked": 0})
-	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
+	var fits: float = {"behave": 1.8, "land": 1.5, "window": 1.6, "law": 1.6, "air": 1.7, "count": 1.5, "grid": 1.6, "shape": 1.6, "swell": 1.0, "pace": 1.1, "voice": 1.0, "tune": 0.45, "hear": 1.2, "borrow": 0.5, "wire": 0.8, "guest": 1.1, "flip": 1.4, "moves": 1.7, "paint": 0.9, "present": 2.0}[way]
 	if way == "wire" and _world and _world.live.threads.fresh != "": # it holds the end of a thread in its paw
 		fits = 6.0
 	return fits * (2.2 if heard.has(way) else 1.0) * (1.0 + 1.2 / (1.0 + r.tried)) * (0.4 + (r.worked + 1.0) / (r.tried + 1.6))
@@ -176,6 +178,12 @@ func fetch(way: String, about: String, rng: RandomNumberGenerator, back: Callabl
 			var tile := ShapeReader.land_tile(s.at[0], s.at[1], 11)
 			_world.services.ask_file(tile[0], func(bytes: PackedByteArray) -> void:
 				_aside(func() -> Dictionary: return _as_recipe(ShapeReader.land_of(ShapeReader.heights_from(ShapeReader.picture_from(bytes), tile[1], 150), about)), back))
+		"hear":
+			var from := "numbers" if s.has("chart") else ("movement" if s.has("moves") else "colors")
+			var notes := Tune.from_values(s.chart.rows.map(func(r: Array) -> float: return r[1])) if s.has("chart") else (Tune.from_moves(s.moves) if s.has("moves") else Tune.from_paints(s.paints))
+			if notes.is_empty():
+				why_not = "It's all the same note."
+			back.call({} if notes.is_empty() else {"tune": notes, "tune_name": "the %s of %s" % [from, title.left(40)], "life": [{"when": "touch", "do": "sing"}]})
 		"window":
 			var sky := {"at": s.at.duplicate(), "of": title.left(48)}
 			back.call({"sky": sky, "recipe": FarSky.recipe(sky, about)})

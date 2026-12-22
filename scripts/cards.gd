@@ -157,6 +157,9 @@ static func scraps_in(page: Page, text: String, before := {}) -> Dictionary:
 	var air := Air.in_text(page.title, text)
 	if not air.is_empty():
 		s.air = air
+	var word := Reader.word_elsewhere(text)
+	if not word.is_empty():
+		s.word = word
 	var chart := Chart.in_page(page)
 	if not chart.is_empty():
 		s.chart = chart
@@ -192,6 +195,8 @@ static func scraps_are_sound(s: Variant) -> bool:
 	if (s.has("long") and not (s.long is float and s.long > 0.0 and s.long < 1e6)) or (s.has("law") and not LawField.is_sound(s.law)):
 		return false
 	if (s.has("air") and not Air.is_sound(s.air)) or (s.has("chart") and not Chart.is_sound(s.chart)):
+		return false
+	if s.has("word") and not (s.word is Array and s.word.size() == 2 and s.word.all(func(v: Variant) -> bool: return v is String and v.length() >= 2 and v.length() <= 24 and Gate.kind_words(v))):
 		return false
 	for key: String in ["file", "news"]:
 		if s.has(key) and not (s[key] is String and s[key].begins_with("https://") and s[key].length() < 500):

@@ -228,7 +228,7 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		"wander": 2.0 * (1.0 + 0.5 * up.call(-now.interest) + 0.4 * up.call(-now.calm) + 0.5 * up.call(-now.joy)),
 		"revisit": 1.4 * (1.0 + 0.6 * now.pride + 0.6 * up.call(-now.joy)),
 		"arrange": (1.1 + 3.8 * untidy) * (1.0 + 0.8 * who.tidy + 0.3 * up.call(-now.calm)) * rested,
-		"browse": 4.4 * (1.0 + 0.4 * who.open + 0.9 * up.call(-now.interest) + 0.3 * now.interest) * (0.4 + rested * 0.6),
+		"browse": 6.4 * (1.0 + 0.4 * who.open + 0.9 * up.call(-now.interest) + 0.3 * now.interest) * (0.4 + rested * 0.6),
 		"try": 4.2 * (1.0 + 0.5 * who.open + 0.7 * now.interest + 0.3 * now.pride) * rested,
 		"tend": 0.0,
 		"sleep": 14.0 * up.call(-now.energy - 0.45),
@@ -247,7 +247,7 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		if not _last_did.has(key):
 			_last_did[key] = age
 		# What it hasn't done for a long time starts to pull at it.
-		w[key] *= 1.0 + clampf((age - _last_did[key]) / LONG_AGO, 0.0, 2.0)
+		w[key] *= 1.0 + clampf((age - _last_did[key]) / LONG_AGO, 0.0, 4.0)
 	return w
 
 
