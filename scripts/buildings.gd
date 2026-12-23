@@ -708,6 +708,9 @@ class Site extends Node3D:
 					if ink.has(r[0]):
 						var a := Garden._run_area(l, r)
 						_sheet_lines.append(box(_sheet, Vector3(a.get_center().x * by, 0.03, a.get_center().y * by), Vector3(a.size.x * by - 0.004, 0.012, a.size.y * by - 0.012), ink[r[0]], 0.8))
+				if _plan.has("work"):
+					for row: Array in Monument.bodies(_plan.work):
+						_sheet_lines.append(box(_sheet, Vector3(row[0].get_center().x * by, 0.04, row[0].get_center().y * by), Vector3(row[0].size.x * by, 0.02, row[0].size.y * by), Color("ffd98a"), 1.0))
 				for w: Rect2 in l.walls:
 					_sheet_lines.append(box(_sheet, Vector3(w.get_center().x * by, 0.03, w.get_center().y * by), Vector3(w.size.x * by + 0.01, 0.012, w.size.y * by + 0.01), ink[Garden.HEDGE], 0.9))
 				for t: Array in l.trees:

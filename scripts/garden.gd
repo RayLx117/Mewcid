@@ -9,11 +9,12 @@ extends RefCounted
 enum { LAWN, PATH, BED, WATER, HEDGE, GRAVEL, MOSS, SOIL }
 
 const STYLES := ["parterre", "wild", "zen", "orchard", "square", "vegetables", "maze"]
+const PLACES := ["parterre", "wild", "zen", "orchard", "square", "vegetables", "maze", Monument.STYLE] # the last one is built around something big
 const TREES := ["round", "cone", "poplar", "cloud", "blossom"]
 const CELL := 0.85
-const MOST := 1700             # blocks
+const MOST := 1700             # blocks, without what stands on a big pedestal
 const NAMES := {"parterre": ["the straight garden", "four gardens in one"], "wild": ["the wild bit", "the green"], "zen": ["the quiet stones", "raked twice"], "orchard": ["the orchard", "trees in rows"],
-	"square": ["the square", "where ways meet"], "vegetables": ["the vegetable rows", "things that grow down"], "maze": ["the maze", "no straight way"]}
+	"square": ["the square", "where ways meet"], "vegetables": ["the vegetable rows", "things that grow down"], "maze": ["the maze", "no straight way"], "monument": ["the big one"]}
 
 
 static func _size(plan: Dictionary) -> Vector2i:
@@ -78,6 +79,17 @@ static func layout(plan: Dictionary) -> Dictionary:
 		out.trees.append([_spot(n, c), kind, big, rng.randf() < 0.08])
 		return true
 	match plan.style:
+		Monument.STYLE: # stone all around it, and green in the corners
+			var wide := Monument.foot(plan.work) / CELL
+			ways_in.call(mid, PATH)
+			round_spot.call(mid, wide + 2.1, PATH)
+			out.things.append([Monument.STYLE, Vector2.ZERO, 0.0])
+			for s: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				var c := mid + s * (mid - Vector2(1.2, 1.2))
+				if rng.randf() < 0.55 and c.distance_to(mid) > wide + 3.0:
+					tree.call(c, main if main != "round" else "poplar", 0.6)
+				elif c.distance_to(mid) > wide + 2.6:
+					out.things.append(["lamp", _spot(n, c), 0.0])
 		"parterre": # everything is there twice, or four times
 			for x in n.x:
 				for y in n.y:
@@ -260,6 +272,10 @@ static func bodies(plan: Dictionary) -> Array:
 	for t: Array in l.trees:
 		out.append([Rect2(c + t[0], Vector2.ZERO).grow(0.2), 2.4])
 	for t: Array in l.things:
+		if t[0] == Monument.STYLE:
+			for row: Array in Monument.bodies(plan.work):
+				out.append([Rect2(row[0].position + c, row[0].size), row[1]])
+			continue
 		out.append([Rect2(c + t[1], Vector2.ZERO).grow(ROOM[t[0]]), 0.5 if t[0] in ["bench", "stone"] else 1.6])
 	return out
 
@@ -338,6 +354,9 @@ static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
 			Blueprint._add(out, 2, at, size, _leaf(plan, 0.15 * (k % 2)), 0.66 + 0.06 * rng.randf(), 0.0, false, 0.0, roundi(c.y))
 			Blueprint._add(out, 2, at + Vector3(0, 0.7, 0), size * Vector3(0.96, 0, 0.96) + Vector3(0, 0.09, 0) - Vector3(0.05, 0, 0.05), _leaf(plan, 0.5), 0.88, 0.0, false, 0.0, roundi(c.y))
 	for t: Array in l.things:
+		if t[0] == Monument.STYLE:
+			Monument.blocks(out, plan, colors, pave, rng)
+			continue
 		_thing(out, plan, t, colors, pave)
 	for t: Array in l.trees:
 		tree(out, Vector3(t[0].x, 0.05, t[0].y), t[1], t[2] * lerpf(0.5, 1.0, plan.grown), plan, t[3], rng)
@@ -439,9 +458,11 @@ static func lamp_post(out: Array, at: Vector3, colors: Array, side: int) -> void
 
 
 static func told(plan: Dictionary) -> String:
+	if plan.style == Monument.STYLE:
+		return Monument.told(plan.work)
 	return {"parterre": "hedges with corners, and everything twice", "wild": "a pond and trees wherever trees want to be", "zen": "raked stones and one tree that was asked first", "orchard": "trees that stand in line",
 		"square": "stone, four trees and a middle", "vegetables": "rows of things you can eat, in theory", "maze": "hedges and only one way that's right"}[plan.style]
 
 
 static func is_sound(p: Dictionary) -> bool:
-	return STYLES.has(p.get("style")) and (p.get("grown") is float or p.get("grown") is int) and p.grown >= 0.0 and p.grown <= 1.0 and p.area[2] >= 6.0 and p.area[3] >= 6.0 and p.area[2] <= 26.0 and p.area[3] <= 26.0
+	return PLACES.has(p.get("style")) and (p.style != Monument.STYLE or Monument.is_sound(p.get("work"))) and (p.get("grown") is float or p.get("grown") is int) and p.grown >= 0.0 and p.grown <= 1.0 and p.area[2] >= 6.0 and p.area[3] >= 6.0 and p.area[2] <= 26.0 and p.area[3] <= 26.0

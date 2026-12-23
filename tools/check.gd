@@ -4857,6 +4857,47 @@ func _check_names() -> void:
 			states[name] = helper[0]
 
 
+## Statues, fountains and the like, of any size, with anything on them.
+func _check_big_works(rng: RandomNumberGenerator, bad: Array) -> void:
+	var most := 0
+	var top := 0.0
+	var mind := Feelings.new()
+	for i in 160:
+		for key: String in mind.now:
+			mind.now[key] = rng.randf_range(-1.0, 1.0)
+		var idea := Monument.felt(mind, rng) if i % 4 == 0 else {"form": Monument.FORMS[i % 6], "tall": rng.randf_range(Monument.TALL[0], Monument.TALL[1])}
+		var work := Monument.made(idea, StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].name if i % 3 != 0 else "", Manner.born(rng), rng)
+		var tiles := Vector2(Monument.tiles(work)) * Halls.TILE
+		var door := [3.0 + tiles.x * 0.5, -8.0 + tiles.y + 0.5]
+		var plan: Dictionary = JSON.parse_string(JSON.stringify({"kind": "garden", "area": [3.0, -8.0, tiles.x, tiles.y], "seed": rng.randi() % 99999, "manner": Manner.born(rng), "openings": [door], "style": Monument.STYLE, "grown": 1.0, "quirks": [], "work": work}))
+		if not Blueprint.is_sound(plan):
+			bad.append("unsound %s" % work.form)
+			continue
+		var blocks := Blueprint.blocks(plan)
+		most = maxi(most, blocks.size())
+		if blocks != Blueprint.blocks(plan.duplicate(true)):
+			bad.append("%s is another one each time" % work.form)
+		for b: Array in blocks:
+			top = maxf(top, b[Blueprint.AT].y)
+			if not b[Blueprint.AT].is_finite() or b[Blueprint.SIZE].x <= 0.0 or b[Blueprint.SIZE].y <= 0.0 or b[Blueprint.SIZE].z <= 0.0 or b[Blueprint.AT].y > work.tall * 1.35 + 1.5:
+				bad.append("%s, %.1f high: a block at %s with size %s" % [work.form, work.tall, b[Blueprint.AT], b[Blueprint.SIZE]])
+				break
+		var c := Blueprint.area_of(plan).get_center()
+		for q: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: # all the way around it
+			var p := c + q * (Monument.foot(work) + 0.7)
+			if Blueprint.solids(plan).any(func(r: Rect2) -> bool: return r.has_point(p)) or not Blueprint.area_of(plan).has_point(p):
+				bad.append("no way around %s" % work.form)
+				break
+	_check(most > 300 and most < 2600 and top > 11.0, "160 big works, up to %d blocks and %.1f m" % [most, top])
+	for nonsense: Variant in [null, 3, {}, {"form": "statue"}, {"form": "statue", "matter": "stone", "way": {"turn": "x"}, "of": "", "tall": 5, "steps": 1, "bowls": 1, "jets": 1}, {"form": "column", "matter": "stone", "way": {}, "of": "", "tall": 500, "steps": 1, "bowls": 1, "jets": 1}]:
+		_check(not Monument.is_sound(nonsense), "nonsense isn't a statue", true)
+	var bull := Monument.read("The Big Horse is a giant statue of a horse made of bronze. The statue stands 12 metres tall on three steps. The statue was built by the town. Many people visit the statue.", "Big Horse")
+	_check(bull.get("form") == "statue" and bull.get("matter") == "bronze" and bull.get("tall", 0.0) > 6.0 and bull.get("of") == "horse", "a page about a statue says what it needs to know: %s" % bull)
+	var well := Monument.read("It has three bowls and twelve water jets.", "Fountain")
+	_check(well.get("form") == "fountain" and well.get("bowls") == 3, "and one about a fountain: %s" % well)
+	_check(Monument.read("Bread is baked in an oven. A statue stands in front of the bakery.", "Bread").is_empty(), "bread is no monument")
+
+
 func _check_gardens(rng: RandomNumberGenerator) -> void:
 	var bad := []
 	var most := 0
@@ -4894,6 +4935,7 @@ func _check_gardens(rng: RandomNumberGenerator) -> void:
 					next.append(c + d)
 		if seen.size() < area.get_area() * 4.0 * 0.3 or doors.size() > 1 and not seen.has(Vector2i((Vector2(doors[1][0], doors[1][1]) * 2.0).round())):
 			bad.append("%s %s: one gets to %d%% of it" % [plan.style, size, roundi(seen.size() / area.get_area() * 25.0)])
+	_check_big_works(rng, bad)
 	_check(bad.is_empty(), "140 gardens hold together, with ways from door to door (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
 	bad = []
 	most = 0
@@ -4939,9 +4981,21 @@ func _check_building(number: int) -> void:
 	_check(not ordered.is_empty() and ordered[0].phase == "done", "he built what you ordered after %d minutes" % roundi(hours / 60.0))
 	if not ordered.is_empty():
 		_check(Buildings.plan_of(ordered[0]).manner.crown == "battlements", "and it looks like a castle: %s" % Manner.told(Buildings.plan_of(ordered[0]).manner))
+	meant = talk.understand("build me a huge golden statue of an owl")
+	_check(meant.kind == "build" and meant.building == "statue" and meant.about == "owl", "a statue is one of his, too: %s" % str(meant))
+	talk.hear("build me a huge golden statue of an owl")
+	hours = _live(world, mind, func() -> bool: return world.buildings.done().any(func(b: Dictionary) -> bool: return b.plan.has("work") and b.wished == "you"), 5400.0)
+	var big := world.buildings.done().filter(func(b: Dictionary) -> bool: return b.plan.has("work") and b.wished == "you")
+	_check(not big.is_empty() and big[0].plan.work.of == "owl" and big[0].plan.work.matter == "gold" and big[0].plan.work.tall > 12.0, "and it stands after %d minutes: %s" % [roundi(hours / 60.0), Garden.told(big[0].plan) if not big.is_empty() else "no"])
+	if not big.is_empty():
+		var was: float = big[0].plan.work.tall
+		_check(his.architect.redraw(big[0], "make it smaller and in marble") and Buildings.plan_of(big[0]).work.tall < was and Buildings.plan_of(big[0]).work.matter == "marble", "you can have it another size")
+	his.architect._big = "fish"
+	_live(world, mind, func() -> bool: return world.buildings.list.any(func(b: Dictionary) -> bool: return Buildings.plan_of(b).has("work") and b.wished == ""), 5400.0)
+	_check(world.buildings.list.any(func(b: Dictionary) -> bool: return Buildings.plan_of(b).has("work") and b.wished == ""), "and makes big ones that nobody asked for: %s" % [world.buildings.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).has("work")).map(func(b: Dictionary) -> String: return b.name)])
 	talk.hear("can you make a japanese garden with a pond")
-	_live(world, mind, func() -> bool: return world.buildings.done().any(func(b: Dictionary) -> bool: return b.plan.kind == "garden"), 5400.0)
-	var gardens := world.buildings.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "garden")
+	_live(world, mind, func() -> bool: return world.buildings.done().any(func(b: Dictionary) -> bool: return b.plan.kind == "garden" and not b.plan.has("work")), 5400.0)
+	var gardens := world.buildings.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "garden" and not b.plan.has("work"))
 	_check(not gardens.is_empty() and gardens[0].get("wished") == "you", "he lays out the garden you wanted: %s" % (gardens[0].plan.style if not gardens.is_empty() else "none"))
 	_live(world, mind, func() -> bool: return not world.buildings.with_model().is_empty(), 7200.0)
 	_check(not world.buildings.with_model().is_empty(), "and has the whole city on his table")

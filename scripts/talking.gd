@@ -11,7 +11,7 @@ extends RefCounted
 ## Who finds the words: the big mind you linked (far_mind.gd) for what is hard, the small model on this computer (brain.gd)
 ## for the rest, and its instinct if there is neither. What really happens goes through deeds.gd in all three cases.
 
-const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|meadow|pond|fountain"
+const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
 const LOOKS := "big|bigger|huge|giant|small|little|tiny|tall|high|low|wide|long|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "follow", "leave", "play", "sleep", "look", "make", "draw", "act", "look up"] # what the small model may choose
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
@@ -105,7 +105,7 @@ func understand(text: String) -> Dictionary:
 		if t[0] == "build": # a whole building: what it is for, and every word you said about it
 			var what := _thing_in(RegEx.create_from_string("\\b(?:" + LOOKS + "|" + "|".join(PackedStringArray(Manner.PAINTS.keys())) + ")\\b").sub(hit.get_string(1), "", true))
 			if what == "": # "a room for owls"
-				what = _thing_in(hit.get_string(3).strip_edges().trim_prefix("for ").trim_prefix("with "))
+				what = _thing_in(hit.get_string(3).strip_edges().trim_prefix("for ").trim_prefix("with ").trim_prefix("of "))
 			return {"kind": "build", "about": what if what != "" else hit.get_string(2), "building": hit.get_string(2), "words": Gate.cut(Gate.plain(hit.get_string(1) + hit.get_string(2) + hit.get_string(3)), 160)}
 		var about := ""
 		for i in range(1, hit.get_group_count() + 1):

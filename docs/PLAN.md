@@ -631,6 +631,9 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
    - The cat can ask him for a building or a room for what it's into right now, and he makes one that fits the subject.
    - There already: carpets with doors and walls along them (`halls.gd`), places with edges (`order.gd`), laid floors (`flooring.gd`), low stands
      under small things. New: real buildings, more than one floor with stairs they can walk, gateways for architecture, asking for a room.
+   *Your idea of December 23, first version built (`monument.gd`):* he makes the big things, the cat the small ones. Statues of anything somebody here has a shape for, up to 15 metres,
+   fountains, columns, needles, arches, and now and then something that is only how he feels. The ideas come out of random drawers about architecture and sculpture (`WORKS`, `TRADE` in
+   `architect.gd`), what the page says decides the form, the height and the material. Requests come first. "Build me a huge golden statue of an owl", later "make it smaller, in marble".
 
 **Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F5 takes you out of your body. The camera follows
 the cat or the raccoon, looks for the side from which you see both it and what it is busy with, and moves only when something is in

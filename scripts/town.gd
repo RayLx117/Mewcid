@@ -200,6 +200,9 @@ class Model extends Node3D:
 								put.call(Rect2(q, Vector2.ZERO).grow(0.8), 0.0, high + 2.2, colors[1])
 				"garden":
 					put.call(area, 0.0, 0.3, Color.from_ok_hsl(0.35, 0.4, 0.5) if not plan.style in ["square", "zen"] else Color("b9b2a6"))
+					if plan.has("work"):
+						for row: Array in Monument.bodies(plan.work):
+							put.call(Rect2(area.get_center() + row[0].position, row[0].size), 0.3, plan.work.tall, Color(plan.work.colors[0]) if plan.work.has("colors") else colors[1])
 					for t: Array in Garden.layout(plan).trees:
 						put.call(Rect2(area.get_center() + t[0], Vector2.ZERO).grow(0.9), 0.3, 3.0, Color.from_ok_hsl(0.34, 0.45, 0.42))
 				"street":

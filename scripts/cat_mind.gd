@@ -10,7 +10,7 @@ const STEP := 0.05            # seconds of thinking per step
 const PATIENCE := 3           # times it tries to reach a place before giving up
 ## What he does more or less than the cat.
 const WAITS := 25.0
-const HIS_WAY := {"play": 1.5, "act": 1.2, "arrange": 0.5, "furniture": 0.7, "drawing": 0.7, "try": 1.2, "wander": 1.3}
+const HIS_WAY := {"piece": 0.45, "play": 1.5, "act": 1.2, "arrange": 0.5, "furniture": 0.7, "drawing": 0.7, "try": 1.2, "wander": 1.3}
 const FURNITURE_COLORS: Array[String] = ["8a7c92", "7d6a86", "5f7a78", "a89a84", "6f8a84", "94795f", "7c6a58", "8a6a66", "6a7690"]
 
 const MUCH := 45.0             # all its wishes together, on a day with little to do
@@ -736,6 +736,8 @@ func _what_to_do_about(name: String) -> String:
 	if full or _rng.randf() < act:
 		return "act"
 	# To build it comes first. Painting is for what it has built already, or for a change.
+	if architect.makes_it_big(name): # the small ones are the cat's
+		return "build"
 	var painting: float = 0.1 if feelings.subjects.get(name, {}).get("made", 0.0) < 1.0 else 0.32 - 0.12 * feelings.now.joy
 	return "drawing" if _rng.randf() < painting else "piece"
 

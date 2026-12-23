@@ -54,19 +54,24 @@ func roll(who: String, done: Callable) -> void:
 	_throw(who, TRIES, done)
 
 
-## For somebody with a trade: a few things out of a drawer about that. done gets their names, maybe none.
-func a_few_of(drawers: Array, languages: int, done: Callable) -> void:
+## For somebody with a trade: a few things out of a drawer about that, or out of a smaller one inside of it, so it's another corner
+## of it every time. done gets their names, maybe none. named: how well known something has to be that has a name of its own.
+func a_few_of(drawers: Array, languages: int, done: Callable, named := NAMED, deeper := 2) -> void:
 	if pretend.is_valid() or services == null or drawers.is_empty():
 		done.call([])
 		return
 	services.ask("roll_drawer", str(drawers[_rng.randi() % drawers.size()]) + "\n", func(got: Dictionary) -> void:
 		var names: Array = got.get("names", []).filter(func(n: String) -> bool: return is_something({"name": n, "is": ""}))
 		_shuffle(names)
+		var inside: Array = got.get("drawers", []).filter(func(d: String) -> bool: return not Surfing._word_in(NOT_IN_THERE, d) and Gate.kind_words(d))
+		if deeper > 0 and not inside.is_empty() and (names.size() < 4 or _rng.randf() < 0.45):
+			a_few_of([inside[_rng.randi() % inside.size()]], languages, func(found: Array) -> void: done.call(found if not found.is_empty() else names.slice(0, 3).filter(func(n: String) -> bool: return not has_own_name(n))), named, deeper - 1)
+			return
 		if names.is_empty():
 			done.call([])
 			return
 		services.ask("roll_known", "|".join(names.slice(0, AT_ONCE)), func(known: Dictionary) -> void:
-			done.call(known.get("found", []).filter(func(o: Dictionary) -> bool: return is_something(o) and is_known(o, languages)).map(func(o: Dictionary) -> String: return o.name))))
+			done.call(known.get("found", []).filter(func(o: Dictionary) -> bool: return is_something(o) and is_known(o, languages, named)).map(func(o: Dictionary) -> String: return o.name))))
 
 
 func _throw(who: String, tries: int, done: Callable) -> void:
@@ -177,8 +182,8 @@ static func is_something(one: Dictionary) -> bool:
 
 
 ## Did enough people write about it? "Glass harmonica" is a kind of thing. "Eiffel Tower" is the name of one, that has to be a famous one.
-static func is_known(one: Dictionary, languages: int) -> bool:
-	return one.get("known", 0) >= (NAMED if has_own_name(one.name) and languages > 6 else languages)
+static func is_known(one: Dictionary, languages: int, named := NAMED) -> bool:
+	return one.get("known", 0) >= (named if has_own_name(one.name) and languages > 6 else languages)
 
 
 static func has_own_name(name: String) -> bool:
