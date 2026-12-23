@@ -13,6 +13,7 @@ const WAITS := 25.0
 const HIS_WAY := {"piece": 0.45, "play": 1.5, "act": 1.2, "arrange": 0.5, "furniture": 0.7, "drawing": 0.7, "try": 1.2, "wander": 1.3}
 const FURNITURE_COLORS: Array[String] = ["8a7c92", "7d6a86", "5f7a78", "a89a84", "6f8a84", "94795f", "7c6a58", "8a6a66", "6a7690"]
 
+const STAYS := ["rest", "ponder", "visit", "revisit", "look", "consider", "admire", "beside", "see", "tell", "wander", "meet", "peek", "stand_back", "tea", "look_on", "look_in", "stroll", "imagine", "pace", "tidy"] # what it leaves for a talk with you
 const MUCH := 45.0             # all its wishes together, on a day with little to do
 
 var pace := 1.0
@@ -134,6 +135,9 @@ var counting := Counting.new(self)    # whether what it made has as many legs as
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
+var tales := Tales.new(self)         # stories, a sentence at a time
+var given := ""                      # the name you gave it
+var telling := Telling.new(self)     # what you tell it, over more than one sentence
 var smalltalk := Smalltalk.new(self) # everyday talk
 var refer := Referring.new(self)  # which thing you mean, and what there is to say about it
 var showing := Showing.new(self)  # what you hold out to it
@@ -142,6 +146,7 @@ var nose := Nose.new()           # which places on the web were a waste of time,
 var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var _wonders_back := 0.0
+var listens := 0.0         # seconds: you two are talking, and it stays for that
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
 var _goes := 0                # how often in a row it tried its luck
@@ -252,6 +257,40 @@ func is_free_for_you() -> bool:
 	return doing != "sleep" and not feelings.asleep and _hold.is_empty() and (doing in Petting.AT_REST or doing in ["wander", "visit_go", "petted", "beside", "admire", "tell", "show", "follow", "lead"])
 
 
+## You two are talking. Whatever it was off to can wait, and from far away it comes closer.
+func stays_with_you(long := 26.0) -> void:
+	feelings.talks = long
+	if not _can_stay():
+		return
+	listens = long
+	feelings.talks = long
+	var o := _world.other_of(whose) # and he doesn't talk into it
+	if o:
+		o.feelings.talks = maxf(o.feelings.talks, 14.0)
+	if _here().distance_to(_flat(_player.position)) > 5.0 and (is_free_for_you() or _walking and job.is_empty()) and doing != "visit_go":
+		_stand_still()
+		thought.forget()
+		doing = "visit_go"
+		_go(_beside_you())
+
+
+func _can_stay() -> bool:
+	return _hold.is_empty() and _carried == null and _flight <= 0.0 and _desk == null and _try == null and architect._high.is_empty() and not in_bed and deeds.following <= 0.0 \
+			and (doing in STAYS or _walking and doing.ends_with("_go") and not doing in ["lead_go", "follow_go", "bring_go", "fetch_go", "game_go", "host_go", "feast_go", "lift_go", "apart_go", "up_go", "ask_room_go", "climb_go"])
+
+
+## It stands there and listens. true: that's all it does now.
+func _is_listening(delta: float) -> bool:
+	listens -= delta
+	if doing == "visit_go" or not _can_stay() or _here().distance_to(_flat(_player.position)) > 8.0:
+		return false
+	_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-7.0 * delta))
+	cat.position += _velocity * delta
+	cat.speed = _velocity.length()
+	looks_at_you = maxf(looks_at_you, 0.6)
+	return true
+
+
 func _stand_still() -> void:
 	_walking = false
 	cat.pose = Vector4.ZERO
@@ -349,6 +388,9 @@ func tick(delta: float) -> void:
 		_flight -= delta / (0.9 if _company.helped <= 0.0 else 0.5) * feelings.pace_at(_craft(job))
 		if _flight <= 0.0:
 			_land()
+	feelings.talks = maxf(feelings.talks - delta, 0.0)
+	if listens > 0.0 and _is_listening(delta):
+		return
 	if _walking:
 		_walk(delta)
 		return
@@ -1084,6 +1126,9 @@ func _sit_with_you() -> void:
 	_think_of([_sign("you")])
 	cat.pose = Vector4(0, 0, 0, 0.16)
 	_side_look = Vector2.from_angle(_rng.randf() * TAU) * 5.0
+	if listens > 0.0: # it came to talk
+		_be("visit", _rng.randf_range(10.0, 22.0))
+		return
 	var alone := _with_you.show_what_it_made()
 	if not alone.is_empty():
 		_think_of([_shape_of(alone)])
@@ -3369,6 +3414,9 @@ func _show(delta: float) -> void:
 	if look.is_finite() and look.distance_to(cat.position) > 1000.0: # you aren't there at all
 		look = Vector3.INF
 	cat.look_target = look
+	if listens > 0.0 and cat.speed < 0.3 and doing != "work" and not quirks.is_moving() and _can_stay():
+		var you := _flat(_player.position) - _here()
+		cat.rotation.y = lerp_angle(cat.rotation.y, atan2(-you.x, -you.y), 0.06)
 	# While standing at its work it turns to face it.
 	if not _walking and doing in ["imagine", "work", "draw", "admire"] and _node and not quirks.is_moving():
 		var to := _flat(_node.global_position) - _here()

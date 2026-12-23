@@ -32,6 +32,9 @@ func _f() -> Feelings:
 
 ## The saying that fits best, looked for in the whole and in each of its sentences. {} if there is none.
 func hears(said: String, names: Dictionary) -> Dictionary:
+	var of_it := _m.tales.about_it(said)
+	if not of_it.is_empty():
+		return of_it
 	if _f().age < other_until: # "tell the cat i said hi" "what did it say?"
 		said = RegEx.create_from_string("\\b(?:he|him|she|her%s)\\b" % ("|it" if _m.whose == "raccoon" else "")).sub(said, "the " + _m.refer.other_name(), true)
 	var here := _right_now(said)
@@ -164,7 +167,14 @@ func by_kind(kind: String) -> Dictionary:
 func answer(saying: Dictionary) -> Array:
 	if str(saying.kind).begins_with("other"):
 		other_until = _f().age + 70.0 * maxf(_m.pace, 1.0)
-	var says := Feelings._freshest(filled(saying.cat if _m.whose == "cat" else saying.raccoon), _f().said)
+	if saying.kind == "story":
+		return [_m.tales.begins(), "idea", ""]
+	if saying.kind == "your name" and _m.given != "":
+		return [Feelings._freshest(("%s. you gave it to me. i turn around when you say it.|%s. i was cat before. that still works, too." if _m.whose == "cat" else "%s. it's on the door. or it will be.|%s! and don't wear it out.").replace("%s", _m.given), _f().said), "happy", ""]
+	var ways: String = saying.cat if _m.whose == "cat" else saying.raccoon
+	if ways.contains("{fact}") and ways.contains("|") and not _f().subjects.keys().any(func(n: String) -> bool: return Cards.fact_of(n) != ""):
+		ways = "|".join(PackedStringArray(Array(ways.split("|")).filter(func(w: String) -> bool: return not w.contains("{fact}"))))
+	var says := Feelings._freshest(filled(ways), _f().said)
 	return [Talking.sayable(says) if not WithYou.can_be_said(says) else says, saying.tone, saying.deed]
 
 

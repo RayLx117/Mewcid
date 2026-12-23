@@ -156,6 +156,8 @@ func understand(text: String) -> Dictionary:
 		if hit and t[0] == "sweet" and _is_about_others(said):
 			continue
 		if hit == null:
+			if t[0] == "make" and YourWords._has("\\bmak(?:e|es|ing) (?:me|you|him|her|us|them|it|people|everyone|everybody|somebody|someone|my [a-z]+|your [a-z]+)\\b (?:all |so |really |very |a bit |feel|blush|laugh|cry|smile|happy|sad|mad|angry|nervous|want|think|wonder|hungry|tired|sick|jealous|proud|look|sound|work|easier|better|worse|dizzy|scared|jump|dance|sleepy|curious|crazy|special|mine|yours|up|go|stop|do|say|be|seem)", said):
+				continue
 			if t[0] == "make":
 				var wish := _wished_for(said)
 				if wish != "":
@@ -288,6 +290,8 @@ func _strange_in(text: String) -> String:
 		if i > 0 and w[0] != w[0].to_lower() and w != w.to_upper():
 			continue
 		var word := YourHands.clean_word(w)
+		if w.contains("'") or Spelling.is_a_word(word.trim_suffix("s")) and Spelling.is_common(word, 2): # "couldn't" is no thing
+			continue
 		if word.length() > maxi(best.length(), 4) and not YourWords.is_ordinary(word) and not YourWords.is_rude(word) and not _m._world.words_read.has(word) and not word.contains(" "):
 			best = word
 	return best
@@ -354,6 +358,83 @@ func _listen(said: String, meant: Dictionary, alone: Dictionary) -> void:
 	meant.about = ""
 
 
+## "Can I call you Mochi?" "What should I call you?" - "Mochi." From then on that's its name, and it comes when you say it.
+func _names_me(said: String) -> bool:
+	var bare := said.rstrip("?!., ")
+	var hit := YourWords._has("^(?:so |ok |hey |well |from now on |then |maybe |hm |i think )*(?:(?:can|could|may|should) i (?:just )?(?:call|name) you|i(?:'ll| will| want to| would like to|'d like to|'m going to|'m gonna|'m) (?:just )?(?:call|name|calling|naming) you|your (?:new |real )?name (?:is|should be|will be)(?: now)?|you(?:'re| are) (?:now )?(?:called|named)|you look like an?|let's call you) ([a-z][a-z' -]{1,20}?)(?: now| from now on| instead| then| if that's ok| okay)*$|^([a-z][a-z'-]{2,16}) (?:suits|fits) you(?: better| well| more)?$", bare)
+	var x := (hit.get_string(1) + hit.get_string(2)).strip_edges() if hit else ""
+	if hit == null and _f().age < _name_me_until:
+		var only := YourWords._has("^(?:um+ |uh+ |hm+ |ok |maybe |how about |what about |i'll say |i think )*([a-z][a-z'-]{1,16}(?: [a-z][a-z'-]{1,12})?)$", bare)
+		x = only.get_string(1) if only and not only.get_string(1) in ["yes", "no", "nothing", "never mind", "i don't", "dunno", "ok", "okay", "wait", "that's cute", "i know", "not sure"] and not only.get_string(1).begins_with("i ") else ""
+	_name_me_until = -1.0
+	if YourWords._has("^(?:so |ok |hey |and |but )*(?:what (?:should|can|do|may) i (?:call|name) you|(?:do you|don't you) (?:have|want) a (?:real |proper |better |new )?name|can i (?:give you a name|name you)|i(?:'ll| want to| will) (?:give you a name|name you)|(?:i mean )?do you have a real name|you need a (?:real |proper )?name)$", bare):
+		_name_me_until = _f().age + 60.0 * maxf(_m.pace, 1.0)
+		_later(Feelings._freshest("%s. but you may give me another one. say one.|only cat, so far. do you have one for me? say it.".replace("%s", _m.given if _m.given != "" else "cat") if _m.whose == "cat" else "%s. unless you've got something with more swing. say it.|depends. what have you got? make it good.".replace("%s", _m.given if _m.given != "" else "raccoon"), _f().said), "idea", "nothing", "", 0.6, {"kind": "talk"}, "own")
+		return true
+	if x == "" or x in ["cat", "raccoon", "a", "the", "later", "back", "that", "it", "this", "crazy", "cute", "tired", "sad", "happy"] or x.split(" ").size() > 2 or hit and bare.contains("look like a") and Takes.sort_of(x) != "":
+		return false
+	if YourWords.is_rude(x) or sayable(x) == "":
+		_later("hm. say another one." if _m.whose == "cat" else "nice try. another one.", "plain", "nothing", "", 0.5, {"kind": "talk"}, "own")
+		_name_me_until = _f().age + 60.0 * maxf(_m.pace, 1.0)
+		return true
+	_m.given = x
+	_f().feel("you gave it a name", {"joy": 0.3, "company": 0.25, "pride": 0.15, "you.warmth": 0.08, "you.trust": 0.05}, "%s gave me a name. %s. I said it a few times when nobody was there. It fits." % [Senses._first(_f().your_name()), x.capitalize()])
+	_later(Feelings._freshest(("%s. ... %s. oh. that's me now. i like how it lands.|%s? i turned around before i knew it. so it's right." if _m.whose == "cat" else "%s! i can see it on a sign already. big letters.|%s. yes. that's a name with a roof on it.").replace("%s", x), _f().said), "happy", "nothing", "", 0.6, {"kind": "talk"})
+	return true
+
+
+var _name_me_until := -1.0
+var _wants_place := {}          # "can we move it somewhere nicer?": it asked you where to
+
+## What you say in passing, as the order it is: "is it gonna have stairs?", "no wait, next to the tree", "by the door maybe".
+func _in_other_words(said: String) -> String:
+	const AT := "next to|beside|near|close to|by|behind|in front of|on top of|between|left of|right of|against|around|in|inside|over"
+	var bare := said.rstrip("?!., ")
+	var f := _f()
+	var where := YourWords._has("^(?:no+,? |wait,? |actually,? |sorry,? |hm+,? |um+,? |maybe,? |ok,? |just |how about |what about |put it |then |i think |i meant? |not there,? )*((?:right |just |over )?(?:%s) (?:the |that |this |your |my |me\\b|here\\b|there\\b).{0,40}?|(?:over |right )?(?:here|there))(?: maybe| please| i think| then| instead| would be (?:nice|good|cool))*$" % AT, bare)
+	if where and not _wants_place.is_empty() and f.age < float(_wants_place.until):
+		var what := str(_wants_place.what)
+		_wants_place = {}
+		return "move %s %s" % [what, where.get_string(1)]
+	_wants_place = {} if f.age > float(_wants_place.get("until", 0.0)) else _wants_place
+	if where and not _before.is_empty() and f.age - float(_before.at) < 60.0 * maxf(_m.pace, 1.0) and YourWords._has("^(?:no|wait|actually|sorry|not there|hm|maybe|i mean)", bare):
+		var was := RegEx.create_from_string("\\b(?:right |just |over )?(?:%s) (?:the |that |this |your |my |me\\b|here\\b|there\\b).*$|\\b(?:over |right )?(?:here|there)$" % AT).sub(str(_before.said), where.get_string(1))
+		if was != str(_before.said):
+			return was
+		if YourWords._has("\\b(?:put|move|place|build|make|want)\\b", str(_before.said)):
+			return "put it " + where.get_string(1)
+	if now.is_open() and (_m.refer.waited_for().get("about", "") != ""):
+		var has := YourWords._has("^(?:so |and |oh |ok |cool |but )*(?:is it (?:going to|gonna)|will it|does it|can it|could it|should it|would it)(?: also| even)? (?:have|get|come with) ((?:an? |some |any |lots of |many )?[a-z][a-z' -]{2,30})$", bare)
+		if has:
+			return "make it with " + has.get_string(1).replace("any ", "")
+	return ""
+
+
+var _before := {}               # what you said about some thing a moment ago
+
+## "No, the lighthouse, not the teapot": the same again, but about the lighthouse. "" if it's nothing like that.
+func _corrected(said: String) -> String:
+	if _before.is_empty() or _f().age - float(_before.at) > 60.0 * maxf(_m.pace, 1.0):
+		return ""
+	var bare := said.rstrip("?!., ")
+	var hit := YourWords._has("^(?:no+|nope|not that(?: one)?|wrong(?: one)?|sorry|oops|wait|i meant?|i was talking about)\\b[,. ]*(?:(?:no|not that one|sorry|i meant?|i was talking about|the other one)[,. ]+)*(?:the |that |your |my )([a-z][a-z' -]{1,30}?)(?:[, ]+(?:and )?not (?:the |that |your )[a-z' -]+)?$|^not (?:the |that |your )[a-z' -]+?,? (?:but )?(?:the |that |your )([a-z][a-z' -]{1,30})$", bare)
+	if hit == null:
+		return ""
+	var x := "the " + (hit.get_string(1) + hit.get_string(2)).strip_edges()
+	var it := _m.refer.pick(x, [], true)
+	if it.items.is_empty() or not it.named and it.score < 0.7:
+		return ""
+	_m.refer.last = int(it.items[0].get("id", -1))
+	var was := str(_before.said)
+	var out := RegEx.create_from_string("\\b(?:the|that|this|your) (?:[a-z]+ ){0,2}?(?:%s|thing|one)\\b" % Deeds._safe(_last_named)).sub(was, x) if _last_named != "" else was
+	if out == was:
+		out = RegEx.create_from_string("\\b(?:it|that|this)\\b").sub(was, x)
+	return out if out != was else x
+
+
+var _last_named := ""           # the thing the sentence before was about
+
+
 func hear(text: String) -> void:
 	var f := _f()
 	lines.append(["you", text])
@@ -375,17 +456,56 @@ func hear(text: String) -> void:
 		if what and what.get_string(1).split(" ").size() < 6 and Takes.sort_of(_thing_in(what.get_string(1))) != "":
 			right = "%s %s" % ["build" if _m.whose == "raccoon" else "make", what.get_string(1)]
 			said = right
+	_m.stays_with_you(45.0 if _m.telling.is_on() else 26.0)
+	var name_it := _m.refer.the_name(said)
+	var instead := _corrected(said)
+	if _m.tales.hears(said):
+		return
+	if _names_me(said):
+		return
+	var go := _m.telling.as_order(said)
+	if go == "":
+		go = _in_other_words(said)
+	if go != "":
+		right = go
+		said = go
+	elif name_it != "":
+		right = "call it " + name_it
+		said = right
+	elif instead != "":
+		right = instead
+		said = instead
+	var after_no := YourWords._has("^(?:no+|nah|nope|yes|yeah|ok|okay)[,. ]+(?!not\\b|more\\b|one\\b|way\\b|idea|problem|thank|need|worries|doubt|longer|matter|clue|i (?:don't|do not|didn't|mean)\\b)(\\S+ \\S+ .+)$", said)
+	if after_no and instead == "" and go == "" and _m.deeds.open.is_empty() and _m.showing.asks == "" and _m.refer.open.is_empty(): # "no, it's actually really nice" is about how nice it is
+		var rest := after_no.get_string(1)
+		if _m.smalltalk.hears(rest, _m.refer.names()).get("score", 0.0) >= 0.8 or not understand(rest).kind in ["", "topic", "doing", "no", "yes"] or not _m.refer.asks(rest).is_empty():
+			said = rest
+			right = rest
+	if now.is_open() and YourWords._has("\\b(?:it|that|this|the|make|put|move|turn|paint|call)\\b", said):
+		_before = {"said": said, "at": f.age}
 	var alone := understand(right)
 	var meant := now.belongs(right, alone)
 	_m.looks_at_you = 6.0
 	var heard := _m._with_you.heard
 	meant.said = said
-	meant.ones = _what_you_want(said, meant, search_in(text.to_lower().replace("’", "'").strip_edges()))
-	if meant.ones.is_empty() and not meant.has("shown"):
+	var search := search_in(text.to_lower().replace("’", "'").strip_edges())
+	meant.ones = []
+	_m.telling.mind_the_words(said)
+	var told := _m.telling.hears(said, meant) if search.is_empty() and not meant.kind in ["in need", "name", "sorry", "mean"] and not (_m.deeds.open.size() > 0 and meant.kind in ["yes", "no", "no idea", "please", "change"]) and f.you.hurt < 0.7 else {}
+	if not told.is_empty():
+		meant.saying = told
+		meant.kind = "talk" if meant.kind != "private" else "private"
+		meant.about = ""
+	else:
+		meant.ones = _what_you_want(said, meant, search)
+	if told.is_empty() and meant.ones.is_empty() and not meant.has("shown"):
 		_listen(said, meant, alone)
 	heard.hear(right, meant)
 	meant.text = text
 	meant.since = heard.talked(meant.about, meant.kind) if meant.kind in TOPICS else ""
+	if _m.refer.last >= 0 and meant.kind in ["thing", "order", "change", "like", "what is", "topic", "why"]:
+		var that := _m._world.by_id(_m.refer.last)
+		_last_named = World.name_of(that) if not that.is_empty() else ""
 	_it_matters(meant)
 	meant.will = now.takes_in(meant) if meant.ones.is_empty() else ""
 	_find_words(text, meant)
@@ -1120,7 +1240,7 @@ func _by_instinct(meant: Dictionary) -> void:
 			deed = "look up"
 			tone = "idea"
 		_:
-			if about != "" and not Spelling.is_common(about, 2):
+			if about != "" and not Spelling.is_common(about, 2) and not (Spelling.is_a_word(about) and not Kinds.is_a_thing(about)):
 				_m._think_of([_m._sign("?")])
 				says = "%s? what's that?|i don't know the word %s." % [about, about]
 				tone = "idea"
@@ -1170,6 +1290,7 @@ func _later(says: String, tone: String, deed: String, about: String, wait: float
 
 
 func tick(delta: float) -> void:
+	_m.tales.tick(delta)
 	if _wait < 0.0:
 		return
 	_wait -= delta

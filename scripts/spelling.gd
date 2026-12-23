@@ -31,6 +31,9 @@ static var _slips := {}            # what the wrong key costs
 static var _pairs := {}            # and which of them follow each other
 
 
+## Places, days and such: the list has only what is written small.
+const PROPER := "france paris germany berlin munich spain madrid barcelona italy rome venice milan england london britain scotland ireland dublin wales europe asia africa america australia antarctica usa canada toronto mexico brazil argentina chile peru colombia cuba japan tokyo kyoto osaka china beijing shanghai korea seoul india delhi mumbai pakistan thailand bangkok vietnam indonesia bali philippines malaysia singapore taiwan russia moscow ukraine kyiv poland warsaw austria vienna switzerland zurich netherlands amsterdam holland belgium brussels sweden stockholm norway oslo denmark copenhagen finland helsinki iceland greece athens turkey istanbul egypt cairo morocco kenya nigeria ethiopia ghana israel iran iraq dubai qatar portugal lisbon hungary budapest prague croatia romania hawaii alaska california texas florida york chicago boston seattle denver vegas angeles francisco washington miami atlanta philadelphia portland austin dallas houston detroit ohio michigan georgia virginia carolina tennessee kentucky arizona nevada utah colorado oregon jersey english french german spanish italian japanese chinese korean russian american british canadian mexican monday tuesday wednesday thursday friday saturday sunday january february april june july august september october november december christmas halloween thanksgiving easter hanukkah ramadan diwali disney pixar netflix youtube google minecraft roblox fortnite pokemon mario zelda nintendo playstation xbox lego barbie batman superman spiderman marvel"
+
 static func _open() -> void:
 	if not _known.is_empty():
 		return
@@ -46,6 +49,10 @@ static func _open() -> void:
 		line += 1
 	for w in FINE.split(" ", false):
 		_known[w] = 1
+	for w in PROPER.split(" ", false):
+		if not _known.has(w):
+			_known[w] = 1
+			_put(w)
 	for w in ["raccoon", "kitty", "hello", "okay", "yeah"]:
 		_known[w] = 0
 		_put(w)

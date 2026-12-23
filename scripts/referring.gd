@@ -13,7 +13,8 @@ const OVER_THERE := "\\b(?:over there|there|up there|in front of (?:me|us|you)|i
 const NEAR := "\\b(?:next to|beside|near|by|close to|at|against|behind|in front of|around|across from|under|on top of|on|left of|right of|between)\\b"
 const MOST := {
 	"big": "\\b(?:biggest|largest|hugest|most (?:huge|enormous|massive))\\b", "small": "\\b(?:smallest|tiniest|littlest)\\b", "tall": "\\b(?:tallest|highest)\\b", "low": "\\b(?:shortest|lowest|flattest)\\b", "new": "\\b(?:newest|latest|most recent|last)\\b",
-	"old": "\\b(?:oldest|first|earliest)\\b", "loved": "\\b(?:favou?rite|best|prettiest|nicest|coolest|most (?:beautiful|loved))\\b", "unloved": "\\b(?:worst|ugliest|least favou?rite)\\b", "near": "\\b(?:nearest|closest)\\b", "far": "\\b(?:farthest|furthest)\\b",
+	"old": "\\b(?:oldest|first|earliest)\\b", "loved": "\\b(?:favou?rite|best|prettiest|nicest|coolest|most (?:beautiful|loved))\\b", "unloved": "\\b(?:worst|ugliest|least favou?rite)\\b", "weird": "\\b(?:weirdest|strangest|craziest|oddest|funniest|silliest|wildest|scariest|creepiest|most (?:unusual|random|interesting))\\b", "hard": "\\b(?:hardest|trickiest|most (?:difficult|complicated)|longest to (?:make|build))\\b", "cute": "\\b(?:cutest|sweetest|softest|most adorable)\\b",
+	"near": "\\b(?:nearest|closest)\\b", "far": "\\b(?:farthest|furthest)\\b",
 }
 const LOOKS := {
 	"big": "\\b(?:big|bigger|huge|giant|large|larger|enormous|massive|gigantic)\\b", "small": "\\b(?:small|smaller|tiny|little|mini|teeny|baby)\\b", "tall": "\\b(?:tall|taller|high|higher)\\b", "flat": "\\b(?:flat|low|short|shorter)\\b", "long": "\\b(?:long|longer|wide)\\b", "thin": "\\b(?:thin|skinny|narrow)\\b",
@@ -37,6 +38,8 @@ var last := -1:                 # the number of the thing you two talk about
 var recent := []                # the ones before that, newest first: "put them next to each other"
 var last_b := -1                # and of the building
 var repeat := {}                # the last order about a thing: "a bit more"
+var wants_name := -1            # you wanted to give that one a name, and now you say it
+var _name_until := -1.0
 var open := {}                  # it asked you which one: {"ask": things, "said", "until"}
 var _breath := {}               # what the same sentence was about a moment ago
 var _m: CatMind
@@ -153,6 +156,9 @@ func _when(item: Dictionary) -> float:
 ## among: only these. loose: "that" alone is enough.
 func pick(said: String, among: Array = [], loose := true) -> Dictionary:
 	said = said.to_lower().replace("’", "'")
+	var without := RegEx.create_from_string(",? *\\b(?:and |but )?(?:not|instead of|rather than) (?:the|that|this|your|my) [a-z' -]+?(?=,|$| but )").sub(said, "") # "the lighthouse, not the teapot"
+	if without != said and YourWords._has("[a-z]{3}", without):
+		said = without.strip_edges().trim_prefix("but ").lstrip(", ")
 	var all: Array = among if not among.is_empty() else things()
 	var none := {"items": [], "score": 0.0, "named": false, "missing": ""}
 	if all.is_empty():
@@ -484,6 +490,9 @@ func _measure(item: Dictionary, most: String) -> float:
 		"old": return -_when(item)
 		"loved": return item.get("fondness", 0.0) + 0.3 * item.get("care", 0.0) + 0.2 * item.get("score", 0.5) + 0.3 * float(World.maker_of(item) == _m.whose)
 		"unloved": return -item.get("fondness", 0.0) - 0.4 * item.get("score", 0.5)
+		"weird": return 0.6 * float(absi(hash(World.name_of(item))) % 100) / 100.0 + 0.7 * float(not Spelling.is_common(World.name_of(item), 2)) + 0.3 * float(World.maker_of(item) == _m.whose)
+		"cute": return 0.6 * float(absi(hash(World.name_of(item) + "cute")) % 100) / 100.0 + 0.8 * float(Takes.sort_of(World.name_of(item)) in ["animal", "bird", "fish", "cat", "raccoon"]) - 0.02 * size.y
+		"hard": return float(World.design_of(item.recipe).order.size()) if item.has("recipe") and item.type != "drawing" else 0.0
 		"near": return -World.spot_of(item).distance_to(CatMind._flat(_m._player.position))
 		"far": return World.spot_of(item).distance_to(CatMind._flat(_m._player.position))
 	return 0.0
@@ -658,7 +667,43 @@ func asks(said: String) -> Dictionary:
 	var by_name := _asks_by_name(said)
 	if not by_name.is_empty():
 		return by_name
+	var top := _asks_for_the_most(said)
+	if not top.is_empty():
+		return top
 	return _asks(said)
+
+
+## "What's the weirdest thing you've ever made?" One of them, and why that one.
+func _asks_for_the_most(said: String) -> Dictionary:
+	var hit := YourWords._has("^(?:so |and |ok |hey |well |then )*(?:what(?:'s| is| was|s)|which (?:one |thing )?(?:is|was)|show me|tell me(?: about)?) (?:the |your )((?:most |least )?[a-z]+)(?: ([a-z]+))?((?: (?:that )?(?:you|u|he|the cat|the raccoon|the other one)(?:'ve| have| has|'s)? (?:ever |just )?(?:made|built|done|created|sculpted|painted|drawn|did))?)(?: so far| here| ever| of all| yet| to (?:make|build))*$", said)
+	if hit == null or hit.get_string(3) == "" and hit.get_string(2) != "" and YourWords._has(A_THING, hit.get_string(2)) == null:
+		return {}
+	var most := ""
+	for m: String in MOST:
+		if YourWords._has(MOST[m], hit.get_string(1)):
+			most = m
+	if most == "" or hit.get_string(2) == "" and hit.get_string(3) == "":
+		return {}
+	var whose := _m.whose
+	if YourWords._has("\\b(?:he|cat|raccoon|other one)\\b", hit.get_string(3)):
+		whose = "cat" if whose == "raccoon" else "raccoon"
+	var some := things().filter(func(i: Dictionary) -> bool: return hit.get_string(3) == "" or World.maker_of(i) == whose)
+	if some.is_empty():
+		return {}
+	some.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _measure(a, most) > _measure(b, most))
+	var item: Dictionary = some[0]
+	last = int(item.get("id", -1))
+	last_b = -1
+	var it := called(item)
+	var cat := _m.whose == "cat"
+	var says: String = {
+		"weird": "%s. i looked at it for a day and still don't know who had the idea.|%s. it was normal when i started." if cat else "%s. don't ask. okay, ask.|%s. i was tired and very sure of myself.",
+		"loved": "%s. it looks back when i look at it.|%s. i say good night to it. only to it." if cat else "%s. look at it. now look at me. see it?|%s! i'd sign it twice.",
+		"hard": "%s. i took it apart two times in my head first.|%s. the small parts didn't want to stay." if cat else "%s. sweat, tears, glue. mostly glue.|%s. i nearly bit it.",
+		"cute": "%s. i have to look away sometimes.|%s. it's the shape. or the size. or all of it." if cat else "%s. i have a soft side. it's %s.|%s. don't tell the bricks.".replace("it's %s", "it's that one"),
+		"unloved": "%s. i put it where it can't see me.|%s. it isn't its fault. it's mine." if cat else "%s. we don't talk about it.|%s. it was a monday.",
+	}.get(most, "%s. " + _where_short(item) + ".")
+	return {"what": "which", "says": "|".join(PackedStringArray(Array(says.split("|")).map(func(w: String) -> String: return w.replace("%s", it)))), "tone": "idea", "item": item, "about": World.name_of(item), "ask": []}
 
 
 ## Once a thing has a name, people say "he" and "she" about it.
@@ -691,6 +736,12 @@ func _asks_by_name(said: String) -> Dictionary:
 		return it.items[0] if it.items.size() == 1 and it.named else {}
 	if YourWords._has("^(?:so |and |ok |hey )*(?:what (?:are|were) (?:all )?(?:their|the|your|all the|all of their|everybody's|everyone's) names(?: again)?|do (?:they|your things|all of them|the things) (?:all )?have names|who has a name|which ones? (?:have|has) (?:a )?names?|(?:tell me|say|list) (?:all )?(?:their|the|all the) names)$", said):
 		return _tell("all names", "", said, null).merged({"what": "all names"}, true)
+	if YourWords._has("^(?:so |and |ok |hey |oh |wait |please )*(?:can|could|may|should|shall) (?:i|we) (?:please )?(?:re)?(?:name|give) (?:it|that|this|him|her|that one|this one)(?: a (?:new )?name| something)?$|^i want to (?:name (?:it|that|him|her)|give (?:it|that|him|her) a name)$", said):
+		var item: Dictionary = find.call("it")
+		if not item.is_empty():
+			wants_name = int(item.id)
+			_name_until = _m.feelings.age + 60.0 * maxf(_m.pace, 1.0)
+			return out.call(item, "yes. i'd like that. what's it called, then?|please. say it slowly, so it hears it, too." if cat else "sure. what'll it be? something with weight.|go. name it. make it good.")
 	var hit := YourWords._has("^(?:so |and |ok |hey |wait )*(?:what(?:'s| is| was)|tell me|say|do you (?:still )?(?:know|remember)|i forgot|remind me(?: of)?|what about) (its|(?:the |your |my |that )?[a-z' -]{3,30}?(?:'s|s')) name(?: again| called)?$|^(?:so |and |ok |hey |wait )*(?:(?:do|can) you (?:still )?(?:remember|know|tell me) |remind me |i forgot |tell me |what )?(?:what|how|did) (?:did )?(?:we|you|i|is|was) ?(?:call|called|name|named|did (?:we|you|i) (?:call|name)) (.{2,30}?)(?: again)?$|^(?:do|can) you (?:still )?(?:remember|know) (?:what )?(.{2,30}?) (?:is|was) (?:called|named)(?: again)?$", said)
 	if hit:
 		var x := (hit.get_string(1).trim_suffix("'s") + hit.get_string(2) + hit.get_string(3)).strip_edges()
@@ -957,7 +1008,7 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 	if what == "points" and pick(x, [], false).missing != "":
 		return {}
 	if w.has("ask"):
-		if what in ["where"]:
+		if what in ["where", "why", "like it", "praise", "unkind", "done", "how made", "old", "is so", "feels", "name", "looks like", "is a", "not one", "points"]: # the likeliest. Only an order is worth asking back
 			w = {"item": w.ask[0]}
 		elif what in ["what"] and w.ask.size() > 1:
 			return out.call("there are %d. %s" % [w.ask.size(), " and ".join(PackedStringArray(apart(w.ask).slice(0, 3)))], "idea").merged({"ask": w.ask}, true)
@@ -1639,3 +1690,18 @@ func _looks_at_the_floor(eye: Vector2, look: Vector2) -> Vector2:
 		if along.y < -0.05:
 			far = clampf(_m._player.camera.global_position.y / -along.y * Vector2(along.x, along.z).length(), 1.5, 14.0)
 	return eye + look * far
+
+
+## You said you'd name it, and now you say "gerald". "" if that's something else.
+func the_name(said: String) -> String:
+	if wants_name < 0:
+		return ""
+	var id := wants_name
+	wants_name = -1
+	if _m.feelings.age > _name_until or _world().by_id(id).is_empty():
+		return ""
+	var hit := YourWords._has("^(?:um+ |uh+ |hm+ |ok |okay |maybe |how about |what about |call it |name it |it's |its name is |i'll call it |let's call it |i want to call it |the name is )*([a-z][a-z' -]{1,22})$", said.strip_edges().rstrip("?!., "))
+	if hit == null or hit.get_string(1) in ["no", "nothing", "never mind", "nevermind", "i don't know", "idk", "dunno", "yes", "wait"] or hit.get_string(1).split(" ").size() > 3:
+		return ""
+	last = id
+	return hit.get_string(1)

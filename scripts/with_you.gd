@@ -939,7 +939,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data()}
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "tales": _m.tales.told.duplicate()}
 
 
 func from_data(d: Variant) -> void:
@@ -961,3 +961,10 @@ func from_data(d: Variant) -> void:
 	if d.get("made_alone") is float:
 		made_alone = int(d.made_alone)
 	heard.from_data(d.get("heard"))
+	_m.telling.from_data(d.get("stories"))
+	_m.given = str(d.get("given", "")).left(24) if d.get("given", "") is String else ""
+	_m.tales.told = {}
+	if d.get("tales") is Dictionary:
+		for i: Variant in d.tales:
+			if d.tales[i] is float or d.tales[i] is int:
+				_m.tales.told[str(i)] = int(d.tales[i])

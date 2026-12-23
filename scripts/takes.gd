@@ -15,6 +15,10 @@ const MASS := " pizza homemade water rain snow ice hail fog mist wind thunder li
 
 const NOT_ABOUT := ["one", "back", "left", "right", "like", "well", "good", "best", "first", "last", "second", "other", "being", "game", "home", "world", "nice", "mean", "mine", "can", "may", "might", "will", "even", "still", "over", "out", "off", "down", "here", "there", "place", "make", "made", "look", "watch", "fall", "spring", "light", "house", "building", "room", "bit", "stuff", "change", "fine", "cool", "pretty", "funny", "scary", "raccoon", "cat", "kitty"]
 
+## What one does as often as it's a thing: "take care of him" isn't about a take, "the drive home" is about a drive.
+const DONE := " take drive walk run talk call help work watch look love hate need want hope wish guess play fight kiss hug cry laugh smile sleep dream rest eat drink cook clean wash cut fix break build paint draw print play record film text mail email post ship order buy sell trade pay cost charge rent move turn push pull lift drop throw catch kick hit punch shoot fire ride fly sail swim climb jump dance sing drum ring knock bark smell taste touch feel hear stop start end finish wait stay leave visit travel plan bet win lose score race hunt fish plant water feed train teach study test check mark sign name address dress shop store park land book cover paper screen mouse bug duck bear fly head face hand back shoulder arm leg foot stand sit lie set show share act perform host guard rule lead follow judge doctor nurse cure treat pack store bag box can tin bowl plate dish spoon fork knife hammer nail screw saw drill tape glue stick rock roll iron steel mine dig bury burn heat cool freeze melt rain snow storm wind blow shade light lamp star sun moon ground floor wall roof bridge cross block brick stone sand dust dirt mud tower house room bed table chair desk seat bench shelf ship boat dock harbor camp tent fall trip slip skip pass kid baby mother father parent partner date match marry mind care worry doubt question answer reply comment note list type spell sound noise tone tune cheer joke trick prank surprise present gift award prize crash wreck damage crack split tear rip scratch bite sting peel slice chop mix stir bake roast grill toast fry boil steam smoke butter salt pepper sugar honey "
+const ITS := ["a", "an", "the", "my", "your", "our", "his", "her", "their", "its", "this", "that", "these", "those", "some", "any", "no", "another", "every", "new", "old", "big", "little", "good", "bad", "nice", "first", "last", "next", "of", "about", "with", "for", "from", "into", "by", "favorite", "best", "two", "three", "many", "more", "much"]
+
 static var _sort := {}             # word -> what sort of thing
 static var _meanings := ""         # every word and what the dictionary says
 static var _told := {}             # lines it said not long ago
@@ -148,6 +152,6 @@ static func about_in(said: String) -> String:
 		if i > 0 and CLEAR.has(_sort.get(words[i - 1] + " " + words[i], "")):
 			return words[i - 1] + " " + words[i]
 		var before := words[i - 1] if i > 0 else ""
-		if words[i].length() > 2 and not Ear.SOFT.has(words[i]) and not before in ["to", "i", "you", "we", "they", "he", "she", "it", "can", "will", "don't", "very", "so", "too", "really", "not"] and not words[i] in NOT_ABOUT and CLEAR.has(sort_of(words[i])):
+		if words[i].length() > 2 and not Ear.SOFT.has(words[i]) and not before in ["to", "i", "you", "we", "they", "he", "she", "it", "can", "will", "don't", "very", "so", "too", "really", "not"] and not words[i] in NOT_ABOUT and (before in ITS or not DONE.contains(" " + words[i] + " ")) and CLEAR.has(sort_of(words[i])):
 			return words[i]
 	return ""

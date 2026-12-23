@@ -4,6 +4,7 @@ extends CanvasLayer
 ## stands here, too, in case you looked away. See talking.gd.
 
 const HEARD := 14.0
+const CALLED := 90.0            # metres their own name carries, and you, if nobody is closer
 const KEPT := 7
 const STAYS := 16.0             # seconds
 
@@ -14,6 +15,8 @@ var _log := VBoxContainer.new()
 var _lines: Array[Dictionary] = []
 var _talked := -1e6             # when you said something last
 var _time := 0.0
+var _with: CatMind              # whom you talked with last
+var _too := {}                  # the other one, who answers after this one
 var _fresh := false             # nothing written yet
 
 @onready var main: Node3D = get_parent()
@@ -92,24 +95,52 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Who hears that?
+## Who hears that? Whoever you call by name, wherever it is. Then the one you were just talking with, then the one who is near.
+## If nobody is, the nearest one hears that you say something, and comes.
 func listener(text: String) -> CatMind:
-	var words := " " + text.to_lower() + " "
+	var named := _named_in(_plain_names(text))
 	var best: CatMind
-	var near := HEARD
+	var near := INF
 	for m: CatMind in main.world.minds():
 		var far: float = m._here().distance_to(CatMind._flat(main.player.position))
-		if far > HEARD * 1.6:
+		if far > CALLED:
 			continue
-		if m == to and far < HEARD or (words.contains(m.whose) and not words.contains("the " + m.whose)):
+		if named == m.whose or named == "" and m == to and far < HEARD:
 			return m
-		# Whoever you were just talking with is the one you mean, even if the other stands closer.
-		if m.talking.now.is_open():
-			far = far * 0.2 - m.talking.now.turn * 1e-4
+		if m.doing == "sleep":
+			far += CALLED
+		elif far < HEARD * 1.6 and m == _with and m.talking.now.is_open():
+			far *= 0.05
+		elif far < HEARD * 1.6 and m.talking.now.is_open():
+			far = far * 0.4 - m.talking.now.turn * 1e-4
 		if far < near:
 			near = far
 			best = m
 	return best
+
+
+## The names you gave them, as what they are: "mochi, come here" -> "cat, come here".
+func _plain_names(text: String) -> String:
+	for m: CatMind in main.world.minds():
+		if m.given != "":
+			text = RegEx.create_from_string("(?i)(?<!call you )(?<!name you )(?<!name is )\\b%s\\b(?! suits| fits)" % Senses._escaped(m.given)).sub(text, m.whose, true)
+	return text
+
+
+func _name_of(whose: String) -> String:
+	for m: CatMind in main.world.minds():
+		if m.whose == whose and m.given != "":
+			return m.given
+	return whose
+
+
+## "Raccoon, ...", "hey cat", "what do you think, raccoon?" is said to him. "What does the raccoon think?" isn't.
+static func _named_in(text: String) -> String:
+	var said := text.to_lower().strip_edges()
+	for row: Array in [["cat", "cat|kitty|kitten|kitty cat|mr\\.? cat"], ["raccoon", "raccoon|racoon|racoo?n|rac+oons?|rocky|trash panda|coon"]]:
+		if RegEx.create_from_string("^(?:(?:hey|hi|hello|yo|ok|okay|so|and|psst|oh|good morning|good night|thanks|thank you|sorry|come here|no|yes|wait|excuse me)[, ]+)*(?:mr |little |my )?(?:%s)\\b(?!'s\\b| is\\b| was\\b| and\\b| has\\b| food\\b| or\\b| can\\b| said\\b| told\\b| looks\\b| does\\b| made\\b| likes\\b| does(?:n'?t)?\\b| are\\b)|(?:,|\\byou|\\bthanks|\\bthank you|\\bnight|\\bmorning|\\bhere|\\bsorry|\\bbye|\\bhey|\\bhi)[, ]+(?:little |my )?(?:%s)[ .!?]*$" % [row[1], row[1]]).search(said):
+			return row[0]
+	return ""
 
 
 func say(text: String) -> void:
@@ -133,7 +164,15 @@ func say(text: String) -> void:
 		return
 	if m.doing == "sleep":
 		_put("", "the %s is asleep" % m.whose)
-	m.talking.hear(text)
+	_with = m
+	var beside: CatMind = main.world.other_of(m.whose)
+	if beside:
+		m.telling.overhears(beside.telling)
+	m.talking.hear(_plain_names(text))
+	if RegEx.create_from_string("(?i)\\b(?:both|you two|you guys|you all|y'?all|everyone|everybody|all of you|the two of you|cat and raccoon|raccoon and cat|hey guys|hi guys|hello guys|guys)\\b").search(text): # then the other one says something, too
+		var o: CatMind = main.world.other_of(m.whose)
+		if o and o._here().distance_to(CatMind._flat(main.player.position)) < HEARD * 1.6 and o.doing != "sleep":
+			_too = {"who": o, "text": text, "first": m, "wait": 0.8}
 
 
 ## If one of them just asked you something, that may be the answer.
@@ -178,7 +217,7 @@ func _put(whose: String, text: String) -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 560
-	l.text = (whose + ":  " if whose != "" else "") + text
+	l.text = (_name_of(whose) + ":  " if whose != "" else "") + text
 	l.add_theme_color_override("font_color", {"cat": Color("ffc9e2"), "raccoon": Color("a9e6d2"), "creator": Color("ffd36b"), "": Color("8f9cc4")}.get(whose, SoftUi.INK))
 	_lines.append({"label": l, "at": _time})
 	while _lines.size() > KEPT:
@@ -187,6 +226,12 @@ func _put(whose: String, text: String) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _too.is_empty() and not _too.first.talking.is_busy():
+		_too.wait -= delta
+		if _too.wait <= 0.0:
+			var also := _too
+			_too = {}
+			also.who.talking.hear(also.text)
 	visible = not main.panel.visible and not main.player.seated
 	if is_open():
 		if visible:

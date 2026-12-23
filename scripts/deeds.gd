@@ -944,7 +944,10 @@ func _when_free() -> void:
 		_next.pop_front()
 	if _next.is_empty() or not _can_now():
 		return
+	if _m.talking.is_busy(): # first it says so
+		return
 	var one: Dictionary = _next.pop_front()
+	_m.listens = 0.0
 	_m._stand_still()
 	match one.what:
 		"come":

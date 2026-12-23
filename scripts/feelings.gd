@@ -529,12 +529,17 @@ static func _freshest(text: String, used: Array) -> String:
 	return best
 
 
+var talks := 0.0                # above 0 while you talk with it
+
+
 ## Says something out loud, if the urge (0 to 1) is strong enough. It is a quiet cat: words are for
 ## very strong feelings, for needing something from you, and for what it truly loves. The rest
 ## shows in what it does, in the thought above its head, and in the notebook.
 ## tone is how it says it, see Words.TONES.
 func say(text: String, tone: String, urge: float) -> void:
 	# After speaking it has had enough of that for a while.
+	if talks > 0.0 and urge < 0.95: # you two are talking about something else right now
+		return
 	var bar: float = 0.68 - 0.1 * who.open + 0.22 * exp(-(age - _spoke_at) / 240.0)
 	if urge < bar:
 		return
