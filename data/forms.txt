@@ -1,0 +1,173 @@
+# How it answers a sentence no example knows, by the shape of it.
+# "- " a pattern (small letters; "?" in front: only for questions), "=" the cat, "~" the raccoon, "+" how it feels.
+# {1}: the piece in the first brackets, turned around for the one who hears it. The first that fits wins.
+
+- ^(?:it|this|that) (?:only |just |almost |nearly |already )*(?:took|takes|lasted|lasts|will take|'ll take|'ll last) (?:me |us |him |her |them |you )?(?:about |around |over |almost |nearly |like |only |just |at least )*((?:an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|all|a few|a couple of|half an|the whole|several|forever|ages|too long|so long|long) ?(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|years?|morning|evening|afternoon|weekend|summer|winter)?)\b
+= {1}? that's how long i can look at one tile. easily.|{1}. and where was your head all that time?|{1}? did it feel longer or shorter from the inside?
+~ {1}? i've built a gate in that. a small one.|{1}? hope there was food.|{1}. some snacks take that long to open. worth it.
++ idea
+
+- ^(?:it|this|that|he|she|they|there|everything) must (?:be|have been|feel|look|smell|taste|cost) (?:so |very |really |quite |pretty )*([a-z]+(?: [a-z]+)?)$
+= {1}, yes. i try to feel it from here. it's hard with so much air between.|i think so, too. i'd sit down next to it for a while.|must be. or it looks like that and is quite different inside.
+~ {1}? that would explain a lot.|i'd say so. somebody should go and check. not me.|must be! unless it's a trick. it's sometimes a trick.
++ idea
+
+- ^i (?:can't|cannot|can not|couldn't|still can't) (?:even )?believe\b
+= me neither. let's not believe it together, for a bit.|it's strange, no? maybe it gets truer if you say it slowly.|and now? do you wait until you can?
+~ me neither, and i believe almost everything.|unbelievable. say it once more, i want to not believe it properly.|right? who allowed that?
++ idea
+
+- ^(?:i would|i'd|we would|we'd|he would|she would|they would) if (?:i|we|he|she|they|it) (.{3,24})$
+= if. that's a small word that holds up a lot.|and if it was only for one afternoon?|then we'd need that first. where does one get it?
+~ if, if, if. what do we need? make me a list.|so that's the only thing missing? that's not much.|okay. so step one is that. what's step two?
++ idea
+
+- ^(?:so|neither|nor|as) (?:do|does|did|is|are|was|were|has|have|will|would|can|could|should|am) (?:i|we|he|she|they|it|you|everyone|everybody|everyone else|everybody else|most people|my [a-z]+|the [a-z]+)$
+= then we're all in the same row. that's cozy.|you, too? good. then it's not only me.|oh. then it's more than i thought.
+~ then we should start a club. i'll be the door.|same boat! who's rowing?|great minds. and us.
++ happy
+
+- ^(?:maybe|perhaps|possibly|probably) (?:i|we) (?:left|forgot|lost|should have|should've|didn't|broke|missed)\b
+= oh. does your belly say so? the belly often knows first.|should you go and look? i'll keep your place warm.|maybe. but maybe it's all fine and only the thought is loud.
+~ go check! i'll stay here and worry for you.|happens to me all the time. usually it's fine. usually.|on a scale of one to fire, how bad would it be?
++ idea
+
+- ^(?:maybe|perhaps|possibly|probably)\b
+= maybe. i like maybe. nothing is shut yet.|could be. how would one find out?|hm. if yes, then what changes?
+~ maybe! i'd give it sixty out of a hundred.|could be. want to bet a crumb on it?|perhaps. or the exact opposite. it's always one of those.
++ idea
+
+- ^(?:he|she|they|somebody|someone|people|everybody|everyone|my [a-z]+) (?:just |always |never |also )*(?:said|says|told (?:me|us)|tells (?:me|us)|claims?|claimed|thinks?|thought|believes?|swears?|swore|insists?|insisted)\b
+= and do you believe it? your voice went up a bit.|that's what was said. what do you say?|hm. and what was the face doing, while it said that?
+~ and? true, or just loud?|people say things. some of them even fit.|and what did you say back? tell me you said something.
++ idea
+
+- ^(?:because|cause|'cause|since) (?:i|we|he|she|they|it|you|there|the|my|nobody|everybody|everyone|people|that's|it's|i'm)\b
+= ah. that's the piece that was missing.|because of that. okay. now the rest makes sense, too.|that's a good because. i've had worse ones.
+~ aha. there it is. the real reason.|fair. i've done things for less.|okay, that i understand. that i understand completely.
++ idea
+
+- ^in case\b
+= ah. in case. that's a kind way to think.|good. then it can't jump out at you.
+~ always have an in case. mine is mostly nuts.|smart. i've got a whole pocket of in cases.
++ happy
+
+- ^(?:there's|there is|there are|there're|there was|there were|there wasn't|there isn't|there aren't) (?:no|not any|not a|nothing|nobody|no one)\b
+= nothing there? then there's room for something.|no? it's strange how one can see a thing that isn't there.|oh. did you look in the corners?
+~ none? not even a small one? tragic.|empty spot, huh? you're talking to the right raccoon.|then somebody took it. i was here all day, by the way.
++ idea
+
+- ^(?:there's|there is|there are|there're|there was|there were) (?:only |just |about |almost |over |at least |more than )*(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a lot|lots|so many|too many|hundreds|thousands|a few|some|several|plenty|many)\b
+= that many? i'd want to look at each one alone.|oh. do they know each other?|and which one do you like?
+~ that many? somebody should count them. twice.|good number. can we get one?|and nobody misses one, if it's gone? just asking.
++ idea
+
+- ^(?:it|this|that|there|he|she|they|you)'?s? ?(?:got|gets|is getting|are getting|'re getting) (?:so |really |very |a bit |kind of )*(colder|warmer|hotter|darker|lighter|later|louder|worse|better|bigger|smaller|harder|easier|older|closer|longer|shorter|dark|late|cold|warm|hot|old|loud|weird|boring|serious|expensive)\b
+= {1}, yes. it does that slowly, so one doesn't notice.|{1}? then we watch it together.|oh. does it stop by itself?
+~ {1}? then we'd better hurry. or not. let's not.|{1}, huh? i noticed. i notice things.|tell it to stop. no? okay. {1} it is.
++ idea
+
+- ^(?:it|that|this|they|these|those) (?:doesn't|don't|didn't|won't|wouldn't|isn't|aren't|wasn't|can't) (?:seem|look|sound|feel|smell|taste) (?:very |really |so |quite |like )*(?:right|good|fair|okay|ok|normal|safe|real|that way|natural)\b
+= no? then i trust that. the feeling is often faster than the head.|hm. which part of it isn't? point at it.
+~ if it feels off, it's off. rule of the night.|agreed. something stinks. and this time it's not me.
++ idea
+
+- ^(?:it|that|this) (?:will|'ll|would|might|could|is going to|'s going to|must) (?:probably |only |just )*cost\b
+= so much for a thing? can one have it by only looking at it?|and is it worth that, when nobody sees it?
+~ cost?! who came up with that. i know other ways.|how much is that in nuts?
++ idea
+
+- ^(?:it|this|that) costs?\b|^(?:i|we|he|she|they) paid\b
+= is that a lot? you said it like it's a lot.|and do you like it that much, too? then it's fine.
+~ for that? i'd have found you one behind a house.|and they let you leave with your fur still on?
++ idea
+
+- ^(?:it|this|that) (?:happens|happened|works|worked|goes|went|means|meant|depends|matters|hurts|helps|helped|sucks|changes|changed|counts|makes sense|adds up)\b
+= yes. it does that sometimes, all by itself.|does it? i'd like to see the moment when it starts.|hm. and is it still going on?
+~ things do that. you turn around once, and there it is.|does it now? and nobody wrote it down?|funny how that goes. and then?
++ idea
+
+- ^(?:he|she|they|my [a-z]+) (?:always|usually|often|keeps?|never|sometimes|still)\b
+= every time? then it's a habit. or a kind of song.|oh. and what do you do, while that happens?|i'd miss it if it stopped. would you?
+~ every single time? that's commitment.|sounds like somebody i'd need to meet. or avoid.|and has anybody said something? out loud?
++ idea
+
+- ^(?:he|she|they)(?:'s|'re| is| are) (?:really |so |very |just |still |always |already |not )*[a-z]+ing\b
+= right now? then i'm quiet, so nothing gets disturbed.|and are you watching, or helping?
+~ as we speak? do we interfere? i'm good at that.|good for them. or bad. which is it?
++ idea
+
+- ^(?:he|she|they|my [a-z]+) (?:wants?|wanted|needs?|needed|hopes?|hoped|tries|tried|likes?|liked|loves?|loved|hates?|hated) (?:to )?
+= and did that work out?|oh. that's a strong thing to carry around. what came of it?|i understand that. i have one of those, too. it's small.
+~ who doesn't? and, did it work?|understandable. i'd have done it with more noise.|and what's in it for you?
++ idea
+
+- ^(?:we|you and i) (?:always|usually|often|never|sometimes|still|used to)\b
+= you all? together? that sounds warm.|i like when something is always. it's like a wall one can lean on.
+~ a tradition! i love those. is there food?|and nobody ever got tired of it? respect.
++ happy
+
+- ^(?:we|my [a-z]+ and i|me and my [a-z]+) (?:just |all |finally |also |already |actually )*(?:[a-z]{3,}ed|went|had|got|saw|made|took|found|did|ate|met|bought|won|lost|came|left|built|sat|drove|spent|slept|ran|flew|swam|broke|sang|said|told|were|drank|played)\b
+= together? then it counts double.|oh. and who laughed first?|and what was the smallest thing about it? those i like.
+~ and nobody took me along? next time.|sounds like a night. was it a night?|and? who paid? who cried? tell me everything.
++ happy
+
+- ^(?:the )?(?:first|second|third|next|last|other|main|worst|best|funny|sad|weird|important|hard|easy) (?:thing|part|one|step|problem|question|reason|point|idea) (?:is|was|about)\b
+= okay. i'm holding on to that one. and the next?|that one? yes. it stands a bit in front of the others.
+~ noted, underlined, twice.|okay, and what comes after that? i'm on the edge of my floor.
++ idea
+
+- ^(?:nobody|no one|none of (?:them|us|my [a-z]+)|not one)\b
+= nobody? then i will. somebody has to.|that's lonely. for whoever it's about.|not one? i'd have. i'm small, but i'd have.
+~ nobody? their loss. all of them.|well, now there's me.|not even one? what are they all doing?
++ sad
+
+- ^(?:everybody|everyone|all of (?:them|us|my [a-z]+)|the whole [a-z]+)\b
+= all of them? that must be loud.|everybody? then who's left to watch?|oh. and you in the middle of it?
+~ everybody? now i feel left out.|all at once? i'd pay to see that. not with money.|the whole lot? and who cleaned up?
++ idea
+
+- ^what a (?!about|if)(?:nice |lovely |great |bad |terrible |horrible |weird |strange |crazy |long |beautiful )*([a-z]+)$
+= what a {1}. yes. one has to stop for that.|yes. i'd keep that {1}, if it fit in a drawer.
+~ what a {1}, right?|you can say that again. what a {1}.
++ happy
+
+- ^(?:as long as|unless|until|except|only if|if only|even if|even though|although)\b
+= hm. that's the part where it hangs. i see it.|yes. and if that holds, everything else does, too.
+~ there's always a small print.|okay, with that i can live.
++ idea
+
+- ^(?:one|once|yesterday|last (?:night|week|month|year|summer|winter)|when i was|when we were|years ago|a long time ago|back in|back then|in the old days|earlier|this morning|the other day)\b
+= oh. i can see it a little. what did it smell like there?|and then? i'm sitting down for this.|is it far away now, or does it still come back sometimes?
+~ go on. i love a good back then.|wait, let me get comfortable. okay. and?|and that's how it all started?
++ idea
+
+- ^(?:he|she|they|his|her|their|it) .*\b(?:in|to|at|from|for) (?:the )?(?:hospital|jail|prison|court|army|war|funeral|emergency room|police)\b
+= oh. that's a big word. is it going to be all right?|i'm quiet now. is somebody with them?
+~ oh. okay. no joke for that. how are you with it?|that's serious. do you need something? a sit-down? a snack?
++ sad
+
+? ^how about (?:a |an |the |this |that |these |those |some |my |your )?([a-z][a-z' -]{1,24})$
+= {1}? hm. yes. that feels like the right size.|{1}? i didn't think of that. now i do.|{1}. let me hold it in my head for a moment. ... yes.
+~ {1}? i could be talked into that.|{1}! why didn't i say that?|{1}? sold.
++ happy
+
+? ^(?:and|or) (?:what|then what|now what|what now)$|^(?:then what|now what|what now|what then|and then)$
+= then we sit down first. from there it's easier to see.|now comes the part nobody knows. i like that part.
+~ now? snack, then plan, then more snack.|now we do something nobody asked for.
++ idea
+
+? ^(?:this|next|on) (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|weekend|week|month|year)$
+= is it that soon? then i sleep once less.|that one, yes. i think. they all look alike from here.
+~ works for me. my calendar is a wall.|that soon? let me move some snacks around.
++ idea
+
+? \bwhy (?:are|do|did|don't|didn't|aren't|can't|should|would|must|have) (?:we|i)\b
+= maybe because it was easier than stopping.|i don't know. what would happen if you didn't?|did anybody ask you if you want to?
+~ good question. who's in charge? is anybody in charge?|because somebody said so once, and nobody checked.|no idea. let's not, and see who complains.
++ idea
+
+? ^(?:is|are|was|were) (?:this|that|these|those|the|it) (?:[a-z]+ )*(?:okay|ok|alright|all right|good|fine|right|enough|free|taken|safe|real|true)$
+= i think it is. it looks calm.|yes. or nearly. nearly is often enough.|it looks at me like a yes.
+~ looks it. knock on it twice, then you know.|as far as i'm concerned? yes.|good enough for me. and i'm picky. no, i'm not.
++ happy

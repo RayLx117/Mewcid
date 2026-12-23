@@ -210,9 +210,11 @@ func _over() -> void:
 
 ## Something it might say while it sits with you, if it trusts you.
 func invitation() -> String:
+	if _m.feelings.talks > 0.0 or _m.talking.is_busy(): # not in the middle of a talk
+		return ""
 	if full > 0.3 or welcome() < 0.5 or not _m.senses.ready_for("invitation", 300.0):
 		return ""
-	return ("you could pet me. the %s, if you want.|my %s is free." if _m.whose == "cat" else "my %s itches. just saying.|the %s. go on. you know you want to.") % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
+	return ("you could pet me. the %s, if you want.|i thought of your hands. and of my %s." if _m.whose == "cat" else ("my %s itch. just saying.|the" if favorite().ends_with("s") else "my %s itches. just saying.|the") + " %s. go on. you know you want to.") % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
 
 
 func to_data() -> Dictionary:

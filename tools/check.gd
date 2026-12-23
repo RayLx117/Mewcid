@@ -214,7 +214,7 @@ func _check_lines() -> void:
 	var kinds := {"telling": true, "remark": true, "bye": true, "tired": true, "down": true, "glad": true, "sweet": true, "sorry": true, "thanks": true, "hello": true, "how": true, "love": true, "why": true, "sleep": true, "thing": true}
 	var after := []
 	var letters := RegEx.create_from_string("^[a-zA-Z0-9.,!?':/ -]+$")
-	for file: String in ["sayings", "more_ways", "tellings", "takes"]:
+	for file: String in ["sayings", "more_ways", "tellings", "takes", "forms"]:
 		for line in FileAccess.get_file_as_string("res://data/%s.txt" % file).split("\n", false):
 			if file == "sayings" and line.begins_with("["):
 				kinds[line.get_slice("[", 1).get_slice("]", 0)] = true

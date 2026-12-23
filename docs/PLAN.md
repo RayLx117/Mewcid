@@ -612,6 +612,8 @@ world turns out different and none gets stuck.
 
     *Going on with it (your messages of December 23, at night):* everything here has a name of its own that its maker gave it, and you can say it wrong, half, or only describe it ("the round
     blue thing by the door"): they work out which one you mean. Every kind of everyday sentence gets an answer that makes sense, typos too. Nobody seems not to have understood.
+    **In since December 23:** thousands of everyday sentences with answers of their own (`data/sayings.txt`), your stories (`data/tellings.txt`), and for whatever is left an answer by the shape of
+    the sentence (`data/forms.txt`). They speak up by themselves when it fits (`remarks.gd`), never in the middle of a talk. Whole conversations are checked before every update (`tools/chats.txt`).
 16. **The raccoon thinks bigger** (same message). Structures that go up very high and carry normal buildings, joined by one system of ways that always connects. His ways, floors and
     walls know what they are (how wide, how steep, where they lead, what may use them), so whatever the creator adds later, a car for example, can use them right away.
     **And beyond, and more: whatever can make him better, in every possible way.** One way in: what makes people who build with blocks really good at it (a strong outline before any detail, depth in every
@@ -620,6 +622,7 @@ world turns out different and none gets stuck.
     **"I want a whoa effect"** (your message of December 23). These mega structures should go crazy. He may take inspiration from the internet, but he never pastes it: he understands *why* something is
     impressive (what holds it up, what makes it look so big, where the eye goes) and makes something of his own out of several ideas. So every mega structure starts with an idea of his that he can
     explain, and every part of it can tell what it is there for. He still makes normal buildings; the big ones carry them.
+    **In since December 23** (`mega.gd`): he thinks of them himself, or you ask ("build me something huge", "build a mega structure"). Still to do: ways that cars and other things can use.
 
 **Right after, or in between where it fits**
 

@@ -363,7 +363,7 @@ func _now(what: String) -> String:
 			var one: String = known[_m._rng.randi() % known.size()]
 			return Talking.sayable("%s: %s" % [Cards.plural(one), YourWords.in_its_words(Cards.fact_of(one), one)])
 		"repeat": return Talking.sayable("i said: " + _m.talking.now.says) if _m.talking.now.says != "" else ("nothing. i was only thinking loudly." if cat else "me? nothing. yet.")
-		"again": return "again? okay.|once more. watch." if last_deed != "" and f.age - _at < FORGETS * maxf(_m.pace, 1.0) else ("again what? i'd do it." if cat else "gladly. what, though?")
+		"again": return "again? okay.|once more. watch." if last_deed != "" and f.age - _at < FORGETS * maxf(_m.pace, 1.0) else ("what was it again? say it, and i'll do it." if cat else "gladly. what, though?")
 		"want":
 			var wants: Array = world.creator.waiting().map(func(w: Dictionary) -> String: return str(w.get("doing", ""))).filter(func(w: String) -> bool: return w != "")
 			if not wants.is_empty():
@@ -519,6 +519,7 @@ func do(deed: String, about := "") -> void:
 ## Everything you say has a form, even if it can't tell what it is about. [says, tone, deed, what it's about]
 func by_form(said: String, about := "") -> Array:
 	var cat := _m.whose == "cat"
+	var whole := said.strip_edges().rstrip("?!., ")
 	said = RegEx.create_from_string("^(?:(?:hey|hi|hello|so|well|and|but|oh|ok|okay|um|uh|like|also|actually|anyway|cat|kitty|raccoon|buddy|lol|haha|yeah|yes|no|wow|hmm?|please|now(?= you)|then|because)\\b[, ]*)+(?=\\S)").sub(said.strip_edges(), "")
 	var asks := said.ends_with("?") or Gist.asks(said)
 	said = said.rstrip("?!., ")
@@ -537,6 +538,12 @@ func by_form(said: String, about := "") -> Array:
 	if not told.is_empty():
 		x = ""
 		return row.call(told[0], told[1], told[2])
+	var shape := by_shape(whole, asks) if whole.begins_with("because") or whole.begins_with("so ") else []
+	if shape.is_empty():
+		shape = by_shape(said, asks)
+	if not shape.is_empty() and (asks or how_it_is(said) == "" or shape[2] == "sad"):
+		x = ""
+		return row.call(shape[0], shape[1], shape[2])
 	var mended := YourWords._has("\\bi (?:said|meant|mean|was saying) (?:an? |the )?([a-z' -]{2,20}?),? not (?:an? |the )?([a-z' -]{2,20})$", said)
 	if mended: # "I said boat, not goat"
 		var right := Talking.sayable(mended.get_string(1))
@@ -590,6 +597,22 @@ func by_form(said: String, about := "") -> Array:
 		if is_.call("^(?:can|may|could|should) (?:i|we)\\b"):
 			return row.call("yes. be careful with the corners.|i think you can. i'll watch.|yes. then tell me how it was.", "go ahead. i saw nothing.|sure. what's the worst that happens?|why not? i would.", "happy")
 		return row.call("i think so. you know better than me.|maybe. does it feel like it?", "looks like it from down here.|i'd say yes. i usually do.", "plain")
+	var others := YourWords._has("^(?:(what|who|whom|whose|where|when|why|how|which)(?:'s|'re)?(?: (?!do\\b|does|did|is|are|was|were|has|have|will|would|can|could|should)[a-z]+){0,3} )?(?:(?:do|does|did|is|are|was|were|has|have|had|will|would|can|could|should|might|must)(?:n't)? )(he|she|they|his|her|their|(?:my|your|our|the|this|that|those|these) (?:[a-z]+ )?(?:wife|husband|mom|mother|dad|father|parents|brothers?|sisters?|son|daughter|kids?|boss|friends?|girlfriend|boyfriend|neighbors?|teachers?|doctors?|man|men|guy|guys|woman|women|girl|girls|boy|boys|people|person|driver|police|owner|manager)|everybody|everyone|anybody|anyone|somebody|someone|people)\\b", said) if asks else null
+	if others: # "did he sign it?" "what did they say?"
+		var one := others.get_string(2)
+		var them: String = "her" if one in ["she", "her"] or YourWords._has("(?:wife|mom|mother|sister|daughter|girlfriend|woman|girl)$", one) else ("him" if one in ["he", "his"] or YourWords._has("(?:husband|dad|father|brother|son|boyfriend|man|guy|boy)$", one) else "them")
+		match others.get_string(1):
+			"what", "which":
+				return row.call("i didn't hear it from here. what do you think?|that's still in %s head. i only see it from the outside.|i don't know. what would you have done?" % them.replace("him", "his").replace("them", "their"), "no idea, i wasn't in the room. were you?|you tell me! i only get half the story down here.|knowing people? something with a form to fill in.", "idea")
+			"why":
+				return row.call("maybe there was a small reason, and it grew.|i don't know %s well enough. did you ask?|people keep their reasons under things. like me with stones." % them, "somebody was hungry. it's always that.|ask %s. and then don't believe the first answer.|because nobody stopped them?" % them, "idea")
+			"how":
+				return row.call("a little every day, maybe. that's how most things go.|i'd like to have watched that. do you know it?|carefully, i hope.", "with luck and a good night's sleep. my guess.|no clue. impressive, though.|same way i do things: first wrong, then right.", "idea")
+			"where", "when":
+				return row.call("i don't know. further than i can see from here.|somewhere i haven't been. did you look?", "not here, i'd have noticed. i notice pockets.|no idea. want to send somebody?", "idea")
+			"who", "whom", "whose":
+				return row.call("somebody i haven't met, i think. who would you say?|i only know three. you, me and him.", "don't look at me. i was here. all day.|my guess? the quiet one. it's always the quiet one.", "idea")
+		return row.call("i wasn't there. what does your belly say?|i only know %s from what you tell me. i'd guess yes.|maybe. you know %s, i don't. what do you think?|if it was me, yes. but i'm small and i say yes a lot." % [them, them], "wouldn't surprise me. does it surprise you?|i'd bet a snack on it. a small snack.|no idea. i never met %s. should i have?|you'd have to ask %s. bring cookies." % [them, them], "idea")
 	if is_.call("^why\\b|\\bhow come\\b"):
 		if is_.call("\\byou\\b|\\byour\\b"):
 			if is_.call("^why (?:haven't|didn't|don't|won't|aren't|can't|couldn't|wouldn't|weren't) you\\b"):
@@ -714,6 +737,33 @@ func by_form(said: String, about := "") -> Array:
 
 
 const DOING := "add|ask|begin|borrow|breathe|bring|buy|call|carry|catch|check|choose|clean|click|close|come|cook|count|cut|do|draw|drink|drop|eat|explain|fill|find|finish|fix|fold|follow|get|give|go|grab|hand|hang|hide|hold|ignore|imagine|jump|keep|leave|lift|listen|lock|look|make|mind|mix|move|open|order|paint|pass|pay|pick|play|press|promise|pull|push|put|read|relax|remember|repeat|return|ring|roll|run|save|say|send|set|show|shut|sign|sit|skip|slow|smell|speak|spell|spin|stand|start|stay|stir|stop|study|swim|switch|take|talk|taste|tell|think|throw|touch|try|turn|type|use|wait|wake|walk|wash|watch|wear|wipe|work|write"
+
+static var _shapes: Array = []
+
+
+## The answers of data/forms.txt that fit the shape of a sentence: [as cat, as raccoon, tone], or [].
+static func by_shape(said: String, asks: bool) -> Array:
+	if _shapes.is_empty():
+		for line in FileAccess.get_file_as_string("res://data/forms.txt").split("\n"):
+			match line.left(2):
+				"- ", "? ": _shapes.append({"asks": line[0] == "?", "is": RegEx.create_from_string(line.substr(2)), "tone": "idea"})
+				"= ": _shapes[-1].cat = line.substr(2)
+				"~ ": _shapes[-1].raccoon = line.substr(2)
+				"+ ": _shapes[-1].tone = line.substr(2)
+	for s: Dictionary in _shapes:
+		var fits: RegExMatch = s.is.search(said) if s.asks == asks else null
+		if fits == null:
+			continue
+		var it := ""
+		if s.is.get_group_count() > 0 and fits.get_string(1) != "":
+			it = Talking.sayable(turned(fits.get_string(1)) if turned(fits.get_string(1)) != "" else fits.get_string(1)).strip_edges()
+		var lines := []
+		for who: String in ["cat", "raccoon"]:
+			lines.append("|".join(Array(s[who].split("|")).filter(func(l: String) -> bool: return (it != "" or not l.contains("{1}")) and l.length() + it.length() < 88).map(func(l: String) -> String: return l.replace("{1}", it))))
+		if lines[0] != "" and lines[1] != "":
+			return [lines[0], lines[1], s.tone]
+	return []
+
 
 ## What you ask of it that it has no way to do, or that it shouldn't do: [as cat, as raccoon, tone], or [].
 static func _told_to(said: String) -> Array:
@@ -853,7 +903,7 @@ static func how_it_is(said: String) -> String:
 		return "bad"
 	if Gist._is("\\b(?:reject\\w*|problems?|bedbugs?|bites?|slashed|cut the|terrible|awful|horrible|dirty|accident|crash\\w*|lie to|lied|cancell?ed|laid off|ripped off|scammed|robbed|stolen|kill\\w*|murder\\w*|flu|virus|disease|war|robbery|shot|attack\\w*|uncomfortable|broke down|br[eo]ke?n?|lost|lose|losing|hurts?|destroy\\w*|died|dead|dying|dies|fight\\w*|fought|fired|fail\\w*|sick|alone|ignor\\w*|yell\\w*|scream\\w*|hates?|annoy\\w*|sad|cry\\w*|cried|stole\\w*|stealing|robb\\w*|cheat\\w*|lied|lying|lies|angry|mad|scared|scary|missed|forgot\\w*|ruin\\w*|ugly|spill\\w*|crash\\w*|burn\\w*|kick\\w*|hit|dump\\w*|block\\w*|ghosted|hungover|pain|worse|worst|awful|terrible|horrible|rude|mean|stuck|late|too much|bullied|laugh\\w* at|grounded|tired|exhausted|nightmare|cancel\\w*|expensive|debt|injur\\w*|bleed\\w*|threw up|allergic|never (?:calls?|texts?|listens?|answers?)|doesn't (?:care|listen|like)|don't (?:care|listen|like)|nobody|no one)\\b", said):
 		return "bad"
-	if Gist._is("\\b(?:got into|got in|won|finally|loves?|loved|promot\\w*|accept\\w*|adopt\\w*|quit smoking|finish\\w*|passed|married|engaged|vacation|holiday|birthday|party|graduat\\w*|better|best|happy|proud|free|healthy|sober|hugged|kissed|said yes|a raise|first place|record|miles|marathon|saved|fixed|solved|surpris\\w*|gave me|bought me|made me (?:dinner|breakfast|lunch|a))\\b", said):
+	if Gist._is("\\b(?:got into|got in|won(?!')|finally|loves?|loved|promot\\w*|accept\\w*|adopt\\w*|quit smoking|finish\\w*|passed|married|engaged|vacation|holiday|birthday|party|graduat\\w*|better|best|happy|proud|free|healthy|sober|hugged|kissed|said yes|a raise|first place|record|miles|marathon|saved|fixed|solved|surpris\\w*|gave me|bought me|made me (?:dinner|breakfast|lunch|a))\\b", said):
 		return "good"
 	return ""
 

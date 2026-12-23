@@ -203,6 +203,15 @@ func understand(text: String) -> Dictionary:
 			continue
 		if t[0] == "make" and YourWords._has(NO_THING, about):
 			continue
+		if t[0] == "i like" and about.contains(" "): # "i like my coffee black", "i love doing my laundry", "the one where the fireman tells us"
+			if YourWords._has("\\b(?:ones?|parts?|scenes?|bits?) (?:where|when)\\b", said):
+				continue
+			var parts := Array(about.split(" "))
+			if parts[0] in ["doing", "having", "eating", "drinking", "getting"] and Kinds.is_a_thing(parts[-1]):
+				parts.pop_front()
+			if parts.size() > 1 and Kinds.is_a_thing(parts[-2]) and not Kinds.is_a_thing(about) and YourWords._has("^(?:hot|cold|warm|black|white|fresh|sweet|strong|loud|quiet|dark|soft|hard|crispy|big|small|short|long|raw|plain|simple|clean|spicy|wet|dry|fast|slow)$", parts[-1]):
+				parts.pop_back()
+			about = " ".join(PackedStringArray(parts))
 		return {"kind": t[0], "about": about}
 	if Gist.is_sad(said):
 		return {"kind": "down", "about": ""}

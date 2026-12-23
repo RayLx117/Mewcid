@@ -663,6 +663,8 @@ func asks(said: String) -> Dictionary:
 				return out
 	if YourWords._has("\\b(?:that|this|the|those|these) (?:[a-z]+ )?(?:man|men|guy|guys|woman|women|girls?|boys?|people|person|kids?|lady|ladies|teacher|boss|doctor|neighbors?|movie|song|show|book|class|school|store|shop|job|weather|news)$|^that (?:tickles|itches|stinks|rocks|bites|sucks|smells|counts|figures|tracks|slaps|hits|stings)$", said) and not pick(said, [], false).named: # "i don't like that man"
 		return {}
+	if YourWords._has("\\b(?:that|this|what|which) (?:type|kind|sort) of\\b|^i (?:really |also )*(?:like|love|hate|take|drink|eat) my\\b|\\bthe ones? (?:where|when)\\b", said): # "I like my coffee black" isn't about anything here
+		return {}
 	said = _he_is_it(said)
 	var after := YourWords._has("^(.*\\b(?:the|that|this|your|my) [a-z' -]{3,40}?),? ((?:what|who|where|why|how|when|which)\\b.*\\b(?:it|that)\\b.*)$", said) # "the tall thing over there what is it"
 	if after and not YourWords._has("^(?:what|who|where|why|how|when|which|do|does|did|is|are|can)\\b", said):
