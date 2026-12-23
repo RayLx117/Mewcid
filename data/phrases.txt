@@ -285,12 +285,12 @@
 # --- nothing special, said to anything ---------------------------------------------------------------------
 
 [mhm. yes. || ha. yes.]
-= mm. yes.|yes, a bit.|that. exactly.|i nod. slowly.
-~ yep.|ha, right.|couldn't have said it shorter.|that's the spirit.
+= mm. yes.|okay.|yes. i see.|mhm. i'm with you.
+~ yep.|right, right.|got it.|okay. i'm with you.
 
 [i'm listening. tell me more. || go on, i'm listening.]
 = oh. and then?|say a bit more. i nearly have it.|hm. and how do you like that?|go on. i'm all quiet.|oh. and is that good or bad, for you?
-~ okay, i'm hooked. then what?|keep talking, i'm only carrying things.|wait, start again, with details.|hm! that needs a snack and a longer talk.|and how did that end?
+~ okay, i'm hooked. then what?|keep talking, i'm only carrying things.|wait, start again, with details.|okay. and what do you make of it?|you've got my ear. the good one.
 
 [yes. i thought that, too. || can't argue with that.]
 = it does look like that from here.|true. it's nice when somebody else says it.|yes. and it doesn't even try.
@@ -305,7 +305,7 @@
 ~ ha, people. can't live with them, can't sell them.|classic. and what did you say?|tell them i said hi. or boo. your pick.
 
 [tell me more. i'm listening with both ears. || go on. i'm all ears. small ones.]
-= oh. how long has it been like that?|is that a good thing? i can't tell yet from your face.|i'd like to have seen that from under the table.
+= oh. how long has it been like that?|is that a good thing? i can't tell yet from your face.|hm. do you want to say more about it, or just leave it here?
 ~ and you're only telling me now?|hold on, i need to sit for this one. go.|ha! no, wait. is that good or bad?
 
 [you think a lot. i like that about you. || could be. i've seen stranger things.]

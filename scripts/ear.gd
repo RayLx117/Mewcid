@@ -5,6 +5,7 @@ extends RefCounted
 ## "who made you" than to "who built this". So nobody has to write down a pattern for everything, only another example.
 
 const FILE := "res://data/sayings.txt"
+const MORE := "res://data/more_ways.txt" # more ways to answer the common ones, so nobody hears the same words twice in a week
 const SURE := 0.8               # it's that
 const LIKELY := 0.56            # it's that, if nothing else fits
 const FULL := {"i'm": "i am", "you're": "you are", "he's": "he is", "she's": "she is", "it's": "it is", "that's": "that is", "what's": "what is", "who's": "who is", "where's": "where is", "how's": "how is", "when's": "when is", "why's": "why is", "there's": "there is", "here's": "here is",
@@ -48,13 +49,28 @@ static func sayings() -> Array:
 						one.after = " ".join(more.slice(i)).trim_prefix("<").split(",")
 				_all.append(one)
 			elif line.begins_with("= "):
-				one.cat = line.substr(2)
+				one.cat += ("|" if one.cat != "" else "") + line.substr(2)
 			elif line.begins_with("~ "):
-				one.raccoon = line.substr(2)
+				one.raccoon += ("|" if one.raccoon != "" else "") + line.substr(2)
 			elif line.begins_with("?") and line.length() > 3 and line[1] != "?":
 				one.question = line.substr(1)
 			else:
 				one.asked.append(line)
+		var by_kind := {}
+		for each: Dictionary in _all:
+			if not by_kind.has(each.kind):
+				by_kind[each.kind] = each
+		var to := {}
+		for line in FileAccess.get_file_as_string(MORE).split("\n", false):
+			line = line.strip_edges()
+			if line.begins_with("["):
+				to = by_kind.get(line.trim_prefix("[").get_slice("]", 0), {})
+				if to.is_empty():
+					push_warning("more ways for nothing: " + line)
+			elif not to.is_empty() and line.begins_with("= "):
+				to.cat += "|" + line.substr(2)
+			elif not to.is_empty() and line.begins_with("~ "):
+				to.raccoon += "|" + line.substr(2)
 	return _all
 
 

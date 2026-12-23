@@ -112,6 +112,17 @@ are you artificial intelligence
 are you a bot
 are you made of code
 are you chatgpt
+so you are a robot
+so you are an ai
+so you are a computer
+you are just a robot
+you are just an ai
+you are just a program
+you are just code
+are you a real person
+are you human
+are you a person
+is there a human behind you
 = i'm made of little squares and some wondering. maybe that's it.|maybe. what's it like to be the other thing?
 ~ i'm a raccoon. what's inside is a trade secret.|ones, zeros and a very good tail.
 
@@ -505,10 +516,6 @@ is everything okay between us
 ~ {madness}
 
 [are you okay] plain
-are you okay
-is everything okay
-you seem down
-why the long face
 how do you feel
 how are you feeling
 how are you
@@ -519,7 +526,6 @@ how is life
 how are things
 what is up
 how do you do
-you good
 = {feeling}
 ~ {feeling}
 
@@ -686,16 +692,8 @@ how do i get to the middle
 i am hungry
 i am thirsty
 i need food
-i am eating
-i am going to eat something
-i had lunch
-i am having dinner
-i am making dinner
-i need coffee
-i need a coffee
-i am drinking coffee
-= then eat something. i'll keep your spot.|what is it? tell me how it tastes. i collect that.
-~ bring me a look at it. just a look.|good. food first, then walls.
+= then eat something. i'll keep your spot.|go and get something warm. i don't run away.|your belly talks louder than the computer. go.
+~ then what are you doing here? kitchen! go!|same. always. what have you got?|food first, then walls. that's the law.
 
 [somebody was mean] sad  >come
 my boss yelled at me
@@ -758,7 +756,6 @@ let me try
 it is my birthday
 today is my birthday
 it is my birthday today
-i have my birthday tomorrow
 happy birthday to me
 i turned
 = happy birthday. you got older, and it looks good.|then today is yours. i'll make it a good one.
@@ -1045,10 +1042,6 @@ tell me about @
 have you seen my cat
 what did @ make today
 what did @ do today
-where is @
-where did @ go
-have you seen @
-do you know where @ is
 what is @ doing
 what is @ up to
 what is @ making
@@ -1059,6 +1052,24 @@ is @ okay
 is @ asleep
 = {odoing}
 ~ {odoing}
+
+[other whereabouts] plain
+where is @
+where did @ go
+have you seen @
+do you know where @ is
+where is @ and what is @ doing
+where is @ now
+where has @ gone
+where is @ at
+where is @ hiding
+can you see @
+is @ around
+is @ here
+i can not find @
+i am looking for @
+= {owhere}
+~ {owhere}
 
 [other on you] happy
 what does @ think of me
@@ -1078,6 +1089,14 @@ is @ upset with me
 did i make @ mad
 is @ sad
 why is @ mad
+what is up with @
+what is up with @ today
+what is wrong with @
+what is going on with @
+what is the matter with @
+why is @ acting weird
+why is @ so quiet
+why is @ sad
 = {othermad}
 ~ {othermad}
 
@@ -1527,18 +1546,13 @@ meh
 ~ then we do it my way.|suit yourself.
 
 [what] plain
-what do you mean
-i do not understand
 huh
 what
 what did you say
 excuse me
 come again
 i did not get that
-i do not understand you
-what does that mean
 what are you talking about
-you make no sense
 = {repeat}
 ~ {repeat}
 
@@ -1643,9 +1657,6 @@ i do not believe you
 are you lying
 you are lying
 liar
-is that true
-really
-are you sure
 = i only say what i saw. but i could look again.|maybe. i was sure a minute ago.
 ~ would i lie? don't answer that.|cross my tail.
 
@@ -1684,14 +1695,8 @@ the music is nice
 ~ house band. never seen them.|too loud? that's in the settings. esc.
 
 [how do controls] plain
-how do i jump
-how do i move
-how do i pick something up
-how do i save
-how do i build
 how do i change the settings
 what are the controls
-how do i take a picture
 what button do i press
 where are the settings
 how do i quit
@@ -2429,13 +2434,8 @@ i failed my test
 i failed
 i lost my job
 i got fired
-i lost my keys
-i lost my phone
-i lost my wallet
-i broke my phone
-i lost my #
 = that's not nice. it doesn't make you smaller, though.|then it goes slower from here. slower is fine.
-~ i built a door with no house once. it happens.|look under the couch. it's always there. with snacks.
+~ i built a door with no house once. it happens.|okay. once doesn't count. what's round two?|ugh. come here. we'll build something bad on purpose. it helps.
 
 [family visit] happy
 my brother is visiting
@@ -2704,7 +2704,6 @@ that is stupid
 ~ all my best ideas started stupid.|give it a day. it grows on people.
 
 [you did it] happy
-keep going
 you did it
 i knew you could do it
 you can do it
@@ -2713,7 +2712,6 @@ i believe in you
 do not give up
 keep trying
 keep up the good work
-keep it up
 you are doing great
 you are doing good
 = okay. now i can do it a bit more.|you said that out loud. that helps. it does.
@@ -3447,6 +3445,9 @@ how is that funny
 
 [joke bad] happy <joke
 that was terrible
+lol that was terrible
+that was so bad
+so bad
 that was bad
 that was awful
 that is terrible
@@ -3759,7 +3760,6 @@ is the city ever finished
 ~ until the horizon. then i'll move the horizon.|a city isn't finished. it only takes a nap sometimes.
 
 [what year] idea
-what year is it
 what month is it
 what is the date
 what is the date today
@@ -4247,6 +4247,14 @@ i am not joking
 no really
 seriously
 honestly
+no i mean it
+no i really mean it
+i am serious
+i am being serious
+i am not joking
+i am not kidding
+no joke
+for real though
 = i know. you said it with your quiet voice.|okay. then i'll keep it where i keep the real ones.
 ~ i can tell. your eyebrows went serious.|okay. noted. in ink.
 
@@ -4816,6 +4824,15 @@ do you wish you were real
 ~ and pay rent? no thank you. can i keep the thumbs, though?|with these looks? it'd be a step down.
 
 [cook how] idea
+do you know how to cook pasta
+do you know how to make pasta
+how long do i boil it
+how long do i boil pasta
+how long do i cook it
+how do i cook it
+how do i cook pasta
+how do i cook rice
+how do i boil an egg
 how do you make an omelette
 how do you cook
 how do you cook that
@@ -5387,10 +5404,6 @@ i stubbed my toe
 ~ classic. wear it with pride.|ouch. five second rule, cold water, and nobody saw it.
 
 [ate too much] happy
-i ate too much
-i am so full
-i am full
-i am stuffed
 i ate the whole thing
 i ate a whole pizza
 i can not eat another bite
@@ -5995,6 +6008,11 @@ where did that come from
 
 [lost me] idea
 you lost me
+what do you mean
+i do not understand
+i do not understand you
+you make no sense
+that makes no sense
 i am lost
 i am confused
 now i am confused
@@ -6008,6 +6026,20 @@ in simple words
 can you say that simpler
 say that in simple words
 i still do not get it
+explain
+explain that
+can you explain
+can you explain that
+say it simpler
+say that simpler
+in simple words
+in english please
+simpler please
+what does that mean
+what do you mean by that
+what is that supposed to mean
+what did you mean by that
+i do not understand what you mean
 = sorry. shorter: i like it, and i'm staying.|i went around three corners and didn't wait for you. what part?
 ~ short version: yes, no, maybe, and mostly snacks.|okay, again without the poetry. ask me the part you missed.
 
@@ -6110,6 +6142,12 @@ big oof
 ~ f. we stand together in silence. okay, enough.|oof. been there. fell off that.
 
 [need advice] idea
+any tips
+got any tips
+any advice
+got any advice
+any ideas
+give me some tips
 i need your advice
 i need some advice
 can you give me advice
@@ -7469,12 +7507,10 @@ would you change anything about me
 do you ever get annoyed with me
 are you annoyed with me
 do i annoy you
-am i annoying
 am i annoying you
 am i bothering you
 do i bother you
 am i too much
-am i weird
 = no. when it's a lot, i close one eye. then it's right.|no. you're the good kind of noise.
 ~ you? never. have you met the cat?|too much? there's no such size.
 
@@ -8990,9 +9026,6 @@ i want to try
 
 [full] happy
 i am so full i could explode
-i ate too much
-i am so full
-i am stuffed
 i can not eat another bite
 = then lie down and be round for a bit. it's nice, being round.|good. a full one moves slowly. then i can keep up.
 ~ impressive. teach me.|there's always the dessert stomach. science.
@@ -9217,8 +9250,6 @@ a tiny one
 taller than you
 bigger than you
 that is not hard
-no offense
-no offense but
 none taken
 smaller than you
 you are small
@@ -9569,3 +9600,1319 @@ you never say anything
 speak to me
 = yes? then i let more of them out. they were queuing.|okay. i thought you like the quiet. i have a lot in here.
 ~ careful what you wish for. i've got material for weeks.|finally! permission! where do i start?
+
+[birthday soon] happy !
+i have my birthday tomorrow
+it is my birthday tomorrow
+my birthday is tomorrow
+my birthday is next week
+my birthday is coming up
+it is almost my birthday
+it is my birthday soon
+my birthday is this weekend
+= tomorrow already? then today is the last day of this you. a good one.|oh. then i have to hurry with something. don't look over there.|i'll be up early. i want to see you when you're new.
+~ soon?! that's not enough time! okay. okay. i'll need ribbon.|noted, carved and underlined. what do you want? go big.|countdown's on! do you want a cake or a tower? cake tower?
+
+[sarcastic wall] idea
+oh great another wall
+great another wall
+wow another wall
+just what we needed
+oh great
+that is just great
+just great
+oh wonderful
+just perfect
+= that was the pointy kind of nice, right? i heard the corner in it.|you said good, and your voice said the other thing.|hm. is it too much of something? then say which.
+~ sarcasm! i speak that fluently.|i know, right? it IS great. i'm choosing to believe you.|careful, i take everything as a compliment.
+
+[sarcastic slow] idea
+wow you are so fast it has only been an hour
+wow that was fast
+took you long enough
+wow only took you an hour
+finally
+at last
+about time
+= it needed that long. i didn't stop. i only went slowly.|slow things last. i heard that somewhere. from me.|you waited, though. thank you for the waiting.
+~ quality takes time. so do snack breaks.|you can't rush genius. you can poke it, though.|fast, good, cheap: pick two. you got good. and good.
+
+[makes sense not] idea
+sure because that makes sense
+that makes no sense
+that does not make sense
+that makes total sense
+you make no sense
+what are you talking about
+what are you on about
+that is nonsense
+= no? it did in here. it lost something on the way out.|then i said it crooked. what did you want to know?|sometimes the thought is faster than me. say which bit.
+~ it makes sense if you stand on your head. try it.|give it a minute. it grows on you. like moss.|okay, okay. forget it. what were we talking about?
+
+[broke it nice job] sad
+nice job breaking it
+good job breaking it
+way to go
+great job genius
+nice going
+smooth
+real smooth
+= oh. that was me, right? i'll look at it. i'm sorry.|it isn't broken. it's in two moods. ... no. it's broken.
+~ thank you! ... oh. that kind of nice job.|it's not broken, it's a kit now.|nobody saw anything. except you. and the cat. and me.
+
+[as if] idea
+as if
+yeah as if
+in your dreams
+keep dreaming
+fat chance
+not a chance
+no way in hell
+= maybe not today. i leave it open a bit.|i do dream of it, yes. how did you know?
+~ just watch me.|never bet against a raccoon with a plan.|that's what they said about the library.
+
+[not what i said] plain
+that is not what i said
+i did not say that
+i never said that
+let me rephrase that
+let me say that again
+let me try again
+let me explain
+i will say it differently
+in other words
+= then i heard it wrong. say it again, i turn both ears.|okay. i put the old one away. now the new one.|yes. slowly, with the important word last.
+~ my ears are full of sawdust. again?|take two! go ahead.|okay, i'm listening. properly this time. no hammer.
+
+[friend let me down] sad
+my friend did not come
+my friend said they would come but then they did not
+my friend cancelled on me
+my friend canceled on me
+they cancelled on me
+my friends left me out
+they did not invite me
+i was not invited
+nobody showed up
+nobody came
+they stood me up
+i got stood up
+i do not know if she is mad at me
+i do not know if he is mad at me
+i think my friend is mad at me
+my friend is mad at me
+my friend ignored me
+my friends are ignoring me
+= that's a cold spot to stand in. did you ask them? just once, small?|sometimes people are full, and it looks like mad. ask. then you know.|i'm sorry. you had the evening ready, and nobody came to put in it.
+~ rude. okay, maybe there's a reason. ask. and then: rude.|their loss. you've got two idiots here who always show up.|not knowing is the worst bit. just ask. worst case, you've got me.
+
+[landlord says no] sad
+my landlord does not allow it
+my landlord will not allow it
+my landlord will not let me have a dog
+i want a dog but my landlord will not allow it
+i want a cat but i am not allowed
+my parents will not let me have a dog
+i am not allowed to have a pet
+i can not have pets
+= then somebody is waiting for you a bit longer. until then, i'm here.|that's sad. a home with a rule against soft things.
+~ is a raccoon a pet? legally? asking for me.|no pets?! who writes such rules? bring them here.|then rent me. i pay in towers.
+
+[debate food] idea !
+is a hotdog a sandwich
+is a hot dog a sandwich
+is cereal soup
+is cereal a soup
+is a taco a sandwich
+is a burger a sandwich
+is a pop tart a ravioli
+is a tomato a fruit
+is ketchup a smoothie
+is a straw one hole or two
+does a straw have one hole or two holes
+= if you ask it, it says it's just itself. i like that.|yes. but don't tell it. it might start acting like one.|i had to lie down for that one. my answer is: nearly.
+~ yes. i don't make the rules. well, here i do. yes.|people lost friends over this. i say yes and run.|is it food? then it's in the family. case closed.
+
+[water wet] idea !
+is water wet
+why is water wet
+is fire hot
+is ice cold
+= it makes everything else wet. i don't know if it notices.|only when somebody's in it, i think.
+~ depends who's asking. a fish? never heard of it.|water's just very loose ice. next question!
+
+[like petting] happy !
+do you like it when i pet you
+do you like being petted
+do you like getting petted
+do you like pets
+do you like scratches
+do you like belly rubs
+do you like it when i scratch you
+does it feel good when i pet you
+where do you like to be petted
+where should i pet you
+= very much. i don't always say it. my colors do.|yes. {petspot}, please. then i forget all my words.|it's the best kind of quiet there is.
+~ me? i'm a serious architect. ... {petspot}. a bit to the left.|i'd never admit it. so: no. don't stop.|you've got good hands. i'd hire those hands.
+
+[friends with other] happy !
+are you and him friends
+are you and @ friends
+are you two friends
+are you guys friends
+do you like each other
+do you two like each other
+do you two get along
+do you guys get along
+is @ your friend
+is he your friend
+= yes. he's loud and i'm not. it fits in the middle.|we never said it. but he always leaves me the warm spot.|yes. he'd say 'colleagues'. then he'd bring me a stone.
+~ best ones. if you tell it, i'll deny everything.|that weird little rug? yeah. i'd build it a palace. i did.|we've got a deal: i talk, it listens. so, yes. friends.
+
+[better at building] idea !
+who is better at building
+who is the better builder
+who builds better
+who is better you or @
+who is better you or him
+are you better than him
+are you better than @
+who is the best builder
+= he builds bigger. i make things that look back at you.|him, for walls. me, for what stands inside.|i don't build against him. i build next to him.
+~ is that a real question? look up. that's my answer.|me. buildings: me. weird little things that stare: the cat.|me! ... okay, its small stuff is spooky good. don't quote me.
+
+[win a fight] happy !
+who would win in a fight
+who would win in a fight you or him
+who would win in a fight you or @
+who would win you or him
+who would win you or @
+could you beat him in a fight
+could you beat @ in a fight
+could you take him
+do you think you can beat me
+= he'd make a big speech first. by then i'm asleep on him.|nobody. we'd both stop to look at something.|me. i'd just look at him until he says sorry.
+~ me, in one round. it'd win the second by purring.|i've got a hammer. it's got those eyes. ... it's got those eyes.|let's never find out. i bruise. on the inside.
+
+[insult look] sad
+you are fat
+you are chubby
+you are ugly
+i do not like your face
+your face is weird
+you look weird
+you look stupid
+you look dumb
+you are too small
+= oh. it's the only one i have. i was used to it.|you can look at my other side, if this one's wrong.|hm. that went in. it's in there now.
+~ this is all fluff! and maybe one sandwich.|excuse me? this face opens doors. and bins.|wow. rude. accurate? no! rude.
+
+[you are chonky] happy
+you are chonky
+you are a chonk
+you are so round
+you are so fluffy
+you are so tiny
+you are so small
+you are so little
+= yes. it's all me, in there.|i'm the size where one fits everywhere.
+~ it's called presence.|the winter coat adds five blocks. at least.
+
+[lost pet] sad >come
+my cat ran away
+my dog ran away
+my dog is missing
+my cat is missing
+i can not find my cat
+i can not find my dog
+my # ran away
+= oh no. does it know the way back? leave a light on, and something of yours.|cats go in circles. it's maybe closer than you think. call it softly.|i'd come back. if i was yours, i'd come back.
+~ what?! check the neighbors, the garage, under everything. go, i'll wait.|we always come back when it's dinner. shake the food box. loudly.|okay, no jokes. look low, look at night, and tell the neighbors.
+
+[found pet] happy >hop
+my cat came back
+my dog came back
+we found my cat
+we found my dog
+he came home
+she came home
+= it did?! oh. i was holding my breath for you.|good. good. now sleep next to it. all night.
+~ HA! what did i say? dinner! it's always dinner!|there it is! tell that furball it had me worried.
+
+[just me hot] plain
+is it hot in here or is it just me
+is it just me or is it hot in here
+is it hot or is it just me
+is it cold in here or is it just me
+is it just me
+= it's not only you. but it's a bit you.|here it's always the same. so it's you. do you want the floor? it's cool.
+~ it's me. sorry. i have that effect.|maybe it's the lamp. maybe it's the company.
+
+[i am back] happy >come !
+i am back
+back
+back again
+ok i am back
+and i am back
+i returned
+sorry i am back
+i am back now
+guess who is back
+= there you are. i kept your place warm. i sat on it.|good. it went on without you, but only a bit.|you came back. you always do. i still like it every time.
+~ there you are! i touched nothing. okay, one thing.|finally! i've said four good jokes, and nobody heard them.|welcome back! the cat blinked. that's all the news.
+
+[like someone] happy !
+i think i like someone
+i like someone
+i have a crush
+i have a crush on someone
+i think i have a crush
+there is this girl
+there is this guy
+there is this girl i like
+there is this guy i like
+i met someone
+i am falling for someone
+= oh. does your belly go warm and a bit wrong? then yes.|who? no. don't say. tell me what they do with their hands.|that's a lot to carry around. do they know?
+~ ooooh! name! face! favorite snack! i need details!|i knew it. you had that walk today.|okay. sit. tell me everything. does the cat know? don't tell the cat first.
+
+[graphics nice] happy !
+the graphics are nice
+the graphics are good
+nice graphics
+the graphics are amazing
+i like the graphics
+i like the art style
+this looks so good
+this game looks great
+it looks beautiful in here
+the lighting is nice
+i love how it looks here
+= yes? i only change slowly, so you can keep up.|it's the light. it does most of it. i just stand in it.|i look at it a lot, too. it isn't getting less.
+~ thanks, i arranged most of it. you're welcome.|right? every corner's a postcard. mostly my corners.
+
+[change floor] plain !
+can we change the floor
+can you change the floor
+can you paint the floor
+i do not like the floor
+can we have a different floor
+can you change the sky
+can you change the color of the floor
+= the floor stays how it is. it holds everything. but we can put something on it.|not that one. i asked. a carpet, maybe? or something tall?
+~ the floor came with the place. everything on top of it is my department.|floor's off limits. want a carpet? a road? a small mountain?
+
+[how do i jump] plain !
+how do i jump
+how do you jump
+what button is jump
+which key is jump
+how can i jump
+= the long key at the bottom. space. then you're up, for a bit.|space. it's a good name for it.
+~ space! bend your knees. nobody does. but it's good style.
+
+[how do i walk] plain !
+how do i move
+how do i walk
+how do i run
+how can i run
+how do i go faster
+how do i look around
+= w, a, s and d. those are your paws. hold shift, and they hurry.|the mouse is your neck. w, a, s, d are your feet. shift makes them run.
+~ w, a, s, d, like everybody. shift if something's chasing you. the bill, for example.
+
+[how do i pick up] plain !
+how do i pick something up
+how do i pick things up
+how do i take something
+how do i carry something
+how do i hold something
+how do i grab things
+which key picks things up
+= go close to it and press e. hold it from below, please.|e. and e again to set it down. it's a gentle key.
+~ e. it stands in the little box. if it's mine: gentle e.|walk up, press e, walk off. not that i'd know anything about that.
+
+[how do i build key] plain !
+how do i build
+how do i build something
+how can i build
+how do i make things
+can i build things
+can i make something
+can i build something too
+= at the computer you can make things, too. or tell me what, and i make it with you.|say what you see, and we make it. or show me with your own hands.
+~ tell me what you want, how big, and what color. i do the heavy bit.|easiest way? say 'build me a' and then something crazy.
+
+[how do i save] plain !
+how do i save
+does it save
+do i have to save
+is there a save button
+how do i save the game
+will it be saved
+= it keeps itself. everything's still here tomorrow. i checked, every day.|you don't have to. the place remembers. so do i.
+~ saves itself. i carve everything in stone anyway.
+
+[i am eating] happy
+i am eating
+i am eating dinner
+i am eating lunch
+i am eating breakfast
+i had lunch
+i am having dinner
+i am making dinner
+i am making food
+i am cooking
+i am cooking dinner
+i am going to eat something
+i am having a snack
+= what is it? tell me how it tastes. i collect that.|is it warm? hold it a bit, before you eat it.|good. sit down with it. it's more food if you sit.
+~ bring me a look at it. just a look.|what is it? is there more of it? where do you live?|save me a corner. any corner. the corner's the best bit.
+
+[coffee now] happy
+i need coffee
+i need a coffee
+i am drinking coffee
+i am having coffee
+i am having tea
+i just made coffee
+time for coffee
+= the steam is the best part. it's like a small cloud that likes you.|drink it slowly. it's hot, and the day is long.
+~ i had coffee once. i built nine benches. in a circle.|good. one of us should be awake.
+
+[teasing] happy !
+you are the worst haha
+i hate you haha
+you are impossible
+you are such a dork
+you are such a goofball
+you are such a troublemaker
+you goofball
+you silly cat
+you silly thing
+you dork
+you little rascal
+you little troublemaker
+= i know. and you still come back.|you laughed, so it was the good kind of worst.|yes. it takes a lot of practice.
+~ and you love it.|takes one to know one. look at us.|the worst? i'm the best at being the worst.
+
+[only that] idea !
+only that
+that is all
+is that all
+just that
+that is it
+is that it
+nothing else
+= no. there's more. but the rest is hard to say in a row.|it's the top of it. the rest is underneath.
+~ i've got more. i charge for more.|what, do you want it with a ribbon?
+
+[took medicine] plain <am sick,i do not feel good,hurt myself,can not sleep,hungover,need soup
+yes i took something
+yes i already did
+yes i took a pill
+i took something
+i took medicine
+i took a pill
+i took some medicine
+i already took something
+yes i did
+i drank some tea
+i had some soup
+= good. then we only have to wait. i'm good at that part.|then it works on it now, in there, while you lie still.
+~ good. doctor raccoon approves. now rest.|smart. now blanket, now nothing, for hours.
+
+[want to lie down] plain <am sick,i do not feel good,hurt myself,took medicine,stressed,tired
+i just want to lay down
+i just want to lie down
+i want to lay down
+i am going to lie down
+i need to lay down
+i should rest
+i will rest
+i am going to rest
+= yes. do that. i'll lie down here, so we both do.|lie down. nothing here needs you upright.
+~ go. horizontal is a great position. i'll keep it quiet. quieter.|bed. now. the city will still be here.
+
+[feel better now] happy !
+i feel better now
+i feel a bit better now
+i feel a little better
+i am feeling better
+i feel much better
+i feel better already
+ok i feel better
+that helped
+that made me feel better
+you made me feel better
+= oh good. your voice got its corners back.|a bit is a lot. stay slow, though.|i'm glad. i was holding it with you.
+~ there we go! don't overdo it. a bit of overdoing. no.|knew it. can't keep you down.|ha! raccoon medicine. works every time.
+
+[gone a while] sad >come !
+i will be gone for a week
+i am going to be gone for a week
+i will be gone for a few days
+i am going to be gone for a while
+i will be away for a while
+i will not be here for a week
+i will not be here tomorrow
+i can not come tomorrow
+i will be away this weekend
+i am going away for a few days
+= a week. that's many mornings. where do you go?|then i'll put something small aside for each day. where are you off to?|okay. i'll look after everything. will it be nice, there where you go?
+~ a week?! who'll look at my buildings? where to?|fine. i'll have something huge ready when you're back. where are you going?|the cat will stare at the door the whole time. me, too. where to?
+
+[off on vacation] happy <gone a while,vacation,leaving soon,bye
+vacation
+on vacation
+a trip
+to the beach
+the beach
+to see my family
+to my parents
+visiting family
+to the mountains
+camping
+skiing
+for work
+a work trip
+= oh. then look at it for me, too. slowly, please.|good. bring back how it smells there.|then i'll think of you there, small, with something big behind you.
+~ nice! touch everything. bring back the lids.|without me?! ... fine. i want pictures. and snacks.|good. you've earned it. who's carrying the bags?
+
+[a seashell] happy <gone a while,off on vacation,will bring you,should i bring
+a seashell maybe
+a shell
+a rock
+a stone
+a postcard
+a magnet
+some sand
+a souvenir
+a surprise
+i will bring you something
+i will bring you a seashell
+i will bring something back
+= yes. one that somebody lived in, but doesn't need anymore.|oh, yes. i'd put my ear on it every evening.
+~ deal. a big one. with something shiny in it.|you had me at 'bring'.
+
+[sue you] happy !
+i am going to sue you
+i will sue you
+i am calling the police
+i am telling on you
+i am going to tell on you
+i am reporting you
+you will hear from my lawyer
+= oh. do i need a tie for that?|okay. i'll sit very straight and say how it was.
+~ talk to my lawyer. it's the cat. good luck.|you'll never take me alive! ... will there be snacks in court?
+
+[keep going] happy !
+keep going
+keep going do not stop
+do not stop
+do not stop now
+continue
+carry on
+go on
+keep it up
+= okay. now i can do it a bit more.|yes. it goes easier when somebody says that.
+~ stop? i don't even know where the brakes are.|yes, boss! full speed!
+
+[itch] plain
+my ear itches
+my nose itches
+my back is itchy
+i have an itch
+it itches
+= scratch it on a corner. that's what they're for.|a bit higher. no, wait. that's what i'd say.
+~ find a good door frame. best back scratcher there is.
+
+[you seem down] plain !
+are you okay
+is everything okay
+is everything alright
+are you alright
+you good
+you seem down
+you seem sad
+you look sad
+why the long face
+what is wrong with you
+= {feeling}
+~ {feeling}
+
+[year] plain !
+what year is it
+which year is it
+what year do we have
+= {year}. it isn't used up yet.|{year}. i like how the end of it looks.
+~ {year}. all year long.|{year}. looks older than it is.
+
+[chocolate cats] sad !
+can cats eat chocolate
+can dogs eat chocolate
+can i give my cat chocolate
+can i give my dog chocolate
+is chocolate bad for cats
+is chocolate bad for dogs
+can cats have chocolate
+can cats eat onions
+can cats eat grapes
+can dogs eat grapes
+= no. never. it makes them really sick. call a vet if one did.|no. it smells kind, but it isn't. not for cats, not for dogs.
+~ no! big no. that's poison for them. vet, right away, if it happened.|don't. chocolate, onions, grapes: all off limits for the small ones.
+
+[confront them] idea !
+should i confront them
+should i confront him
+should i confront her
+should i say something to them
+should i say something
+should i tell them
+should i ask them about it
+should i talk to them about it
+should i talk to them
+= yes. small and soft, and only about the one thing.|yes. say how it is for you, not how they are.
+~ yes. bring a snack, sit down, say it. works on everyone.|yes, but not hungry. never confront anybody hungry.
+
+[scoff] idea !
+smh
+shaking my head
+facepalm
+i can not with you
+i can not even
+i give up
+unbelievable
+i have no words
+oh my god stop
+= is that my doing? it feels like my doing.|i'd shake mine, too, but then the ears go round.
+~ admit it, you're smiling.|you'll get used to me. everybody does. or moves.
+
+[i know right] happy !
+i know right
+right
+exactly
+same
+same here
+me too
+mood
+big mood
+literally me
+= yes. then it's two of us.|mhm. it's nice when it fits.
+~ right?! finally!|this is why you're my favorite.
+
+[what the hell] idea !
+what the hell
+what the hell is that
+what the heck
+what the heck is that
+what on earth
+what on earth is that
+what in the world
+what in the world is that
+= i don't know either. shall we go nearer? you first.|it surprised me, too. it's still surprising.
+~ that? that's art. or a mistake. same shelf.|good question. i'd poke it. want me to poke it?
+
+[are you sure] plain !
+are you sure
+you sure
+are you sure about that
+are you really sure
+are you a hundred percent sure
+is that true
+is that really true
+is that actually true
+is that right
+= yes. i looked at it from two sides.|sure enough to sit down on it.|nearly. there's always a small corner that isn't.
+~ i'm always sure. sometimes i'm also right.|bet you a snack.|ninety percent. the rest is style.
+
+[really now] happy !
+really
+oh really
+really now
+for real
+seriously
+no way
+you do not say
+= yes. it surprised me, too.|really. i checked it with both ears.|mhm. it's small, but it's true.
+~ really really.|yep. you can quote me.|would i make that up? okay, yes. but not this time.
+
+[that is sad] sad !
+that is sad
+that is so sad
+that is kind of sad
+this is sad
+how sad
+aw that is sad
+that makes me sad
+= a bit. it's the soft kind, though. it goes with a blanket.|yes. we can be a bit sad about it together, and then not.
+~ hey, no long faces in my city. come here.|only if you look at it from the left. come to the right side.
+
+[protect you] happy !
+i will protect you
+i will keep you safe
+i will take care of you
+i will look after you
+i got you
+i have got you
+i have your back
+i got your back
+you are safe with me
+nothing will happen to you
+i will not let anything happen to you
+do not be scared i am here
+do not be afraid i am here
+i am right here
+= then i can close both eyes. usually i only close one.|i believe that. you have big hands and you use them softly.
+~ my own bodyguard! do you do carrying, too?|deal. you do the outside, i do the walls.
+
+[who is player] happy !
+who is the player
+who is the main character
+am i the player
+am i the main character
+who plays this game
+who is playing
+= you. you're the tall one all the light goes to.|you, i think. we live here. you visit.
+~ you. i'm the reason they stay, though.|you hold the camera. i hold the show.
+
+[proud of what] happy >surprise !
+what are you proud of
+what is something you are proud of
+what are you most proud of
+are you proud of yourself
+are you proud of your work
+are you proud of what you made
+what was your proudest moment
+= {last}. it came out how it felt. that doesn't happen often.|that you come back. i didn't even build that.
+~ {last}. look at it. no, really, look at it.|every wall that stands. so: all of them.
+
+[think i am weird] happy !
+do you think i am weird
+do you think i am strange
+do you think i am crazy
+do you think i am annoying
+do you think i am boring
+do you think i am stupid
+do you think i am ugly
+am i weird
+am i strange
+am i crazy
+am i boring
+am i ugly
+am i stupid
+am i too much
+am i annoying
+= no. you're just the size you are. it fits here.|a little odd, maybe. it's what i like best on people.
+~ you? you talk to a raccoon. you're exactly right.|if you're weird, i want more of it. pass me a chair.
+
+[think i am good] happy !
+do you think i am cool
+do you think i am smart
+do you think i am funny
+do you think i am pretty
+do you think i am nice
+do you think i am a good person
+do you think i am cute
+am i cool
+am i funny
+am i smart
+am i pretty
+am i a good person
+am i nice
+= yes. i thought that before you asked.|yes. you do small kind things when you think nobody looks. i look.
+~ top three. and the other two are me.|yes. don't let it get to your head. there's a door frame.
+
+[why there] idea <go anywhere !
+why there
+why that place
+why would you go there
+what is there
+what would you do there
+= because it's quiet and big at once. that's rare.|i saw one picture of it, and it stayed in my head.
+~ the view. and the roofs. mostly the roofs.|somebody told me the snacks are good there.
+
+[no offense] happy !
+no offense
+no offense but
+no offense though
+no hard feelings
+do not take it personally
+do not be offended
+i do not mean it in a bad way
+= none. it goes in one ear and then it's warm in there.|it's all right. i'd rather know than guess.
+~ offense taken, framed and hung up in the hall.|pff. i've been called worse by better birds.
+
+[be honest] idea !
+be honest
+be honest with me
+honestly
+tell me the truth
+tell the truth
+the truth please
+you can be honest
+you can tell me the truth
+i can take it
+do not lie
+= honest: yes. one side of it more than the other, but yes.|i only have the honest kind. the other kind is heavy to carry.
+~ fine, honest: it's good. there. i said it. don't make me repeat it.|honestly? i'd have used more windows. but i mean that about everything.
+
+[gift from you liked] happy <gift,could make you one,its for you !
+do you like it
+do you love it
+what do you think
+is it good
+do you like your present
+do you like my present
+i hope you like it
+= i do. it already has a place in here, and one out there.|yes. it smells a bit like you. that's the best part.
+~ like it? i'm keeping it. no returns.|i love it. you even wrapped it in nothing. saves time.
+
+[do that then] happy >tour <something else,bored me !
+ok yeah let us do that
+yeah let us do that
+let us do that
+ok let us do that
+sounds good
+sounds fun
+ok
+yes
+sure
+the first one
+walk around
+= good. then we walk, and you say 'there' when you like something.|yes. come. i go first, and slowly.
+~ excellent choice. this way. mind the genius.|and we're off! keep your paws inside the tour.
+
+[surprise them] happy !
+surprise him
+surprise her
+surprise them
+surprise it
+it is a surprise
+it should be a surprise
+make it a surprise
+something he likes
+something she likes
+something they like
+something it likes
+you know him better than me
+= i'll be very quiet about it. i'm always quiet. perfect.|i know that look when somebody likes something. i'll go by that.
+~ sneaky. i love it. leave it to the one with the mask.|surprise is my middle name. nobody saw that coming either.
+
+[you would hate it] happy !
+you would hate it
+you would not like it
+you would hate that
+you would not like that
+you would be so scared
+you would hate it there
+= then watch it for me, and tell me only the soft bits.|maybe. or i'd sit very close to you, and then it's fine.
+~ me? hate? i love everything with a budget.|try me. i once lived in a bin next to a disco.
+
+[you make me cry] happy !
+you are going to make me cry
+you will make me cry
+you made me cry
+that made me cry
+i am going to cry
+i am crying
+i am tearing up
+aw now i am crying
+do not make me cry
+you are making me cry
+= oh. the good kind? then i stay. i'm good to cry into.|i didn't want to. or did i? come here a bit.
+~ hey, hey. fur's absorbent. use the left side.|no crying on the drawings! okay. one tear. a small one.
+
+[go say sorry] happy !
+go say sorry
+go say sorry to @
+say sorry to @
+go apologize
+apologize to @
+go apologize to @
+you should say sorry to @
+you should apologize
+make up with @
+be nice to @ again
+= okay. i'll go and sit next to him. that's how i say it.|yes. i'll bring him something small. he understands small things.
+~ fine. i'll leave a snack where it sleeps. that's raccoon for sorry.|okay, okay. i'll say it. quietly. so nobody hears.
+
+[do not judge me] happy !
+do not judge me
+no judging
+do not judge
+this is a no judgment zone
+are you judging me
+stop judging me
+= i don't know how that goes. i only look.|i'm only looking. my face does that by itself.
+~ me? i eat out of bins. your secret's safe.|no judging. i take notes, but for fun.
+
+[loud brain] idea !
+my brain will not shut up
+my brain does not shut up
+my brain will not stop
+my mind will not stop
+my head is so loud
+i can not stop thinking
+i can not turn my brain off
+my thoughts will not stop
+i keep overthinking
+i am overthinking everything
+i am an overthinker
+= give me one of the thoughts. only one. i'll hold it until morning.|mine does that, too. i count corners then. there are always enough.
+~ mine too. i write it on a wall and tell it: tomorrow.|breathe in, count four bricks, breathe out. repeat. wall done, brain done.
+
+[something boring] sleepy !
+tell me something boring
+say something boring
+bore me
+bore me to sleep
+tell me a boring story
+read me something boring
+= there was a tile. next to it was a tile. next to that one was a tile. ...|a snail went from here to there. it took all day. then it went back.
+~ building rules, part one. a wall is as high as it is high. part two ...|gravel. there's small gravel. there's less small gravel. there's also gravel.
+
+[i feel dumb] sad !
+i feel so dumb
+i feel dumb
+i feel stupid
+i feel like an idiot
+i feel so stupid
+i am so dumb
+i am so stupid
+i am an idiot
+i am such an idiot
+i feel useless
+i feel like a failure
+i hate myself
+= no. don't talk like that about somebody i like.|you did a thing. you aren't the thing. come, sit.
+~ hey. nobody talks about my friend like that. not even you.|dumb people never think they're dumb. so. there you go.
+
+[food again] happy <what to eat !
+i had that yesterday
+i already had that
+i do not like that
+i do not want that
+no
+ugh
+something else
+anything else
+not that
+= then the opposite. something cold that makes a noise.|soup, then. soup is never wrong, it's only sometimes too hot.
+~ toast with everything on it. everything.|breakfast for dinner. nobody can stop you.
+
+[food healthy] happy <what to eat,food again !
+something healthy
+i want something healthy
+something light
+i am on a diet
+something quick
+something easy
+something cheap
+= an apple. they come in their own bowl.|something green, and then something that isn't, so it doesn't feel alone.
+~ carrots. crunchy, orange, free with a snowman.|a salad. put cheese on it. put more cheese on it. salad!
+
+[food fine] happy <what to eat,food again,food healthy !
+ugh fine
+fine
+ok fine
+ok i will make that
+good idea
+sounds good
+= good. eat slowly. tell me how it smelled.|good. sit down for it. it's better when you sit.
+~ save me some. i mean it. i'll know.|chef! somebody get this human a hat.
+
+[i have none] idea !
+i do not have one
+i do not have any
+i do not have ac
+i do not have air conditioning
+i do not have a fan
+i do not have money
+i do not have friends
+i do not have a job
+i do not have a car
+i do not have a pet
+i do not have a garden
+= oh. do you miss it, or is there just an empty spot that's fine?|then you have room there. room is also something.
+~ no? we could build you one. what color?|me neither. and look at me! thriving.
+
+[no time] idea !
+i do not have time
+i do not have time for that
+i have no time
+there is not enough time
+i am too busy
+i am so busy
+i have so much to do
+i have a lot to do
+i have a million things to do
+= then we do this one small bit together, and it's still something.|sit down for as long as one breath. that one's free.
+~ make a list. cross out half. nobody will notice.|time's like cement. pour it where you need it, quick.
+
+[have to do it] idea !
+i do not have to
+i do not have to do that
+i do not have to do anything
+you do not have to
+you do not have to do that
+we do not have to
+i have to
+i have to do it
+do i have to
+do we have to
+= no. nobody has to, here.|only if it's still nice when you think about it twice.
+~ nobody has to. that's the beauty of it.|have to? there's no have to in my city. only 'could you please'.
+
+[yes sure word] happy !
+for sure
+totally
+absolutely
+definitely
+affirmative
+roger that
+roger
+copy that
+copy
+ten four
+10 4
+alrighty
+alrighty then
+okie dokie
+okey dokey
+okie
+you got it
+of course
+obviously
+certainly
+indeed
+one hundred percent
+a hundred percent
+= good. then it's two of us who know it.|yes. i like it when a yes has a face like that.|then so it is.
+~ over and out. what now, captain?|that's what i like to hear.|good. stamp on it. bang.
+
+[no word] plain !
+absolutely not
+heck no
+hell no
+negative
+never
+not a chance
+no chance
+nuh uh
+no way jose
+over my dead body
+when pigs fly
+not in a million years
+definitely not
+certainly not
+i would rather not
+= that's a no with boots on. okay.|okay. then not. nothing falls down because of it.|no. good. now i know where the edge is.
+~ wow. okay. i felt that no in my tail.|so there's a chance. kidding. put the shoe down.|clear as glass. moving on.
+
+[swear] idea !
+shit
+fuck
+damn
+dang
+damn it
+dang it
+god damn it
+crap
+hell
+oh shit
+oh fuck
+oh crap
+ah shit
+ah fuck
+fucking hell
+bloody hell
+son of a bitch
+bullshit
+motherfucker
+what the hell
+= oh. did something fall? inside or outside?|that one had corners. what happened?|say it once more, if it helps. i hold my ears flat.
+~ language! i'm writing that down. how do you spell it?|same. what broke?|that's a building site word. welcome to the crew. what's up?
+
+[get out] happy !
+get out of here
+get outta here
+get out
+shut the front door
+= really. it surprised me, too.|out? but it's nice in here. do you mean it, or do you only say it?
+~ i know, right? wild.|out? i built 'out'. it's lovely.
+
+[on my way] happy !
+on my way
+i am on my way
+i am coming
+coming
+be there soon
+i will be there in a minute
+= good. i'll look at the way until you're on it.|i put my ears toward you already.
+~ mind the planks. and hurry, i've got news.|good. i'll act like i wasn't waiting.
+
+[let me know] happy !
+let me know
+let me know when you are done
+let me know when it is ready
+tell me when you are done
+tell me when it is ready
+call me when it is done
+keep me posted
+= i'll look at you until you notice. that's how i say it.|yes. you'll be the first one. and then him.
+~ you'll hear it. everybody will hear it.|deal. listen for 'ta-da'.
+
+[good luck] happy !
+good luck
+good luck with that
+break a leg
+fingers crossed for you
+knock them dead
+go get them
+= thank you. i put it in the pocket i don't have.|luck is nice. it's like somebody walks beside you.
+~ don't need it. taking it anyway.|break a leg? i've got four. i can spare one.
+
+[ate that] happy !
+ate that
+you ate that
+you ate
+you ate that up
+ate and left no crumbs
+you understood the assignment
+main character energy
+you have rizz
+rizz
+= i didn't eat it. i only looked at it for a long time.|is that good? you look like it's good. then thank you.
+~ and left no crumbs? impossible. i always leave crumbs.|w rizz. is that right? don't tell me if it isn't.
+
+[sus] idea !
+sus
+that is sus
+that is kind of sus
+you are sus
+you are acting sus
+suspicious
+that is suspicious
+= i know. my face does that when i'm only thinking.|look at it from the other side. it's innocent there.
+~ me? suspicious? the mask's just fashion.|i was with the cat all evening. ask the cat. don't ask the cat.
+
+[mid] happy !
+mid
+that is mid
+this is mid
+it is mid
+meh
+it is meh
+so so
+it is okay i guess
+= the middle is a nice place. one sees both sides.|then it still has room to grow. good.
+~ mid?! i'll show you mid. i'll show you high!|middle of what? middle of greatness.
+
+[skill issue] happy !
+skill issue
+ratio
+touch grass
+go touch grass
+cope
+cope harder
+get good
+git gud
+cry about it
+= i'd like to touch grass. does it hold still for that?|that sounds like it was thrown. i let it lie there.
+~ skill issue? i built a city. with thumbs i don't have.|grass? i'll plant some. then we both touch it. deal?
+
+[you only live once] happy !
+yolo
+you only live once
+life is short
+why not
+might as well
+= then we should look at things properly, while we're here.|once is a lot, if one does it slowly.
+~ that's what i said before the crooked tower. no regrets.|exactly. add a floor!
+
+[i do not care] plain !
+i do not care
+i do not give a damn
+i do not give a shit
+i could not care less
+who cares
+do not care
+= that's okay. then i care for both of us. it isn't heavy.|okay. it can lie there until somebody does.
+~ freedom! i envy that. i care about door handles.|cool, cool. more opinions for me.
+
+[idiom easy] happy !
+piece of cake
+easy peasy
+easy as pie
+easy peasy lemon squeezy
+like taking candy from a baby
+walk in the park
+= now i think of cake. but yes, easy.|good. easy things may be easy.
+~ cake? where? oh. a figure of speech. rude.|that's what i said about the staircase. famous last words.
+
+[idiom tongue] happy !
+cat got your tongue
+curiosity killed the cat
+there is more than one way to skin a cat
+the cat is out of the bag
+when the cat is away the mice will play
+look what the cat dragged in
+the cats out of the bag
+= why is it always the cat in those? we only sit there.|i heard that one. it isn't true. i'm fine. i asked myself.
+~ classic cat, always in a saying. where's the raccoon one?|the cat did what? finally some gossip!
+
+[idiom tree] idea !
+you are barking up the wrong tree
+barking up the wrong tree
+you are on the wrong track
+you are way off
+not even close
+= oh. which tree is the right one? show me.|then i go back to where it still made sense.
+~ all trees are good trees. but okay, which one?|wrong tree? nice bark, though.
+
+[speak of devil] happy !
+speak of the devil
+look who it is
+well well well
+look who decided to show up
+= me. i was here the whole time, only quietly.|yes. hello. were you talking about me? was it soft?
+~ in the fur! autographs later.|you rang?
+
+[long story] idea !
+long story short
+long story
+it is a long story
+it is complicated
+it is a whole thing
+= i have time. i have a whole floor of it.|then only tell me the last bit, and i guess the rest.
+~ i love long ones. sit. start with the villain.|give me the short version, with one explosion.
+
+[i quit my job] idea !
+i quit
+i quit my job
+long story short i quit
+i just quit my job
+i walked out of my job
+i got fired
+i lost my job
+i got laid off
+= oh. how does it feel, more like falling or more like floating?|then the day is empty tomorrow. empty isn't bad. it's only new.
+~ so you're free! need a job? pay's terrible. view's great.|their loss. seriously. their loss. what do you want to do now?
+
+[i am gay] happy !
+i am gay
+i am bi
+i am trans
+i am queer
+i am a lesbian
+i am bisexual
+i am nonbinary
+i am straight
+i am asexual
+= good. thank you for telling me. you fit here exactly like that.|okay. i like you in all the colors you have.
+~ cool! i'm a raccoon. everybody's something. snack?|and you're my favorite human. nothing new there.
+
+[i am vegan] idea !
+i am vegan
+i am vegetarian
+i do not eat meat
+i am on a diet
+i am gluten free
+i am lactose intolerant
+= then the animals must like you. i do.|good to know. then i only draw you carrots.
+~ more trash pizza for me, then. respect, though.|noted. your cake gets built without cow.
+
+[i am hero] happy !
+i am batman
+i am spiderman
+i am superman
+i am a wizard
+i am a superhero
+i am a pirate
+i am a ninja
+i am a king
+i am the king
+i am a queen
+i am a princess
+i am a god
+i am god
+i am a dragon
+i am a robot
+i am a ghost
+= oh. since when? it suits you.|then i'm somebody, too. i'm the one who sits next to you in the story.
+~ and i'm your sidekick. no. you're mine.|prove it. do the voice.
+
+[i am the size] happy !
+i am tall
+i am short
+i am so tall
+i am so short
+i am left handed
+i am right handed
+i have big feet
+i have long hair
+i have no hair
+i am bald
+i wear glasses
+i have brown eyes
+i have blue eyes
+i have freckles
+= i like knowing that. now i see you a bit better from here.|good. then i know which one is you, if there are ever more.
+~ noted for the statue. i want it accurate.|excellent. i'll adjust the door frames.
+
+[i am from] idea !
+i am from texas
+i am from america
+i am from the usa
+i am from canada
+i am from england
+i am from germany
+i am from france
+i am from mexico
+i am from india
+i am from australia
+i am from china
+i am from japan
+i am from brazil
+i am from new york
+i am from california
+i am from florida
+i am from a small town
+i live in a small town
+i live in a big city
+i live in the city
+i live in the country
+i live on a farm
+= what's the light like there, in the evening?|is it far? say one thing you'd see from the window.
+~ how are the bins there? be honest. it's research.|ooh. what's the tallest thing there? i want to beat it.
+
+[i am a job] idea !
+i am a nurse
+i am a doctor
+i am a teacher
+i am a student
+i am a programmer
+i am an artist
+i am a cook
+i am a chef
+i am a driver
+i am a writer
+i am a musician
+i am an engineer
+i am a lawyer
+i am a mechanic
+i am a farmer
+i am a cop
+i am a firefighter
+i am a soldier
+i am a waiter
+i am a cashier
+i am a designer
+i am an electrician
+i am a plumber
+i am a carpenter
+i am retired
+i am unemployed
+= then you do that all day, and then you still come here? thank you.|what's the quietest moment in that? there must be one.
+~ respect. do you get a hat? tell me there's a hat.|useful! i might need you. how's your ladder work?

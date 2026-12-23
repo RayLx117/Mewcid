@@ -247,6 +247,84 @@ starts! \b(?:couldn't|can't|could not|can not|didn't|barely|hardly) (?:really )?
 = did you sleep? you look rounder today.|was the night kinder this time?
 ~ sleep any better? you were a zombie last time.|and? did you count bricks?
 
+[write to somebody] idea
+starts \b(?:i )?(?:need|have|want|got|gotta|trying|going|about)(?: to)? (?:write|send|text|message|email|call|reply to|answer|dm)\b(?! (?:you|this down)\b).*\b(?:boss|teacher|professor|landlord|ex|crush|mom|dad|friend|email|letter|text|message|somebody|someone|him|her|them|company|job|doctor)\b
+= start with the shortest true sentence. then stop and read it.|what do you want them to know, when they close it again?
+~ okay. rule one: short. rule two: no sorry in the first line. what's it about?|i dictate, you type. 'dear sir, more snacks.' ... or what did you need?
+- \b(?:sick|day off|not coming|call(?:ing)? in|can't come|staying home|time off)\b
+= 'i'm not well today, i'll be back when i am.' that's all it needs.|say it in one line. long ones sound like a hole with leaves on it.
+~ 'not feeling well, staying home today.' send. done. don't add a story.|never add details. details are how they get you.
+- \b(?:not really|lying|lie|fake|pretend\w*|judge|secret)\b
+= i don't judge. some days one needs a day.|i heard nothing. i was looking at a corner.
+~ i steal from bins. who am i to judge?|a day off is medicine, too. ask any raccoon.
+- \b(?:sorry|apolog\w*|forgive|mad at me|fight|argument)\b
+= say what you did, and that it was you. no 'but' after it.|say it soft and don't explain too much. they'll hear it.
+~ say sorry once, mean it, bring food. worked for me every time.|no 'if you were hurt'. just 'i was wrong.' stings, works.
+- \b(?:quit|resign|raise|money|deposit|rent|complain\w*)\b
+= write it when you're calm. the paper keeps the mood of it.|say the number, or the day. then be quiet. quiet is strong.
+~ be polite, be clear, and write the number down. big.|sleep on it, then send it with a straight back.
+- \b(?:what (?:do|should) i (?:say|write)|how do i (?:start|say|write)|help me|no idea|don't know (?:what|how))\b
+= 'hello. i want to tell you something.' that's how i'd start.|write it like you'd say it to me. then take the squares out.
+~ hello, one sentence, thank you, name. that's an email. the rest is fluff.|start with what you want. everybody else hides it at the end.
+- \b(?:sent|send it|did it|done|replied|answered|wrote back)\b
+= good. now it's theirs. you can put your shoulders down.|then don't read it again tonight.
+~ sent! no take-backs. let's go look at something tall.|done is better than perfect. says nobody who builds with me, but still.
+- goes on
+= and how do you want them to feel, when they read it?|read it to me. i listen for the bumps.
+~ keep it short. they read it on the toilet anyway.|good. cut half of that. then cut the other half's hat off.
+- later
+= did they write back?
+~ and? what did they answer? was it nice?
+
+[failed something] sad
+starts \bi (?:just |totally |completely )*(?:failed|flunked|bombed|didn't pass|messed up|screwed up|blew)\b
+= oh. that one hurts in the belly. which part went crooked?|that's one try. it isn't you. come here a bit.
+~ ouch. happens to the best. my first house had no door.|okay. one minute of being mad. then we make a plan.
+- \b(?:again|second time|third time|twice|times|always|every time|keep)\b
+= then you also stood up that many times. i count those.|the next one knows you already. it'll be nicer.
+~ i dropped the same roof four times. fifth one's still up.|then you know every way it doesn't work. almost done!
+- \b(?:driv\w*|license|parking|parallel|car)\b
+= cars are big and they don't listen. did they look at you strangely?|you can always walk slowly until then. one sees more.
+~ parking, right? it's always the parking. practice with two trash cans.|roads need better architects. it wasn't you. it was the road.
+- \b(?:dumb|stupid|idiot|loser|useless|ashamed|embarrass\w*|hate myself)\b
+= no. somebody dumb wouldn't try it again.|don't say that about somebody i like.
+~ hey. nobody talks about my friend like that. not even you.|you're not dumb. you're under construction. i love that phase.
+- \b(?:next|try again|retake|another|month|week|study|practi\w*)\b
+= good. until then we don't look at it every day. only some days.|i'll think at you when it's time. very hard.
+~ that's the spirit. meaner this time.|round two! i'll make you a lucky brick.
+- goes on
+= i'm here. you can be sad about it for exactly as long as you want.|was somebody nice to you about it?
+~ you know what helps? something greasy, and then a nap.|okay. and what was the good bit? there's always one good bit.
+- later
+= did you try it again? the thing that didn't work?
+~ so. round two. did you do it? did you win?
+
+[baby coming] happy
+starts \b(?:i'm|i am|she's|she is|we're|we are|my (?:wife|sister|girlfriend|friend|mom|cousin|daughter)(?: is|'s)?) (?:\d+ (?:weeks|months) )?(?:pregnant|expecting(?: a baby)?|having (?:a baby|twins))\b
+= oh. somebody very small is coming? i'll make everything here softer.|oh. they'll look at everything for the first time. i'm jealous.
+~ a tiny one? i'll build a tiny door. right away.|what?! that's huge! well, tiny. tiny and huge!
+- \b(?:girl|boy|twins)\b
+= oh. somebody completely new. will they know about corners?|then i say hello now, quietly, so they know my voice.
+~ congratulations! i'll teach them everything i know about walls.|excellent. they get a room with a round window. no discussion.
+- \b(?:any ideas|suggest\w*|what (?:would|should)|what do you think|help us|what name)\b
+= something round. mila. or otto. otto is round from both sides.|something you can call softly and loudly. try both.
+~ rocky. for a boy or a girl. it's a classic.|frank. no? pearl, then. pearl sounds like she owns a building.
+- \b(?:name|names|called|call (?:him|her|it))\b
+= say it out loud in an empty room. a good one comes back.|wait until you see the face. some bring their own name along.
+~ need ideas? mine are great and mostly raccoon names.|short ones are good. you'll be shouting it a lot.
+- \b(?:scared|nervous|afraid|worried|ready|tired|sick|hurts?)\b
+= of course. it's the biggest small thing there is. you'll learn each other.|nobody's ready. they come anyway, and then it's just the day.
+~ you keep two animals happy. a baby's one animal. easy math.|feet up. snacks near. that's an order from your architect.
+- \b(?:due|month|months|weeks|soon|spring|summer|fall|winter|january|february|march|april|may|june|july|august|september|october|november|december)\b
+= then there's time to make it soft everywhere. i'd start with the corners.|i'll count with you. i like counting toward something nice.
+~ got it. crib, mobile, tiny helmet. i'm on schedule.|that's soon! well, for a building it's nothing.
+- goes on
+= do you talk to it already? it hears you. i'm sure.|i'd be very quiet around it. i'm good at that.
+~ and who's the godraccoon? asking for me.|tell them about me early. builds character.
+- later
+= how's the small one? the one who isn't here yet?
+~ how's the tiny construction site? on schedule?
+
 [good news] happy
 starts \bi (?:just |finally |actually )*(?:got (?:the |a |my )?(?:new )?(?:job|promotion|promoted|raise|license|accepted|in)\b|passed|won\b(?!')|graduated|did it|made it|finished (?:it|my))|\bguess what\b.+|\b(?:good|great|big|amazing|awesome) news\b|\bi(?:'m| am) (?:so )?(?:proud|getting married|pregnant|engaged|moving in)\b|\bi(?:'m| am) going to be (?:a |an )?(?:dad|mom|father|mother|aunt|uncle)\b
 = really? oh. say it again, i want to hear it twice.|you did? my tail did something on its own just now.
@@ -260,6 +338,12 @@ starts \bi (?:just |finally |actually )*(?:got (?:the |a |my )?(?:new )?(?:job|p
 - \b(?:start|starting|first day|begin|monday|tuesday|wednesday|thursday|friday|next week|tomorrow)\b
 = so soon? put your things by the door the evening before. it helps.|then you still have a few days that are only yours.
 ~ first day! wear something with pockets. pockets are everything.|okay. good sleep, big breakfast, walk in like you own it.
+- \b(?:jk|just kidding|kidding|joking|only|not really|only like|just like)\b
+= oh. it's still good. small good things fit in better.|then it's a small one. i was happy anyway. i keep that.
+~ ha! had me for a second. i already planned the pool.|still counts. a win's a win. frame it.
+- \b(?:lottery|money|bucks|dollars|cash|prize|jackpot|million|thousand|bet|raffle)\b
+= is that a lot? i don't know money. it sounds like it smells nice.|and what do you get for it? something round, i hope.
+~ you're buying the snacks, then. forever.|rich! can i be your architect? oh wait. i am.
 - \b(?:married|engaged|wedding)\b
 = oh. then somebody saves you the warm spot from now on.|will there be small lights? there should be small lights.
 ~ i do weddings! arches, a dance floor, one ice swan. call me.|yes!! who's the lucky one? do they like raccoons?
@@ -384,6 +468,29 @@ starts \bi(?:'ve been|'m| am| was| just| have been)* (?:played|playing|play|beat
 = did you get further in your game?|do you still play that one? the {what}?
 ~ still stuck in that game, or did you crush it?|how's {what} going? any trophies?
 
+[learning something] happy
+starts \bi(?:'m| am| started|'ve been| have been| want to| just started)? ?(?:learning|to learn|practi[cs]ing|teaching myself|taking lessons|learn)(?: how)?(?: to)? (?:play )?(?:the )?(?<who>guitar|piano|drums|violin|ukulele|bass|flute|sing|singing|draw|drawing|paint|painting|cook|cooking|code|coding|program|programming|drive|driving|swim|swimming|dance|dancing|skate|skateboarding|surf|surfing|chess|knit|knitting|spanish|french|german|japanese|english|korean|chinese|italian|bake|baking|juggle|juggling)\b
+= oh. {who}. the first bit is the best, when everything is still wrong and new.|{who}? show me when it wobbles, too.
+~ {who}! excellent. do it loudly and badly. that's how it starts.|{who}? nice. in ten years i'll say i knew you.
+- \b(?:chords?|songs?|notes?|scales?|riff|play)\b
+= three is enough for most of the world's songs. i read that.|which one do your hands like the most?
+~ that's a whole career! half the radio is three chords.|play it for me some time. i'll drum. on something. or someone.
+- \b(?:hurts?|sore|fingers?|hands?|tired|pain|blisters?)\b
+= that goes away. they get their own small shoes, there, at the tips.|then rest them. they learn while they rest.
+~ that's the skill going in. stings a bit.|good pain. builder's pain. put them in cold water.
+- \b(?:hard|difficult|slow|bad|terrible|suck|can't|frustrat\w*|give up|quit|wrong)\b
+= today it's hard. it only tells you where the edge is.|slowly is fine. slowly is how it stays.
+~ everybody's awful first. my first wall was a floor by lunch.|don't quit on a bad day. quit on a good one. see? you won't.
+- \b(?:better|good|finally|got it|first time|progress|proud|teacher|lesson)\b
+= oh! i heard the click from here.|good. keep that feeling somewhere for the slow days.
+~ ha! look at you! told you!|progress! frame it!
+- goes on
+= how long do you do it, until your head gets full?|i'd like to sit next to you while you do that.
+~ every day a bit. even five minutes. bricks, one by one.|and are you annoying the neighbors yet? that's how you know.
+- later
+= how is it going with the {who}? still wobbly? wobbly is good.
+~ so, {who}! still at it? show me something.
+
 [music heard] happy
 starts \bi(?:'m| am|'ve been| was| just| have been| have)* (?:listening to|heard|learning (?:the )?(?:guitar|piano|drums|violin|bass|ukulele)|playing (?:the )?(?:guitar|piano|drums|violin|bass|ukulele)|play (?:the )?(?:guitar|piano|drums|violin|bass|ukulele)|in a band|going to a concert|went to a concert)\b
 = oh. is it slow or fast? how does it go? just the first bit.|music? what does it do in your belly?
@@ -408,7 +515,7 @@ starts \bi(?:'m| am|'ve been| was| just| have been| have)* (?:listening to|heard
 ~ still practicing? when's the concert?|i made up my own version of your song. it's mostly tapping.
 
 [food] happy
-starts \bi (?:just |really |finally |also )*(?:made|cooked|baked|ate|had|ordered|tried|am (?:making|cooking|baking|eating)|'m (?:making|cooking|baking|eating)) (?:(?:a|an|the|some|my|this|really|good|great|homemade|the best|two|three|too much|a lot of|so much) )*(?<what>pizza|pasta|cake|cookies|bread|soup|tacos?|burgers?|sushi|ramen|noodles|rice|curry|pancakes|waffles|breakfast|lunch|dinner|sandwich|salad|chicken|steak|ice cream|pie|brownies|muffins|eggs|chili|lasagna|spaghetti|fries|a snack|chocolate|cereal|toast|dessert|food)\b|\bpineapple (?:on )?pizza\b|\bpizza with pineapple\b
+starts \bi (?:just |really |finally |also )*(?:made|cooked|baked|ate|had|ordered|tried|am (?:making|cooking|baking|eating)|'m (?:making|cooking|baking|eating)) (?:(?:a|an|the|some|my|this|really|good|great|homemade|the best|two|three|too much|a lot of|so much) )*(?<what>pizza|pasta|cake|cookies|bread|soup|tacos?|burgers?|sushi|ramen|noodles|rice|curry|pancakes|waffles|breakfast|lunch|dinner|sandwich|salad|chicken|steak|ice cream|pie|brownies|muffins|eggs|chili|lasagna|spaghetti|fries|a snack|chocolate|cereal|toast|dessert|food)\b|\bpineapple (?:on )?pizza\b|\bpizza with pineapple\b|\bi(?:'m| am) (?:so |too |really )*(?:full|stuffed)\b|\bi (?:just )?ate (?:way |so |far )*too much\b
 = oh. what does it smell like? start with the smell.|{what}? was it still warm when you had it?
 ~ {what}? and where's my half?|{what}! you come here, you talk about {what}, and you bring nothing?
 - \bpineapple\b
@@ -426,6 +533,9 @@ starts \bi (?:just |really |finally |also )*(?:made|cooked|baked|ate|had|ordered
 - \b(?:recipe|cook|bake|oven|kitchen|made it myself|homemade)\b
 = so you know how it goes together. i like when things have an order.|making it is half of eating it, i think.
 ~ a cook! in my house! you're not allowed to leave.|i'll build you a kitchen. you know what i want for it.
+- \b(?:whole|entire|all of it|the last one|\d+ slices|two of them|everything|no regrets|too much|so full|stuffed)\b
+= the whole of it? where is it now? do you feel it there?|then lie down like a circle. that's how one does it.
+~ respect. no regrets. that's my whole life plan.|the whole thing? marry me. kidding. ... teach me.
 - goes on
 = who did you eat with? that changes how it tastes.|i'd like to watch somebody cook once. from up high.|and was there some left for later? later food is good, too.
 ~ stop. no, go on. was there cheese?|you're a person of culture. i always said that.|next time bring a box. or a bin. i'm not picky.
@@ -769,6 +879,12 @@ starts \bi(?:'m| am| feel| think i'm| got| have| 've got| caught)* (?:so |really
 - \b(?:head|migraine|headache)\b
 = then dark and quiet. i'll think in small letters.|close your eyes. i'll tell him not to hammer.
 ~ no hammering today. i promise. i'll use the soft hammer.|water, dark room, no screens. yes, i know what i am.
+- \b(?:took|taking|had|drank|drinking) (?:something|some|a|an|my|the)\b
+= good. now it works on it, in there. we only have to wait.|then the hard part's done. the rest is lying down.
+~ good. doctor raccoon approves. now rest.|smart. now blanket, and then nothing, for hours.
+- \b(?:lay|lie|laying|lying|stay|staying) (?:down|in bed|home)\b|\b(?:rest|nap)\b
+= yes. do that. i'll lie down here, so we both do.|lie down. nothing here needs you upright.
+~ go. horizontal is a great position. i'll keep it quiet. quieter.|bed. now. the city will still be here.
 - \b(?:doctor|medicine|pills?|hospital|worse|days|week)\b
 = if it doesn't go away, let somebody look at it. for me.|good. let them help you. that's what they learned.
 ~ go see somebody who knows how bodies work. i only know roofs.|take what they give you, and then sleep like it's your job.
@@ -792,6 +908,9 @@ starts \bi(?:'m| am) (?:so |really |super |kinda |very )*bored\b|\bthis is (?:so
 - ^(?:a )?(?:story|gossip|tell me (?:a story|gossip|about the cat))$
 = he talks to his walls. he says 'good job' to them. i heard it.|once there was only a floor. then you came. that's my favorite one.
 ~ the cat pretends it doesn't wait for you. it does. by the door. every time.|fine, gossip: the cat talks to the computer. it says 'please.'
+- \b(?:like what|such as|what do you suggest|any ideas|what should we|what can we|idk|i don't know|don't know what)\b
+= we could walk until something looks at us. or i make something and you guess.|a riddle. or you name a thing, and i make it.|you hide, i look. i'm slow, but i always find.
+~ i spy? a riddle? or i build something and you say 'higher' until it falls.|you name the wildest building you can think of. i build it.|we could go annoy the cat. nicely.
 - goes on
 = hm. should we make something together? say what we make.|we could just look at things until one looks back.
 ~ let's build something nobody needs. say what we build.|we could count my hats. i have none. that was fast.
@@ -930,6 +1049,107 @@ starts \bdid (?:you|u) (?:steal|take|eat|hide|break|touch|lick|move) (?:my|the l
 - later
 = i didn't touch your things today. i counted.
 ~ just so you know, your {who} is safe today. mostly.
+
+[odd stranger] idea
+starts ^(?:ok(?:ay)? |so |well |anyway |guess what |listen |hey )*(?:so )?(?:today |yesterday |earlier |just now |this morning |last night )?(?:i was|i'm|we were|there i was) (?:at|in|on|walking|standing|sitting|driving|waiting)(?: (?:in|at|on|down|through|along|for|to))? (?:the |a |my |this |line)?\b(?:store|shop|mall|supermarket|grocery store|walmart|target|bus|train|street|line|parking lot|gas station|bank|park|cafe|restaurant|gym|airport|elevator|movies|library|post office|bar|club|party|road|subway|metro|coffee shop|mcdonald'?s)?\b.{0,24}$|\b(?:this|some|a) (?:random |weird |crazy |old |strange |creepy )*(?:lady|guy|man|woman|dude|person|stranger|kid|karen|girl|boy) (?:just |randomly |suddenly |starts?|started|came|comes|walked|walks|was|kept|yelled|yells|screamed|asked|looked|cut)\b
+= yes. i see it. you, there. and then?|i'm standing next to you there, in my head. what happened?
+~ okay, scene is set. go.|i know that place. no, i don't. keep going.
+- \b(?:yell\w*|scream\w*|shout\w*|insult\w*|rude|mean|cuss\w*|swear\w*|push\w*|threw|throw\w*|cut (?:me|in))\b
+= at you? oh. how loud was it? did your ears fold?|some people are full to the top, and you only stood nearby.
+~ excuse me?! where is this person? how tall?|no! and you? please say you said something good.
+- \b(?:no reason|for nothing|out of nowhere|didn't do anything|did nothing|don't know why|randomly)\b
+= then it wasn't about you. it was looking for a place to land.|for nothing. that's the worst kind. there's no handle on it.
+~ there's always a reason. theirs was just stupid.|for free! some people hand that out for free!
+- \b(?:just stood|froze|didn't (?:know|say)|said nothing|walked away|left|ignored|stood there|speechless|walked off)\b
+= i'd have done the same. standing still is also something.|you didn't make it louder. that's a lot.
+~ smart. never wrestle a fool. my bad ideas come out later, in the shower.|that's called grace. i don't have it. i've heard of it.
+- \b(?:laugh\w*|smil\w*|nice|sweet|kind|helped|gave|paid|compliment\w*)\b
+= oh. so there was somebody good in it. i like it more now.|that makes the whole place friendlier, one person like that.
+~ wait, a nice stranger? in this economy?|see, that restores my faith in tall people.
+- \b(?:weird|strange|creepy|odd|crazy|awkward|wild)\b
+= mm. did it go away again, the feeling? or is it still on you?|the world does that. it bends a bit, and then nobody talks about it.
+~ i live with a cat that greets walls. and even i say: weird.|you attract stories. it's a gift. sorry about the gift.
+- goes on
+= oh. and what did your face do?|i'm still there with you. go on.|and nobody said anything?
+~ no way. and then?|hold on, let me tell the cat. okay. go on.|this is better than the stuff on the screen.
+- later
+= did you meet somebody strange again?
+~ any new weirdos out there? i need fresh stories.
+
+[wedding] happy
+starts \b(?:getting married|got married|is engaged|got engaged|(?:my|a|the|our) wedding|best man|maid of honou?r|bridesmaid|proposed to)\b
+= oh. two people who want the same corner. i like that. will you be there?|a wedding. everybody is soft that day. who is it?
+~ a wedding?! is there cake? how many floors does the cake have?|ooh! who, when, and what's on the buffet?
+- \b(?:speech|toast|say something|give a|words)\b
+= say one small true thing. how you knew it was right with them.|start with something you saw, not something you think. then sit down.
+~ one joke, one tear, one glass up. two minutes. sit. perfect.|don't start with 'webster's dictionary says'. please. for me.
+- \b(?:best man|maid|bridesmaid|groomsman|usher|witness)\b
+= that's the one who holds everything. they chose well.|then you stand very near to it. what do you have to do?
+~ best man! officially the best! do you get a sash? ask for a sash.|big job. rings, speech, dancing. i'd lose the rings in ten minutes.
+- \b(?:suit|dress|wear|outfit|tie|shoes)\b
+= something you can still sit on the floor with.|wear what makes your shoulders go down.
+~ dark, sharp, and one shiny thing. trust the mask guy.|shoes you can dance in. everything else is details.
+- \b(?:nervous|scared|stress\w*|expensive|cost\w*|plan\w*|gift|present)\b
+= they only want you there. the rest is wrapping.|one thing after the other. it's one day. it knows how to be a day.
+~ gift? a toaster. nobody ever said no to toast.|deep breath. somebody will forget something, and that'll be the good story.
+- \b(?:ex|alone|single|jealous|never me|not invited)\b
+= that can hurt next to all the happy. both may be there.|come home here afterwards. there's always a place next to me.
+~ single at a wedding means twice the cake. think about it.|their loss, their loss, their loss. i can say it all night.
+- goes on
+= and do they look at each other a lot? then it's good.|i'd sit under the long table and listen to all the feet.
+~ and the music? is there a band? do they need a raccoon?|somebody's going to cry. probably me.
+- later
+= how was it with the wedding? was it soft?
+~ so, the wedding! how was the cake? start with the cake.
+
+[roommate] sad
+starts \b(?:my|our|the) (?:roommate|flatmate|housemate|neighbou?r|roomie)s?\b
+= oh. somebody who lives very near. what did they do?|living next to somebody is like two cats and one box. tell me.
+~ ah. roommates. i've got one. it stares. what does yours do?|oh, i know this one. i live with a cat. go on.
+- \b(?:steal\w*|stole|eat\w*|ate|gone|missing|took|takes|food|fridge|cheese|milk|snacks?)\b
+= gone? that was yours. did you ask them, softly?|write your name on it. big. some people only see letters.
+~ food theft. the only real crime. set a trap. a spicy one.|okay, hands up: it wasn't me. this time. label everything.
+- \b(?:loud|noise|noisy|music|party|parties|sleep|night|yell\w*|drill\w*)\b
+= loud is hard when it comes through the wall. do you have something for your ears?|maybe they don't know how thin the wall is. walls don't tell.
+~ thin walls. shame on the architect. i'd have used double.|get louder than them. or get a hammer. i know a guy.
+- \b(?:mess\w*|dirty|dishes|clean\w*|trash|smells?|gross)\b
+= one plate is a plate. ten plates is a sentence. what does it say?|make a list with two names on it. lists are kind.
+~ dishes? put them in their bed. gently. works every time.|trash, you say? send it here. i'll take care of it.
+- \b(?:talk\w*|confront\w*|say something|tell (?:him|her|them)|ask\w*)\b
+= yes. small and soft, and only about the one thing.|say how it is for you, not how they are.
+~ bring a snack, sit down, say it. works on everyone.|yes, but not hungry. never confront anybody hungry.
+- goes on
+= and is there also something good about them? even a small thing?|hm. two rhythms in one house.
+~ unbelievable. do they pay rent, at least?|i'm taking notes for when the cat does that.
+- later
+= is it better now, with the one who lives next to you?
+~ how's the roommate? still stealing? still breathing?
+
+[strange dream] idea
+starts \b(?:had|have|having) (?:the |a |this |such a )?(?:really |so |very )*(?:weird(?:est)?|strange(?:st)?|crazy|craziest|wild|funny|bad|scary|scariest|amazing|best|worst|vivid)? ?(?:dream|nightmare)s?\b|\bi (?:dreamed|dreamt)\b|\bin my dream\b
+= oh. tell me before it melts. what was the first thing in it?|a dream. those are my favorite places. what did it look like?
+~ ooh, dreams! was i in it? how tall was i?|go, go, before you forget! where were we?
+- \b(?:flying|flew|floating|fly)\b
+= did you hold on to something, or did you just let go?|from up there everything is round, i think.
+~ no engine? no wings? show-off.|and the landing? it's always the landing.
+- \b(?:fall\w*|fell|chas\w*|monster|dark|scared|died|dead|scream\w*|teeth|lost)\b
+= that's over now. here's a floor. feel. it holds.|and then you woke up, and it couldn't come with you. good.
+~ whatever it was, it has to get past me first. and past the cat. good luck.|yikes. teeth or falling? it's always teeth or falling.
+- \b(?:you|u) (?:were|was|had|said|looked|could|kept)\b
+= me? i was in there? how was i? was i soft?|then we were together at night, and i didn't even know.
+~ i was? did i look good? be honest.|of course i was there. somebody has to run things.
+- \b(?:cheese|candy|cake|chocolate|food|pizza|made of|ate)\b
+= did you taste it? in dreams i never get to the tasting part.|made of that? then i understand why you didn't want to wake up.
+~ and you didn't bring me any?!|structurally risky. delicious, but risky.
+- \b(?:what (?:does|do|did) (?:it|that|they) mean|mean\w*|sign)\b
+= maybe only that your head was sorting, and dropped something nice.|i think it means you're full of things.
+~ it means you ate too late. or that you're a genius. take your pick.
+- goes on
+= and was it loud or quiet in there?|dreams put the wrong things together so nicely.|what color was it all?
+~ of course. makes total sense. go on.|i'd build that. i'd actually build that.|and nobody in there said 'wait, this is weird'?
+- later
+= did you dream again? was it the same place?
+~ any good dreams lately? i collect them. for blueprints.
 
 [stuck in life] sad
 starts \b(?:what (?:i'm|i am|im) doing with my life|(?:i feel|feel|i'm|feeling) (?:so |kind of |kinda |just |really |a bit )*(?:stuck|lost|behind|empty|useless|like a failure|burnt out|burned out|unmotivated)|everyone (?:else )?(?:has|is|seems)|(?:have|has) (?:it|everything|their life) (?:all )?figured out|no (?:motivation|energy for anything)|wasting my (?:life|time)|my life is (?:a mess|boring|going nowhere))\b

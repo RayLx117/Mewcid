@@ -388,7 +388,10 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				among += _things_near()
 			elif what == "apart":
 				among = among.filter(func(p: Dictionary) -> bool: return p.kind != "plan") + _things_near()
+			var waits: Dictionary = _m.refer.waited_for() if what == "change" else {}
 			var found := which(about, among)
+			if not waits.is_empty() and _hit("\\b(?:make|paint|colou?r|turn|build|do|want|need) (?:it|that|this|them)\\b", about): # the one you just ordered
+				found = [waits]
 			if what == "apart" and found.is_empty():
 				var item := find_thing(about)
 				if not item.is_empty():
@@ -407,7 +410,7 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				one.ask = "which"
 				return one
 			one.target = found[0]
-			one.name = Referring.called(found[0].ref) if found[0].kind == "thing" else (Cards.the(found[0].about) if found[0].kind in ["plan", "job"] else found[0].name)
+			one.name = Referring.called(found[0].ref) if found[0].kind == "thing" else (Cards.the(found[0].about) if found[0].kind in ["plan", "job"] or found[0].kind == "request" and not str(found[0].name).contains("'s") and str(found[0].name) != "home" else found[0].name)
 			if found[0].kind == "site" and Buildings.plan_of(found[0].ref).kind == "garden" and what == "change" and not _is_a_change(how):
 				one.ask = "how"
 			elif what == "change" and one.how == "":
@@ -799,6 +802,8 @@ func _plan(m: CatMind, what: String, about: String, how: String) -> void:
 	var p := m.agenda.add(what, about, "you", how)
 	if p.is_empty():
 		return
+	if _m.talking._times > 1 and what in ["make", "draw"]:
+		p.times = _m.talking._times
 	if how != "" and not p.words.contains(how):
 		p.words = (p.words + " " + how).strip_edges().right(200)
 	m.agenda.list.erase(p)
@@ -844,6 +849,8 @@ func _change(p: Dictionary, how: String) -> void:
 	var else_what := instead(how, p.about)
 	var who := Senses._first(_f().your_name())
 	_f().write("%s wants %s different now: \"%s\". Good that it isn't stone. Even if it is." % [who, p.name, Gate.cut(Talking.sayable(how), 60)] if not YourWords.is_private(how) else "%s wants %s different now." % [who, p.name])
+	if p.kind in ["plan", "request"]:
+		p.ref.was = p.ref.get("words", "") # "no, that's too much"
 	match p.kind:
 		"plan":
 			if p.ref.do == "build":

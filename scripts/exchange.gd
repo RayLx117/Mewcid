@@ -121,6 +121,10 @@ func belongs(text: String, meant: Dictionary) -> Dictionary:
 func _another_way(said: String, meant: Dictionary) -> Dictionary:
 	if about == "" or said.split(" ", false).size() > 6 or not meant.kind in ["", "no", "yes", "topic", "make", "like"] or (meant.about != "" and meant.about != about and meant.kind in ["topic", "make", "like"] and not _is(ONES, said)):
 		return {}
+	if _is("^(?:and |but |so |ok )*(?:how (?!about)|what (?!about|if)|where|when|who|why|is|does|did|are)", said):
+		return {} # "how big will it be?"
+	if _is("^(?:and |but |oh |wow |so |haha |ok )*(?:you|u|he|she|they|we|i|there|everything|people|it|its|that|this|(?:the|my|your) [a-z]+)(?:'s|'re|'m| is| are| was| were| am| looks?| looked)? (?:so |really |very |pretty |just |such a |kind of |super |already |huge|tall|big|tiny|small)", said) and not _is("\\btoo\\b|\\bshould\\b|\\bnot\\b|\\bmust\\b|\\bneeds?\\b|\\bbe\\b", said):
+		return {} # "it's tall", "you were huge": how it is, not how it should be
 	var out := {"kind": "change", "about": about, "color": "", "how": "", "word": ""}
 	var hit := YourWords._has("\\b(%s)\\b" % "|".join(PackedStringArray(Reader.COLORS.keys())), said)
 	if hit:
@@ -173,6 +177,8 @@ func reason() -> String:
 		return "i have %s in my head. there's no room now." % Cards.a(name) if name != "" else ("i didn't feel like it. that's a reason, too." if cat else "you didn't offer anything.")
 	if about == "" and kind == "doing":
 		return _of_the_job()
+	if kind != "how" and not _m.smalltalk.before in ["", "remark", "telling"]: # why it thinks so
+		return f.pick("i can't say it better. it sits low in my belly, and it's sure.|because of how it feels when i think of it. round.|i looked at it for a long time. then it was so.|i don't know why. it was in me already when i looked." if cat else "gut feeling. and it's a big gut.|because i'm me. it's a full-time job.|experience. and a bit of making it up.|why? good question. bad timing. i don't know.")
 	if about == "" or kind == "how":
 		var felt := _of_the_mood()
 		return felt if felt != "" else _of_the_job()
@@ -283,6 +289,10 @@ func by_instinct(meant: Dictionary, will: String) -> Array:
 			var line := next_line()
 			if line != "":
 				return [line, "idea"]
+			if not _m.smalltalk.before in ["", "telling", "remark"]: # "like what?"
+				var row := _m.smalltalk.answer(_m.smalltalk.by_kind(_m.smalltalk.before))
+				if row[0] != "" and row[0] != says:
+					return [row[0], row[1]]
 			return ["that's all i have in my head. i'll go and read more.|that was all. i'll look again." if cat else "that's all you get for now. i'll dig deeper.", "plain"]
 		"really":
 			if told > 0:
@@ -294,6 +304,8 @@ func by_instinct(meant: Dictionary, will: String) -> Array:
 				return ["okay. things go away.|then i'll think about it for both of us." if cat else "no? more for me.|your loss. i kept a good one.", "plain"]
 			if asked == "what is":
 				return ["okay. i'll look myself." if cat else "fine. keep your secret. i have a computer.", "plain"]
+			if not _m.refer.waited_for().is_empty() or says.contains("?"):
+				return ["okay. then not.|no. all right.|then we leave it how it is." if cat else "fine, fine.|suit yourself.|okay, forget i asked.", "plain"]
 			return ["no? okay. i still do.|we don't have to like the same." if about != "" and cat else ("no? hm. think again.|more for me, then." if about != "" else "okay.|no what?"), "plain"]
 		"yes":
 			if asked == "still":

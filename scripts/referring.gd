@@ -418,7 +418,14 @@ func waited_for() -> Dictionary:
 
 ## "Is it done?" "How long will it take?" "Can i see it?" about what you just ordered.
 func _asks_of_the_order(said: String) -> Dictionary:
-	var hit := YourWords._has("^(?:so |and |cool |nice |great |ok |hey |well )*(?:(is it|are you|is that|is he) (?:already |all )?(?:done|ready|finished|there|coming|almost done|nearly done|done yet|ready yet|finished yet|there yet)|(?:when|how long|how much longer|how soon) .*(?:it|that|you|he|finish|ready|done|take)\\b.*|did you (?:make|build|finish|start|draw) it(?: yet| already)?|have you (?:made|built|finished|started) (?:it|yet).*|(?:can|could|may) (?:i|we) (?:already |now )?(?:see|visit|look at) (?:it|that)(?: now| yet)?|(where) (?:is it|will it be|will you (?:put|build|make) it|are you (?:putting|building) it|does it go)|how(?:'s| is) (?:it|that) (?:going|coming(?: along)?)|did you forget(?: it| about it)?)$", said)
+	var looks := YourWords._has("^(?:so |and |cool |nice |ok |hey |but )*(?:what(?:'s| is| will| would|'ll)? (?:it|that) (?:going to |gonna |will )?(?:look like|be like|look)|what (?:color|colour)(?:'s| is| will|'ll)? (?:it|that)\\b.*|how(?:'s| is| will|'ll) (?:it|that) (?:going to |gonna |will )?look|how (big|tall|large|small|high|wide)(?:(?:'s| is| will|'ll) (?:it|that)\\b.*)?)$", said)
+	if looks and not waited_for().is_empty():
+		var one := waited_for()
+		var its := "the " + str(one.about).trim_prefix("the ")
+		var cat_says := "big enough to walk around it. or do you want it bigger?|i only know when i see it stand. do you want it big or small?" if looks.get_string(1) != "" else "i have a picture of it, but the edges are still soft. what do you see?|like %s that lives here. do you want it a special way?" % Cards.a(str(one.about).trim_prefix("the "))
+		var he_says := "how big do you want it? say a word and i add a floor.|big. unless you stop me." if looks.get_string(1) != "" else "like nobody's seen one before. any wishes? now's the time.|%s, but with style. want something special on it?" % its
+		return {"what": "order", "about": one.about, "says": cat_says if _m.whose == "cat" else he_says, "tone": "idea", "item": {}, "ask": []}
+	var hit := YourWords._has("^(?:so |and |cool |nice |great |ok |hey |well )*(?:(is it|are you|is that|is he) (?:already |all )?(?:done|ready|finished|there|coming|almost done|nearly done|done yet|ready yet|finished yet|there yet)|(?:when|how long|how much longer|how soon) .*(?:it|that|you|he|finish|ready|done|take)\\b.*|did you (?:make|build|finish|start|draw) it(?: yet| already)?|have you (?:made|built|finished|started) (?:it|yet).*|(?:can|could|may) (?:i|we) (?:already |now )?(?:see|visit|look at) (?:it|that)(?: now| yet)?|(where) (?:is it|will it be|(?:will|does|is|would) it (?:go|going|stand|be standing)|it (?:will|goes|is going)|will you (?:put|build|make) it|are you (?:putting|building) it|does it go)|how(?:'s| is) (?:it|that) (?:going|coming(?: along)?)|did you forget(?: it| about it)?)$", said)
 	if hit == null:
 		return {}
 	var p := waited_for()
@@ -1422,6 +1429,8 @@ func orders(said: String) -> Dictionary:
 	if seems:
 		if not _spoken_of().is_empty():
 			return {"what": "change", "about": "it", "how": seems.get_string(2)}
+		if not waits.is_empty() and seems.get_string(1) in ["it", "that", "this"]:
+			return {"what": "change", "about": waits.about, "how": seems.get_string(2)}
 		var house := _world().buildings.around(CatMind._flat(_m._player.position))
 		if now_it() != "" or not house.is_empty():
 			return {"what": "change", "about": now_it() if now_it() != "" else str(house.name), "how": seems.get_string(2)}

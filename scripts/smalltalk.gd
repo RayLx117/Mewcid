@@ -41,6 +41,13 @@ func hears(said: String, names: Dictionary) -> Dictionary:
 		var of_other := RegEx.create_from_string("\\b(?:he|him|she|her%s)\\b" % ("|it" if _m.whose == "raccoon" else "")).sub(said, "the " + _m.refer.other_name(), true)
 		if of_other != said and Ear.hears(said, _m.whose, names).get("score", 0.0) < 0.9 and Ear.hears(of_other, _m.whose, names).get("score", 0.0) > Ear.hears(said, _m.whose, names).get("score", 0.0): # "it's a secret" isn't about the cat
 			said = of_other
+	if _knock > 0 and (_m.talking.now.says == "who's there?" or _m.talking.now.says.ends_with(" who?")): # "knock knock" "boo" "boo who?"
+		var joke := _right_now(said)
+		if not joke.is_empty():
+			return joke
+	var sure := Ear.hears(said, _m.whose, names)
+	if sure.get("firm", false) and sure.score >= 0.97: # "you or him?" isn't always about which one
+		return sure
 	var here := _right_now(said)
 	if not here.is_empty():
 		return here
@@ -77,6 +84,7 @@ var _knocked := -1e6
 
 
 var kinds: Array[String] = []    # and the few before
+var before := ""                 # and what it was before that sentence of yours
 var last_kind := ""              # what kind of thing you two just said
 
 ## "And then?" "Another one." "Do you like it?", about whatever you were just at.
@@ -124,7 +132,6 @@ func _right_now(said: String) -> Dictionary:
 		if _m.talking.now.says == "who's there?" and bare.split(" ").size() < 5:
 			return row.call("%s who?" % Talking.sayable(bare), "idea")
 		if _m.talking.now.says.ends_with(" who?"):
-			_knock = 0
 			return row.call("oh. oh! i get it. ... no. now i get it." if _m.whose == "cat" else "ha! terrible. tell it to the cat. tell it right now.")
 	var sum := _sum(bare)
 	if sum != "":
@@ -307,6 +314,12 @@ func _now(what: String) -> String:
 				return "there's nobody else here. only you and me."
 			return ("he's all right. he builds big and talks bigger. i like him.|he takes up room. good room." if cat else "the cat? quiet. strange. best neighbor i had.|i'd build it a palace. it would sit in the box.") if f.them.liking > 0.15 else ("he moves my things. i move them back." if cat else "it stares at me. i stare back. it's a thing we do.")
 		"odoing": return ("he's %s. i can hear it." if cat else "the cat? %s. as always.") % _busy(o) if o else "there's nobody. only you and me."
+		"owhere":
+			if o == null:
+				return "there's nobody. only you and me."
+			var place := o.talking.whereabouts()
+			var does := _busy(o)
+			return ("%s. he's %s.|%s, i think. i hear him. %s." if cat else "the cat? %s. %s.|%s. %s. it doesn't even look up.") % [place, does, place, does]
 		"othersmind":
 			var top := o.feelings.favorite() if o else ""
 			return ("%s. he doesn't stop." if cat else "%s. it told me twice.") % Cards.plural(top) if top != "" else ("walls, i think." if cat else "nobody knows. not even the cat.")
@@ -346,6 +359,7 @@ func _now(what: String) -> String:
 		"day":
 			var d := Time.get_datetime_dict_from_system()
 			return "%s, %s %d" % [["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][d.weekday], ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"][d.month - 1], d.day]
+		"year": return str(Time.get_date_dict_from_system().year)
 		"time":
 			var clock := Time.get_time_dict_from_system()
 			return "%d:%02d" % [clock.hour, clock.minute]
@@ -445,7 +459,7 @@ func do(deed: String, about := "") -> void:
 func by_form(said: String, about := "") -> Array:
 	var cat := _m.whose == "cat"
 	said = RegEx.create_from_string("^(?:(?:hey|hi|hello|so|well|and|but|oh|ok|okay|um|uh|like|also|actually|anyway|cat|kitty|raccoon|buddy|lol|haha|yeah|yes|no|wow|hmm?|please)\\b[, ]*)+(?=\\S)").sub(said.strip_edges(), "")
-	var asks := said.ends_with("?")
+	var asks := said.ends_with("?") or Gist.asks(said)
 	said = said.rstrip("?!., ")
 	var word := about if about != "" else _what_about(said)
 	var x := word
@@ -453,6 +467,14 @@ func by_form(said: String, about := "") -> Array:
 	var is_ := func(pattern: String) -> bool: return YourWords._has(pattern, said) != null
 	var row := func(as_cat: String, as_raccoon: String, tone := "plain", deed := "nothing") -> Array:
 		return [_f().pick(as_cat if cat else as_raccoon), tone, deed, x]
+	var mended := YourWords._has("\\bi (?:said|meant|mean|was saying) (?:an? |the )?([a-z' -]{2,20}?),? not (?:an? |the )?([a-z' -]{2,20})$", said)
+	if mended: # "I said boat, not goat"
+		var right := Talking.sayable(mended.get_string(1))
+		var wrong := Talking.sayable(mended.get_string(2))
+		return row.call("oh. %s. yes, that's something else than %s.|%s, not %s. my left ear did that. the right one knew." % [right, wrong, right, wrong], "%s! ha. i was already looking for %s.|%s, not %s. got it. sawdust in the ears." % [right, wrong, right, wrong], "happy")
+	var fight := YourWords._has("^would you rather (.+) or (.+)$", said)
+	if fight and (fight.get_string(1).length() > 28 or fight.get_string(2).length() > 28 or YourWords._has("\\d", said)):
+		return row.call("the first one. then i only have to be brave once.|the second. it sounds softer from here.|the first. the second one makes my ears go flat.", "the second. more of a story.|first one! done! next question.|both. at once. with a hat on.", "happy")
 	var choice := YourWords._has("^(?:would you rather |do you (?:like|want|prefer) |which is better,? |what(?:'s| is) better,? |should i (?:get |take |do |make |have )?)?(?:have |be |be able to )?(?:an? |the )?([a-z' -]{2,28}?),? or (?:an? |the |be )?([a-z' -]{2,28})$", said)
 	if choice and not YourWords._has("\\bor (?:what|not|something|no)$", said) and (asks or choice.get_string(1).split(" ").size() < 4):
 		var two := [choice.get_string(1).strip_edges(), choice.get_string(2).strip_edges()]
@@ -588,7 +610,7 @@ func by_form(said: String, about := "") -> Array:
 	if is_.call("^i (?:think|guess|bet|feel|believe|hope|wish|wonder|know|suppose|say)\\b"):
 		return row.call("you think a lot. i like that about you.|hm. i think so, too. since just now.|i'll think about it, too. then we're two.", "could be. i've seen stranger things.|you may be onto something.|bold. i like it.", "idea")
 	if is_.call("^(?:i|my|me|we|our)\\b"):
-		return row.call("tell me more. i'm listening with both ears.|oh. i didn't know that about you.|and how is that?", "go on. i'm all ears. small ones.|really? and what did they say?|your life has more people in it than mine.", "idea")
+		return row.call("tell me more. i'm listening with both ears.|oh. i didn't know that about you.|and how is that?", "go on. i'm all ears. small ones.|okay, i'm following. mostly. go on.|huh. i want the rest of that, too.", "idea")
 	if is_.call("^(?:he|she|they|his|her|their|someone|somebody|people|everyone|everybody|nobody|my (?:mom|dad|brother|sister|friend|boss|teacher|wife|husband|dog|cat))\\b"):
 		return row.call("are they nice to you?|i'd like to see them. from a corner.|and what did you do?", "do i know them? should i?|sounds like somebody i'd trade with.|and you let them?", "idea")
 	if is_.call("^you(?:'re| are)?\\b"):
@@ -598,7 +620,7 @@ func by_form(said: String, about := "") -> Array:
 			return row.call("%s. yes. i see what you mean.|i'll look at %s differently now." % [many, many], "%s, huh? i can work with that.|true. there's something about %s." % [many, many], "idea")
 		return row.call("yes. i thought that, too.|it is. now that you say it.|hm. i'll look at it again, from below.", "can't argue with that.|you have a good eye.|true. i'd still move it a bit.", "idea")
 	if asks:
-		return row.call("i think so. what do you think?|maybe. i'd say yes, but softly.", "could be. what do you say?|i'd put a button on yes.", "idea")
+		return row.call("i think so. what do you think?|maybe. i'd say yes, but softly.|i don't know. i'd like it if it was yes.|hm. it feels more like no. but a friendly no.|only time knows that, and it's asleep.", "could be. what do you say?|i'd put a button on yes.|fifty fifty. so: yes.|the cat would know. it won't tell, though.|probably. most things turn out like that.", "idea")
 	if x != "":
 		return row.call("%s. that's a good word to have in the mouth.|%s? i can think about that all day." % [many, many], "%s. go on, i'm listening.|%s! now you have my attention." % [many, many], "idea")
 	if is_.call("^(?:(?:much |way |a bit |a little )?(?:bigger|smaller|taller|faster|slower|louder|better|higher|lower|more|less|closer|left|right)\\b ?)+$|^(?:a (?:bit|little) )?(?:more )?to the "):

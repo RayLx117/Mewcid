@@ -87,11 +87,11 @@ func _theme() -> Dictionary:
 ## What it says to that, as a saying (see smalltalk.gd), or {} if that's nothing you tell it.
 func hears(said: String, meant: Dictionary) -> Dictionary:
 	said = said.strip_edges()
-	var bare := RegEx.create_from_string("(?:[, ]+(?:you know|u know|ya know|man|dude|bro|buddy|lol|haha\\w*|though|tho|anyway)|, *right)$").sub(said.rstrip("?!., "), "")
+	var bare := RegEx.create_from_string("(?:[, ]+(?:you know|u know|ya know|(?<!best )man|dude|bro|buddy|lol|haha\\w*|though|tho|anyway)|, *right)$").sub(said.rstrip("?!., "), "")
 	if bare == "" or YourWords._has("^(?:ok |okay |well |so |anyway,? |sorry,? |alright,? |i think )*(?:bye|goodbye|good night|gn|cya|see (?:you|ya)|(?:i )?(?:gotta|got to|have to|need to|should|must) (?:go|leave|run|head)\\b|i'm (?:off|leaving now|heading out)|talk later|later)", bare):
 		return {}
 	var on := is_on()
-	if on and not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
+	if not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
 		return {}
 	var whom := YourWords._has("\\b(?:my|our) (?:old |best |little |big |late |first )*(%s)\\b" % (HE + " " + SHE + " friend dog cat puppy kitten hamster bunny rabbit bird fish horse pet cousin teacher neighbor parrot turtle").replace(" ", "|"), bare)
 	if whom:
@@ -273,6 +273,7 @@ func filled(text: String, name := who, she := _she) -> String:
 	if at == 2:
 		text = RegEx.create_from_string("\\bdoes they\\b").sub(text, "do they", true)
 		text = RegEx.create_from_string("\\bthey (?:is|was)\\b").sub(text, "they were", true)
+		text = RegEx.create_from_string("\\bwas they\\b").sub(text, "were they", true)
 		text = RegEx.create_from_string("\\bhas they\\b").sub(text, "have they", true)
 		text = RegEx.create_from_string("\\bis they\\b").sub(text, "are they", true)
 	if text.contains("{a_who}"):

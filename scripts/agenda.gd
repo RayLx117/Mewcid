@@ -110,7 +110,10 @@ func now() -> String:
 		if name != "":
 			if full and p.do == "make" or p.do == "draw" and _m._easel_is_taken():
 				continue
-			list.erase(p)
+			if int(p.get("times", 1)) > 1: # "make me three"
+				p.times = int(p.times) - 1
+			else:
+				list.erase(p)
 			_m._about = as_said(name, p.words)
 			return {"make": "piece", "draw": "drawing", "act": "act"}[p.do]
 		p.tries = int(p.tries) + 1
@@ -134,5 +137,7 @@ func from_data(d: Variant) -> void:
 	for p: Variant in d if d is Array else []:
 		if p is Dictionary and p.get("do") in DOES and p.get("about") is String and p.about.length() in range(2, 61) and (p.do == "look up" and not Gate.never(p.about) or Gate.kind_words(p.about)) and p.get("by") is String and Quirks.number(p, "born") and Quirks.number(p, "tries") and list.size() < MOST:
 			list.append({"do": p.do, "about": p.about, "by": p.by.left(12), "born": p.born, "tries": int(p.tries), "words": str(p.get("words", "")).left(200)})
+			if p.get("times") is float or p.get("times") is int:
+				list[-1].times = clampi(int(p.times), 1, 6)
 			if p.get("typed") is String and not Gate.never(p.typed):
 				list[-1].typed = p.typed.left(120)
