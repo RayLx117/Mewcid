@@ -494,11 +494,15 @@ func _world_row(list: VBoxContainer, w: Dictionary) -> void:
 		first = false
 		arrives = true
 		main.world.go_to(w.file))
-	if w.file != "":
-		var gone := _small(row, "Throw away", Callable())
-		_when_sure(gone, "Sure? It goes to this computer's trash", func() -> void:
-			World.throw_away(w.file)
-			_bring_up_to_date())
+	var gone := _small(row, "Delete", Callable())
+	_when_sure(gone, "Sure? Click again. It goes to this computer's trash", func() -> void:
+		if w.file == "":
+			first = true
+			arrives = false
+			main.world.delete_this()
+			return
+		World.throw_away(w.file)
+		_bring_up_to_date())
 
 
 ## The second click counts.

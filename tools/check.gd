@@ -2243,6 +2243,11 @@ func _check_front() -> void:
 	main.world.save()
 	main.world._put_aside()
 	_check(World.earlier_ones().size() == 2 and not FileAccess.file_exists(World.folder.path_join("world.json")), "one that nobody was ever in isn't kept")
+	World.throw_away(World.earlier_ones()[0].file)
+	_check(World.earlier_ones().size() == 1, "one you delete is gone from the list")
+	main.world.entered = true
+	World.throw_away(main.world._put_aside())
+	_check(World.earlier_ones().size() == 1 and not FileAccess.file_exists(World.folder.path_join("world.json")), "and so is the one you're in")
 	await _close_world(main)
 	_clear_folder()
 
@@ -3914,7 +3919,7 @@ func _check_two(goal: int, number: int) -> void:
 		var p := world.order.part(int(item.get("part", -1)))
 		if not p.is_empty():
 			var whose: String = item.get("held", World.maker_of(item))
-			_check(Order.keeper_of(p) == whose or item.has("was"), "%s stands with whoever has it" % World.name_of(item), true)
+			_check(Order.keeper_of(p) == whose or item.has("was"), "%s stands with whoever has it (%s has it, by %s, %s of %s)" % [World.name_of(item), whose, World.maker_of(item), p.name, Order.keeper_of(p)], true)
 	for m: CatMind in [mind, his]:
 		var said := m.feelings.notes.filter(func(n: Dictionary) -> bool: return n.text.contains("cat") if m == his else n.text.contains("raccoon") or n.text.contains(" he "))
 		print("      %s wrote: " % m.whose, "\n         ".join(PackedStringArray(said.slice(-14).map(func(n: Dictionary) -> String: return n.text))))

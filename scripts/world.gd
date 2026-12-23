@@ -939,6 +939,15 @@ func start_over(name := "", most := 0) -> void:
 	get_tree().reload_current_scene()
 
 
+## The one you are in goes to this computer's trash, with its copies. After that there's a new one nobody has been in.
+func delete_this() -> void:
+	next = {}
+	var file := _put_aside()
+	if file != "":
+		throw_away(file)
+	get_tree().reload_current_scene()
+
+
 ## All others you have, the one you were in last first: {"file", "called", "when", "things", "loves", "age"}. What is said
 ## about them is kept in a small file beside each: the worlds themselves can be big.
 static func earlier_ones() -> Array[Dictionary]:
@@ -1000,17 +1009,19 @@ static func throw_away(old: String) -> void:
 	if old != old.get_file() or not old.begins_with("old-") or not old.ends_with(".json"):
 		return
 	for name in DirAccess.get_files_at(folder):
-		if name.begins_with(old.get_basename() + "."):
-			OS.move_to_trash(ProjectSettings.globalize_path(folder.path_join(name)))
+		if name.begins_with(old.get_basename() + ".") and OS.move_to_trash(ProjectSettings.globalize_path(folder.path_join(name))) != OK: # no trash here
+			DirAccess.make_dir_absolute(folder.path_join("deleted"))
+			DirAccess.rename_absolute(folder.path_join(name), folder.path_join("deleted").path_join(name))
 
 
-func _put_aside() -> void:
+## Returns the name it has now, or "" if nobody was ever in it.
+func _put_aside() -> String:
 	if not entered: # nobody lived there, and nobody was ever in it
 		mind = null
 		for i in range(0, BACKUPS + 1):
 			if FileAccess.file_exists(_file(i)):
 				DirAccess.remove_absolute(_file(i))
-		return
+		return ""
 	save()
 	mind = null # so nothing saves over the new one
 	var now := Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system())
@@ -1022,6 +1033,7 @@ func _put_aside() -> void:
 	for i in range(1, BACKUPS + 1):
 		if FileAccess.file_exists(_file(i)):
 			DirAccess.rename_absolute(_file(i), folder.path_join("old-%s.%d.json" % [stamp, i]))
+	return "old-%s.json" % stamp
 
 
 func _file(copy: int) -> String:

@@ -522,6 +522,10 @@ func put_down() -> void:
 	var f := _f()
 	var g := o.feelings
 	var name := World.name_of(item)
+	if _m._hold.get("stayed", false):
+		_m._hold = {}
+		_m._rest()
+		return
 	counts[how] = counts.get(how, 0) + 1
 	match how:
 		"taken":

@@ -2639,13 +2639,16 @@ func _carry() -> void:
 
 func _set_down() -> void:
 	var item: Dictionary = _hold.item
-	var size := World.size_of(item)
-	var spot := Rect2(_hold.to.at - Vector2.ONE * maxf(size.x, size.y) * 0.5, Vector2.ONE * maxf(size.x, size.y))
+	var there := item.duplicate()
+	there.turn = int(_hold.to.turn)
+	var size := World.size_of(there)
+	var spot := Rect2(_hold.to.at - size * 0.5, size)
 	if _others().any(func(p: Vector2) -> bool: return spot.grow(0.35).has_point(p)):
 		_timer = 0.5 # someone's standing there
 		return
 	if not _world.ground.is_free(spot) and not _hold.swapped:
 		_hold.to = _hold.from
+		_hold.stayed = true # it goes back to where it was, and still belongs to whoever had it
 	_world.put_down(item, _hold.node, _hold.to)
 	_hold.erase("node")
 	item.erase("lifted")

@@ -25,7 +25,18 @@ static func from_model(bytes: PackedByteArray, name: String, colors: Array) -> D
 		if why_not == "":
 			why_not = "I couldn't read its shape."
 		return {}
-	return from_triangles(soup.points, soup.colors, name, colors)
+	return from_triangles(_broadside(soup.points), soup.colors, name, colors)
+
+
+## Turned so that its long side is the one you see.
+static func _broadside(points: PackedVector3Array) -> PackedVector3Array:
+	var box := AABB()
+	var begun := false
+	for p in points:
+		if p.is_finite() and p.length_squared() < 1e18:
+			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
+			begun = true
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO) * points if box.size.z > box.size.x * 1.25 else points
 
 
 ## {"points": three for every triangle, "colors": one for every triangle or none}. y is up.
@@ -408,15 +419,19 @@ static func _finished(sums: Dictionary, name: String, colors: Array) -> Dictiona
 	var six := colors
 	var cells := {}
 	if tinted:
+		tones = _calm(tones)
+		seen.assign(tones.values())
 		if seen.size() > 1500:
 			var fewer: Array[Color] = []
 			for i in range(0, seen.size(), seen.size() / 1200):
 				fewer.append(seen[i])
 			seen = fewer
 		var palette := Pixels.six_of(seen)
-		six = palette.map(func(c: Color) -> String: return c.to_html(false))
+		six = palette.map(func(c: Color) -> String: return _brighter(c).to_html(false))
 		for c: Vector3i in tones:
 			cells[c] = Pixels._nearest(tones[c], palette)
+		for turn in 2:
+			cells = _in_patches(cells)
 	else: # bands, from the ground up
 		for c: Vector3i in sums:
 			cells[c] = clampi(int(float(c.y) / (top + 1) * 4.0), 0, 3)
@@ -425,6 +440,51 @@ static func _finished(sums: Dictionary, name: String, colors: Array) -> Dictiona
 	if out.is_empty():
 		why_not = "It wouldn't stand up."
 	return out
+
+
+## Every cube a bit like the ones around it, so there are surfaces and no speckles. Where two colors really meet, they stay apart.
+static func _calm(tones: Dictionary) -> Dictionary:
+	var out := {}
+	for c: Vector3i in tones:
+		var mine: Color = tones[c]
+		var sum := mine * 2.0
+		var much := 2.0
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					var there: Variant = tones.get(c + Vector3i(x, y, z))
+					if there != null:
+						var alike := exp(-14.0 * Pixels._far(mine, there))
+						sum += there * alike
+						much += alike
+		out[c] = Color(sum.r / much, sum.g / much, sum.b / much)
+	return out
+
+
+## A cube with hardly any of its own color around it takes the color most of the others have.
+static func _in_patches(cells: Dictionary) -> Dictionary:
+	var out := {}
+	for c: Vector3i in cells:
+		var votes := PackedInt32Array([0, 0, 0, 0, 0, 0])
+		var all := 0
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					var there: int = cells.get(c + Vector3i(x, y, z), -1)
+					if there >= 0:
+						votes[there] += 1
+						all += 1
+		var most := cells[c] as int
+		for i in 6:
+			if votes[i] > votes[most]:
+				most = i
+		out[c] = most if votes[cells[c]] * 3 < all else cells[c]
+	return out
+
+
+## The colors of this world are a bit happier than the ones out there.
+static func _brighter(c: Color) -> Color:
+	return Color.from_hsv(c.h, minf(c.s * 1.35, 1.0), clampf(0.12 + c.v * 0.95, 0.0, 1.0))
 
 
 ## Whatever can't be reached from outside is solid.
