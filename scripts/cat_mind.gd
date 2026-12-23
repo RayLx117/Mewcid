@@ -701,6 +701,8 @@ func _choose() -> String:
 	_feasting.wish(wishes)
 	_world.playing.wish(self, wishes)
 	architect.wish(wishes)
+	if wishes.get("drawing", 0.0) > 0.0 and not _wall_is_ready().is_empty():
+		wishes.drawing = maxf(wishes.drawing, 4.0) * 3.0
 	if _world.away or Trying.pick(self) == null:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
@@ -1192,9 +1194,28 @@ func _pick_old() -> Dictionary:
 
 
 func _in_front_of(item: Dictionary) -> Vector2:
+	var all := _spots_at(item, 1.2)
+	if not all.is_empty():
+		return all[0]
 	var area := World.area_of(item)
 	var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5)
 	return _world.ground.nearest_free(area.get_center() + front * (maxf(area.size.x, area.size.y) * 0.5 + 1.2))
+
+
+## Where one can stand at something and has nothing in between, no wall either: in front of it first, then further and
+## further around. So whoever works on something in a room stays in there. only_front: a picture has one side.
+func _spots_at(item: Dictionary, away: float, only_front := false) -> Array[Vector2]:
+	var area := World.area_of(item)
+	var c := area.get_center()
+	var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5)
+	var out: Array[Vector2] = []
+	for turned: float in [0.0, 0.6, -0.6, 1.1, -1.1] if only_front else [0.0, 0.7, -0.7, 1.35, -1.35, 2.2, -2.2, PI]:
+		var d := front.rotated(turned)
+		var half := area.size * 0.5 + Vector2.ONE * away
+		var spot := c + d * minf(half.x / maxf(absf(d.x), 0.001), half.y / maxf(absf(d.y), 0.001))
+		if _world.ground.is_walkable(spot) and _world.ground.nothing_between(spot, c, area):
+			out.append(spot)
+	return out
 
 
 ## Whatever it feels there, the thing itself gets some of the credit.
@@ -1546,6 +1567,9 @@ func _settle_on(item: Dictionary, place: Dictionary) -> void:
 
 
 func _plan_drawing() -> void:
+	var waits := _wall_is_ready()
+	if not waits.is_empty() and _paint_the_wall(waits):
+		return
 	var big := _how_big()
 	if big > 1.5 and _set_up_a_canvas(big):
 		return
@@ -1595,10 +1619,55 @@ func _set_up_a_canvas(big: float) -> bool:
 		item.big = snappedf(times, 0.01)
 		var place := _order.place(item, _not_on(), _rng)
 		if not place.is_empty():
+			if _waits_for_a_wall(item, place):
+				return false # until then it draws something smaller
 			_settle_on(item, place)
 			_world.reserve(item)
 			job = item
 			return true
+	return false
+
+
+## A canvas this big belongs on a wall. If there is none where it would go, it asks for one first, and paints it when that stands.
+func _waits_for_a_wall(item: Dictionary, place: Dictionary) -> bool:
+	var p := _order.part(int(place.part))
+	if whose != "cat" or _world.friend == null or _world.strain.is_full or p.is_empty() or _order.has_walls(p) or p.has("asked") or _order.my_parts().any(func(q: Dictionary) -> bool: return q.has("canvas")):
+		return false
+	if place.new:
+		_with_you.heard.name_a_place(p)
+	item.placed = 0
+	p.canvas = item
+	p.since = feelings.age
+	feelings.feel("it thought of a picture that needs a wall", {"interest": 0.25, "joy": 0.05}, "I want to paint %s so big that it needs a wall. There isn't one. But I know somebody." % Feelings.the(World.name_of(item)))
+	return true
+
+
+## The place whose wall is there now, for the canvas that waits for it. After a while it doesn't wait any longer.
+func _wall_is_ready() -> Dictionary:
+	for p in _order.my_parts():
+		if p.has("canvas") and (feelings.age - p.since > 2400.0 or _world.buildings.of_part(int(p.id)).get("phase", "") == "done"):
+			return p
+	return {}
+
+
+func _paint_the_wall(p: Dictionary) -> bool:
+	var item: Dictionary = p.canvas
+	p.erase("canvas")
+	p.erase("since")
+	var big := CanvasBoard.big_of(item)
+	var high := Blueprint.height_of(Buildings.plan_of(_world.buildings.of_part(int(p.id)))) if _order.has_walls(p) else 9.0
+	for times: float in [big, big * 0.8, big * 0.6, big * 0.45]:
+		item.big = snappedf(times, 0.01)
+		if CanvasBoard.up_of(times) + CanvasBoard.SIZE.y * 0.5 * times > high + 0.1:
+			continue
+		var place := _order.best_spot(item, p, _not_on(), _rng)
+		if times < 1.25 or place.is_empty():
+			continue
+		_settle_on(item, place)
+		_world.reserve(item)
+		job = item
+		feelings.feel("its wall is ready", {"joy": 0.25, "interest": 0.2, "them.liking": 0.05}, "There's my wall. I looked at it for a while, because after this it won't be empty anymore.")
+		return true
 	return false
 
 
@@ -1654,7 +1723,9 @@ func _open_site() -> void:
 
 
 func _pile_spot(area: Rect2) -> Vector2:
-	return Vector2(area.end.x + 0.45, area.end.y - 0.2)
+	var front := Vector2(0, -1).rotated(-int(job.turn) * PI * 0.5) # beside its front, so it's never in a wall
+	var half := area.size * 0.5
+	return area.get_center() + front * (half.dot(front.abs()) - 0.2) + front.orthogonal() * (half.dot(front.orthogonal().abs()) + 0.45)
 
 
 func _job_colors() -> Array[Color]:
@@ -1681,20 +1752,25 @@ func _go_to_work() -> void:
 
 ## Walks around the spot, drawing its outline as it goes.
 func _pace_out() -> void:
+	var area := World.area_of(job).grow(1.0)
+	var corners: Array[Vector2] = [area.end, Vector2(area.end.x, area.position.y), area.position, Vector2(area.position.x, area.end.y)]
+	while _count < 4 and not (_world.ground.is_walkable(corners[_count]) and _world.ground.nothing_between(corners[_count], area.get_center(), area.grow(-1.0))):
+		_count += 1 # there's a wall behind that one
 	if _site:
 		_site.show_sides(_count)
 	if _count >= 4:
 		doing = "go"
 		_go(_side(0))
 		return
-	var area := World.area_of(job).grow(1.0)
-	var corners: Array[Vector2] = [area.end, Vector2(area.end.x, area.position.y), area.position, Vector2(area.position.x, area.end.y)]
-	_go(_world.ground.nearest_free(corners[_count]))
+	_go(corners[_count])
 	_count += 1
 
 
 ## A place to stand beside the work. 0 is in front of it.
 func _side(which: int) -> Vector2:
+	var all := _spots_at(job, 1.25 + (0.7 * CanvasBoard.big_of(job) if _stands_there(job) else 0.0), _stands_there(job))
+	if not all.is_empty():
+		return all[which % all.size()]
 	var area := World.area_of(job)
 	var front := Vector2(0, -1).rotated(-(int(job.turn) + which) * PI * 0.5)
 	var reach := absf(front.x) * area.size.x * 0.5 + absf(front.y) * area.size.y * 0.5 + 1.25
@@ -1730,6 +1806,8 @@ func _begin_work() -> void:
 			_node.queue_free()
 		_node = CanvasBoard.new(_sketch, int(job.paper), _stands_there(job), null, CanvasBoard.big_of(job))
 		_world.add_child(_node)
+		if _stands_there(job):
+			_world.hang(job, _node)
 		_node.global_transform = World.rest_of(job) if _stands_there(job) else _easel() * Transform3D(Basis.IDENTITY, Vector3(0, 1.22, -0.1))
 		_node.draw_on(float(job.placed))
 		_node.show_ink()
@@ -1778,7 +1856,8 @@ func _work() -> void:
 		if _loses_hope() or _hosting.tempted() or _wanting.tempted() or _with_you.tempted():
 			return
 		doing = "move"
-		_go(_side(_rng.randi_range(0, 3)))
+		var sides := _spots_at(job, 1.25)
+		_go(sides[_rng.randi() % sides.size()] if not sides.is_empty() else _side(0))
 		return
 	var target := Vector3(job.at[0], 0.5, job.at[1])
 	if job.type == "piece":
@@ -2976,8 +3055,10 @@ func _mind_the_new_things() -> void:
 	_changes = _world.ground.changes
 	if _world.ground.is_walkable(_here()):
 		var free := true
+		var from := _here()
 		for p in _route:
-			free = free and _world.ground.is_walkable(p)
+			free = free and _world.ground.is_straight(from, p)
+			from = p
 		if free:
 			return
 	var other := _world.ground.path(_here(), _goal)

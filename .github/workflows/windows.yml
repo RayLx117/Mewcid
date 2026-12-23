@@ -59,7 +59,7 @@ jobs:
           }
           touch first_try.txt
           runs=""
-          for part in quick bare web doors saving two builds pastimes visions you lived wishes; do
+          for part in quick bare web doors saving two builds walls pastimes visions you lived wishes says; do
             check $part &
             runs="$runs $!:$part"
           done

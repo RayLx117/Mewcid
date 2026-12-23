@@ -43,6 +43,8 @@ var _quad := MeshInstance3D.new()
 var _stroke := 0
 var _point := 0
 var _along := 0.0
+var _legs: Array[MeshInstance3D] = []
+var _back := 0.0
 
 
 ## ready_ink: a finished drawing from ink_of(), which can run on another thread.
@@ -72,12 +74,24 @@ func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null
 		add_legs()
 
 
+## Onto the wall behind it, this many metres back, and without legs. 0: it stands by itself.
+func hang(back: float) -> void:
+	if is_equal_approx(back, _back) or _legs.is_empty():
+		return
+	for part in get_children():
+		if part is Node3D and not _legs.has(part):
+			part.position.z += back - _back
+	for leg in _legs:
+		leg.visible = back <= 0.0
+	_back = back
+
+
 func add_legs() -> void:
 	for side: float in [-1.0, 1.0]:
 		var up := up_of(big)
 		var under := up - SIZE.y * 0.5 * big # from the ground to the canvas
-		_board(Vector3(side * 0.5 * big, under * 0.5 - up, 0.03), Vector3(0.07, under, 0.07), 0.5)
-		_board(Vector3(side * 0.5 * big, 0.025 - up, 0.03), Vector3(0.09, 0.05, 0.42), 0.5)
+		_legs.append(_board(Vector3(side * 0.5 * big, under * 0.5 - up, 0.03), Vector3(0.07, under, 0.07), 0.5))
+		_legs.append(_board(Vector3(side * 0.5 * big, 0.025 - up, 0.03), Vector3(0.09, 0.05, 0.42), 0.5))
 
 
 ## Draws on for this many pixels of line. True when the drawing is finished.
@@ -102,7 +116,7 @@ func draw_on(amount: float) -> bool:
 		drawn += step
 		var p := a.lerp(b, _along / maxf(a.distance_to(b), 0.001))
 		_dab(_ink, p, s)
-		pen = Vector3((0.5 - p.x / PIXELS.x) * SIZE.x * big, (0.5 - p.y / PIXELS.y) * SIZE.y * big, -0.1)
+		pen = Vector3((0.5 - p.x / PIXELS.x) * SIZE.x * big, (0.5 - p.y / PIXELS.y) * SIZE.y * big, -0.1 + _back)
 		pen_color = s.color
 	return _stroke >= sketch.strokes.size()
 
@@ -144,7 +158,7 @@ static func _dab(ink: Image, p: Vector2, s: Sketch.Stroke) -> void:
 					old.b * (1.0 - a) + s.color.b * a, old.a + (1.0 - old.a) * a))
 
 
-func _board(at: Vector3, size: Vector3, shade: float) -> void:
+func _board(at: Vector3, size: Vector3, shade: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = BoxMesh.new()
 	mi.mesh.size = size
@@ -157,3 +171,4 @@ func _board(at: Vector3, size: Vector3, shade: float) -> void:
 	mi.set_instance_shader_parameter("tint", Vector3(0.6, 0.53, 0.45))
 	mi.set_instance_shader_parameter("squares", 0.5)
 	add_child(mi)
+	return mi

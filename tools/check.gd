@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -77,6 +77,8 @@ func _run() -> void:
 	if part in ["", "builds"]:
 		_check_blueprints(number)
 		await _check_building(number)
+	if part in ["", "walls"]:
+		await _check_walls(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -458,7 +460,7 @@ func _check_saying(number: int) -> void:
 	_check(not asks.any(func(r: Dictionary) -> bool: return r.building == "castle"), "and no castle: %s" % said)
 	# It can't know which one you mean, so it asks.
 	for name: String in ["whale", "owl"]:
-		say.call(cat, "make a big %s sculpture" % name)
+		say.call(cat, "make a big %s" % name)
 	cat.deeds.latest = {}
 	cat.talking.now.forget()
 	cat.deeds.open = cat.deeds.weigh("change", "x", "blue")
@@ -2091,6 +2093,9 @@ func _check_canvases(mind: CatMind) -> void:
 	mind._stand_still()
 	mind._idea = {"what": "drawing", "recipe": StarterDesigns.LIST[0].merged({"name": "giant whale"}, true), "why": "Because."}
 	mind._plan_drawing()
+	if world.friend and world.order.my_parts().any(func(p: Dictionary) -> bool: return p.has("canvas")): # that one waits for its wall, the next one doesn't
+		Deeds.drop_job(mind)
+		mind._plan_drawing()
 	var job := mind.job
 	var size := World.size_of(job)
 	_check(CatMind._stands_there(job) and float(job.big) > 1.4 and maxf(size.x, size.y) > 2.0, "a big canvas has a place of its own (%.1f times)" % float(job.get("big", 0.0)))
@@ -3897,7 +3902,8 @@ func _check_two(goal: int, number: int) -> void:
 		for other in areas:
 			_check(not area.intersects(other), "things never overlap", true)
 		areas.append(area)
-	_check(by.cat > goal * 0.25 and by.raccoon > goal * 0.2, "both make things: %s in %.1f hours" % [by, seconds / 3600.0])
+	by.buildings = his.architect.built # what he makes most of the time
+	_check(by.cat > goal * 0.25 and by.raccoon + by.buildings > goal * 0.3 and by.raccoon > 2, "both make things: %s in %.1f hours" % [by, seconds / 3600.0])
 	_check(mind.rescues + his.rescues == 0, "neither got stuck (%d and %d rescues, gave up %d and %d times)" % [mind.rescues, his.rescues, mind.given_up, his.given_up])
 	_check(closest > 0.45, "they don't walk through each other (closest %.2f m, %s)" % [closest, how])
 	_check(mind.pages_read > 5 and his.pages_read > 5, "both used the computer: %d and %d pages" % [mind.pages_read, his.pages_read])
@@ -4858,6 +4864,120 @@ func _check_names() -> void:
 
 
 ## Statues, fountains and the like, of any size, with anything on them.
+## Every wall has places in front of it. Who builds stands inside, nobody ends up on the other side, and a big canvas gets its wall.
+func _check_walls(number: int) -> void:
+	var g := Ground.new()
+	g.add(Rect2(-6, -0.13, 12, 0.26), false, 0.2)
+	_check(not g.nothing_between(Vector2(0, -1), Vector2(0, 1)) and g.nothing_between(Vector2(-3, 1), Vector2(3, 1)), "a wall is in between")
+	for i in 20:
+		var close := Vector2(-4.0 + i * 0.4, 0.2)
+		_check(g.nearest_free(close).y > 0.0 and g.nearest_free(-close).y < 0.0, "whoever stands close to a wall stays on their side of it", true)
+	_check(g.path(Vector2(-4, 5), Vector2(4, 9)).size() <= 3 and g.path(Vector2(0, -3), Vector2(0, 3)).size() > 2, "straight ahead where it's free, around where it isn't")
+	g.remove(Rect2(-6, -0.13, 12, 0.26))
+	_check(g.nothing_between(Vector2(0, -1), Vector2(0, 1)) and g.path(Vector2(0, -3), Vector2(0, 3)).size() == 2, "and through where it was", true)
+
+	var main := _open_world()
+	await process_frame
+	var w: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, 150)
+	_into_shapes(mind.feelings)
+	if w.friend == null:
+		w.arrive()
+		w.friend.set_process(false)
+		w.friend.with_pictures = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var order: Order = mind._order
+	var fit := []
+	var bad := []
+	for house in 6:
+		var p := order.start_room("test%d" % house, rng)
+		if p.is_empty():
+			continue
+		p.erase("for")
+		var manner := Manner.born(rng)
+		manner.high = 4.2
+		var plan := w.buildings.plan_house(p, manner, rng, "house")
+		w.buildings.complete(w.buildings.begin(plan, {"part": int(p.id), "name": p.name}))
+		var in_middle := 0
+		var there := 0
+		for i in 30:
+			var item := mind._new_job("drawing" if i % 5 == 4 else "piece")
+			item.recipe = StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].duplicate(true)
+			if item.type == "drawing":
+				item.paper = 0
+				item.big = [0.7, 1.0, 2.6][i % 3]
+			else:
+				item.podium = 0.3
+			var spot := order.best_spot(item, p, [], rng)
+			if spot.is_empty():
+				continue
+			mind._settle_on(item, spot)
+			w.items.append(item)
+			w.reserve(item)
+			there += 1
+			var a := World.area_of(item)
+			var room := Order.area(p)
+			var front := Vector2(0, -1).rotated(-int(item.turn) * PI * 0.5)
+			var behind := (room.size * 0.5).dot(front.abs()) + (a.get_center() - room.get_center()).dot(front) - a.size.dot(front.abs()) * 0.5
+			if a.get_center().distance_to(room.get_center()) < 1.6:
+				in_middle += 1
+			elif behind > 0.75 or behind < 0.45:
+				bad.append("%s stands %.2f m from the wall behind it" % [World.name_of(item), behind])
+			var stand := mind._spots_at(item, 1.25)
+			if stand.is_empty() or stand.any(func(v: Vector2) -> bool: return not room.has_point(v)):
+				bad.append("no place inside to stand at %s: %s" % [World.name_of(item), stand])
+			elif not room.has_point(mind._in_front_of(item)) or w.ground.path(Order.door(p), stand[0]).is_empty():
+				bad.append("one can't get to %s" % World.name_of(item))
+			if item.type == "drawing" and item.big > 1.2 and w.buildings.wall_behind(item) <= 0.0:
+				bad.append("a big canvas doesn't hang")
+		fit.append(there)
+		if in_middle > 1:
+			bad.append("%d in the middle" % in_middle)
+	_check(bad.is_empty(), "in six houses everything has its back to a wall and is made from inside: %s" % [bad.slice(0, 4)])
+	_check(fit.size() >= 4 and fit.min() >= 4, "so many fit in front of the walls: %s" % [fit])
+
+	# A picture that needs a wall there isn't.
+	for p in order.parts:
+		p.asked = true
+	mind._idea = {"what": "drawing", "recipe": StarterDesigns.LIST[0].duplicate(true), "why": "because"}
+	var open := {}
+	var canvas := mind._new_job("drawing")
+	mind._on_paper(canvas)
+	for i in 12:
+		var place := order._start_part(canvas, {}, rng)
+		if not place.is_empty():
+			open = place
+			break
+	canvas.big = 2.8
+	_check(not open.is_empty() and mind._waits_for_a_wall(canvas, {"part": int(open.id), "new": false}) and open.has("canvas") and mind._wall_is_ready().is_empty(), "a picture waits for its wall")
+	var o := w.friend
+	mind.architect._ask_for_walls(o)
+	var asked: Array = w.buildings.requests.filter(func(r: Dictionary) -> bool: return int(r.get("part", -1)) == int(open.id))
+	_check(asked.size() == 1 and asked[0].high > 3.0, "the cat asks for one that is high enough")
+	var copy := Buildings.new()
+	copy.from_data(JSON.parse_string(JSON.stringify({"requests": w.buildings.requests})))
+	_check(copy.requests.size() == w.buildings.requests.size(), "he still knows tomorrow", true)
+	copy.free()
+	o.architect._wake()
+	w.buildings.requests.assign(asked)
+	var bare: bool = w.bare
+	w.bare = false # the ways are there already
+	var job := o.architect._next_job()
+	w.bare = bare
+	_check(job.get("what") == "house" and is_same(job.get("part"), open), "that's what he does next: %s" % job.get("what"))
+	_check(o.architect._begin(job) and w.buildings.requests.is_empty(), "and he begins", true)
+	var b := w.buildings.of_part(int(open.id))
+	if not b.is_empty():
+		_check(b.next.manner.high >= minf(asked[0].high, Manner.RANGES.high[1]) - 0.01, "the wall is high enough", true)
+		w.buildings.complete(b)
+		_check(is_same(mind._wall_is_ready(), open) and mind._paint_the_wall(open) and mind.job.get("part") == int(open.id) and w.buildings.wall_behind(mind.job) > 0.0 and not open.has("canvas"), "its wall stands, and it paints %.1f times the usual size on it" % float(mind.job.get("big", 0.0)))
+	await _close_world(main)
+
+
 func _check_big_works(rng: RandomNumberGenerator, bad: Array) -> void:
 	var most := 0
 	var top := 0.0

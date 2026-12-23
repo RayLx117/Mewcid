@@ -80,6 +80,25 @@ func floor_at(p: Vector3) -> float:
 	return 0.0
 
 
+## How far behind a big canvas the wall is that it can hang on. 0 if there is none.
+func wall_behind(item: Dictionary) -> float:
+	var b := of_part(int(item.get("part", -1)))
+	if b.is_empty() or b.phase != "done" or b.plan.get("kind", "") != "house" or item.has("lifted"):
+		return 0.0
+	var area := Blueprint.area_of(b.plan)
+	var from := World.spot_of(item) - area.get_center()
+	var back := Vector2(0, 1).rotated(-int(item.turn) * PI * 0.5)
+	for run: Array in Blueprint.runs_of(b.plan):
+		if Blueprint.out_of(int(run[0])).dot(back) < 0.9:
+			continue
+		var at := from.dot(Blueprint.along(int(run[0])))
+		var wide := World.size_of(item).dot(Blueprint.along(int(run[0])).abs()) * 0.5
+		var far := (area.size * 0.5).dot(back.abs()) - Blueprint.EDGE - Blueprint.THICK * 0.5 - from.dot(back)
+		if at - wide >= run[1] - 0.1 and at + wide <= run[2] + 0.1 and far > 0.0 and far < 0.8:
+			return maxf(far - 0.06, 0.01)
+	return 0.0
+
+
 ## Too tall for what is above it there?
 func too_low(part: int, here: Rect2, tall: float) -> bool:
 	var b := of_part(part)
@@ -363,7 +382,7 @@ func from_data(d: Variant) -> void:
 				r.building = r.building if r.get("building") is String else ""
 				if r.has("change") and not (r.change is float or r.change is int):
 					continue
-				if r.has("home") and not Architect.is_a_home(r.home):
+				if r.has("home") and not Architect.is_a_home(r.home) or r.has("part") and not (r.part is float or r.part is int):
 					continue
 				requests.append(r)
 	if not d.get("list") is Array:

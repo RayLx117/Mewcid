@@ -600,12 +600,20 @@ world turns out different and none gets stuck.
    to do, something to remember, a question, a wish. The game checks that and does it. The small AI on the computer answers right away; for the hard
    ones there can be a second, smarter one behind the link. That was one example; it has to hold for everything there is. Help from outside (the linked AI) may think for them.
 
+**The heart of it now: one order of operations** (your messages of December 23)
+14. **From "what's that?" to "it's here".** One path for anything that comes up, with a goal at every step and another way when one fails: *spark* (roller, a page, you) →
+    *what kind is it* → *ask the right place* (what is it, what does it look like, what shape has it, how do people do it) → *leave out what gives them nothing* (shops, sign-ups,
+    ads) → *take* what is needed → *make* it here → *look back*. 3D models that people share become cubes. To be researched, measured and improved until it holds.
+15. **Talking that works.** Really literate: understands what you say, works out what that means in this game, asks back, does it. Slow answers are fine, help from outside is fine.
+
 **Right after, or in between where it fits**
 
-8. **Walls and places.** Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
+8. **Walls and places.** *(First version built: "Places along the walls" in `order.gd`.)* Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
+   About seven things fit in a room, one of them may stand in the middle. The cat asks the raccoon for walls when its things stand in the open, and for a wall as high as a picture it wants to
+   paint; that picture waits for it, and then hangs there without legs. Everybody walks straight where it's free, and stays on their side of a wall.
 9. *3D first (built, `sculptor.gd`):* what they like and have no shape for, they try to build all the same: from its picture, or from the shape it's most like,
    bent and added to. Painting it is for when that fails, or for a change.
-   **Paintings of any size** (built): from a small one to a canvas more than three times as big, painted where it stands. Still to come: the cat asks for a wall for it.
+   **Paintings of any size** (built): from a small one to a canvas more than three times as big, painted where it stands, or on a wall the cat asked for.
 10. **Building faster** (twice as fast since your message), and faster still the more often someone has built that kind of thing (their expertise is kept).
 11. **The camera.** What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
     the whole big screen above it.

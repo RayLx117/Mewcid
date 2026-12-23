@@ -73,6 +73,7 @@ var _wear := {}           # Vector2i cells of floor -> how worn, 0 to 1
 var _saving := -1
 static var _designs := {}
 var _since_save := 0.0
+var _since_hung := 0.0
 var _saves := 0
 
 
@@ -166,6 +167,11 @@ func _process(delta: float) -> void:
 	web.game_volume = sounds.volume
 	if computer:
 		web.sounds_from = computer.position + Vector3(0, 2.0, 0)
+	_since_hung += delta
+	if _since_hung > 2.0: # walls come and go
+		_since_hung = 0.0
+		for node: CanvasBoard in get_tree().get_nodes_in_group("canvases"):
+			hang(node.get_meta("of"), node)
 	_since_save += delta
 	if _since_save > SAVE_EVERY:
 		save(false)
@@ -437,7 +443,16 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 			node = f
 	node.transform = rest_of(item)
 	add_child(node)
+	if node is CanvasBoard:
+		hang(item, node)
 	return node
+
+
+## A big canvas hangs on the wall behind it, as soon as there is one.
+func hang(item: Dictionary, node: CanvasBoard) -> void:
+	node.set_meta("of", item)
+	node.add_to_group("canvases")
+	node.hang(buildings.wall_behind(item) if CanvasBoard.big_of(item) > 1.2 else 0.0)
 
 
 ## What another thread can work out before a thing is shown.

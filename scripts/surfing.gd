@@ -423,7 +423,7 @@ func something_on_its_mind() -> String:
 
 ## A word that stuck from something it read, for want of anything better.
 func _word_it_read() -> String:
-	var words: Array = _world.words_read.keys().filter(func(w: String) -> bool: return w.length() > 4)
+	var words: Array = _world.words_read.keys().filter(func(w: String) -> bool: return w.length() > 4 and not YourWords.is_ordinary(w) and not w.ends_with("ly") and not w.ends_with("ed") and not w.ends_with("ing"))
 	return words[_rng.randi() % words.size()] if not words.is_empty() else ""
 
 

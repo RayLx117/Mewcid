@@ -350,7 +350,7 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				return no.call("not that")
 			if _world().buildings.requests.size() > 4:
 				return no.call("there are too many orders already")
-			if _world().buildings.requests.any(func(r: Dictionary) -> bool: return r.for == one.about):
+			if _world().buildings.requests.any(func(r: Dictionary) -> bool: return r.for == one.about and r.get("building", "") == one.building):
 				return no.call("that's on the list already")
 		"change", "cancel", "first", "apart":
 			var among: Array = plans(what in ["change", "apart"])

@@ -186,9 +186,12 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 	# But sharing a part has to mean more to this cat than any two things here have in common anyway.
 	var own := my_parts()
 	var enough := maxf(maxf(JOIN, usual(item) + 0.08) - 0.012 * maxf(own.size() - 8.0, 0.0), 0.3)
+	# While there are places with hardly anything in them, those get filled first.
+	var young := own.filter(func(p: Dictionary) -> bool: return p.kind == "things" and members(p).size() < 4).size()
+	enough = maxf(enough - 0.07 * maxf(young - 1.0, 0.0), 0.22)
 	for p in own:
 		if p.kind == "things":
-			var fits := belongs(item, p)
+			var fits := belongs(item, p) + (0.12 if has_walls(p) and goes_by_the_wall(item) else 0.0)
 			if p.has("for") and related(p.for, World.name_of(item)) > 0.5: # that's what the room is for
 				ranked.append([1.6 + fits * 0.2, p])
 			elif p.get("far", false) and _f().age - p.born < 7000.0 and rng.randf() < 0.65: # that's where it lives now
@@ -218,6 +221,83 @@ func place(item: Dictionary, avoid: Array, rng: RandomNumberGenerator, may_start
 	return spot
 
 
+# --- Places along the walls ----------------------------------------------------------------
+# Every wall has places in front of it that nobody sees: that's where things go. Their back is to the wall, they look into
+# the room, and whoever makes one stands in front of it, inside.
+
+const OFF_THE_WALL := 0.6     # metres from the edge of a place to the back of a thing
+
+## What belongs in front of a wall.
+static func goes_by_the_wall(item: Dictionary) -> bool:
+	return item.type != "furniture" or item.kind in BY_THE_WALL
+
+
+func has_walls(p: Dictionary) -> bool:
+	var b := _world.buildings.of_part(int(p.get("id", -1)))
+	return not b.is_empty() and Buildings.plan_of(b).get("kind", "") == "house"
+
+
+## The stretches of wall in a place, or where they would be: [side, from, to], see Blueprint.
+func walls_of(p: Dictionary) -> Array:
+	var b := _world.buildings.of_part(int(p.id))
+	var plan := Buildings.plan_of(b) if not b.is_empty() else {}
+	if plan.get("kind", "") != "house":
+		plan = {"kind": "house", "area": p.area, "openings": _world.buildings.openings_of(p), "gaps": [], "manner": {"high": 3.0, "opening": "square"}}
+	return Blueprint.runs_of(plan)
+
+
+## The free places along the walls that this fits in, best first: [score, spot, turn, size].
+func slots(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Array:
+	var others := members(p).filter(func(o: Dictionary) -> bool: return not is_same(o, item))
+	var straight := item.duplicate()
+	straight.turn = 0
+	var size := World.size_of(straight) # as seen from the front
+	var room := area(p)
+	var c := room.get_center()
+	var corner := room.size * 0.5
+	var out := []
+	for run: Array in walls_of(p):
+		var back := Blueprint.out_of(int(run[0]))
+		var along := Blueprint.along(int(run[0]))
+		var end := corner.dot(along.abs()) - 0.5
+		var from: float = run[1] + (0.45 if absf(run[1]) > end else 0.7) + size.x * 0.5 # not right behind a door
+		var to: float = run[2] - (0.45 if absf(run[2]) > end else 0.7) - size.x * 0.5
+		if to < from:
+			continue
+		var at := [from, to, (from + to) * 0.5]
+		var t := from + 0.5
+		while t < to:
+			at.append(t)
+			t += 0.5
+		for o: Dictionary in others: # right beside what is there already, so there's room for more
+			var beside: float = (World.spot_of(o) - c).dot(along)
+			var wide := World.size_of(o).dot(along.abs())
+			for s: float in [-1.0, 1.0]:
+				at.append(beside + s * ((wide + size.x) * 0.5 + Ground.GAP + 0.05))
+		for k: float in at:
+			if k < from - 0.01 or k > to + 0.01:
+				continue
+			var spot := (c + back * (corner.dot(back.abs()) - OFF_THE_WALL - size.y * 0.5) + along * k).snappedf(0.05)
+			var turn := World.turn_toward(spot, spot - back * 5.0)
+			var takes := Vector2(size.y, size.x) if turn % 2 == 1 else size
+			var here := Rect2(spot - takes * 0.5, takes)
+			if not _world.ground.is_free(here) or _world.buildings.too_low(int(p.id), here, height_of(item)) \
+					or not _world.ground.is_walkable(spot - back * (size.y * 0.5 + 1.25)) or avoid.any(func(a: Vector2) -> bool: return here.grow(1.0).has_point(a)):
+				continue
+			var score := judge_spot(item, spot, p, others) + rng.randf() * 0.1
+			if size.x > 2.2: # something wide has a wall to itself
+				score += 0.5 - absf(k - (run[1] + run[2]) * 0.5) * 0.15
+			out.append([score, spot, turn, takes])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	return out
+
+
+## This one could be what the middle of the place is about.
+func _is_for_the_middle(item: Dictionary, p: Dictionary, others: Array) -> bool:
+	return item.type == "piece" and has_a_middle(p) and centerpiece(p).is_empty() \
+			and others.filter(func(o: Dictionary) -> bool: return o.get("fondness", 0.0) > item.get("fondness", 0.0) + 0.05).size() <= others.size() / 4
+
+
 ## The spot in a part that feels most right to this cat, out of a handful it can picture.
 func best_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var room := area(p).grow(-0.5)
@@ -225,6 +305,17 @@ func best_spot(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberG
 	size = Vector2.ONE * maxf(size.x, size.y)
 	var others := members(p).filter(func(o: Dictionary) -> bool: return not is_same(o, item))
 	var middle := room.get_center()
+	if p.kind in ["things", "home"] and goes_by_the_wall(item):
+		if _is_for_the_middle(item, p, others):
+			for row: Array in _good_spots(item, p, others, [middle, middle + Vector2(0.75, 0), middle - Vector2(0.75, 0), middle + Vector2(0, 0.75), middle - Vector2(0, 0.75)] as Array[Vector2], size, avoid, rng):
+				if _world.ground.keeps_ways_open(Rect2(row[1] - size * 0.5, size)):
+					return {"part": int(p.id), "at": row[1], "turn": World.turn_toward(row[1], _facing(item, row[1], p, others) + Vector2(0.05, 0.0)), "score": row[0], "why": _why(item, row[1], p, others), "new": false}
+		if has_walls(p) or posmod(int(item.get("seed", 1)), 9) != 0: # out in the open it now and then puts one where it likes
+			for row: Array in slots(item, p, avoid, rng).slice(0, 8):
+				if _world.ground.keeps_ways_open(Rect2(row[1] - row[3] * 0.5, row[3])):
+					return {"part": int(p.id), "at": row[1], "turn": row[2], "score": row[0], "why": _why(item, row[1], p, others), "new": false}
+			if has_walls(p) and item.type != "furniture": # every wall is full
+				return {}
 	var spots: Array[Vector2] = [middle]
 	for i in TRIES:
 		spots.append(room.position + Vector2(rng.randf(), rng.randf()) * room.size)
@@ -1032,7 +1123,7 @@ func clear_empty() -> Array[Dictionary]:
 	for p: Dictionary in my_parts():
 		if p.kind == "things" and members(p).is_empty() and _f().age - p.born > 1500.0:
 			left.append_array(furnishings(p))
-			if p.has("for") and _f().age - p.born < 9000.0: # somebody asked for that
+			if (p.has("for") or p.has("canvas")) and _f().age - p.born < 9000.0: # somebody asked for that
 				continue
 			left.append_array(_world.halls.forget_place(int(p.id)))
 			_world.buildings.forget_place(int(p.id))
@@ -1081,6 +1172,8 @@ func from_data(data: Variant) -> void:
 				_world.ground.add(_aisle(p), true, 0.35)
 			else:
 				p.erase("aisle")
+		if p.has("canvas") and not (World.is_sound(p.canvas) and p.canvas.get("type") == "drawing" and p.canvas.has("paper") and p.get("since") is float):
+			p.erase("canvas")
 		if p.has("paints") and not Cards.paints_are_sound(p.paints):
 			p.erase("paints")
 		if p.has("floor") and not Flooring.is_sound(p.floor):

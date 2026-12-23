@@ -103,6 +103,8 @@ func understand(text: String) -> Dictionary:
 		if hit == null:
 			continue
 		if t[0] == "build": # a whole building: what it is for, and every word you said about it
+			if _m.whose == "cat" and hit.get_string(2).begins_with("sculpture") and Deeds._hit("\\b(?:big|huge|giant|large|tall|enormous|massive|colossal|gigantic)\\b", said) == null: # that size the cat makes itself
+				continue
 			var what := _thing_in(RegEx.create_from_string("\\b(?:" + LOOKS + "|" + "|".join(PackedStringArray(Manner.PAINTS.keys())) + ")\\b").sub(hit.get_string(1), "", true))
 			if what == "": # "a room for owls"
 				what = _thing_in(hit.get_string(3).strip_edges().trim_prefix("for ").trim_prefix("with ").trim_prefix("of "))

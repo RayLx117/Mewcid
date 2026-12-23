@@ -222,10 +222,71 @@ func path(from: Vector2, to: Vector2, around := Vector2.INF) -> PackedVector2Arr
 				if not _grid.is_point_solid(c):
 					_grid.set_point_solid(c, true)
 					changed.append(c)
-	var points := _grid.get_point_path(_cell(nearest_free(from)), _cell(nearest_free(to)))
+	var points := _straighten(_grid.get_point_path(_cell(nearest_free(from)), _cell(nearest_free(to))))
 	for c in changed:
 		_grid.set_point_solid(c, false)
 	return points
+
+
+## Leaves out the corners nobody would walk: straight ahead where that's free, and no harder to walk on.
+func _straighten(points: PackedVector2Array) -> PackedVector2Array:
+	if points.size() < 3:
+		return points
+	var out := PackedVector2Array([points[0]])
+	var i := 0
+	while i < points.size() - 1:
+		var best := i + 1
+		var cost := 0.0
+		for k in range(i + 1, mini(i + 25, points.size())):
+			cost += points[k].distance_to(points[k - 1]) * _grid.get_point_weight_scale(_cell(points[k]))
+			if k > i + 1:
+				var line := _cost_of(points[i], points[k])
+				if line <= cost * 1.03 + 0.05:
+					best = k
+		out.append(points[best])
+		i = best
+	return out
+
+
+## What it takes to walk straight there. INF if something is in between.
+func _cost_of(a: Vector2, b: Vector2) -> float:
+	var n := maxi(ceili(a.distance_to(b) / (CELL * 0.4)), 1)
+	var sum := 0.0
+	for i in n + 1:
+		var c := _cell(a.lerp(b, float(i) / n))
+		if _grid.is_point_solid(c):
+			return INF
+		sum += _grid.get_point_weight_scale(c)
+	return sum / (n + 1) * a.distance_to(b)
+
+
+## Whether somebody can walk straight from one to the other.
+func is_straight(a: Vector2, b: Vector2) -> bool:
+	return is_finite(_cost_of(a, b))
+
+
+## Whether nothing stands between two spots: no wall, no thing. What they stand in themselves doesn't count, and neither does "but".
+func nothing_between(a: Vector2, b: Vector2, but := Rect2()) -> bool:
+	for plot in plots_near(Rect2(a, Vector2.ZERO).expand(b).grow(0.01)):
+		if not plot[1] and not plot[0].has_point(a) and not plot[0].is_equal_approx(but) and _crosses(plot[0], a, b):
+			return false
+	return true
+
+
+static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
+	var from := 0.0
+	var to := 1.0
+	var way := b - a
+	for i in 2:
+		if absf(way[i]) < 0.0001:
+			if a[i] < r.position[i] or a[i] > r.end[i]:
+				return false
+			continue
+		var t1: float = (r.position[i] - a[i]) / way[i]
+		var t2: float = (r.end[i] - a[i]) / way[i]
+		from = maxf(from, minf(t1, t2))
+		to = minf(to, maxf(t1, t2))
+	return from <= to
 
 
 func is_walkable(p: Vector2) -> bool:
@@ -264,8 +325,23 @@ func way_out(p: Vector2, corner: Dictionary) -> Vector2:
 	return best
 
 
+## Where one can stand, as near as possible. On this side of a wall, if there is room on this side.
 func nearest_free(p: Vector2) -> Vector2:
 	var middle := _cell(p)
+	if not _grid.is_point_solid(middle):
+		return Vector2(middle) * CELL
+	for r in range(1, 7):
+		var best := Vector2.INF
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var c := middle + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) != r or not _grid.region.has_point(c) or _grid.is_point_solid(c):
+					continue
+				var at := Vector2(c) * CELL
+				if (not best.is_finite() or at.distance_to(p) < best.distance_to(p)) and nothing_between(p, at):
+					best = at
+		if best.is_finite():
+			return best
 	for r in 40:
 		var best := Vector2.INF
 		for x in range(-r, r + 1):
