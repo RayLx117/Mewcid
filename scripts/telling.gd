@@ -112,7 +112,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	if whom:
 		_whom = whom.get_string(1)
 		_whom_at = _m.feelings.age
-	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
+	var asks_you := YourWords._has("^(?:(?:so|and|but|ok|okay|hey|wait|then|well|no|yes|yeah|now|anyway|because)[, ]+)*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
 	if on and what != "grief" and YourWords._has("\\b(?:he|she|it|they) (?:just |has |had |recently |sadly |actually )*(?:died|passed(?: away)?|is dead|is gone(?: now)?|didn't make it|had to be put down)\\b", bare): # the one you were telling about
 		for t: Dictionary in themes():
 			if t.what == "grief":
@@ -162,7 +162,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 					its = {"cat": "oh. since when?|is that good, or do we have to do something?|okay. and how is that for you?", "raccoon": "right now? as we speak? tell me more.|okay. is that a problem, or are we celebrating?|noted. need anything? snack? hammer?"}
 		return _says(starts, its)
 	if on and starts.get("what", "") == what and not starts.parts.is_empty(): # the same once more, in other words
-		return _says(starts, starts.on)
+		return _says(starts, _on_your_day(starts, bare))
 	if not on and not (_m.talking.now.is_open() and _m.talking.now.kind in ["telling", "", "talk"]):
 		return {}
 	if not on and (sure or bare.split(" ").size() < 4):
@@ -184,7 +184,20 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	_on += 1
 	if what == "plan" and _parts.size() < 7:
 		_parts.append(bare)
-	return _says(_theme(), _theme().on)
+	return _says(_theme(), _on_your_day(_theme(), bare))
+
+
+## An ordinary day has no part of its own for "I put salt on it before I tasted it": then it goes by your words.
+func _on_your_day(theme: Dictionary, bare: String) -> Dictionary:
+	if theme.what != "my day" or _m._rng.randf() < 0.2:
+		return theme.on
+	var echo := _m.smalltalk.echoes(bare)
+	if not echo.is_empty():
+		return {"cat": echo[0], "raccoon": echo[1]}
+	match Smalltalk.how_it_is(bare):
+		"bad": return {"cat": "oh. that's the part that pinches.|mm. i'm still here. what did you do then?|hm. can one do something about it, or only wait?", "raccoon": "ugh. of course that happened too.|okay, who do we blame? i'll start a list.|yikes. and you're still standing. respect."}
+		"good": return {"cat": "oh. that's the good part. say it again.|then it turned nice after all.|i like where this goes.", "raccoon": "there it is! the good part!|ha! knew it. go on.|see? you had that coming."}
+	return theme.on
 
 
 ## "Wonderwall." "Of a wolf." "Like five times." Only a word or two more about what you were telling: it takes them in.
@@ -247,7 +260,7 @@ func _part_for(theme: Dictionary, bare: String) -> Dictionary:
 
 
 func _fits_in(theme: Dictionary, bare: String) -> Dictionary:
-	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
+	var asks_you := YourWords._has("^(?:(?:so|and|but|ok|okay|hey|wait|then|well|no|yes|yeah|now|anyway|because)[, ]+)*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
 	for part: Dictionary in theme.parts:
 		if asks_you and not part.asks_you: # "do you like ice cream?" isn't about the one that fell down
 			continue
@@ -356,6 +369,8 @@ func filled(text: String, name := who, she := _she) -> String:
 		text = RegEx.create_from_string("\\bwas they\\b").sub(text, "were they", true)
 		text = RegEx.create_from_string("\\bhas they\\b").sub(text, "have they", true)
 		text = RegEx.create_from_string("\\bis they\\b").sub(text, "are they", true)
+	if name.ends_with("s") and not name.ends_with("ss"):
+		text = text.replace("does your {who}", "do your {who}").replace("is your {who}", "are your {who}").replace("was your {who}", "were your {who}").replace("has your {who}", "have your {who}")
 	if text.contains("{a_who}"):
 		text = text.replace("{a_who}", (name if name.ends_with("s") and not name.ends_with("ss") or Takes.MASS.contains(" " + name + " ") else Cards.a(name)) if name != "" else "an idea")
 	text = text.replace("{who}", name if name != "" else "somebody").replace("{what}", name if name != "" else "one")

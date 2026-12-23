@@ -661,6 +661,8 @@ func asks(said: String) -> Dictionary:
 			_breath = {}
 			if not out.is_empty():
 				return out
+	if YourWords._has("\\b(?:that|this|the|those|these) (?:[a-z]+ )?(?:man|men|guy|guys|woman|women|girls?|boys?|people|person|kids?|lady|ladies|teacher|boss|doctor|neighbors?|movie|song|show|book|class|school|store|shop|job|weather|news)$|^that (?:tickles|itches|stinks|rocks|bites|sucks|smells|counts|figures|tracks|slaps|hits|stings)$", said) and not pick(said, [], false).named: # "i don't like that man"
+		return {}
 	said = _he_is_it(said)
 	var after := YourWords._has("^(.*\\b(?:the|that|this|your|my) [a-z' -]{3,40}?),? ((?:what|who|where|why|how|when|which)\\b.*\\b(?:it|that)\\b.*)$", said) # "the tall thing over there what is it"
 	if after and not YourWords._has("^(?:what|who|where|why|how|when|which|do|does|did|is|are|can)\\b", said):
@@ -922,7 +924,7 @@ const ASKS := [ # what, and how one says it. The first that fits something here 
 	["not one", "^(?:but |oh |no |hey |hm )*(?:that|this|it)(?:'s| is| does| do) ?(?:not|n't)(?: really| even)? (?:look like )?(?:an? |the )([a-z' -]{3,24})$|^(?:that|this|it) (?:doesn't|does not|isn't|don't) (?:really |even )?(?:look like |look anything like )?(?:an? |the )([a-z' -]{3,24})$"],
 	["unkind", "^(?:oh |hey |and |but |no |sorry )*(?:i (?:really |just )*(?:do not|don't|hate|dislike) (?:like |love )?)" + X + "$|^(?:oh |hey |and |but |no |sorry )*" + X + " (?:is|are|looks|look|turned out|seems) (?:so |really |very |super |pretty |quite |just |kind of |a bit |a little )*(?:ugly|bad|boring|gross|terrible|awful|weird|strange|creepy|wrong|scary|messy|odd|stupid|dumb|lame|not (?:good|nice|right|great)|crooked|empty)\\b.*$"],
 	["feels", "^(?:is|are|does|do|can|could|will|would|has|have|was|did) " + X + " ([a-z].{1,40})$"],
-	["points", "^(?:hey |ok |so |no |i mean |i meant |look at |see |about |and )*((?:the|that|this|those|these|your|my) (?!(?:sounds?|looks?|seems?|means?|is|was|are|were|would|will|makes?|made|feels?|happen(?:s|ed)?|took|takes|works?|worked|goes|went|hurts?|has|had|could|can|must|might|should|does|did|depends|explains)\\b)[a-z0-9' -]{3,60}|[a-z'-]{2,16})$"],
+	["points", "^(?:hey |ok |so |no |i mean |i meant |look at |see |about |and )*((?:the|that|this|those|these|your|my) (?!(?:[a-z]+n't|sounds?|looks?|seems?|means?|is|was|are|were|would|will|makes?|made|feels?|happen(?:s|ed)?|took|takes|works?|worked|goes|went|hurts?|has|had|could|can|must|might|should|does|did|depends|explains)\\b)[a-z0-9' -]{3,60}|[a-z'-]{2,16})$"],
 ]
 
 
@@ -938,6 +940,10 @@ func _which(x: String, said: String) -> Dictionary:
 	if x == "it" and _breath.is_empty() and _spoken_of().is_empty() and _m.talking.now.is_open() and not _m.deeds.latest.is_empty(): # what you ordered, not what stands here
 		return {}
 	if x in ["you", "me", "i", "yourself", "he", "she", "him", "her", "they", "we", "us", "your name", "your", "my", "a", "the", "there", "here", "up", "wrong", "going", "new", "next", "good", "on"] or YourWords._has("^(?:the |that )?(?:raccoon|cat|kitty|creator|world|weather|time|name|computer|internet|game)$", x):
+		return {}
+	if YourWords._has("^the (?:matter|point|problem|difference|plan|deal|time|weather|rush|hurry|occasion|catch|trick|secret|reason|matter with|deal with)\\b", x):
+		return {}
+	if YourWords._has("^(?:the|that|this|those|these) (?:[a-z]+ )?(?:man|men|guys?|dude|woman|women|girls?|boys?|person|people|kids?|lady|ladies|teacher|boss|doctor|neighbor|movie|song|game|show|book|food|class|school|store|shop|job|weather|news|word|idea|joke|story|noise|sound|smell|question|answer)$", x) and not pick(x, [], false).named: # "i don't like that man"
 		return {}
 	if YourWords._has("^(?:it|this|that) (?:here|there|in here)$", x): # "do you like it here"
 		return {}
@@ -1399,7 +1405,7 @@ func one_of(said: String, some: Array) -> Dictionary:
 
 # --- What you want done with it ----------------------------------------------------------------------
 
-const PLACES := "next to|beside|near|close to|by|behind|in front of|on top of|onto|on|inside|into|in|outside of|outside|over to|to the left of|to the right of|left of|right of|away from|between|against|around|under|underneath|above|closer to|further from|to|at|towards?"
+const PLACES := "next to|beside|near|close to|by|behind|in front of|on top of|onto|on|inside|into|in|outside of|outside|over to|to the left of|to the right of|left of|right of|away from|between|against|around|under|underneath|above|closer to|further from|to|at|towards?|over|across|along"
 const MOVES := "move|hang|lay|stand|lean|prop|put|place|carry|take|bring|push|shift|set|slide|drag|pull|relocate|stick"
 
 ## "Call the whale bob", "put it next to the tree", "turn it around", "take the pink one apart": {"what", "about", "how"} or {}.
@@ -1429,7 +1435,7 @@ func orders(said: String) -> Dictionary:
 		return back
 	var waits := waited_for()
 	if not waits.is_empty(): # it isn't there yet, so "it" is what you ordered
-		var put := YourWords._has(Deeds.POLITE + "(?:put|place|build|make|leave|set|move) (?:it|that|this|them|one)(?: right| just| somewhere| over)* ((?:" + PLACES + ") (?:the |your |that |my |this )?.+|over here|over there|here|there)$|^(?:how about|what about|maybe|it should (?:be|stand|go)|it goes) ((?:next to|beside|near|close to|by|behind|in front of|between) (?:the |your |that |my |this )?.+|over here|over there|here)$", said)
+		var put := YourWords._has(Deeds.POLITE + "(?:put|place|build|make|leave|set|move) (?:it|that|this|them|one)(?: right| just| somewhere| over)* ((?:" + PLACES + ") (?:the |your |that |my |this )?.+|over here|over there|here|there)$|^(?:how about|what about|maybe|it should (?:be|stand|go)|it goes) ((?:next to|beside|near|close to|by|behind|in front of|between|over|across|on|at|around) (?:the |your |that |my |this )?.+|over here|over there|here)$", said)
 		if put:
 			return {"what": "change", "about": waits.about, "how": put.get_string(1) + put.get_string(2)}
 	var title := YourWords._has("^(?:and |ok |so |then |please |let'?s |can (?:you|we) |i want to |we should |we could |you should |how about we )*(?:call|name|rename) (it|that|this|(?:the|this|that|your) [a-z' -]{3,30}?) (?:to )?([a-z0-9][a-z0-9' -]{1,28})$|^(?:it should be|it is|it's|its) (called|named) ([a-z0-9][a-z0-9' -]{1,28})$", said)
@@ -1488,7 +1494,7 @@ func orders(said: String) -> Dictionary:
 	if seems:
 		if not _spoken_of().is_empty():
 			return {"what": "change", "about": "it", "how": seems.get_string(2)}
-		if not waits.is_empty() and seems.get_string(1) in ["it", "that", "this"]:
+		if not waits.is_empty() and (seems.get_string(1) in ["it", "that", "this"] or seems.get_string(1).ends_with(str(waits.about).trim_prefix("the "))):
 			return {"what": "change", "about": waits.about, "how": seems.get_string(2)}
 		var house := _world().buildings.around(CatMind._flat(_m._player.position))
 		if now_it() != "" or not house.is_empty():
@@ -1551,6 +1557,9 @@ func _of_a_building(said: String) -> Dictionary:
 	var hit := YourWords._has("\\b(?:add|put(?: in| up)?|build|make|give (?:it|us|me)|want|need|have|get|paint|change|raise|lower|move)\\b(?: (?:me|us|in))? ?(?:to have )?((?:an? |the |some |more |two |three |four |bigger |smaller |a few |another |your |all |its |his )*(?:[a-z]+ ){0,2}?(?:" + PARTS + "))\\b(?! (?:seats?|closed?|opens?|shut|is|are|tickets?|prizes?|handles?))|\\b((?:the|this|that|its) (?:" + PARTS + ")) (?:should|could|needs?|must|has to|have to|(?:is|are) (?:too|not) )", said)
 	if hit == null or YourWords._has("^(?:how|why|who|what|where|when|which|do|does|did|is|are|have) |\\b(?:sculpture|statue|drawing|painting|picture|model) of\\b|\\bnext to the door\\b", said):
 		return {}
+	var waits := waited_for()
+	if not waits.is_empty() and said.contains(str(waits.about).trim_prefix("the ")): # that one isn't built yet
+		return {}
 	var world := _world()
 	var b := building_in(said)
 	if b.is_empty():
@@ -1580,6 +1589,8 @@ func _is_here(x: String) -> bool:
 
 ## A name you give one of them, or that it should find itself.
 func _naming(said: String) -> Dictionary:
+	if YourWords._has("^(?:(?:and|but|so|then)[, ]+)*(?:why|who|when|where|how come|do|does|did) ", said):
+		return {}
 	if YourWords._has("\\bcall (?:me|you|him|her|us|them|the (?:cat|raccoon|police|ambulance))\\b|\\bname (?:one|some|three|all|a few|your)\\b(?! (?:thing|sculpture|whale|creation))", said):
 		return {}
 	var hit := YourWords._has(Deeds.POLITE + "(?:give (.+?) a (?:new |proper |good |cute |better |funny )?name|(?:you )?(?:name|pick a name for|find a name for|think of a name for|choose a name for|come up with a name for) (.+)|what (?:should|shall|do|would) (?:we|you|i) (?:call|name) (.+))$", said)

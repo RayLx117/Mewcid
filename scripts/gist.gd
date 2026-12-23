@@ -43,6 +43,8 @@ static func in_need(said: String) -> bool:
 static func is_sad(said: String) -> bool:
 	if not _is(SAD, said) or _is("\\byou(?:r|'re)?\\b", said) or said.ends_with("?"):
 		return false
+	if _is("^(?!i\\b|we\\b|life|(?:that|the|this|my) (?:day|week|night)|today|everything|this day|it\\b|this$|this sucks|that sucks|school|work|my)(?:that |the |this |those |these )?[a-z]+(?: [a-z]+)? (?:really |just |totally )?(?:sucks?|is the worst|are the worst|(?:is|are|was|were) (?:so |really |just )?(?:awful|terrible|horrible|sad))\\b", said): # "poetry sucks" is about poetry
+		return false
 	return (_is("\\b(?:i|i'm|i've|my|me|we|our)\\b", said) or said.split(" ", false).size() <= 4) and not _is(NOT + "(?: \\w+)? " + SAD, said)
 
 

@@ -102,7 +102,7 @@ func hears(said: String) -> Dictionary:
 	if hit:
 		return {"what": "tell", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
 	var more := _hit("^(?:and |but |oh |also |maybe |ok |yes |no )*(?:it (?:should|could|has to|needs to) (?:have|be|stand) )?((?:with|without) (?:an? |some |lots of |many |two |three |four |big |more |no )*[a-z][a-z' -]{2,40}|(?:next to|near|by|beside|behind|in front of|on top of) (?:the |my |your |that )?[a-z][a-z' -]{2,30}|an? (?:[a-z]+ ){0,2}(?:roof|window|door|garden|balcony|tower|chimney|stairs|floor|dome|porch|wall)s?)$", bare)
-	if more and _m.talking.now.is_open() and not latest.is_empty() and latest.get("about", "") != "" and _m.refer.now_it() in ["", latest.about]:
+	if more and _m.talking.now.is_open() and not latest.is_empty() and latest.get("about", "") != "" and _m.refer.now_it().trim_prefix("the ") in ["", str(latest.about).trim_prefix("the ")]:
 		return {"what": "change", "about": latest.about, "how": more.get_string(1)}
 	var ordered := _m.refer.waited_for()
 	if more and not ordered.is_empty():
@@ -155,7 +155,7 @@ func hears(said: String) -> Dictionary:
 func _hears_a_change(said: String) -> Dictionary:
 	if _alter == "":
 		var looks := Talking.LOOKS + "|" + "|".join(PackedStringArray(Reader.COLORS.keys()))
-		_alter = "\\b(?:change|redo|rebuild|repaint|recolou?r|modify|adjust|rework|redesign|alter)\\b(?! (?:your|my) (?:mind|name))|\\bturn " + ONE + " into\\b|\\binstead\\b|\\b(?:make|paint|colou?r|build|want|need) " + ONE + " (?:to (?:be|have|look) |in |look |more |less |a (?:bit|little) |much |way |all )*(?:" + looks + "|with|without)\\b|\\b" + ONE + " (?:should|needs to|has to|must) (?:be|have|look)\\b|\\bi(?:'ve)? changed my mind\\b|\\b(?:add|put) (?:an? |some |more )?[a-z -]{2,24}(?<! next)(?<! close) (?:to|on|in|onto) " + ONE + "(?: |$)"
+		_alter = "\\b(?:change|redo|rebuild|repaint|recolou?r|modify|adjust|rework|redesign|alter)\\b(?! (?:your|my) (?:mind|name)| of\\b| in\\b)|\\bturn " + ONE + " into\\b|\\binstead\\b|\\b(?:make|paint|colou?r|build|want|need) " + ONE + " (?:to (?:be|have|look) |in |look |more |less |a (?:bit|little) |much |way |all )*(?:" + looks + "|with|without)\\b|\\b" + ONE + " (?:should|needs to|has to|must) (?:be|have|look)\\b|\\bi(?:'ve)? changed my mind\\b|\\b(?:add|put) (?:an? |some |more )?[a-z -]{2,24}(?<! next)(?<! close) (?:to|on|in|onto) " + ONE + "(?: |$)"
 	var hit := _hit(_alter, said)
 	if hit == null:
 		return {}

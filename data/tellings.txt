@@ -168,7 +168,7 @@ starts \b(?:my |the )?(?<who>boss|manager|coworker|colleague|supervisor|customer
 - \bembarrass\w*|\bashamed\b|\bhumiliat\w*
 = i'd have hidden under a table. you stayed. that's something.|the others saw who was loud. it wasn't you.
 ~ trust me, everybody was thinking about how {she} looked. not you.|it burns for a day. then it's a story. then it's a good story.
-- \b(?:did|do|done|doing) wrong\b|\bmy fault\b|\bmistake\b|\bmessed up\b|\bscrewed up\b
+- \b(?:did|do|done|doing) wrong\b|(?<!not )\bmy fault\b|\bmistake\b|\bmessed up\b|\bscrewed up\b
 = maybe nothing. some people are full and it spills on whoever is close.|then ask, on a quiet day. if it was a mistake, it's a small one.
 ~ probably nothing. some people need to yell like others need lunch.|even if. mistakes are just drafts. nobody gets yelled at for a draft here.
 - \b(?:quit|quitting|leave|leaving|new job|another job|fired|resign)\b
@@ -1606,8 +1606,8 @@ starts ^(?:so |ok |well |guess what,? |and |oh |hey |today |yesterday |honestly 
 = strange things pick people who look. they picked you.|good strange, or strange strange?
 ~ weird how? rate it: one, or raccoon.|i love weird. weird's my neighborhood.
 - goes on
-= mhm. and what did your belly say to that?|okay. i see it nearly. what color was the day?|oh. and then it got quiet?|i keep that. it's a good small piece of a day.
-~ ha. of course it did. and then?|see, that's why i ask. your days have stuff in them.|and nobody filmed it? shame.|okay, and who's the hero here? you, right?
+= mhm. and then?|i keep that. it's a good small piece of a day.|hm. did you expect that?|okay. i'm still with you. go on.|oh. and what came after that?|i can nearly see it. what else is in there?|hm. and is it done now, or does it still go on?|and what did your belly say to that?
+~ ha. of course it did. and then?|see, that's why i ask. your days have stuff in them.|and nobody filmed it? shame.|okay, and who's the hero here? you, right?|wait, wait. back up. how come?|i did not see that coming. go on.|uh huh. and you just stood there?|this is better than the big screen. more.
 - later
 = you told me about your day. was today softer?
 ~ so what's the new chapter? last time was good.
@@ -1634,7 +1634,7 @@ starts ^(?:so |ok |well |guess what,? |and |oh |hey |today |yesterday |honestly 
 - \b(?:i hope|hopefully|fingers crossed|wish me luck|hope so)\b
 = i hope it with you. that makes two of us pulling.|luck. all of mine. i don't need it until tonight.
 ~ i'm crossing everything. it's hard to walk like this.|you don't need luck. take it anyway, it's free.
-- \b(?:my fault|i(?:'m| am) (?:so )?(?:stupid|dumb|an idiot|a failure|useless|worthless|bad at everything))\b
+- \b(?:(?<!not )my fault|i(?:'m| am) (?:so )?(?:stupid|dumb|an idiot|a failure|useless|worthless|bad at everything))\b
 = no. don't talk like that about somebody i like.|you did a thing. you aren't the thing.
 ~ hey. nobody talks about my friend like that. not even you.|stupid people never ask themselves that. think about it.
 - \b(?:not fair|unfair|isn't fair|so mean|jerk|asshole|bastard)\b

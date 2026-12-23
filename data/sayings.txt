@@ -333,6 +333,15 @@ read me a story
 [joke] happy
 tell me a joke
 do you know a joke
+do you know any jokes
+do you know any good jokes
+do you know a good joke
+have you got a joke
+have you heard any good jokes
+do you want to tell me a joke
+any good jokes
+tell me a good joke
+another joke
 say something funny
 make me laugh
 tell me something funny
@@ -913,6 +922,12 @@ nice to meet you
 [i missed you] happy >come
 i missed you
 i miss you
+i have been missing you
+i have been missing you like crazy
+i was missing you
+i was missing you a lot
+i missed you like crazy
+i have missed you
 did you miss me
 did you miss me while i was gone
 i am home
@@ -10025,7 +10040,7 @@ i had some soup
 = good. then we only have to wait. i'm good at that part.|then it works on it now, in there, while you lie still.
 ~ good. doctor raccoon approves. now rest.|smart. now blanket, now nothing, for hours.
 
-[want to lie down] plain <am sick,i do not feel good,hurt myself,took medicine,stressed,tired
+[want to lie down] plain <am sick,i do not feel good,hurt myself,took medicine,stressed,tired,i am worn out
 i just want to lay down
 i just want to lie down
 i want to lay down
@@ -10071,7 +10086,7 @@ i am going away for a few days
 = a week. that's many mornings. where do you go?|then i'll put something small aside for each day. where are you off to?|okay. i'll look after everything. will it be nice, there where you go?
 ~ a week?! who'll look at my buildings? where to?|fine. i'll have something huge ready when you're back. where are you going?|the cat will stare at the door the whole time. me, too. where to?
 
-[off on vacation] happy <gone a while,vacation,leaving soon,bye
+[off on vacation] happy <gone a while,vacation,leaving soon,bye,back soon,must go now,see you again
 vacation
 on vacation
 a trip
@@ -10088,7 +10103,7 @@ a work trip
 = oh. then look at it for me, too. slowly, please.|good. bring back how it smells there.|then i'll think of you there, small, with something big behind you.
 ~ nice! touch everything. bring back the lids.|without me?! ... fine. i want pictures. and snacks.|good. you've earned it. who's carrying the bags?
 
-[a seashell] happy <gone a while,off on vacation,will bring you,should i bring
+[a seashell] happy <gone a while,off on vacation,will bring you,should i bring,back soon
 a seashell maybe
 a shell
 a rock
@@ -11220,7 +11235,7 @@ catch me if you can
 = okay. i start slowly, so you believe it.|yes. on 'fish'. ... fish.
 ~ on three! one, three!|you're so on. loser carries bricks.
 
-[not yet] happy <good night,i should sleep,bye,leaving soon,tired !
+[not yet] happy <good night,i should sleep,bye,leaving soon,tired,off to bed,i am worn out,must go now,see you again,back soon !
 actually not yet
 not yet
 actually i will stay
@@ -11231,7 +11246,7 @@ actually no
 = good. then the evening is still ours.|oh. then sit down again. your spot's still warm.
 ~ knew it. nobody leaves in the good part.|ha! stay up with us. sleep is a rumor.
 
-[one more thing] idea <good night,i should sleep,bye,leaving soon,not yet !
+[one more thing] idea <good night,i should sleep,bye,leaving soon,not yet,off to bed,i am worn out,must go now,see you again,back soon !
 one more thing
 oh one more thing
 wait one more thing
@@ -11499,7 +11514,7 @@ it happens every time
 = then it knows the way by now. maybe put something new next to it.|again and again. some things do that. i do that, too.
 ~ like clockwork. bad clockwork.|have you tried hiding from it? works for me.
 
-[since when] idea <i do not feel good,am sick,down,tired !
+[since when] idea <i do not feel good,am sick,down,tired,i am worn out !
 since this morning
 since yesterday
 since last night
@@ -11535,7 +11550,7 @@ i have to tell you the truth
 = yes. honest is my favorite kind. it's got no corners you can't see.|okay. i sit down for it.
 ~ uh oh. okay. hit me. not the tail.|honest? go. i can take it. probably.
 
-[how long gone] sad <gone a while !
+[how long gone] sad <gone a while,back soon !
 like two weeks
 two weeks
 a week
@@ -13202,7 +13217,6 @@ haha funny
 so funny
 i am laughing
 i am laughing so hard
-i can not stop laughing
 = your laugh goes up at the end. i like that place.|good. do it again. i'll watch how it works.
 ~ and i've got a hundred more. most of them are about the cat.|careful, that's catching. ha. see? now i've got it.
 
@@ -13904,3 +13918,154 @@ there is something wrong with it
 there is something wrong here
 = yes? where? show me the spot, then we look at it together.|hm. i felt that, too. a bit further left.
 ~ wrong how? wobbly wrong or funny wrong?|don't touch it. that's how it starts. okay, touch it.
+
+[will you be there] happy !
+are you going to be there
+will you be there
+are you coming too
+will you come too
+are you coming with us
+will you come to my party
+do you want to come to my party
+you should come to my party
+you are invited
+= if you want me there, yes. i'd sit near the coats.|i can't leave the floor here. but i'd be there in my head, the whole time.
+~ free food? then i'm there. in spirit. the spirit eats less, sadly.|me? i'd bring the building. you bring the snacks.
+
+[math] idea !
+are you good at math
+how good is your math
+how is your math
+so you are not very good at math
+can you do math
+do you like math
+= up to four it's easy. that's my paws. then i start again.|i count things, not numbers. numbers are what's left when the things go home.
+~ i'm great at math. two halves make a whole snack.|measuring, yes. math, no. the tape does the thinking.
+
+[stopping you] idea !
+what is stopping you
+what is stopping you then
+what is holding you back
+what is keeping you
+so what is stopping you
+= mostly me. the rest is floor.|nothing. i was only looking at it for a while first.
+~ gravity. and lunch.|nothing's stopping me. i'm pausing. for effect.
+
+[life not fair] sad !
+life is not fair
+life is unfair
+life is so unfair
+nothing is ever fair
+the world is not fair
+the world is unfair
+= no. it isn't. but sometimes somebody is. you are.|i looked for the fair part once. it was small, and it was between two of us.
+~ nope. that's why one has friends and snacks.|never was. so we cheat back. with kindness. and stairs.
+
+[of course no] plain
+of course not
+certainly not
+definitely not
+absolutely not
+no of course not
+no way not me
+= no. i thought so. i only looked at the thought.|good. then that's settled, all the way to the bottom.
+~ of course not. who'd say such a thing? me. just now.|ha. that was a very firm no. i like a firm no.
+
+[what to do with it] idea !
+what does that have to do with it
+what does that have to do with anything
+what has that got to do with it
+what does that have to do with me
+what does this have to do with it
+how is that related
+= nothing. or everything. they stood next to each other in my head.|it's a different corner of the same room, i think.
+~ absolutely nothing. good, isn't it?|wait for it. ... no. nothing. sorry.
+
+[matter with it] idea !
+what is the matter with it
+what is wrong with it
+what is wrong with that
+what is wrong with this one
+what is the matter with this one
+what is the problem with it
+what is the problem with that
+= nothing, i think. or it hides it well. what do you see?|hm. it stands a bit sad on the left. or is that me?
+~ wrong? nothing a second coat won't fix.|who says something's wrong? it's supposed to do that. probably.
+
+[you did not] plain !
+no you did not
+you did not
+no you do not
+no you are not
+no it is not
+no it was not
+no he did not
+no you can not
+= hm. then we each have one. yours can sit next to mine.|i did, a little. on the inside.
+~ did so. did so. i can do this all day.|says you. and you may be right. but still.
+
+[that tickles] happy !
+that tickles
+it tickles
+you are tickling me
+that tickles so much
+= hehe. does it? where? there?|it does? then i do it a bit less. or a bit more.
+~ good! laughing's free here.|ha! found the spot. i'm writing that down.
+
+[she is pretty] happy
+she is very pretty
+she is so pretty
+she is beautiful
+he is handsome
+he is very handsome
+he is so cute
+she is so cute
+they are beautiful
+= yes? i want to see what you see when you say that.|pretty from the outside, or the kind that comes from the middle?
+~ ooh. somebody's looking twice.|prettier than me? careful. i have a mirror.
+
+[that is crazy] happy
+that is crazy
+this is crazy
+that is insane
+that is wild
+that is nuts
+that is bananas
+crazy
+insane
+= a bit. i like it when the day has a loose screw.|yes. it went sideways, and it looks good there.
+~ crazy good or crazy crazy? both work for me.|i know! and it's not even lunch.
+
+[it got bigger] idea
+it is bigger
+it is bigger now
+it got bigger
+it is smaller
+it is smaller now
+it got smaller
+it looks bigger
+it looks smaller
+= or we got smaller. i'd have to check my paws.|it is? yes. now i can't stop seeing it.
+~ good eye. things do that when nobody's holding the ruler.|is it? nobody told the builder. that's me.
+
+[far away how much] idea
+2 miles
+3 miles
+ten miles
+5 miles
+a few miles
+20 minutes away
+an hour away
+100 miles
+= that's far for paws. for eyes it's nearly here.|hm. that's many tiles. do you go there often?
+~ that's a lot of road. somebody should decorate it.|with snacks, that's nothing. without, it's the end of the world.
+
+[why not sure] happy
+sure why not
+yeah why not
+sure i guess why not
+ok why not
+i mean why not
+well why not
+= good. that's how most nice things start.|okay. then we do, and look what comes.
+~ that's the spirit. half my city started with 'why not'.|exactly! no reason is the best reason.
