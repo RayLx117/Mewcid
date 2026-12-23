@@ -268,14 +268,16 @@ static func simple_shape(item: Dictionary) -> Array:
 				out.append([Vector3(0, item.podium * 0.5, 0), Vector3(size.x, item.podium, size.y), Color(0.4, 0.42, 0.48)])
 		"drawing":
 			var paper: Color = CanvasBoard.PAPERS[posmod(int(item.paper), CanvasBoard.PAPERS.size())]
-			out.append([Vector3(0, 1.225, 0), Vector3(1.38, 1.16, 0.08), paper])
+			var big := CanvasBoard.big_of(item)
+			var up := CanvasBoard.up_of(big)
+			out.append([Vector3(0, up, 0), Vector3(1.3 * big + 0.08, 1.08 * big + 0.08, 0.08), paper])
 			var picture := Sketch.picture_of(Design.from_recipe(item.recipe), World.colors_of(item), 24, 20)
 			picture.resize(6, 5, Image.INTERPOLATE_BILINEAR)
 			for x in 6:
 				for y in 5:
 					var c := picture.get_pixel(x, y)
 					if c.a > 0.4:
-						out.append([Vector3((2.5 - x) * 0.21, 1.225 + (2.0 - y) * 0.21, -0.045), Vector3(0.21, 0.21, 0.03), Color(c, 1.0).lerp(paper, 0.25)])
+						out.append([Vector3((2.5 - x) * 0.21 * big, up + (2.0 - y) * 0.21 * big, -0.045), Vector3(0.21 * big, 0.21 * big, 0.03), Color(c, 1.0).lerp(paper, 0.25)])
 		"furniture":
 			for box: Array in Furniture.plain_boxes(item.kind, Color(str(item.color))):
 				out.append([box[0].get_center(), box[0].size, box[1]])

@@ -66,7 +66,6 @@ var _peek := 0.0
 var _address: LineEdit
 var _bar: Control
 var _star: Button
-var _loud: Button
 var _lines: Button
 var _list: ShelfList
 var speaker: Speaker              # what it sounds like
@@ -249,7 +248,6 @@ func _wake() -> void:
 		_connect("url_changed", func(url: String) -> void:
 			_title = ""
 			_show_star()
-			_loud.remove_theme_color_override("font_color")
 			var there := Page.host_of(url)
 			if there != _host:
 				_host = there
@@ -312,7 +310,7 @@ func _build_bar() -> void:
 		open(address_for(words, in_use)))
 	_bar.add_child(_address)
 	var right := VIEW.x - 124.0
-	for b: Array in [["!", show_them], ["+", keep_or_not], ["=", show_list]]:
+	for b: Array in [["⌂", go_home], ["\ue000", keep_or_not], ["=", show_list]]:
 		var button := Button.new()
 		button.text = b[0]
 		button.flat = true
@@ -323,8 +321,7 @@ func _build_bar() -> void:
 		_bar.add_child(button)
 		right += 40.0
 		match b[0]:
-			"+": _star = button
-			"!": _loud = button
+			"\ue000": _star = button
 			"=": _lines = button
 	_show_waiting()
 
@@ -345,15 +342,19 @@ func keep_or_not() -> void:
 func _show_star() -> void:
 	if _star:
 		var is_kept := not shelf.find(address()).is_empty()
-		_star.text = "*" if is_kept else "+"
+		_star.text = "\ue001" if is_kept else "\ue000"
 		_star.add_theme_color_override("font_color", Color("ffd36b") if is_kept else Color("e9f1ff"))
 
 
+## Back to where every search begins.
+func go_home() -> void:
+	_browser.grab_focus()
+	open(home(in_use if in_use != "" else "you"))
+
+
 ## "Look at this." They'll come to it when they are done with what they're reading.
-func show_them() -> void:
-	var many := beside.you_show(address(), _title) if beside else 0
-	if _loud:
-		_loud.add_theme_color_override("font_color", Color("ffd36b") if many > 0 else Color("6a7694"))
+func show_them() -> int:
+	return beside.you_show(address(), _title) if beside else 0
 
 
 ## Something you should see waits in the list.
@@ -370,6 +371,7 @@ func show_list() -> void:
 	_list = ShelfList.new(shelf, beside)
 	_list.position = Vector2(VIEW.x - 520, BAR)
 	_list.size = Vector2(520, VIEW.y - BAR)
+	_list.shows.connect(show_them)
 	_list.picked.connect(func(where: String) -> void:
 		show_list()
 		_browser.grab_focus()
@@ -459,7 +461,6 @@ func _drop() -> void:
 	_list = null
 	desk = null
 	_star = null
-	_loud = null
 	_lines = null
 	seen = null
 	_title = ""

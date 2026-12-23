@@ -132,6 +132,11 @@ func _process(delta: float) -> void:
 	_move_your_eyes(delta, stands, before)
 
 
+## Metres from one foot to the next. Walking is about two steps a second, running twice that.
+func stride() -> float:
+	return lerpf(1.5, 1.67, runs)
+
+
 ## Your head goes up and down a little with every step, down with a landing, and running makes the world wider.
 func _move_your_eyes(delta: float, stood: bool, before: float) -> void:
 	var stands := position.y <= 0.001 or _on_something
@@ -139,7 +144,7 @@ func _move_your_eyes(delta: float, stood: bool, before: float) -> void:
 		_dip_speed -= clampf((before - position.y) / maxf(delta, 0.001), 0.0, 9.0) * 0.28
 	_dip_speed += (-140.0 * _dip - 17.0 * _dip_speed) * minf(delta, 0.03)
 	_dip = clampf(_dip + _dip_speed * minf(delta, 0.03), -0.3, 0.12)
-	_steps = fmod(_steps + body.speed * delta * (1.9 if runs > 0.5 else 2.4), TAU)
+	_steps = fmod(_steps + body.speed * delta * PI / stride(), TAU)
 	var want := _dip + (sin(_steps * 2.0) * (0.012 + 0.02 * runs) * clampf(body.speed / 2.0, 0.0, 1.0) if stands else 0.0)
 	if _glide == null or not _glide.is_running():
 		camera.position.y += want - _bob

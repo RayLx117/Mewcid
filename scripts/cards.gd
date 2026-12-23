@@ -27,7 +27,7 @@ static func of(name: String) -> Dictionary:
 	var card := {}
 	if StarterDesigns.TAGS.has(name):
 		card = {"name": name, "grammar": "s" if name.begins_with("stairs") else ("t" if name == "moon" else "c"), "title": StarterDesigns.TITLES.get(name, name.capitalize()),
-			"plan": StarterDesigns.PLAN.get(name, name), "tags": StarterDesigns.TAGS[name], "doing": [], "fact": StarterDesigns.FACTS[name], "leads": StarterDesigns.LINKS[name]}
+			"plan": StarterDesigns.PLAN.get(name, name), "tags": StarterDesigns.TAGS[name], "doing": [], "fact": "", "leads": []} # a shape is all there is. The rest it has to find out
 	if card.is_empty():
 		return {}
 	_cache[name] = card

@@ -146,6 +146,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		Game.from_data(null)
 		Show.from_data(null)
 		Cards.scraps_from_data(null)
+		Sculptor.gave_up.clear()
 		rng.randomize()
 		style = Sketch.random_style(rng)
 		feelings = Feelings.newborn(rng)
@@ -290,6 +291,7 @@ func arrive(saved := {}) -> void:
 	his._wanting = Wanting.new(his)
 	his._wanting.from_data(saved.get("wants"))
 	his.quirks.from_data(saved.get("quirks"))
+	his.balance.from_data(saved.get("balance"))
 	his.craze.from_data(saved.get("craze"))
 	his.agenda.from_data(saved.get("agenda"))
 	his.other_door.from_data(saved.get("doors"))
@@ -359,7 +361,7 @@ static func size_of(item: Dictionary) -> Vector2:
 			size = Vector2(item.size[0], item.size[1])
 			if item.podium > 0.0:
 				size += Vector2(0.3, 0.3)
-		"drawing": size = Vector2(1.4, 0.45)
+		"drawing": size = Vector2(1.4 * CanvasBoard.big_of(item), 0.45)
 		"furniture":
 			var box := Furniture.box_of(item.kind)
 			size = Vector2(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)) * 2.0
@@ -372,7 +374,7 @@ static func spot_of(item: Dictionary) -> Vector2:
 
 ## Where its node is when nothing moves it.
 static func rest_of(item: Dictionary) -> Transform3D:
-	var up: float = item.get("up", 0.0) + (item.podium if item.type == "piece" else (CanvasBoard.UP if item.type == "drawing" else 0.0))
+	var up: float = item.get("up", 0.0) + (item.podium if item.type == "piece" else (CanvasBoard.up_of(CanvasBoard.big_of(item)) if item.type == "drawing" else 0.0))
 	return Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], up, item.at[1]))
 
 
@@ -425,7 +427,7 @@ func spawn(item: Dictionary, ready := {}) -> Node3D:
 						Buildings.Site.box(piece, Vector3(0, row[0] - height, 0), Vector3(size.x + row[2], row[1], size.y + row[2]), Color(str(item.plinth[row[3]])), 0.0, 0.85)
 			node = piece
 		"drawing":
-			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else _ink_for(item, design_of(item.recipe)))
+			node = CanvasBoard.new(null, int(item.paper), true, ready.ink if ready.has("ink") else _ink_for(item, design_of(item.recipe)), CanvasBoard.big_of(item))
 		"furniture":
 			var f := Furniture.new()
 			f.kind = item.kind
@@ -567,7 +569,7 @@ static func is_handy(item: Dictionary) -> bool:
 	if item.type == "furniture":
 		return item.kind in MOVABLE
 	if item.type == "drawing":
-		return true
+		return CanvasBoard.big_of(item) < 1.5
 	var size := size_of(item)
 	return maxf(size.x, size.y) <= HANDY + (0.3 if item.podium > 0.0 else 0.0) and item.get("tall", 9.0) - item.podium <= HANDY
 
@@ -823,7 +825,7 @@ func save(wait := true) -> void:
 	var data := {
 		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
-		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "craze": mind.craze.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
+		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "balance": mind.balance.to_data(), "craze": mind.craze.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"pocket": pocket.map(_copy), "you": player.to_data() if player.has_method("to_data") else {}, "job": _copy(mind.job), "presents": presents.to_data(minds()),
@@ -833,7 +835,7 @@ func save(wait := true) -> void:
 	if friend:
 		data.raccoon = {"at": [friend.cat.position.x, friend.cat.position.z, friend.cat.rotation.y], "job": _copy(friend.job), "style": his_style,
 				"feelings": friend.feelings.to_data().duplicate(true), "order": friend._order.to_data().duplicate(true), "days": friend._days.to_data().duplicate(true),
-				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "quirks": friend.quirks.to_data(), "craze": friend.craze.to_data(), "agenda": friend.agenda.to_data(), "doors": friend.other_door.to_data(), "builds": friend.architect.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
+				"pastimes": friend._practice.to_data(), "repertoire": friend._imagining.to_data(), "you_are": friend._with_you.to_data(), "settled": friend._settling.to_data(), "feasts": friend._feasting.to_data(), "fur": friend.petting.to_data(), "wants": friend._wanting.to_data(), "quirks": friend.quirks.to_data(), "balance": friend.balance.to_data(), "craze": friend.craze.to_data(), "agenda": friend.agenda.to_data(), "doors": friend.other_door.to_data(), "builds": friend.architect.to_data(), "ways": friend._ways.to_data(), "known": friend._known.duplicate(true)}
 	var older := _saves % 20 == 0
 	_saves += 1
 	if wait:
@@ -1086,6 +1088,7 @@ func _load() -> bool:
 		mind._wanting.from_data(data.get("wants"))
 		mind.quirks = Quirks.new(mind)
 		mind.quirks.from_data(data.get("quirks"))
+		mind.balance.from_data(data.get("balance"))
 		mind.craze = Craze.new(mind)
 		mind.craze.from_data(data.get("craze"))
 		mind.agenda.from_data(data.get("agenda"))
@@ -1215,6 +1218,8 @@ static func is_sound(item: Variant) -> bool:
 		item.erase("up")
 	if item.has("life") and not Life.is_sound(item.life):
 		item.erase("life")
+	if item.has("big") and not (item.type == "drawing" and (item.big is float or item.big is int)):
+		item.erase("big")
 	if item.has("let_be") and not item.let_be is float:
 		item.erase("let_be")
 	if item.has("needs") and not Life.needs_are_sound(item.needs):

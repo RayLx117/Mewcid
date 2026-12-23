@@ -39,14 +39,22 @@ static func boxes_of(item: Dictionary) -> Array:
 		"piece":
 			var design := World.design_of(item.recipe)
 			return VoxelPiece.boxes_of(design, design.order.size())
-		"drawing": return [AABB(Vector3(-0.69, 0.63, -0.04), Vector3(1.38, 1.16, 0.08)), AABB(Vector3(-0.55, 0, -0.18), Vector3(0.09, 0.68, 0.42)), AABB(Vector3(0.45, 0, -0.18), Vector3(0.09, 0.68, 0.42))]
+		"drawing":
+			var big := CanvasBoard.big_of(item)
+			var half := CanvasBoard.SIZE * big * 0.5 + Vector2.ONE * 0.04
+			var up := CanvasBoard.up_of(big)
+			var leg := Vector3(0.09, up - half.y + 0.05, 0.42)
+			return [AABB(Vector3(-half.x, up - half.y, -0.04), Vector3(half.x * 2.0, half.y * 2.0, 0.08)), AABB(Vector3(-0.5 * big - 0.045, 0, -0.18), leg), AABB(Vector3(0.5 * big - 0.045, 0, -0.18), leg)]
 	return Furniture.plain_boxes(item.kind, Color.WHITE).map(func(b: Array) -> AABB: return b[0])
 
 
 static func size_of(item: Dictionary) -> Vector3:
 	if item.type == "piece":
 		return Vector3(World.design_of(item.recipe).size) * Design.CUBE
-	return Vector3(1.4, 1.8, 0.45) if item.type == "drawing" else Furniture.box_of(item.kind).size
+	if item.type == "drawing":
+		var big := CanvasBoard.big_of(item)
+		return Vector3(1.4 * big, CanvasBoard.up_of(big) + 0.58 * big, 0.45)
+	return Furniture.box_of(item.kind).size
 
 
 ## Every column of cubes seen from below: [middle x, lowest side, middle z] each. "many": how many of them touch the
@@ -69,7 +77,7 @@ static func feet_of(item: Dictionary) -> Dictionary:
 			mid = (mid / design.order.size() + Vector2.ONE * 0.5 - Vector2(design.size.x, design.size.z) * 0.5) * Design.CUBE
 			design.set_meta("feet", {"at": at, "many": many, "mid": mid})
 		return design.get_meta("feet")
-	var name: String = item.get("kind", "drawing")
+	var name: String = item.get("kind", "drawing %.2f" % CanvasBoard.big_of(item))
 	if not _feet.has(name):
 		var size := size_of(item)
 		var n := Vector2i((Vector2(size.x, size.z) / Design.CUBE - Vector2.ONE * 0.01).ceil())

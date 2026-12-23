@@ -127,6 +127,7 @@ var _about := ""           # what the next thing it does should be about, if tha
 var _day_timer := 1.0
 var sharing := Sharing.new(self)  # your hands on its things
 var talking := Talking.new(self)
+var balance := Balance.new(self)  # is there more to its days than making things?
 var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
 var counting := Counting.new(self)    # whether what it made has as many legs as it read
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
@@ -217,6 +218,8 @@ func begin(saved_job: Dictionary) -> void:
 	if not job.is_empty() and job.type != "drawing":
 		_world.reserve(job)
 		_open_site()
+	elif _stands_there(job):
+		_world.reserve(job)
 
 
 ## way -> {"tried", "worked"}
@@ -322,6 +325,7 @@ func tick(delta: float) -> void:
 	architect.tick(delta)
 	_hosting.tick(delta)
 	_wanting.tick(delta)
+	balance.tick(delta)
 	_feasting.tick(delta)
 	if _world.playing.host == self:
 		_world.playing.tick(delta)
@@ -517,6 +521,7 @@ func _decide() -> void:
 		return
 	var what := _choose()
 	_last = what
+	balance.began(what)
 	if feelings.habits.get(what, 0.0) > 0.62:
 		feelings.feel("doing the same thing too often", {"interest": -0.2})
 	feelings.did(what)
@@ -577,7 +582,7 @@ func _decide() -> void:
 		"wander":
 			doing = "wander"
 			var near := _here()
-			if _rng.randf() < 0.5: # go and look at something it made
+			if _rng.randf() < 0.5 and not _world.items.is_empty(): # go and look at something it made
 				var old: Dictionary = _world.items[_rng.randi() % _world.items.size()]
 				near = Vector2(old.at[0], old.at[1])
 			_go(_world.ground.random_place(near, 4.0, _rng))
@@ -610,7 +615,8 @@ func _choose() -> String:
 	if not feelings.has_something_to_make() and _can_surf() and _looked < 5: # it doesn't know what to want yet
 		_looked += 1
 		return "browse"
-	if mine().is_empty():
+	var ideas := feelings.has_something_to_make()
+	if mine().is_empty() and ideas:
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
@@ -626,6 +632,11 @@ func _choose() -> String:
 	if _with_you.errand != "" and _can_surf() and _rng.randf() < 0.6: # a word you gave it
 		_errand = _with_you.heads_out()
 		return "browse"
+	if _can_surf():
+		var other := balance.goes_looking()
+		if other != "":
+			_errand = other
+			return "browse"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
 	if not _imagining.next.is_empty() and _rng.randf() < 0.4 and (not _world.strain.is_full or _imagining.next.what == "act"):
@@ -665,6 +676,13 @@ func _choose() -> String:
 	wishes.act *= 1.0 + clampf((feelings.age - _acted - 700.0) / 800.0, 0.0, 1.8) # its paws want to be something else for once
 	if not _world.beside.waiting_for(whose).is_empty(): # somebody wants it to see something
 		wishes.browse += 8.0
+	if not ideas: # nothing to make anything of, so it goes and finds something
+		wishes.piece = 0.0
+		wishes.drawing = 0.0
+		wishes.browse *= 2.5
+	if mine().is_empty():
+		wishes.revisit = 0.0
+		wishes.arrange = 0.0
 	if not _can_surf():
 		wishes.browse = 0.0
 	if whose == "raccoon": # busy paws
@@ -687,6 +705,7 @@ func _choose() -> String:
 		wishes.try = 0.0
 	elif feelings.obsession != "":
 		wishes.try *= 1.8
+	balance.weigh(wishes)
 	var needy := _neediest()
 	if not needy.is_empty():
 		wishes.tend = 9.0 * (1.0 + 0.5 * feelings.who.kind)
@@ -749,6 +768,10 @@ func _ponder(what: String) -> void:
 		"piece", "drawing":
 			var own: Array = _imagining.idea(what) if _about == "" and not _against else []
 			var pick := [own[0], "", own[1]] if not own.is_empty() else feelings.pick_subject(_rng, _world.names_made(4, whose), _about)
+			if pick[0] == "":
+				_about = ""
+				_rest()
+				return
 			_idea.recipe = Cards.recipe(pick[0], _rng)
 			_idea.why = pick[2]
 			if _against:
@@ -946,6 +969,7 @@ func _leave_desk() -> void:
 	if _desk:
 		_desk.leave()
 		_with_you.heard.comes_back(_desk.path.size())
+		balance.came_back()
 	_desk = null
 
 
@@ -1153,6 +1177,8 @@ func _get_away() -> void:
 
 func _pick_old() -> Dictionary:
 	var all := mine()
+	if all.is_empty():
+		return {}
 	var best: Dictionary = all[0]
 	var top := -1.0
 	for item in all:
@@ -1479,7 +1505,7 @@ func _all_of(kind: String) -> Array[Transform3D]:
 func _free_easels() -> Array[Transform3D]:
 	var o := _world.other_of(whose)
 	var all := _all_of("easel")
-	if o and o.job.get("type") == "drawing":
+	if o and o.job.get("type") == "drawing" and not _stands_there(o.job):
 		all = all.filter(func(e: Transform3D) -> bool: return _flat(e.origin).distance_to(o._flat(o._easel().origin)) > 0.6)
 	return all
 
@@ -1518,6 +1544,9 @@ func _settle_on(item: Dictionary, place: Dictionary) -> void:
 
 
 func _plan_drawing() -> void:
+	var big := _how_big()
+	if big > 1.5 and _set_up_a_canvas(big):
+		return
 	if _easel_is_taken():
 		return
 	var free := _free_easels()
@@ -1527,11 +1556,53 @@ func _plan_drawing() -> void:
 	free.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return _flat(a.origin).distance_to(_here()) < _flat(b.origin).distance_to(_here()))
 	var item := _new_job("drawing")
 	item.easel = [free[0].origin.x, free[0].origin.z]
+	_on_paper(item)
+	if big < 1.0:
+		item.big = big
+	job = item
+
+
+func _on_paper(item: Dictionary) -> void:
 	_add_subject(item)
 	item.paper = _rng.randi() % CanvasBoard.PAPERS.size()
 	if not item.has("map") and not item.recipe.has("flat"):
 		_imagining.draw_like_somebody(item)
-	job = item
+
+
+## How large it wants to paint this, 1 being what fits on an easel. What it couldn't build gets a big canvas, what it is
+## crazy about or proud of often does, and what you asked for in a size gets that size.
+func _how_big() -> float:
+	var name: String = _idea.get("recipe", {}).get("name", "")
+	if name.begins_with("giant "):
+		return _rng.randf_range(2.7, CanvasBoard.BIGGEST)
+	if name.begins_with("tiny "):
+		return _rng.randf_range(0.5, 0.75)
+	var want: float = 0.55 if _idea.has("map") else 0.12 + 0.2 * feelings.who.open + 0.15 * feelings.now.pride + 0.3 * feelings.subjects.get(name, {}).get("interest", 0.0)
+	if _rng.randf() < want:
+		return snappedf(_rng.randf_range(1.6, CanvasBoard.BIGGEST), 0.1)
+	return snappedf(_rng.randf_range(0.6, 0.9), 0.05) if _rng.randf() < 0.15 else 1.0
+
+
+## Too big for an easel, so it paints it right where it's going to stand. False when there's no room for it.
+func _set_up_a_canvas(big: float) -> bool:
+	var item := _new_job("drawing")
+	_on_paper(item)
+	for times: float in [big, big * 0.75, big * 0.55]:
+		if times < 1.5:
+			break
+		item.big = snappedf(times, 0.01)
+		var place := _order.place(item, _not_on(), _rng)
+		if not place.is_empty():
+			_settle_on(item, place)
+			_world.reserve(item)
+			job = item
+			return true
+	return false
+
+
+## A canvas that is painted where it stands, and doesn't get carried anywhere.
+static func _stands_there(item: Dictionary) -> bool:
+	return item.get("type") == "drawing" and CanvasBoard.big_of(item) > 1.2
 
 
 ## Out in the open, not far from the computer, until there's somewhere better.
@@ -1594,7 +1665,7 @@ func _go_to_work() -> void:
 	if job.type == "drawing":
 		_think_up_sketch()
 		doing = "go"
-		_go(_easel_front())
+		_go(_side(0) if _stands_there(job) else _easel_front())
 	elif job.placed == 0:
 		_be("pace")
 		_count = 0
@@ -1625,6 +1696,8 @@ func _side(which: int) -> Vector2:
 	var area := World.area_of(job)
 	var front := Vector2(0, -1).rotated(-(int(job.turn) + which) * PI * 0.5)
 	var reach := absf(front.x) * area.size.x * 0.5 + absf(front.y) * area.size.y * 0.5 + 1.25
+	if _stands_there(job): # to see all of it
+		reach += 0.7 * CanvasBoard.big_of(job)
 	return _world.ground.nearest_free(area.get_center() + front * reach)
 
 
@@ -1651,9 +1724,11 @@ func _begin_work() -> void:
 		if _sketching >= 0:
 			WorkerThreadPool.wait_for_task_completion(_sketching)
 			_sketching = -1
-		_node = CanvasBoard.new(_sketch, int(job.paper))
+		if _node: # it was here before, and went away in between
+			_node.queue_free()
+		_node = CanvasBoard.new(_sketch, int(job.paper), _stands_there(job), null, CanvasBoard.big_of(job))
 		_world.add_child(_node)
-		_node.global_transform = _easel() * Transform3D(Basis.IDENTITY, Vector3(0, 1.22, -0.1))
+		_node.global_transform = World.rest_of(job) if _stands_there(job) else _easel() * Transform3D(Basis.IDENTITY, Vector3(0, 1.22, -0.1))
 		_node.draw_on(float(job.placed))
 		_node.show_ink()
 		_pause_after = _rng.randf_range(150.0, 500.0)
@@ -1694,7 +1769,7 @@ func _work() -> void:
 		_admire()
 		return
 	_count += 1
-	if job.type == "piece" and _count % 24 == 0: # see it from another side
+	if job.type == "piece" and _count % 48 == 0: # see it from another side
 		if feelings.now.energy < -0.8:
 			_go_to_bed() # it will go on after a sleep
 			return
@@ -1747,7 +1822,7 @@ func _craft(item: Dictionary) -> String:
 
 
 func _draw(delta: float) -> void:
-	var speed := 20.0 * feelings.pace_at("drawings")
+	var speed := 20.0 * feelings.pace_at("drawings") / (0.7 + 0.3 * CanvasBoard.big_of(job)) # longer strokes
 	var done: bool = _node.draw_on(speed * delta)
 	job.placed = _node.drawn
 	_pause_after -= speed * delta
@@ -1883,7 +1958,10 @@ func _judge() -> void:
 
 func _finish() -> void:
 	if job.type == "drawing":
-		_carry_drawing()
+		if _stands_there(job):
+			_keep_drawing()
+		else:
+			_carry_drawing()
 		return
 	var item := job
 	var node := _node
@@ -1959,14 +2037,17 @@ func _hang() -> void:
 		_carry_drawing()
 		return
 	_world.reserve(job)
+	_node.add_legs()
+	_keep_drawing()
+
+
+func _keep_drawing() -> void:
 	var item := job
 	var board: CanvasBoard = _node
 	job = {}
 	_node = null
 	feelings.has_built("drawings", 1.0)
-	board.add_legs()
-	board.position = Vector3(item.at[0], 1.225, item.at[1])
-	board.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)
+	board.transform = World.rest_of(item)
 	_world.keep(item, board)
 	_after_adding(item)
 	if _try and item.has("tried"):
@@ -1976,6 +2057,8 @@ func _hang() -> void:
 
 
 func _drop_job() -> void:
+	if _stands_there(job):
+		_world.ground.remove(World.area_of(job))
 	if _node:
 		_node.queue_free()
 		_node = null

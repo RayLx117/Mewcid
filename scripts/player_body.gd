@@ -166,7 +166,7 @@ func hand(which: int) -> Transform3D:
 
 
 func _process(delta: float) -> void:
-	_walk = fmod(_walk + speed * delta * (3.2 if speed < 4.0 else 2.3), TAU)
+	_walk = fmod(_walk + speed * delta * PI / (get_parent() as Player).stride(), TAU)
 	_tuck = lerpf(_tuck, 1.0 if air > 0.05 else 0.0, 1.0 - exp(-9.0 * delta))
 	var swing := sin(_walk) * (0.5 if speed < 4.0 else 0.8) * clampf(speed / 2.0, 0.0, 1.0) * (1.0 - _tuck)
 	for i in 2:

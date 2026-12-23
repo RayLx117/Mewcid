@@ -33,6 +33,7 @@ wait_for() { # what, how
 	done
 	echo "FAIL  $1: version $(number), $(ls "$here/update" | tr '\n' ' ')"
 	cat "$here/update/state.json" 2>/dev/null | head -40
+	if [ "$name" = Mewcid.exe ]; then tasklist //FI "IMAGENAME eq Mewcid.exe"; tasklist //FI "IMAGENAME eq powershell.exe"; fi
 	bad=1
 }
 bad=0
@@ -57,6 +58,7 @@ announce 3 "$top/three.pck"
 sleep 25
 [ "$(number)" = 2 ] && [ "$(running)" -ge 20 ] && echo "ok    and isn't tried again" || { echo "FAIL  it was tried again"; bad=1; }
 stop() { if [ "$name" = Mewcid.exe ]; then taskkill //F //IM Mewcid.exe > /dev/null 2>&1; else kill $(for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = "$here/$name" ] && basename "$p"; done) 2>/dev/null; fi; }
+[ -f "$here/update/stuck.txt" ] && echo "      one of them didn't get to an end and had to be stopped"
 grep -A3 '"errors"' "$here/update/state.json" | head -5
 stop
 # With PAGE set: an old version finds the real one on the project's page, all by itself.

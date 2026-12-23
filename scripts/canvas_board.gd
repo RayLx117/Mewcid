@@ -5,6 +5,7 @@ extends Node3D
 const PIXELS := Vector2i(96, 80)
 const SIZE := Vector2(1.3, 1.083) # metres
 const UP := 1.225             # how high its middle is
+const BIGGEST := 3.3          # times that size
 const PAPERS: Array[Color] = [Color("cfc6b2"), Color("c9ccc8"), Color("2b2d42"), Color("d2bfae")]
 
 ## Dark ink on pale paper, pale ink on dark paper.
@@ -12,6 +13,17 @@ static func ink_for(paper: int) -> Color:
 	return Color("2a2440") if PAPERS[posmod(paper, PAPERS.size())].get_luminance() > 0.3 else Color("ece4d2")
 
 
+## How many times the usual size a drawing is.
+static func big_of(item: Dictionary) -> float:
+	return clampf(float(item.get("big", 1.0)), 0.5, BIGGEST)
+
+
+## How high the middle of one hangs. Big ones begin near the ground, small ones are held up.
+static func up_of(big: float) -> float:
+	return maxf(UP, 0.55 + 0.58 * big)
+
+
+var big := 1.0
 var sketch: Sketch
 ## How much of the drawing is done, as a length in pixels.
 var drawn := 0.0
@@ -34,7 +46,8 @@ var _along := 0.0
 
 
 ## ready_ink: a finished drawing from ink_of(), which can run on another thread.
-func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null) -> void:
+func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null, times := 1.0) -> void:
+	big = times
 	sketch = what
 	if ready_ink:
 		_ink = ready_ink
@@ -42,7 +55,7 @@ func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null
 	if sketch:
 		length = sketch.total_length()
 	var mesh := QuadMesh.new()
-	mesh.size = SIZE
+	mesh.size = SIZE * big
 	_quad.mesh = mesh
 	_quad.rotation.y = PI
 	_quad.position = Vector3(0, 0, -0.035)
@@ -54,15 +67,17 @@ func _init(what: Sketch, paper: int, with_legs := false, ready_ink: Image = null
 	mat.set_shader_parameter("paper", Vector3(c.r, c.g, c.b))
 	_quad.material_override = mat
 	add_child(_quad)
-	_board(Vector3.ZERO, Vector3(SIZE.x + 0.08, SIZE.y + 0.08, 0.05), 0.75)
+	_board(Vector3.ZERO, Vector3(SIZE.x * big + 0.08, SIZE.y * big + 0.08, 0.05), 0.75)
 	if with_legs:
 		add_legs()
 
 
 func add_legs() -> void:
 	for side: float in [-1.0, 1.0]:
-		_board(Vector3(side * 0.5, -0.88, 0.03), Vector3(0.07, 0.68, 0.07), 0.5)
-		_board(Vector3(side * 0.5, -1.2, 0.03), Vector3(0.09, 0.05, 0.42), 0.5)
+		var up := up_of(big)
+		var under := up - SIZE.y * 0.5 * big # from the ground to the canvas
+		_board(Vector3(side * 0.5 * big, under * 0.5 - up, 0.03), Vector3(0.07, under, 0.07), 0.5)
+		_board(Vector3(side * 0.5 * big, 0.025 - up, 0.03), Vector3(0.09, 0.05, 0.42), 0.5)
 
 
 ## Draws on for this many pixels of line. True when the drawing is finished.
@@ -87,7 +102,7 @@ func draw_on(amount: float) -> bool:
 		drawn += step
 		var p := a.lerp(b, _along / maxf(a.distance_to(b), 0.001))
 		_dab(_ink, p, s)
-		pen = Vector3((0.5 - p.x / PIXELS.x) * SIZE.x, (0.5 - p.y / PIXELS.y) * SIZE.y, -0.1)
+		pen = Vector3((0.5 - p.x / PIXELS.x) * SIZE.x * big, (0.5 - p.y / PIXELS.y) * SIZE.y * big, -0.1)
 		pen_color = s.color
 	return _stroke >= sketch.strokes.size()
 

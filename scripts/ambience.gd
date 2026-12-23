@@ -4,7 +4,10 @@ extends Node3D
 ## notes. Those come from tunes the animals found on the web. As long as they have found none, it's the little tune
 ## that belongs to this cat alone.
 
-const PADS := 5
+const PADS := 16
+const COMES := 16.0             # seconds until all of the building song is there
+const GOES := 24.0
+const ENTERS := [0.0, 0.2, 0.46, 0.72] # when each of its layers comes in
 const SAD := [0, 3, 5, 7, 10]
 
 var humming := {}             # who is humming right now
@@ -14,9 +17,16 @@ var _drone := AudioStreamPlayer.new()
 var _tower := AudioStreamPlayer3D.new()
 var _pads: Array[AudioStreamPlayer] = []
 var _next := 0
-var _tune: Array = []         # what is still to come of the tune in the air
-var _low := 0.0
+var _piece: Array = []        # what is still to come of the piece in the air, see music.gd
+var _at := 0.0
+var _last_kind := ""
 var _wait := 14.0
+var _band := AudioStreamPlayer.new()
+var _built := 0.0             # how much of the building song is there
+var _wanted := 0.0
+var _since_built := 1e6
+var _song_of := 0
+var _baking := -1
 var _walked := {}             # who -> metres since the last step
 var _were := {}               # who -> where
 var _purrs := {}              # who -> player
@@ -33,6 +43,7 @@ func _ready() -> void:
 		_pads.append(AudioStreamPlayer.new())
 		add_child(_pads[-1])
 	add_child(_drone)
+	add_child(_band)
 	_drone.volume_db = -80.0
 	_tower.unit_size = 2.6
 	_tower.max_distance = 22.0
@@ -49,7 +60,7 @@ func _process(delta: float) -> void:
 	_drone.volume_db = linear_to_db(maxf(loud * _world.sounds.music * 0.10, 0.0001))
 	_tower.volume_db = linear_to_db(maxf(loud * 0.22, 0.0001))
 	_music(delta)
-	_steps("you", _world.player.position, 0.75, 0.13, 0.5)
+	_steps("you", _world.player.position, _world.player.stride(), 0.13, 0.5)
 	_your_tiles()
 	for who in _minds():
 		_steps(who.whose, who.cat.position, 0.34, 0.05 if who.whose == "cat" else 0.07, 0.0)
@@ -67,6 +78,7 @@ func _minds() -> Array[CatMind]:
 func _hush() -> void:
 	_drone.volume_db = -80.0
 	_tower.volume_db = -80.0
+	_band.volume_db = -80.0
 	for who: String in _purrs:
 		_purrs[who].volume_db = -80.0
 
@@ -112,45 +124,105 @@ func _seed_of(who: String) -> int:
 	return hash("%s %s" % [who, _world.style])
 
 
+## Quiet pieces, one now and then. While the raccoon's song is there, they wait.
 func _music(delta: float) -> void:
+	_song(delta)
+	if not _piece.is_empty():
+		_at += delta
+		while not _piece.is_empty() and _piece[0][0] <= _at:
+			var n: Array = _piece.pop_front()
+			if _world.sounds.music > 0.001:
+				_ring(n[3], Sounds.pitch(n[1]), n[2] * (1.0 - _built), n[4])
+		if _piece.is_empty():
+			_wait = randf_range(14.0, 38.0) # it needs the quiet around it
+		return
 	_wait -= delta
-	if _wait > 0.0:
+	if _wait > 0.0 or _built > 0.02:
 		return
 	var now: Dictionary = _world.feelings.now
-	if _tune.is_empty():
-		var known := known_tunes()
-		var from: Array = own_tune(_seed_of("cat"), now.joy < -0.2) if known.is_empty() or randf() < 0.3 else known[randi() % known.size()]
-		var first := 0 if from.size() < 12 else randi() % (from.size() - 8)
-		_tune = from.slice(first, first + randi_range(6, 12))
-		var middle := 0.0
-		var many := 0
-		for n: Array in _tune:
-			if n[0] != Tune.REST:
-				middle += n[0]
-				many += 1
-		# Lower when it's sad, higher when it's glad, wherever the tune was written.
-		_low = roundf((-5.0 + 5.0 * now.joy - middle / maxi(many, 1)) / 12.0) * 12.0
-		_wait = 0.2
-		return
-	var n: Array = _tune.pop_front()
-	var slow := 1.35 - 0.35 * clampf(now.interest, -1.0, 1.0)
-	if n[0] != Tune.REST and _world.sounds.music > 0.001:
-		_pad(Sounds.pitch(n[0] + _low), 0.8 - 0.3 * maxf(-now.joy, 0.0))
-		if randf() < 0.22:
-			_pad(Sounds.pitch(n[0] + _low - 12.0), 0.5)
-	_wait = clampf(n[1], 0.5, 3.0) * slow
-	if _tune.is_empty():
-		_wait = randf_range(18.0, 55.0) # mostly it's quiet
+	var known := known_tunes()
+	var from: Array = own_tune(_seed_of("cat"), now.joy < -0.2) if known.is_empty() or randf() < 0.3 else known[randi() % known.size()]
+	var first := 0 if from.size() < 14 else randi() % (from.size() - 10)
+	var could: Array = Music.KINDS.filter(func(k: String) -> bool: return k != _last_kind)
+	if now.joy < -0.2:
+		could.erase("stroll")
+	_last_kind = could[randi() % could.size()]
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_piece = Music.piece(_last_kind, from.slice(first, first + randi_range(8, 14)), rng, now.joy)
+	_at = 0.0
 
 
-func _pad(hz: float, loud: float) -> void:
-	hz = clampf(hz, 60.0, 900.0)
-	_world.sounds.have("pad %.1f" % hz, Sounds._bake_pad.bind(hz, 3.2), func(s: AudioStreamWAV) -> void:
+func _ring(kind: String, hz: float, loud: float, long: float) -> void:
+	while hz > (900.0 if kind == "pad" else 1500.0):
+		hz *= 0.5
+	while hz < 60.0:
+		hz *= 2.0
+	_world.sounds.have("%s %.1f %.1f" % [kind, hz, long], Sounds._bake_pad.bind(hz, long) if kind == "pad" else Music.bake_bell.bind(hz, long), func(s: AudioStreamWAV) -> void:
 		var p := _pads[_next]
 		_next = (_next + 1) % PADS
 		p.stream = s
 		p.volume_db = linear_to_db(maxf(_world.sounds.volume * _world.sounds.music * loud * 0.3, 0.0001))
 		p.play())
+
+
+# --- While something big goes up ----------------------------------------------------------------
+
+## It comes in one layer after the other, and goes the same way. He may stop for a cup of tea: then most of it waits with him.
+func _song(delta: float) -> void:
+	var how_much := 0.0
+	var him: CatMind = _world.friend
+	if him and him.architect:
+		how_much = him.architect.is_at_something_big()
+	if how_much > 0.0:
+		_since_built = 0.0
+		_wanted = how_much
+	else:
+		_since_built += delta
+		if _since_built > 16.0: # not for every little pause
+			_wanted = 0.0
+	_built = move_toward(_built, _wanted, delta / (COMES if _wanted > _built else GOES))
+	if _built <= 0.0:
+		if _band.playing and _since_built > 60.0:
+			_band.stop()
+		elif _band.playing:
+			_band.stream_paused = true
+		return
+	var site: Dictionary = him.architect.what_he_builds() if him else {}
+	var about: int = hash([site.get("id", 0), site.get("name", ""), _world.style])
+	if about != _song_of and not site.is_empty() and not _band.playing:
+		_song_of = about
+		var known := known_tunes("raccoon") + known_tunes()
+		var tune: Array = own_tune(_seed_of("raccoon")) if known.is_empty() or about % 3 == 0 else known[absi(about) % known.size()]
+		_baking = WorkerThreadPool.add_task(func() -> void: _song_is_there.call_deferred(Music.bake_song(about, tune)))
+	if not _band.playing:
+		return
+	_band.stream_paused = false
+	var far: float = him.cat.position.distance_to(_world.player.position) if him else 0.0
+	var near := lerpf(1.0, 0.35, smoothstep(22.0, 70.0, far))
+	_band.volume_db = linear_to_db(maxf(_world.sounds.volume * _world.sounds.music * near * 0.5 * smoothstep(0.0, 0.5, _built), 0.0001))
+	var band: AudioStreamSynchronized = _band.stream
+	for i in Music.LAYERS:
+		var here := smoothstep(ENTERS[i], ENTERS[i] + 0.28, _built)
+		band.set_sync_stream_volume(i, linear_to_db(maxf(here, 0.0001)))
+
+
+func _song_is_there(layers: Array[AudioStreamWAV]) -> void:
+	WorkerThreadPool.wait_for_task_completion(_baking)
+	_baking = -1
+	var band := AudioStreamSynchronized.new()
+	band.stream_count = Music.LAYERS
+	for i in Music.LAYERS:
+		band.set_sync_stream(i, layers[i])
+		band.set_sync_stream_volume(i, -80.0)
+	_band.stream = band
+	_band.volume_db = -80.0
+	_band.play()
+
+
+func _exit_tree() -> void:
+	if _baking >= 0:
+		WorkerThreadPool.wait_for_task_completion(_baking)
 
 
 # --- Steps ------------------------------------------------------------------------------------

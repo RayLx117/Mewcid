@@ -17,7 +17,7 @@ const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
-const LOOKS_UP := ["architecture", "famous buildings", "strange houses", "roofs of the world", "how are arches built", "staircase", "castle", "lighthouse", "treehouse", "bridge", "japanese house", "windmill", "observatory", "greenhouse", "timber frame", "dome", "courtyard house", "tiny house", "spiral staircase", "city plan", "garden design", "vernacular architecture", "japanese garden", "topiary", "town square", "garden city", "roof garden", "boulevard", "village green"]
+const TRADE := ["Architectural styles", "Architectural elements", "House types", "Garden features", "Rooms"] # the drawers out there his ideas come from, see roller.gd
 const GREENS := {"garden": "", "park": "wild", "orchard": "orchard", "maze": "maze", "labyrinth": "maze", "plaza": "square", "town square": "square", "meadow": "wild", "pond": "wild", "fountain": "square"} # orders that need no roof
 ## Big ones: [tiles wide, tiles deep, floors more, what is on top]
 const GRAND := {"tower": [5, 5, 3, ""], "skyscraper": [5, 5, 3, ""], "castle": [8, 8, 0, "turrets"], "palace": [8, 8, 1, "turrets"], "fortress": [8, 8, 0, "turrets"], "cathedral": [6, 9, 1, "clock"], "church": [6, 8, 0, "clock"],
@@ -26,6 +26,7 @@ const SHOPS := ["the workshop", "site office", "the drawing room", "head builder
 const SIZES := [Vector2i(5, 8), Vector2i(8, 5), Vector2i(5, 5), Vector2i(8, 8)] # he doesn't like other numbers
 
 var manner := {}              # how he builds these days
+var _ideas: Array = []        # what came out of the drawers of his trade, still to look up
 var learned: Array = []       # what he took from pages and pictures: see Manner.read, the latest last
 var habits: Array = []        # quirks that are in nearly everything he builds
 var counts := {}              # for the checks
@@ -215,10 +216,13 @@ func to_look_up() -> String:
 		about.append("%s architecture" % (r.building if r.get("building", "") != "" else r.for))
 	for m: Dictionary in learned.slice(-6):
 		about.append("%s building" % m.name)
-	about.append_array(LOOKS_UP)
 	if _m.craze.of() != "":
 		about.append("house shaped like %s" % Feelings.a(_m.craze.of()))
-	return about[_m._rng.randi() % mini(about.size(), 30)]
+	if _ideas.size() < 3:
+		_m._world.roller.a_few_of(TRADE, 18, func(names: Array) -> void: _ideas.append_array(names))
+	if not _ideas.is_empty() and (about.is_empty() or _m._rng.randf() < 0.6):
+		return _ideas.pop_front()
+	return about[_m._rng.randi() % about.size()] if not about.is_empty() else ""
 
 
 ## Any page can teach him something about building, if it speaks of it.
@@ -599,20 +603,25 @@ func _new_garden(style: String, about: String, by: String) -> bool:
 func _new_great_one() -> bool:
 	var rng := _m._rng
 	var world := _m._world
-	var kinds := ["library", "castle", "museum", "station", "tower", "palace", "theater", "observatory"]
-	for m: Dictionary in learned.slice(-8): # what he read about lately
-		for k: String in GRAND:
-			if m.name.to_lower().contains(k):
-				kinds.append_array([k, k, k])
-	var kind: String = kinds[rng.randi() % kinds.size()]
-	var grand: Array = GRAND[kind]
+	if learned.is_empty(): # he hasn't seen how anybody else does it yet
+		_since.no_great = _f().age
+		return false
+	var m: Dictionary = learned[rng.randi_range(maxi(learned.size() - 8, 0), learned.size() - 1)]
+	var kind: String = Gate.plain(m.name).to_lower().trim_suffix(" architecture").trim_suffix(" style")
+	var grand: Array = GRAND.values()[absi(kind.hash()) % GRAND.size()]
+	for k: String in GRAND:
+		if kind.contains(k):
+			grand = GRAND[k]
+			kind = k
+	if not GRAND.has(kind) and (m.name.to_lower() != kind or kind.length() > 14):
+		kind = Gate.cut("%s hall" % kind, 18)
 	var about: String = _f().obsession if _f().obsession != "" else world.mind.feelings.obsession
 	var p := _m._order.start_room(about if about != "" else kind, rng, Vector2i(grand[0], grand[1]))
 	if p.is_empty():
 		_since.no_great = _f().age
 		return false
 	p.name = Gate.cut("the %s %s" % [about, kind] if about != "" else "the great %s" % kind, 22)
-	_ordered = {"building": kind, "words": kind}
+	_ordered = {"building": kind, "words": m.name.to_lower(), "grand": grand}
 	_b = _new_house(p, about, "")
 	_ordered = {}
 	if _b.is_empty():
@@ -642,7 +651,7 @@ func _what_it_is_about(p: Dictionary) -> String:
 func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	var all := _all()
 	var rng := _m._rng
-	var plan := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")))
+	var plan := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")) or _ordered.has("grand"))
 	if plan.is_empty():
 		p.no_house = _f().age
 		return {}
@@ -698,6 +707,20 @@ func redraw(b: Dictionary, words: String) -> bool:
 	return true
 
 
+## What he works on, while he does: a whole house or something bigger, not a street or a garden. 0 to 1, less while he only looks at it.
+func is_at_something_big() -> float:
+	if _b.is_empty() or _b.get("phase", "") != "work" or not (STATES.has(_m.doing) or GOING.has(_m.doing)) or _m.doing in ["look_in", "look_in_go", "ask_room", "ask_room_go", "stroll", "stroll_go", "water", "water_go"]:
+		return 0.0
+	var plan := _plan()
+	if plan.is_empty() or plan.kind != "house" and not _b.has("great"):
+		return 0.0
+	return 0.45 if _m.doing in ["tea", "tea_go", "stand_back", "clear"] else 1.0
+
+
+func what_he_builds() -> Dictionary:
+	return _b
+
+
 ## It isn't built after all. Whatever he was doing there, he stops.
 func dropped(b: Dictionary) -> void:
 	if not is_same(b, _b):
@@ -726,7 +749,7 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 			if not asked.is_empty():
 				m = Manner.with(m, asked, 1.0, rng)
 		var plan := all.plan_house(p, m, rng, "house" if (high or not _ordered.is_empty()) and i < 3 else ("pavilion" if i == 3 else ""), quirks)
-		var grand: Array = GRAND.get(_ordered.get("building", ""), [])
+		var grand: Array = _ordered.get("grand", GRAND.get(_ordered.get("building", ""), []))
 		if not grand.is_empty() and plan.sort == "house":
 			plan.rise = grand[2]
 			plan.top = grand[3]
@@ -1073,7 +1096,7 @@ func _raise(delta: float) -> void:
 			_part_is_done(stage)
 			return
 		var far := _m._here().distance_to(Vector2(s.next_spot().x, s.next_spot().z))
-		if _batch >= 90 or (_batch > 24 and far > 9.0 and s.stage() < 5):
+		if _batch >= 180 or (_batch > 48 and far > 9.0 and s.stage() < 5):
 			_m._be("stand_back", 0.2)
 			return
 

@@ -291,10 +291,8 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array, settled := "") -> A
 		second = best if best != settled else second
 		best = settled
 		_meet(settled)
-	if best == "": # nothing is on its mind yet, and nobody out there could be asked. A shape will do
-		best = StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].name
-		_meet(best, 0.2)
-		return [best, "", "Nothing was on my mind. So I made a shape."]
+	if best == "": # nothing is on its mind yet. That has to come from out there
+		return ["", "", ""]
 	var s: Dictionary = subjects[best]
 	var why := "I felt like it."
 	if s.has("wanted"):
@@ -354,9 +352,9 @@ func judge(kind: String, subject: String, design: Design, colors: Array, rng: Ra
 	return {"score": score, "reason": reason}
 
 
-## How fast it builds something of this kind: 1.4 the first time, up to 4 for somebody who never did anything else.
+## How fast it builds something of this kind: 2.8 the first time, up to 8 for somebody who never did anything else.
 func pace_at(kind: String) -> float:
-	return minf(1.4 + 0.45 * log(1.0 + craft.get(kind, 0.0) * 0.5) / log(2.0), 4.0)
+	return minf(2.8 + 0.9 * log(1.0 + craft.get(kind, 0.0) * 0.5) / log(2.0), 8.0)
 
 
 ## much: a whole one is 1.

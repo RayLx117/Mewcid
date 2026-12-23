@@ -304,7 +304,7 @@ static func _curtain(says: String) -> Control:
 	return l
 
 
-## What waits until the game is gone, puts the new file in place, starts it, and undoes that if it doesn't get going.
+## What waits until the game is gone (one that doesn't get to an end is stopped, its world is saved by then), puts the new file in place, starts it, and undoes that if it doesn't get going.
 static func swap_words(pid: int, exe: String, where: String) -> PackedStringArray:
 	var pack := exe.get_basename() + ".pck"
 	var again := PackedStringArray(["--headless"] if DisplayServer.get_name() == "headless" else []) + PackedStringArray(["--"]) + PackedStringArray(Array(OS.get_cmdline_user_args()).filter(func(w: String) -> bool: return w == "--updates")) + PackedStringArray(["--fresh"])
@@ -315,8 +315,9 @@ $ErrorActionPreference = 'SilentlyContinue'
 $exe = %s; $pack = %s; $in = %s
 function Put($from) { foreach ($i in 1..40) { try { Copy-Item -LiteralPath $from -Destination $pack -Force -ErrorAction Stop; return $true } catch { Start-Sleep -Milliseconds 500 } }; return $false }
 function Go { Start-Process -FilePath $exe -ArgumentList %s -WorkingDirectory (Split-Path $exe) -PassThru }
-Wait-Process -Id %d -Timeout 60
-if (Get-Process -Id %d) { exit }
+Wait-Process -Id %d -Timeout 30
+$old = Get-Process -Id %d
+if ($old -and $old.Path -eq $exe) { 'stuck' | Out-File (Join-Path $in 'stuck.txt'); Stop-Process -Id $old.Id -Force; Start-Sleep 2; if (Get-Process -Id $old.Id) { exit } }
 Start-Sleep 1
 Set-Location -LiteralPath $in
 Remove-Item alive
@@ -336,15 +337,16 @@ if (Put (Join-Path $in 'before.pck')) { [void](Go) }
 		var line := """
 exe=%s; pack=%s; cd %s || exit
 go() { "$exe" %s > /dev/null 2>&1 & game=$!; }
-for i in $(seq 120); do kill -0 %d 2>/dev/null || break; sleep 0.5; done
-kill -0 %d 2>/dev/null && exit
+old=%d
+for i in $(seq 60); do kill -0 $old 2>/dev/null || break; sleep 0.5; done
+if [ "$(readlink /proc/$old/exe 2>/dev/null)" = "$(readlink -f "$exe")" ]; then echo stuck > stuck.txt; kill -9 $old; sleep 1; fi
 rm -f alive; cp "$pack" before.pck; cp new.pck "$pack"
 go
 for i in $(seq 240); do [ -e alive ] && break; kill -0 $game 2>/dev/null || break; sleep 0.5; done
 if [ -e alive ]; then rm -f new.json new.pck; exit; fi
 kill -9 $game 2>/dev/null
 mv new.json bad.json; rm -f new.pck; cp before.pck "$pack"; go
-""" % [q.call(exe), q.call(pack), q.call(where), " ".join(PackedStringArray(Array(again).map(q))), pid, pid]
+""" % [q.call(exe), q.call(pack), q.call(where), " ".join(PackedStringArray(Array(again).map(q))), pid]
 		return ["/bin/sh", "-c", "(%s) &" % line]
 	return []
 

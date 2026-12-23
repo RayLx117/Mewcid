@@ -203,6 +203,28 @@ static func _bake_step(hard: float) -> AudioStreamWAV:
 	return _wav(data)
 
 
+## One key of a good keyboard: deep and soft, with something under it that swallows the click. Then it comes up again.
+static func _bake_key(kind: String) -> AudioStreamWAV:
+	var deep: float = {"space": 128.0, "enter": 146.0, "click": 330.0}.get(kind, 188.0) * randf_range(0.95, 1.05)
+	var long := 0.17 if kind != "click" else 0.09
+	var up := randf_range(0.072, 0.09) if kind != "click" else 0.05
+	var count := int(RATE * long)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var soft := 0.0
+	var softer := 0.0
+	for i in count:
+		var t := float(i) / RATE
+		soft = lerpf(soft, randf() - 0.5, 0.34)
+		softer = lerpf(softer, soft, 0.34)
+		var v := (sin(TAU * deep * t) * 0.62 + sin(TAU * deep * 2.07 * t) * 0.2) * exp(-t * 46.0) + softer * 2.0 * exp(-t * 95.0)
+		if t > up:
+			v += (sin(TAU * deep * 2.6 * (t - up)) * 0.07 + softer * 0.55) * exp(-(t - up) * 120.0) * minf((t - up) * 900.0, 1.0)
+		v *= minf(t * 520.0, 1.0) * minf((long - t) * 90.0, 1.0)
+		data.encode_s16(i * 2, int(clampf(roundf(v * 160.0) / 160.0, -1.0, 1.0) * (30000.0 if kind != "click" else 17000.0)))
+	return _wav(data)
+
+
 ## A sound that never ends: [[times a second, how loud, how often it swells in one round]]
 static func _bake_drone(parts: Array, long: float) -> AudioStreamWAV:
 	var count := int(RATE * long)
@@ -291,6 +313,15 @@ func step(at: Vector3, hard: float, loud: float) -> void:
 		return
 	hard = snappedf(clampf(hard, 0.0, 1.0), 0.25)
 	have("step %.2f %d" % [hard, randi() % 3], _bake_step.bind(hard), func(s: AudioStreamWAV) -> void: play(at, s, loud, randf_range(0.88, 1.14)))
+
+
+## Somebody types. what: the letter, "enter", "space", or "click" for the mouse.
+func key(at: Vector3, what := "a", loud := 0.8) -> void:
+	if is_off():
+		played += 1
+		return
+	var kind := "space" if what == " " else (what if what in ["space", "enter", "click"] else "letter")
+	have("key %s %d" % [kind, randi() % (6 if kind == "letter" else 2)], _bake_key.bind(kind), func(s: AudioStreamWAV) -> void: play(at, s, loud * randf_range(0.8, 1.0), randf_range(0.95, 1.05)))
 
 
 static func pitch(semitones: float) -> float:

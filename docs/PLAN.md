@@ -572,7 +572,7 @@ world turns out different and none gets stuck.
 3. **A bare start.** Only the computer, the cat and the raccoon. The raccoon builds the middle first, then the paths and what else holds the place
    together, and only then buildings. The cat asks him for its home and says how it should be. Until then it surfs and makes things out in the open.
    When it has an idea or an interest, his building for it comes first; it waits near him and watches.
-4. **Interests.** *(First version built: `roller.gd`, `agenda.gd`, `feelings.gd`, `craze.gd`.)* A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
+4. **Interests.** *(Nothing is built in any more: a new world begins with nothing in anybody's head, and every subject comes from the internet or from you. The old shapes are only used as bodies.)* *(First version built: `roller.gd`, `agenda.gd`, `feelings.gd`, `craze.gd`.)* A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
    creator. A limit on how much is made about one thing, then something else; it may come back to it once in a while. Rabbit holes along related things, but
    now and then something random again. News as one of the sources.
    **Never a list that was made beforehand** (your rule): a random number picks a page from very big drawers out there (activities, hobbies, technology,
@@ -605,11 +605,13 @@ world turns out different and none gets stuck.
 8. **Walls and places.** Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
 9. *3D first (built, `sculptor.gd`):* what they like and have no shape for, they try to build all the same: from its picture, or from the shape it's most like,
    bent and added to. Painting it is for when that fails, or for a change.
-   **Paintings of any size**, up to a canvas for a whole wall, that the cat can ask a wall for.
-10. **Building faster**, and faster still the more often someone has built that kind of thing (their expertise is kept).
+   **Paintings of any size** (built): from a small one to a canvas more than three times as big, painted where it stands. Still to come: the cat asks for a wall for it.
+10. **Building faster** (twice as fast since your message), and faster still the more often someone has built that kind of thing (their expertise is kept).
 11. **The camera.** What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
     the whole big screen above it.
-12. **More to do** besides sculptures and paintings, mostly through the creator.
+12. **More to do** besides sculptures and paintings, mostly through the creator. *(First version of balance built: `balance.gd`.)* Their days have five sides: making, looking,
+    doing, being together, and just being. What was missing for a while pulls harder. If it's "doing", they ask the internet what people do (by the weather, the day, what stands around), pick one, and call: "creator, i want to try ...".
+    "creator, ..." in the chat works for you, too (`calling.gd`).
 13. **You as a builder.** Say or pick something, get a blueprint of it (even of a building), place it, and build it yourself.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
@@ -619,7 +621,7 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
    in six groups; waiting for your tweaks)
 2. Linking Claude, or another AI, to the game: write the instructions, try them, and settle how it works on both sides, in the game and in
    what gets sent to the new Claude Code session
-3. Sound: the music, the talking sounds, and a few of the "action" sounds
+3. (Quiet pieces in five kinds, a song while he builds something big, slower steps and a soft keyboard are built: `music.gd`, `sounds.gd`.) Sound: the music, the talking sounds, and a few of the "action" sounds
 4. The raccoon is the architect (your idea of December 22; first version built, see `scripts/architect.gd`, `manner.gd`, `blueprint.gd`,
    `buildings.gd`: houses with stairs, arches, pedestals, rooms on request, his whole way of working). He stays the cat's opposite and may like anything, but he keeps coming back to this:
    - He plans and builds everything big: buildings, rooms, floors, stairs, walls, doors, windows, paths, the carpets, gardens, furniture, and how

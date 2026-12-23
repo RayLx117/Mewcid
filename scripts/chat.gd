@@ -7,6 +7,7 @@ const HEARD := 14.0
 const KEPT := 7
 const STAYS := 16.0             # seconds
 
+var calling: Calling            # "creator, ..."
 var to: CatMind                 # whom you picked in the wheel
 var _field := LineEdit.new()
 var _log := VBoxContainer.new()
@@ -20,6 +21,7 @@ var _fresh := false             # nothing written yet
 
 func _ready() -> void:
 	main.world.somebody_said.connect(heard)
+	calling = Calling.new(main, _put)
 	layer = 6 # not through the filter: this is for reading
 	_field.max_length = 160
 	_field.placeholder_text = "say something"
@@ -53,7 +55,7 @@ func is_open() -> bool:
 func open(m: CatMind = null) -> void:
 	to = m
 	_field.text = ""
-	_field.placeholder_text = "say something to the " + m.whose if m else "say something"
+	_field.placeholder_text = "say something to the " + m.whose if m else "say something, or:  creator, i want ..."
 	_field.visible = true
 	_fresh = true
 	keep_writing.call_deferred(_field)
@@ -116,6 +118,13 @@ func say(text: String) -> void:
 		return
 	_put("you", text)
 	_talked = _time
+	var rest: Variant = Calling.after_the_name(text)
+	if rest != null:
+		for near: CatMind in main.world.minds(): # they know who that is
+			if near._here().distance_to(CatMind._flat(main.player.position)) < HEARD:
+				near.looks_at_you = 4.0
+		calling.hear(rest)
+		return
 	var m := listener(text)
 	if m == null:
 		_put("", "nobody is close enough to hear that")
@@ -160,7 +169,7 @@ func _answers_a_question(text: String, m: CatMind) -> bool:
 ## Something one of them said. Only what it says to you, or while you two are talking; the rest stands above their heads.
 func heard(whose: String, text: String) -> void:
 	var to_you: bool = main.world.minds().any(func(m: CatMind) -> bool: return m.whose == whose and m.talking.is_speaking)
-	if to_you or _time - _talked < 45.0:
+	if to_you or _time - _talked < 45.0 or Calling.after_the_name(text) != null:
 		_put(whose, text)
 
 
@@ -170,7 +179,7 @@ func _put(whose: String, text: String) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 560
 	l.text = (whose + ":  " if whose != "" else "") + text
-	l.add_theme_color_override("font_color", {"cat": Color("ffc9e2"), "raccoon": Color("a9e6d2"), "": Color("8f9cc4")}.get(whose, SoftUi.INK))
+	l.add_theme_color_override("font_color", {"cat": Color("ffc9e2"), "raccoon": Color("a9e6d2"), "creator": Color("ffd36b"), "": Color("8f9cc4")}.get(whose, SoftUi.INK))
 	_lines.append({"label": l, "at": _time})
 	while _lines.size() > KEPT:
 		_lines.pop_front().label.queue_free()

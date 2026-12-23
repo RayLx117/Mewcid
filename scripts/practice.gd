@@ -176,6 +176,8 @@ func _too_early() -> Dictionary:
 func _begin(name: String) -> bool:
 	var card: Dictionary = Pastime.known[name]
 	var what := _what_to_make(card)
+	if what == "": # with nothing on its mind there is nothing to do it with
+		return false
 	var last := Cards.recipe(what, _m._rng)
 	var design := World.design_of(last)
 	if design.problem != "":
@@ -227,7 +229,7 @@ func _what_to_make(card: Dictionary) -> String:
 		return card.makes
 	var names: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.can_make(n))
 	names.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
-	return names[_m._rng.randi() % mini(names.size(), 4)] if not names.is_empty() else StarterDesigns.LIST[0].name
+	return names[_m._rng.randi() % mini(names.size(), 4)] if not names.is_empty() else ""
 
 
 ## Every pastime gets a place of its own.

@@ -69,11 +69,11 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Shift | Run |
 | Space | Jump, higher if you hold it. In some corners you jump much higher |
 | Mouse | Look around |
-| E | Does what the small E box is on: pick up a thing, a drawing or small furniture, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; + or Ctrl+D keeps a page, = shows what all three of you kept, ! shows your page to the cat and the raccoon) |
+| E | Does what the small E box is on: pick up a thing, a drawing or small furniture, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; the house brings you back to the search, the ribbon or Ctrl+D keeps a page, = shows what all three of you kept, and shows your page to the cat and the raccoon) |
 | Left click | Place what you hold, where the green shape stands, also on top of other things. Red means something is in the way. R turns it |
 | Right button, held | Throw it. The longer, the further |
 | 1 to 5, mouse wheel | What is in your hand |
-| Enter | Say something. If they understand it, they answer |
+| Enter | Say something. If they understand it, they answer. Begin with "creator, " to ask for something this world can't do yet: "creator, i want a swing". "creator, yes" and "creator, no" answer what the animals wish for |
 | R, empty hand | Read what the cat thinks of the thing in front of you |
 | T | Touch a thing that reacts to it, or give it what it needs |
 | B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |

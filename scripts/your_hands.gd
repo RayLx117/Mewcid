@@ -172,6 +172,8 @@ func try_it_too() -> bool:
 	if doing == "" and all.room_for_you():
 		all.room_for_you().kit._join("you")
 		return true
+	if doing == "" and main.chat.calling.fresh != "" and all.library.has(main.chat.calling.fresh):
+		return main.chat.calling.begin(main.chat.calling.fresh)
 	var item: Dictionary = main.get_node("Journal")._target.get("item", {})
 	var can := all.for_thing(item) if not item.is_empty() else []
 	return doing == "" and not can.is_empty() and all.begin(can[0], "you", item) != null
@@ -569,6 +571,8 @@ func _asked() -> String:
 		var a := _petition()
 		if a.get("state") == "heavy":
 			return "Claude looked at \"%s\", and it's a big one.\n%s\nY   make it            N   not now" % [a.doing, a.get("takes", "")]
+		if a.is_empty() and main.world.abilities.library.has(main.chat.calling.fresh):
+			return "G   try \"%s\"" % main.world.abilities.about(main.chat.calling.fresh).doing
 		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [Creator.names(a.by).trim_prefix("the "), a.doing] if not a.is_empty() else ""
 	match question.kind:
 		"yes": return "Y   yes            N   no"

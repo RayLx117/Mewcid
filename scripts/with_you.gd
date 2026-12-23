@@ -370,7 +370,7 @@ func unseen() -> Dictionary:
 ## The newest first, since those are what it has in its head.
 func names_it_knows() -> Array:
 	var out: Array = _m._imagining.on_its_mind(24)
-	for name: String in StarterDesigns.TAGS.keys() + Cards.mine.keys().slice(-90):
+	for name: String in Cards.mine.keys().slice(-90):
 		if not out.has(name) and Vision.can_be_used(name):
 			out.append(name)
 	return out

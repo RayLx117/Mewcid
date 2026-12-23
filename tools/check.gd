@@ -109,6 +109,14 @@ func _open_world(moving := false) -> Node3D:
 	return main
 
 
+## A new world has nothing on its mind. Checks that are about something else begin with a few shapes.
+func _into_shapes(f: Feelings) -> Feelings:
+	for r in StarterDesigns.LIST:
+		if not f.subjects.has(r.name):
+			f._meet(r.name, 0.4)
+	return f
+
+
 func _close_world(main: Node3D) -> void:
 	main.queue_free()
 	await process_frame
@@ -1323,9 +1331,7 @@ func _check_rolling(number: int) -> void:
 	# A newborn is into nothing. What it gets into has an end, and may come back.
 	var f := Feelings.newborn(rng)
 	_check(f.subjects.is_empty() and f.wants_something_new() == 1.0 and not f.has_something_to_make(), "a newborn is into nothing yet, and wants to know something")
-	var shape := f.pick_subject(rng, [])
-	_check(Cards.can_make(shape[0]), "without the internet it makes a shape: %s" % shape[2])
-	f.subjects.clear()
+	_check(f.pick_subject(rng, [])[0] == "" and f.subjects.is_empty(), "and nothing is put into its head")
 	f.takes_up("teapot", 0.9)
 	f.takes_up("whale", 0.6)
 	var in_a_row := 0
@@ -1394,6 +1400,7 @@ func _check_rolls_itself(number: int) -> void:
 	_check_videos(world, mind)
 	_check_trodden(world, mind)
 	_check_sculptor(world)
+	_check_canvases(mind)
 	# What you put on its list, it does.
 	mind.agenda.list.clear()
 	mind.agenda.add("draw", "whale", "you")
@@ -1972,20 +1979,70 @@ func _check_videos(world: World, mind: CatMind) -> void:
 	world.web._process(0.1)
 	_check(world.web._browser.muted, "nobody there, no sound")
 	# What it looked up may be a film.
+	for turn in 3: # it may take the odd one out
+		await _to_a_video(world, mind)
+		if StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")):
+			break
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")), "from the list of videos it takes one: %s" % [StandInBrowser.visits.slice(0, 3)])
+
+
+func _to_a_video(world: World, mind: CatMind) -> void:
 	var it := Surfing.new(mind, "tawny owl")
 	it._saw_videos = true
 	it._looked_up["skateboard"] = true
 	it._goal = "skateboard"
 	it._seeking = ""
+	world.trodden.from_data(null)
 	it._go(Web.videos_of("skateboard", "cat"))
 	StandInBrowser.visits.clear()
 	for i in 1500:
 		if it.tick(0.1) or StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube")):
 			break
 		world.web._process(0.1)
-	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")), "from the list of videos it takes one: %s" % [StandInBrowser.visits.slice(0, 3)])
 	it.leave()
 	world.web._drop()
+
+
+## Whoever only builds and reads for days goes and finds something else to do.
+func _check_balance(world: World, mind: CatMind) -> void:
+	var b := Balance.new(mind)
+	_check(b.lacks("do") == 0.0 and b.goes_looking() == "", "at the beginning nothing is missing", true)
+	b.lived = {"make": 5000.0, "look": 2500.0, "be": 300.0}
+	var wishes := {"piece": 1.0, "game": 1.0, "visit": 1.0, "sleep": 1.0}
+	b.weigh(wishes)
+	_check(b.lacks("do") > 0.9 and wishes.game > 2.0 and wishes.visit > 2.0 and wishes.piece < 1.0 and wishes.piece > 0.5 and wishes.sleep == 1.0, "after days of only making things, playing pulls %.1f times as much, and making %.1f" % [wishes.game, wishes.piece])
+	var asks := {}
+	for i in 60:
+		var q := b.question()
+		asks[q] = true
+		_check(Surfing._fit_to_type(q).length() > 8, "a question it can type: %s" % q, true)
+	_check(asks.size() > 5, "it asks all kinds of things: %s" % [asks.keys().slice(0, 4)])
+	var goes := b.goes_looking()
+	_check(goes != "" and b.goes_looking() == "", "so it goes to find out what else there is: \"%s\"" % goes)
+	b.read("40 things to do outside", "Here is what we like most.\nKite flying\n2. Stone skipping\nShopping\nSign up for the newsletter\nPeople love geocaching, bird watching, sandcastle building and gambling, and more.", ["Leaf rubbing", "Log in", "Parking", "Interesting"])
+	_check(b._names.size() == 3 and b._names.all(func(n: String) -> bool: return n in ["kite flying", "stone skipping", "geocaching", "bird watching", "sandcastle building", "leaf rubbing"]), "from a list it takes a few things people do: %s" % [b._names])
+	b.came_back()
+	b.looks_for = "stone skipping"
+	b.read("Stone skipping", "Stone skipping is the art of throwing a flat stone across water so that it bounces off the surface. The record is 88 skips. People do it at lakes all over the world.", [])
+	_check(b.ideas.size() == 1 and b.ideas[0].doing == "stone skipping" and b.ideas[0].how.size() > 0 and b.looks_for == "", "and finds out what it is: %s" % [b.ideas])
+	var again := Balance.new(mind)
+	again.from_data(JSON.parse_string(JSON.stringify(b.to_data())))
+	_check(again.ideas.size() == 1 and is_equal_approx(again.share("make"), b.share("make")), "remembered tomorrow", true)
+	for nonsense: Variant in [null, 3, {"lived": 4}, {"lived": {"make": "x", "do": INF}, "ideas": [1, {"doing": 3}], "names": [4]}]:
+		again.from_data(nonsense)
+		_check(again.ideas.size() <= 1 and is_finite(again.all_of_it()), "nonsense isn't remembered", true)
+	var was := mind.balance
+	mind.balance = b
+	_check(mind._wanting._candidate().get("doing") == "stone skipping", "that's what it wants to do next")
+	mind._wanting._want = mind._wanting._candidate()
+	var heard := []
+	var ear := func(t: String, _tone: String) -> void: heard.append(t)
+	mind.feelings.spoke.connect(ear)
+	mind._wanting._ask()
+	mind.feelings.spoke.disconnect(ear)
+	_check(heard.has("creator, i want to try stone skipping.") and b.next().is_empty(), "it can't, so it calls: %s" % [heard])
+	world.creator.asks.pop_back()
+	mind.balance = was
 
 
 ## Nobody ends up at the same place all the time.
@@ -2005,7 +2062,9 @@ func _check_trodden(world: World, mind: CatMind) -> void:
 	for nonsense: Variant in [null, 3, {"sites": 4}, {"sites": {"a": "b", "c": [1], "d": [INF, 2]}, "words": []}]:
 		again.from_data(nonsense)
 		_check(again.sites.is_empty() and again.words.is_empty(), "nonsense isn't remembered", true)
+	_check_balance(world, mind)
 	# In a list of what was found, the place it always ends up at is not the one it takes.
+	world.trodden.from_data(null)
 	var s := Surfing.new(mind, "lighthouse")
 	s._looked_up["lighthouse"] = true
 	s._page = Page.new()
@@ -2026,6 +2085,34 @@ func _check_trodden(world: World, mind: CatMind) -> void:
 
 
 ## It has no shape for it, and tries all the same.
+## Too big for the easel: it's painted where it stands, and the place is free again when it gives up.
+func _check_canvases(mind: CatMind) -> void:
+	var world := mind._world
+	mind._stand_still()
+	mind._idea = {"what": "drawing", "recipe": StarterDesigns.LIST[0].merged({"name": "giant whale"}, true), "why": "Because."}
+	mind._plan_drawing()
+	var job := mind.job
+	var size := World.size_of(job)
+	_check(CatMind._stands_there(job) and float(job.big) > 1.4 and maxf(size.x, size.y) > 2.0, "a big canvas has a place of its own (%.1f times)" % float(job.get("big", 0.0)))
+	_check(not world.ground.is_free(World.area_of(job), 0.0), "and nobody builds there meanwhile", true)
+	Deeds.drop_job(mind)
+	_check(mind.job.is_empty() and world.ground.is_free(World.area_of(job), 0.0), "and when it's given up, there's room again", true)
+	mind._plan_drawing()
+	job = mind.job
+	mind._go_to_work()
+	var i := 0
+	while i < 200000 and is_same(mind.job, job):
+		mind.feelings.now.energy = 0.8
+		job.hope = 0.9
+		mind.tick(CatMind.STEP)
+		i += 1
+	_check(world.items.any(func(o: Dictionary) -> bool: return is_same(o, job)) and World.is_sound(job) and not World.is_handy(job), "it paints it and it stays there (%.0f min)" % (i / 1200.0))
+	mind._idea.recipe = mind._idea.recipe.merged({"name": "tiny whale"}, true)
+	_check(mind._how_big() < 0.8, "a small one, if that's what you want", true)
+	var bad := {"type": "drawing", "at": [0.0, 0.0], "turn": 0, "care": 1.0, "fondness": 1.0, "placed": 0, "recipe": StarterDesigns.LIST[0], "colors": StarterDesigns.LIST[0].colors, "seed": 1, "paper": 0, "big": "x"}
+	_check(World.is_sound(bad) and not bad.has("big"), "a size that is none is forgotten", true)
+
+
 func _check_sculptor(world: World) -> void:
 	var got := [""]
 	var done := func(name: String) -> void: got[0] = name
@@ -2273,7 +2360,7 @@ func _check_controls() -> void:
 	ctrl_d.ctrl_pressed = true
 	ctrl_d.pressed = true
 	main.get_node("Journal")._input(ctrl_d)
-	_check(web.shelf.kept.size() == 1 and web.shelf.kept[0].by == "you" and web._star.text == "*", "Ctrl+D keeps a page")
+	_check(web.shelf.kept.size() == 1 and web.shelf.kept[0].by == "you" and web._star.text == "\ue001", "Ctrl+D keeps a page")
 	web.show_list()
 	await _frames(2)
 	_check(web._list != null and web._list._rows.get_child_count() > 2, "and the list shows it")
@@ -2339,6 +2426,13 @@ func _check_bare(number: int) -> void:
 	it.with_pictures = false
 	VoxelPiece.skip_meshes = true
 	it.use_rng_seed(number)
+	# Everything it will ever like comes from out there. As long as nobody answers, there is nothing.
+	for i in 300:
+		_check(not it._choose() in ["piece", "drawing"], "it has no ideas of its own yet", true)
+		it._looked = 9
+	_check(it.feelings.subjects.is_empty() and it.feelings.pick_subject(it._rng, [])[0] == "" and Cards.mine.is_empty() and Cards.scraps.is_empty() and it.craze.of() == "" and it._practice.record.is_empty() and it._imagining.on_its_mind(5).is_empty(), "a new world begins with nothing in anybody's head: no likes, no ideas, no hobbies")
+	_check(StarterDesigns.LIST.all(func(r: Dictionary) -> bool: return Cards.of(r.name).fact == "" and Cards.of(r.name).leads.is_empty()), "the built-in shapes are only shapes")
+	it.balance = Balance.new(it)
 	_check(world.bare and world.items.is_empty() and world.buildings.list.is_empty() and main.get_node("Furniture").get_child_count() == 0 and main.has_node("Computer"), "a new world has nothing in it but the computer")
 	if world.friend == null:
 		world.arrive()
@@ -2537,9 +2631,8 @@ func _check_feelings(number: int) -> void:
 	for i in 3:
 		f.say("one|two|three", "plain", 1.0)
 	f.say("not important", "plain", 0.3)
-	for fact: String in StarterDesigns.FACTS.values():
-		for letter in fact.to_upper().replace("/", " "):
-			_check(letter == " " or Words.FONT.has(letter), "the letter %s can be drawn" % letter, true)
+	for letter in "abcdefghijklmnopqrstuvwxyz0123456789.,?!'".to_upper():
+		_check(Words.FONT.has(letter), "the letter %s can be drawn" % letter, true)
 	_check(heard.size() == 3 and heard[0] != heard[1] and heard[1] != heard[2] and heard[0] != heard[2], "doesn't repeat itself when it can say it another way")
 	for line in Words.split("What if things weighed nothing at all and everything floated away?"):
 		_check(line.length() <= Words.WIDEST, "words fit in a line", true)
@@ -3384,6 +3477,14 @@ func _check_petting(number: int) -> void:
 	# Its voice.
 	for what: String in Sounds.CALLS:
 		_check(Sounds._bake_call("cat", what).data.size() > 2000 and Sounds._bake_call("raccoon", what).data.size() > 2000, "%s has a sound" % what, true)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	for kind: String in Music.KINDS:
+		var piece := Music.piece(kind, Ambience.own_tune(4) + Ambience.own_tune(5), dice, 0.2)
+		_check(piece.size() > 8 and piece[-1][0] > 8.0 and piece.all(func(n: Array) -> bool: return n[3] in ["pad", "bell"] and n[2] > 0.0 and n[2] < 1.0 and n[4] > 0.5), "a quiet piece, \"%s\": %d notes in %.0f s" % [kind, piece.size(), piece[-1][0]])
+	_check(Music.piece("tune", [], dice).is_empty() and Music.piece("box", [[Tune.REST, 1.0]], dice).is_empty(), "no notes, no piece", true)
+	var layers := Music.bake_song(11, Ambience.own_tune(4))
+	_check(layers.size() == Music.LAYERS and layers.all(func(l: AudioStreamWAV) -> bool: return l.loop_end == layers[0].loop_end and l.get_length() > 30.0), "the building song: %d layers of %.0f s that go round together" % [layers.size(), layers[0].get_length()])
 	_check(Ambience.own_tune(5) == Ambience.own_tune(5) and Ambience.own_tune(5) != Ambience.own_tune(6), "everybody has a tune of their own", true)
 	var f1 := Flooring.plan(Rect2(0, 0, 9, 9), Color.RED, [{"recipe": {"name": "owl"}, "fondness": 0.9, "tune": Ambience.own_tune(3), "colors": []}], {"middle": -2.0, "line": 0.0, "mirror": 3.0, "door": -2.0}, RandomNumberGenerator.new(), "pictureowl")
 	if f1.how == "tune":
@@ -3968,7 +4069,7 @@ func _check_halls(number: int) -> void:
 		if tries % 2 == 0:
 			mind._plan_furniture()
 		else:
-			var pick: Array = world.feelings.pick_subject(mind._rng, world.names_made(4))
+			var pick: Array = _into_shapes(world.feelings).pick_subject(mind._rng, world.names_made(4))
 			mind._idea = {"recipe": StarterDesigns.varied(mind._rng, [], pick[0]), "why": pick[2]}
 			mind._plan_piece()
 		if not mind.job.is_empty():
@@ -4100,7 +4201,7 @@ func _check_full_world(number: int) -> void:
 	var worst := 0
 	while world.items.size() < 300:
 		mind.job = {}
-		var pick: Array = world.feelings.pick_subject(mind._rng, world.names_made(4))
+		var pick: Array = _into_shapes(world.feelings).pick_subject(mind._rng, world.names_made(4))
 		mind._idea = {"recipe": StarterDesigns.varied(mind._rng, [], pick[0]), "why": pick[2]}
 		if world.items.size() % 4 == 3:
 			mind._plan_furniture()
@@ -4623,6 +4724,7 @@ func _check_wishes(number: int) -> void:
 	await _frames(4)
 	_check(asks.size() > 1 and world.creator.question(asks[1]).contains("both sit on, please!") and world.creator.question(asks[1]).contains("the player"), "what you wish for goes out in your own words")
 	_check(world.creator.wish_of_yours("?!").is_empty(), "nothing isn't a wish")
+	await _check_calling(main)
 	world.creator.asks.erase(yours)
 	world.abilities.library.erase(yours.get("file", ""))
 	DirAccess.remove_absolute(world.abilities.file_of(yours.get("file", "nothing")))
@@ -4637,6 +4739,47 @@ func _check_wishes(number: int) -> void:
 	_check(world.abilities.standing.size() == stood and world.creator.asks.size() == 1 and main.mind._wanting.skills.size() == skills.size() and world.abilities.library.has("riding_horse"), "all of that is there again after a restart (%d of %d parts, %d wishes, %d of %d)" % [world.abilities.standing.size(), stood, world.creator.asks.size(), main.mind._wanting.skills.size(), skills.size()])
 	_check(world.abilities.recall("architecture", "n", 0) >= 4, "what an ability remembers, too")
 	await _close_world(main)
+
+
+## "Creator, ..." in the chat, from you and from them.
+func _check_calling(main: Node3D) -> void:
+	var world: World = main.world
+	var c := world.creator
+	var says := func() -> String: return main.chat._lines[-1].label.text
+	for t: Array in [["creator, i want a swing", "i want a swing"], ["Creator' make it rain", "make it rain"], ["hey creator can you make a boat?", "can you make a boat?"], ["creator", ""], ["CREATOR: yes", "yes"],
+			["the creator is nice", null], ["creator is nice", null], ["hello cat", null], ["creators are odd", null]]:
+		_check(Calling.after_the_name(t[0]) == t[1], "\"%s\" calls with %s" % [t[0], Calling.after_the_name(t[0])], t[1] != "i want a swing")
+	_check(Calling.in_words("riding", "horse") == "creator, i want to try riding with a horse." and Calling.in_words("something with kites") == "creator, i want something with kites.", "they say it like you do: %s" % Calling.in_words("riding", "horse"))
+	var before := c.asks.size()
+	var was := c.pretend
+	c.pretend = func(_a: Dictionary) -> String: return HEAD.replace("\"x\"", "\"a bell\"") + "kit.tap()\n\treturn kit.time() > 1.0\n"
+	main.chat.say("creator, i want a bell we can ring")
+	_check(c.asks.size() == before + 1 and c.asks[-1].words == "i want a bell we can ring" and says.call().contains("bell"), "you say it in the chat, and it goes to the creator: %s" % says.call())
+	await _frames(4)
+	_check(c.asks[-1].state == "made" and says.call().contains("works now") and says.call().contains("press G") and main.hands._asked().contains("bell"), "the answer stands there, too: %s" % says.call())
+	_check(main.hands.try_it_too() and world.abilities.run_of("you") != null and main.chat.calling.fresh == "", "and you try it at once")
+	world.abilities.end(world.abilities.run_of("you"))
+	main.chat.say("creator, let me try the bell again")
+	_check(world.abilities.run_of("you") != null and c.asks.size() == before + 1, "or whenever you say so")
+	world.abilities.end(world.abilities.run_of("you"))
+	c.pretend = Callable()
+	c.wish({"doing": "juggling"}, "cat")
+	_check(says.call().contains("the cat wants") and says.call().contains("creator, yes"), "you hear of what they wish for: %s" % says.call())
+	main.chat.say("creator, no")
+	_check(c.asks[-1].state == "no", "and can say no there")
+	c.wish({"doing": "fencing"}, "raccoon")
+	main.chat.say("creator, yes please")
+	_check(c.asks[-1].state == "sent" and says.call().contains("Link an AI"), "or yes. With nobody linked it says so: %s" % says.call())
+	main.chat.say("creator, what are you doing?")
+	_check(says.call().contains("nobody is linked"), "you can ask how it goes", true)
+	main.chat.heard("cat", "creator, i want to try juggling.")
+	_check(says.call().begins_with("cat:  creator,"), "what they ask up there stands in the chat")
+	c.pretend = was
+	while c.asks.size() > before:
+		var a: Dictionary = c.asks.pop_back()
+		world.abilities.library.erase(a.file)
+		DirAccess.remove_absolute(world.abilities.file_of(a.file))
+		c._strike(a)
 
 
 # --- The raccoon builds --------------------------------------------------------------------
@@ -4803,6 +4946,7 @@ func _check_building(number: int) -> void:
 	_live(world, mind, func() -> bool: return not world.buildings.with_model().is_empty(), 7200.0)
 	_check(not world.buildings.with_model().is_empty(), "and has the whole city on his table")
 	# In the middle of the next one.
+	talk.hear("build me a big library")
 	_live(world, mind, func() -> bool: return world.buildings.unfinished().get("phase") == "work" and world.buildings.unfinished().step > 120, 7200.0)
 	var half := world.buildings.unfinished().duplicate(true)
 	_check(half.get("phase") == "work", "he is in the middle of another one")
@@ -4882,6 +5026,7 @@ func _check_saving() -> void:
 	await process_frame
 	var mind: CatMind = main.mind
 	mind.with_pictures = false
+	_into_shapes(mind.feelings)
 	for i in 400000:
 		mind.tick(CatMind.STEP)
 		if mind.job.get("type") == "piece" and mind.job.placed > 30:

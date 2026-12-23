@@ -149,6 +149,8 @@ func _at_the_keys(event: InputEvent) -> void:
 				web.back()
 		else:
 			web.pass_on(event)
+			if event.pressed and not event.echo:
+				main.world.sounds.key(main.player.position + Vector3(0, 1.0, -0.2), "enter" if event.keycode in [KEY_ENTER, KEY_KP_ENTER] else (" " if event.keycode == KEY_SPACE else "a"), 0.6)
 	elif event is InputEventMouse:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_XBUTTON1:
 			if event.pressed:

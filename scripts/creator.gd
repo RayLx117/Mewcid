@@ -10,6 +10,8 @@ extends Node
 
 signal changed
 signal answered(ask: Dictionary, how: String)      # "made", "better", "no", "failed", "not now", "heavy"
+signal wished(ask: Dictionary)   # somebody has a new one
+signal said(text: String)        # something you should know, for the chat
 
 const KEPT := "user://creator.json"
 const KEY := "user://creator_key"
@@ -263,6 +265,7 @@ func wish(want: Dictionary, who: String) -> Dictionary:
 	if settings.auto and is_linked():
 		approve(a)
 	changed.emit()
+	wished.emit(a)
 	return a
 
 
@@ -270,8 +273,10 @@ func wish(want: Dictionary, who: String) -> Dictionary:
 func wish_of_yours(text: String) -> Dictionary:
 	text = text.strip_edges().replace("\n", " ").left(500)
 	var short := Abilities.sayable(text)
-	for start: String in ["i want to ", "i want ", "i would like to ", "i would like ", "i wish ", "let us ", "make it possible to ", "can you make ", "could you make ", "please make ", "make "]:
+	for start: String in ["please ", "can you please ", "could you please ", "can we have ", "could we have ", "can i have ", "give me ", "give us ", "add ", "i want to be able to ", "i want to ", "i want ", "i would like to ", "i would like ", "i wish ", "let us ", "make it possible to ", "can you make ", "could you make ", "please make ", "make "]:
 		short = short.trim_prefix(start)
+	if short.begins_with("it "): # "make it rain"
+		short = "making " + short
 	short = RegEx.create_from_string("[^a-z0-9]+$").sub(Gate.cut(short, 38), "")
 	if short.length() < 3 or Abilities.slug(short) == "":
 		return {}
@@ -345,6 +350,8 @@ func _next_one() -> void:
 	if _today.day != day:
 		_today = {"day": day, "sent": 0}
 	if _today.sent >= int(settings.limit) and not pretend.is_valid():
+		if note == "":
+			said.emit("that's all i can make today (%d). more tomorrow, or raise it in the menu." % settings.limit)
 		note = "that's all for today (%d). More tomorrow" % settings.limit
 		_until = Time.get_unix_time_from_system() + 600.0
 		changed.emit()
@@ -574,6 +581,8 @@ func _is_new(name: String) -> bool:
 
 ## Not its fault: the same again, a while later.
 func _later(why: String, seconds: float) -> void:
+	if why != "" and why != note:
+		said.emit(why.to_lower().trim_suffix(".") + ".")
 	note = why
 	_busy.round = int(_busy.round) - 1
 	_today.sent = maxi(_today.sent - 1, 0)

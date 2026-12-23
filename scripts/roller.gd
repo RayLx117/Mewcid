@@ -54,6 +54,21 @@ func roll(who: String, done: Callable) -> void:
 	_throw(who, TRIES, done)
 
 
+## For somebody with a trade: a few things out of a drawer about that. done gets their names, maybe none.
+func a_few_of(drawers: Array, languages: int, done: Callable) -> void:
+	if pretend.is_valid() or services == null or drawers.is_empty():
+		done.call([])
+		return
+	services.ask("roll_drawer", str(drawers[_rng.randi() % drawers.size()]) + "\n", func(got: Dictionary) -> void:
+		var names: Array = got.get("names", []).filter(func(n: String) -> bool: return is_something({"name": n, "is": ""}))
+		_shuffle(names)
+		if names.is_empty():
+			done.call([])
+			return
+		services.ask("roll_known", "|".join(names.slice(0, AT_ONCE)), func(known: Dictionary) -> void:
+			done.call(known.get("found", []).filter(func(o: Dictionary) -> bool: return is_something(o) and is_known(o, languages)).map(func(o: Dictionary) -> String: return o.name))))
+
+
 func _throw(who: String, tries: int, done: Callable) -> void:
 	while not _more.is_empty():
 		var one: Dictionary = _more.pop_back()

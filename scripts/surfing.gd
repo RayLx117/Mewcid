@@ -7,20 +7,12 @@ extends RefCounted
 ## What is on a page is only ever something to look at. It can't tell an animal what to do: whatever
 ## gets chosen is checked here, and only clicking, typing and scrolling exist.
 
-## Doors into the web that lead somewhere else every time or every day. What it is into never comes from here, but from the
-## roller (roller.gd) and from what it reads. A door that is boring or closed is forgotten, a page it loves becomes a door of its own.
+## Doors into the web that are something else every day. What it is into never comes from here, but from the roller (roller.gd)
+## and from what it reads. A door that is boring or closed is forgotten, a page it loves becomes a door of its own.
 const DOORS := [
-	["https://en.wikipedia.org/wiki/Special:RandomInCategory/Hobbies", "something people do, nobody chose which"],
 	["https://en.wikipedia.org/wiki/Portal:Current_events", "what happened out there today"],
-	["https://en.wikipedia.org/wiki/Main_Page", "what the big book shows today"],
-	["https://wiby.me/surprise/", "somebody's own old website"],
-	["https://c.xkcd.com/random/comic/", "a comic nobody chose"],
 	["https://www.nytimes.com/games/wordle/index.html", "Wordle, a new word every day"],
 	["https://www.nytimes.com/games/connections", "words that belong together, new every day"],
-	["https://www.nytimes.com/puzzles/sudoku/easy", "a square of numbers, new every day"],
-	["https://lichess.org/training/daily", "the chess puzzle of today"],
-	["https://apod.nasa.gov/apod/astropix.html", "today's picture of space"],
-	["https://earth.nullschool.net/", "the wind, right now"],
 ]
 const STARES := 0.16              # seconds from one look to the next
 const DOES := ["click", "type", "scroll", "back", "search", "leave"]
@@ -1050,6 +1042,7 @@ func _hear_the_answer() -> void:
 		_try_to_shape(asked, p.about if p.about != "" else meaning(Gate.plain(_page.answer), asked), _page.answer, _f.subjects[asked].interest)
 	_mind.craze.hears(asked, _page.answer)
 	_mind._practice.read(p, _page.answer, 0.5)
+	_mind.balance.read(asked, _page.answer, [])
 	var says := ""
 	for line in Life.sentences(_page.answer):
 		if says == "" and line.length() in range(24, 170) and line.right(1) == "." and Gate.kind_words(line) and not Gate.is_notice(line):
@@ -1280,7 +1273,7 @@ func _move(delta: float) -> void:
 	_web.point(_from.lerp(_to, smoothstep(0.0, 1.0, _glide)) + side)
 	if _glide >= 1.0:
 		_web.press(true)
-		_mind.cat.tap()
+		_tap("click")
 		_state = "pressing"
 		_timer = 0.09
 
@@ -1300,6 +1293,12 @@ func _after_press() -> void:
 	_quick = false
 
 
+## A paw on a key, and what that sounds like.
+func _tap(key: String) -> void:
+	_mind.cat.tap()
+	_world.sounds.key(_mind.cat.position + Vector3(0, 0.8, 0), key, 0.8 if key != "click" else 0.5)
+
+
 func _type_on() -> void:
 	if not _web.can_type(): # it waits until the keys are heard again
 		_timer = 1.0
@@ -1312,17 +1311,17 @@ func _type_on() -> void:
 		_web.key(KEY_A, true)
 	if _words != "":
 		_web.type(_words[0])
+		_tap(_words[0])
 		_words = _words.substr(1)
-		_mind.cat.tap()
 		_timer = _rng.randf_range(0.09, 0.22) if _rng.randf() < 0.92 else _rng.randf_range(0.35, 0.8)
 		return
 	if _rub:
 		_web.key(KEY_BACKSPACE)
-		_mind.cat.tap()
+		_tap("a")
 	_rub = false
 	if _enter:
 		_web.key(KEY_ENTER)
-		_mind.cat.tap()
+		_tap("enter")
 	_choice = {}
 	_scrolls = 0
 	_state = "settling"
@@ -1482,6 +1481,7 @@ func _take_in() -> void:
 	_stared = []
 	var said := "\n".join(PackedStringArray(_lines.keys()))
 	_mind.architect.read(title, said, _liking)
+	_mind.balance.read(title, said, _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "link").map(func(t: Dictionary) -> String: return t.words))
 	if _liking < 0.42:
 		_mind.craze.read(_page, said, _liking, "")
 		return
@@ -1506,8 +1506,10 @@ func _take_in() -> void:
 		some.erase("news") # nearly every page has that
 		if not some.is_empty():
 			Cards.keep_scraps(title, some)
-			var s := _f._meet(title, 0.3)
-			s.interest = minf(maxf(s.interest, _liking * (0.75 if not some.has("at") else 0.95)) + 0.1, 1.0) # something can be done with this
+			var much := _liking * (0.75 if not some.has("at") else 0.95)
+			_if_it_counts(title, said, func() -> void:
+				var s := _f._meet(title, 0.3)
+				s.interest = minf(maxf(s.interest, much) + 0.1, 1.0)) # something can be done with this
 	_piece = null
 	var find := _keep_picture(name, title) if _liking > 0.5 else ""
 	if name == "" and _liking > 0.5:
@@ -1521,8 +1523,10 @@ func _take_in() -> void:
 			if not moves.is_empty():
 				some.moves = moves
 			Cards.keep_scraps(name, some)
-		var s := _f._meet(name, clampf(_liking * 0.7, 0.05, 1.0))
-		s.interest = clampf(maxf(s.interest, 0.0) * 0.5 + _liking * 0.75, 0.0, 1.0)
+		var much := _liking
+		_if_it_counts(title, said, func() -> void:
+			var s := _f._meet(name, clampf(much * 0.7, 0.05, 1.0))
+			s.interest = clampf(maxf(s.interest, 0.0) * 0.5 + much * 0.75, 0.0, 1.0))
 		if _liking > 0.65 and Cards.scraps_of(name).has("at"):
 			_world.live.listen_to(title, Cards.scraps_of(name).at)
 	if _liking > 0.7:
@@ -1533,6 +1537,21 @@ func _take_in() -> void:
 		_f.say("oh!|there is such a thing?|look at that.", "idea", 0.3 + 0.55 * _liking)
 	if _liking > best.get("liking", 0.0) and (name != "" or find != "" or thought_up != ""):
 		best = {"name": name, "find": find, "liking": _liking, "title": title, "address": _page.address}
+
+
+## What it can get into has to pass the same as what the roller deals: no somebody and no some place, and what has a name of
+## its own has to be known all over the world. Reading about the rest is fine.
+func _if_it_counts(title: String, said: String, then: Callable) -> void:
+	var one := {"name": title, "is": _page.about if _page.about.length() < 110 else ""}
+	if one["is"] == "":
+		one["is"] = meaning(Gate.plain(Gate.opening(title, said)), title)
+	var own := Roller.has_own_name(title) and not said.contains(title.to_lower()) # Many Pages Write Like This On Top
+	if title == _rolled.get("name", "") or not own and Roller.is_something(one):
+		then.call()
+	elif own:
+		_world.services.ask("roll_known", title, func(known: Dictionary) -> void:
+			if known.get("found", []).any(func(o: Dictionary) -> bool: return Roller.is_something(o) and Roller.is_known(o, Roller.NAMED)):
+				then.call())
 
 
 ## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.

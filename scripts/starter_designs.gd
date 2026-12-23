@@ -122,16 +122,6 @@ const LIST: Array[Dictionary] = [
 ]
 
 
-## What reminds it of what.
-const LINKS := {
-	"fish": ["whale", "boat"], "whale": ["fish", "boat", "moon"], "boat": ["lighthouse", "whale", "fish"],
-	"lighthouse": ["boat", "eye", "moon"], "moon": ["owl", "whale", "lighthouse"], "owl": ["moon", "tree", "eye"],
-	"tree": ["owl", "mushroom", "cactus"], "mushroom": ["tree", "snail"], "snail": ["mushroom", "stairs to nowhere"],
-	"teapot": ["mushroom", "cactus", "snail"], "cactus": ["tree", "teapot", "arch"], "arch": ["stairs to nowhere", "eye", "boat"],
-	"stairs to nowhere": ["arch", "moon", "lighthouse"], "eye": ["owl", "lighthouse", "arch"],
-}
-
-
 ## What kind of thing it is, most important first.
 const TAGS := {
 	"fish": ["sea"], "whale": ["sea"], "boat": ["sea"], "lighthouse": ["sea", "stone"],
@@ -188,25 +178,6 @@ static func bent(name: String, by: Vector3) -> Dictionary:
 					if key == "size":
 						part[key][i] = maxi(part[key][i] | 1 if odd else part[key][i], 1)
 	return out
-
-
-## What it can't help telling you about something it loves. "/" starts a new line.
-const FACTS := {
-	"mushroom": "the mushroom is only the fruit./the rest is underground.",
-	"lighthouse": "every lighthouse has its own blink./that's how ships can tell.",
-	"fish": "most fish have no eyelids./they sleep anyway.",
-	"owl": "owls can't roll their eyes./they turn the whole head.",
-	"teapot": "the lid has a tiny hole./without it the tea gets stuck.",
-	"whale": "some whales sleep standing up./all together./very quiet.",
-	"cactus": "the spines are leaves./they just changed.",
-	"moon": "you only ever see one side of it./i think about the other side.",
-	"tree": "trees drink upwards./all the way to the top.",
-	"snail": "snails have thousands of teeth./very small ones.",
-	"boat": "the boat pushes the water./the water pushes back./that's floating.",
-	"arch": "every stone leans on the next./that's why it stays up.",
-	"stairs to nowhere": "they don't go anywhere./that's the good part.",
-	"eye": "the picture in your eye is upside down./nobody told you.",
-}
 
 
 ## The same idea never comes out quite the same: sizes and places shift a little.

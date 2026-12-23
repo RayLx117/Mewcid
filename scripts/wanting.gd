@@ -92,6 +92,9 @@ func _nearest(names: Array) -> Dictionary:
 
 ## Something it read about that people do, and that it can't. It has to care about the thing.
 func _candidate() -> Dictionary:
+	var other := _m.balance.next() # it went and looked for something to do
+	if not other.is_empty():
+		return other
 	var best := {}
 	var most := 0.55
 	for name: String in Cards.scraps:
@@ -136,6 +139,7 @@ func start(what: String) -> bool:
 	if there != "" and _usable(there): # somebody asked for that before, maybe in another world
 		_first = {}
 		fresh = there
+		_m.balance.ideas.erase(_want)
 		_m.feelings.write("I wanted to try %s. And it turns out one can. Somebody must have asked before me." % _want.doing)
 		return _do_it()
 	_with = _nearest([_want.on]) if _want.on != "" else {}
@@ -187,7 +191,7 @@ func _ask() -> void:
 	var with: String = "I put my paws on the %s and waited. Nothing. It's only the shape of one." % _want.on if _want.on != "" else "I stood there and waited for it to begin. Nothing."
 	f.feel("it can't do %s" % _want.doing, {"interest": 0.2, "calm": -0.08, "pride": -0.05},
 			"I read about %s: \"%s\" %s So I looked up and asked for it. Somebody put the ground here. Maybe they're still there." % [_want.doing, _want.how[0] if not _want.how.is_empty() else "people do it.", with])
-	f.say("hello? up there?|can you make it work?|i can't. can somebody?", "idea", 1.0)
+	f.say(Calling.in_words(_want.doing, _want.on), "idea", 1.0)
 	_all().light(_m.cat.position + Vector3(0, 2.0, 0), true)
 	_m._world.sounds.note(_m.cat.position, Sounds.CAT, 12.0, 0.0, 0.4)
 

@@ -417,7 +417,7 @@ func facts_of(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> 
 
 
 static func height_of(item: Dictionary) -> float:
-	return float(item.get("tall", 1.7))
+	return Stacking.size_of(item).y if item.has("big") else float(item.get("tall", 1.7))
 
 
 ## It noticed that it likes (or doesn't like) how something sits. Its eye learns from that.

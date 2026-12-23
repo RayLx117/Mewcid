@@ -4,6 +4,7 @@ extends ColorRect
 ## only that three share it.
 
 signal picked(address: String)
+signal shows                  # they should see the page that is open
 
 const WHO := {"": Color("ffd36b"), "you": Color("e9f1ff"), "cat": Color("ff8fc4"), "raccoon": Color("7fe3c4")}
 
@@ -31,6 +32,12 @@ func _write() -> void:
 	for row in _rows.get_children():
 		_rows.remove_child(row)
 		row.queue_free()
+	if beside:
+		var show := _button(_rows, "show this page to the cat and the raccoon", Color("ff8fc4"), func() -> void: pass)
+		show.pressed.connect(func() -> void:
+			show.text = "they'll come and look at it"
+			show.disabled = true
+			shows.emit())
 	if beside and not beside.waiting_for("you").is_empty():
 		_head("look at this")
 		for p in beside.waiting_for("you"):
@@ -41,7 +48,7 @@ func _write() -> void:
 			_page(beside.ours[key].merged({"by": ""}), false)
 	_head("kept")
 	if shelf.kept.is_empty():
-		_line("nothing yet. the + next to the address keeps a page.", Color("8794b5"))
+		_line("nothing yet. the ribbon next to the address keeps a page.", Color("8794b5"))
 	for m in shelf.kept.slice(0, 100):
 		_page(m, true)
 	_head("lately")

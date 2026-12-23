@@ -499,7 +499,7 @@ func says(one: Dictionary) -> Array:
 		"bring": return ["%s. i'll get it.|wait here." % name if cat else "one %s, coming up.|on my way. tip me later." % name, "happy"]
 		"lead": return ["come. it's this way.|i'll show you." if cat else "follow the tail.|this way, this way.", "happy"]
 		"try": return ["okay. watch.|i know how that goes." if cat else "ha. watch this.", "happy"]
-		"wish": return ["i can't. but i can ask up there.|%s. i'd like that, too. i'll ask." % one.about if cat else "can't. yet. i'll ask upstairs.|%s? i know who to ask." % one.about, "idea"]
+		"wish": return [("i can't do that yet. %s" if cat else "can't. yet. %s") % Calling.in_words(one.about, one.get("on", "")), "idea"]
 		"tell": return ["okay. i'll tell him." if cat else "i'll tell the cat. it may not listen.", "plain"]
 		"remember": return ["okay. i'll keep that." if cat else "noted. in my head. it's big.", "plain"]
 	return ["", "plain"]
@@ -703,7 +703,7 @@ static func drop_job(m: CatMind) -> void:
 	if m._site:
 		m._site.finish()
 		m._site = null
-	if m.job.type == "piece":
+	if m.job.type == "piece": # a drawing sees to that by itself
 		m._world.ground.remove(World.area_of(m.job))
 	m.thought.forget()
 	m._drop_job()
