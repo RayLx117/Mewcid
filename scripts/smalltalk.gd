@@ -4,7 +4,7 @@ extends RefCounted
 ## true right now: its mood, what it made, what it is at. What no example fits still has a form: a question that wants a yes
 ## or a no, a "why", something you tell, something you ask for. So there is always an answer that belongs to what you said.
 
-const DEEDS := ["dance", "hop", "turn", "stretch", "tilt", "trick", "tap", "sing", "tour", "greet", "help", "surprise", "browse", "redo", "tidy", "sit", "bed", "again"]
+const DEEDS := ["dance", "hop", "turn", "stretch", "tilt", "trick", "tap", "sing", "tour", "greet", "help", "surprise", "browse", "redo", "tidy", "sit", "bed", "again", "music off", "music on", "music down", "music up", "next song", "computer", "silly"]
 ## What a saying is for everything that already goes by kinds: how it feels about it, what it remembers.
 const AS_KIND := {"i love you": "sweet", "proud of you": "sweet", "you are cute": "sweet", "you are smart": "sweet", "you are soft": "sweet", "best friend": "sweet", "happy birthday": "sweet", "birthday": "glad", "thanks": "thanks", "hello": "hello", "good morning": "hello", "i missed you": "miss", "leaving soon": "bye",
 	"good night": "bye", "doing good": "glad", "pet": "pet", "find funny": "funny", "quiet please": "quiet", "surprise me": "surprise", "learned": "learned", "what doing": "doing", "what now": "plans", "what made": "made", "game": "play", "bored me": "bored", "are you okay": "how", "apology ok": "sorry"}
@@ -16,6 +16,7 @@ const FORGETS := 240.0          # seconds "again" still means something
 
 const CAPITALS := {"france": "paris", "germany": "berlin", "italy": "rome", "spain": "madrid", "portugal": "lisbon", "england": "london", "the uk": "london", "uk": "london", "united kingdom": "london", "scotland": "edinburgh", "wales": "cardiff", "ireland": "dublin", "usa": "washington", "us": "washington", "united states": "washington", "america": "washington", "canada": "ottawa", "mexico": "mexico city", "brazil": "brasilia", "argentina": "buenos aires", "chile": "santiago", "peru": "lima", "colombia": "bogota", "cuba": "havana", "japan": "tokyo", "china": "beijing", "south korea": "seoul", "north korea": "pyongyang", "india": "new delhi", "pakistan": "islamabad", "thailand": "bangkok", "vietnam": "hanoi", "indonesia": "jakarta", "philippines": "manila", "australia": "canberra", "new zealand": "wellington", "egypt": "cairo", "morocco": "rabat", "kenya": "nairobi", "nigeria": "abuja", "ethiopia": "addis ababa", "ghana": "accra", "russia": "moscow", "ukraine": "kyiv", "poland": "warsaw", "austria": "vienna", "switzerland": "bern", "netherlands": "amsterdam", "belgium": "brussels", "denmark": "copenhagen", "sweden": "stockholm", "norway": "oslo", "finland": "helsinki", "iceland": "reykjavik", "greece": "athens", "turkey": "ankara", "hungary": "budapest", "czechia": "prague", "czech republic": "prague", "romania": "bucharest", "croatia": "zagreb", "serbia": "belgrade", "israel": "jerusalem", "iran": "tehran", "iraq": "baghdad", "saudi arabia": "riyadh", "mongolia": "ulaanbaatar", "nepal": "kathmandu"}
 var last_deed := ""
+var _music_was := 0.7           # how loud it was before you wanted it quiet
 var other_until := -1.0         # until then "he" or "it" is the other one
 var _at := -1e6
 var _m: CatMind
@@ -49,6 +50,11 @@ func hears(said: String, names: Dictionary) -> Dictionary:
 	var best := Ear.hears(said, _m.whose, names)
 	if best.get("score", 0.0) >= 0.93:
 		return best
+	if best.get("score", 0.0) < 0.75 and not _m.telling.is_on() and YourWords._has("\\b(?:he|him|his|she|her)\\b", said) and not YourWords._has("\\bmy\\b", said): # "go play with him": there's only one more here
+		var of_other := RegEx.create_from_string("\\b(?:he|him|she|her)\\b").sub(RegEx.create_from_string("\\b(?:he|she)'s\\b").sub(said, "the %s is" % _m.refer.other_name(), true), "the " + _m.refer.other_name(), true)
+		var maybe := Ear.hears(of_other, _m.whose, names)
+		if maybe.get("score", 0.0) > 0.85:
+			best = maybe
 	var parts := RegEx.create_from_string("[.!?;]+\\s*|,\\s+|\\s+-\\s+|\\bbut\\b").sub(said, "\n", true).split("\n", false)
 	if parts.size() < 2:
 		return best
@@ -415,6 +421,17 @@ func do(deed: String, about := "") -> void:
 				_m._stand_still()
 				_m._plan_arranging()
 		"sit": deeds.do(deeds.weigh("stay", ""))
+		"music off", "music on", "music down", "music up":
+			var sounds := _m._world.sounds
+			var loud: float = sounds.music
+			if deed == "music off" and loud > 0.0:
+				_music_was = loud
+			sounds.music = {"music off": 0.0, "music on": maxf(_music_was if loud <= 0.01 else loud, 0.4), "music down": maxf(loud - 0.25, 0.05), "music up": minf(loud + 0.25, 1.0)}[deed]
+		"next song": _m._world.ambience.another()
+		"computer":
+			if _m.is_free_for_you():
+				_m._stand_still()
+				_m.go_surfing(f.favorite())
 		"bed":
 			if f.now.energy < 0.1:
 				deeds.do(deeds.weigh("sleep", ""))
@@ -449,6 +466,18 @@ func by_form(said: String, about := "") -> Array:
 		if picked.length() < 40:
 			return row.call("%s. good. then it's that.|%s? okay. i was leaning that way, too." % [picked, picked], "%s! bold.|%s. locked in. no take-backs." % [picked, picked], "happy")
 	# --- questions
+	var turn := turned(said) if said.split(" ").size() > 2 else ""
+	var what_if := YourWords._has("^(?:what (?:happens|would happen|will happen|would you do|will you do|do you do|if)|imagine|suppose|what'll happen)(?: if| when)? ((?:i|we|you|he|she|it|they|someone|somebody|the [a-z]+|my [a-z]+|your [a-z]+|there|everyone|nobody) .{3,40})$", said)
+	if what_if:
+		var it := turned("if " + what_if.get_string(1))
+		if it != "":
+			return row.call("%s? then i'd look at you for a very long time.|%s? then nothing would be where it was.|%s? let's not. or, only a little." % [it, it, it], "%s? then i'd need a bigger pencil.|%s? then we'd both have a story to tell.|%s? somebody should try. not me. you." % [it, it, it], "idea")
+	if turn != "" and x == "" and _m._rng.randf() < 0.75 and is_.call("^(?:do|did|have|are|were|will|would|could|can|should|don't|didn't|won't|can't) you\\b"):
+		if is_.call("^(?:can|could|would|will|won't|can't) you\\b"):
+			return row.call("%s? i never tried. i want to, now.|%s? maybe. my paws are small, but they're patient." % [turn, turn], "%s? give me a day and some snacks.|%s? probably. i'm good at things i never did." % [turn, turn], "idea")
+		if is_.call("^(?:have|did|were|didn't) you\\b"):
+			return row.call("%s? not that i remember. and i remember most things.|%s? not yet, i think. should i?" % [turn, turn], "%s? maybe. who's asking?|%s? not today. the night's long, though." % [turn, turn], "idea")
+		return row.call("%s? a little. more in the evening.|%s? i think so. not every day.|%s? yes. don't you?" % [turn, turn, turn], "%s? sometimes. don't tell the cat.|%s? who doesn't?|%s? depends on the snacks." % [turn, turn, turn])
 	if is_.call("^(?:do|did|have|are|were|will|would|could|can|should|was|has|is|does|am|don't|aren't|isn't|didn't|won't|can't|wouldn't) you\\b|^you\\b") and (asks or not is_.call("^you\\b")):
 		if is_.call("^(?:can|could|would|will|won't) you\\b"):
 			if is_.call("\\b(?:help|try|teach|tell|explain|show)\\b"):
@@ -592,6 +621,44 @@ static func said_back(said: String) -> String:
 		said = RegEx.create_from_string(swap[0]).sub(said, swap[1], true)
 	said = said.replace("@re", "you're").replace("@ve", "you've").replace("@d", "you'd").replace("@ll", "you'll").replace("@", "you")
 	return said if said.length() <= 46 and Talking.sayable(said) == said and not YourWords.is_rude(said) else ""
+
+
+## "do you ever scratch" -> "do i ever scratch", "if i pull your tail" -> "if you pull my tail". "" if that wouldn't sound right.
+static func turned(said: String) -> String:
+	const ASKS_FOR := ["do", "did", "does", "have", "are", "were", "will", "would", "could", "can", "should", "if", "when", "what", "why", "that", "how", "where", "who", "don't", "aren't", "didn't", "won't", "can't", "and", "because", "than", "before", "after", "until", "whether"]
+	var out := PackedStringArray()
+	var words := said.to_lower().split(" ", false)
+	if words.size() > 11 or words.has("he") and words.has("she"):
+		return ""
+	for i in words.size():
+		var w := words[i]
+		var before := words[i - 1] if i > 0 else ""
+		match w:
+			"i", "me", "we", "us": w = "you"
+			"i'm", "we're": w = "you're"
+			"i've", "we've": w = "you've"
+			"i'll", "we'll": w = "you'll"
+			"i'd", "we'd": w = "you'd"
+			"my", "our": w = "your"
+			"mine", "ours": w = "yours"
+			"myself": w = "yourself"
+			"am": w = "are"
+			"your": w = "my"
+			"yours": w = "mine"
+			"yourself": w = "myself"
+			"you're": w = "i'm"
+			"you've": w = "i've"
+			"you'll": w = "i'll"
+			"you'd": w = "i'd"
+			"you", "u": w = "i" if i < words.size() - 1 and (before == "" or ASKS_FOR.has(before)) else "me"
+			"are": w = "am" if i < words.size() - 1 and words[i + 1] in ["you", "u"] or before in ["you", "u"] else "are"
+			"were": w = "was" if i < words.size() - 1 and words[i + 1] in ["you", "u"] or before in ["you", "u"] else "were"
+			"was": w = "were" if i < words.size() - 1 and words[i + 1] == "i" or before == "i" else "was"
+			"aren't": w = "not" if before in ["you", "u"] else ""
+		if w != "":
+			out.append(w)
+	var it := " ".join(out)
+	return it if it.length() <= 44 and Talking.sayable(it) == it and not YourWords.is_rude(it) else ""
 
 
 ## Is that something bad or something good that somebody tells? "" if one can't say.

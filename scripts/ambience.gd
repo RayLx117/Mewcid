@@ -153,6 +153,12 @@ func _music(delta: float) -> void:
 	_at = 0.0
 
 
+## You asked for something else.
+func another() -> void:
+	_piece = []
+	_wait = 1.5
+
+
 func _ring(kind: String, hz: float, loud: float, long: float) -> void:
 	while hz > (900.0 if kind == "pad" else 1500.0):
 		hz *= 0.5

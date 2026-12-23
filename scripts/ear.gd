@@ -43,7 +43,7 @@ static func sayings() -> Array:
 					if more[i] == "!": # said just like that it's never about one of the things here
 						one.firm = true
 					if more[i].begins_with(">"):
-						one.deed = more[i].trim_prefix(">")
+						one.deed = more[i].trim_prefix(">").replace("_", " ")
 					elif more[i].begins_with("<"): # only right after these: "<story,story more"
 						one.after = " ".join(more.slice(i)).trim_prefix("<").split(",")
 				_all.append(one)
@@ -87,7 +87,7 @@ static func _open() -> void:
 
 ## "What're you doin'" -> "what are you doing": the long way, without marks. Three dots and question marks alone are something, too.
 static func said_short(text: String) -> String:
-	return text.to_lower().replace("’", "'")
+	return RegEx.create_from_string("(?:^|(?<=[.,!?] )|(?<=^so )|(?<=^but )|(?<=^and )|(?<=^because )|(?<=^i think )|(?<=^ok ))its\\b(?! (?:name|own|tail|eyes|ears|color|house|fur|head|paws|face)\\b)|\\bits(?= (?:a|an|the|for|gonna|going|not|so|too|just|really|very|my|your|me|you|all|always|never|been|ok|okay|fine)\\b)").sub(text.to_lower().replace("’", "'"), "it's", true)
 
 
 static func words_of(text: String) -> PackedStringArray:

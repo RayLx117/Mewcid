@@ -422,6 +422,63 @@ func _the_wish(said: String) -> String:
 	return ""
 
 
+const BUILT := "\\b(?:house|home|library|castle|tower|building|cafe|shop|store|museum|school|theater|theatre|temple|bridge|rollercoaster|tree ?house|barn|hut|cabin|palace|room|hall|station|garden|park|zoo|restaurant|bakery|arcade|stadium|church|hotel|lighthouse|fort|tunnel|maze|village|observatory|greenhouse|pyramid|igloo|bar|club|gym|hospital|bank|jail|prison|mansion|villa|skyscraper|aquarium)s?\\b"
+var _ideas := []                # what you two thought of out loud: phrases, the newest last
+var _ideas_at := -1e6
+var _favorite := -1             # the one it would pick
+
+## "I have an idea for a building" "a library shaped like a fish" "or a treehouse" "which one would you pick?" "ok, let's do that".
+## The order it comes to, "?" if that's answered already, or "".
+func _ideas_of_yours(said: String) -> String:
+	var f := _f()
+	var cat := _m.whose == "cat"
+	if f.age - _ideas_at > 100.0 * maxf(_m.pace, 1.0):
+		_ideas = []
+		_favorite = -1
+	var bare := said.rstrip("?!., ")
+	if YourWords._has("\\b(?:have|had|got|here's|here is|with) (?:an|another|some|a (?:good|great|cool|crazy|new|weird|better)) ideas?\\b|\\bwhat (?:should|could|shall) (?:we|you) (?:build|make|do) next\\b|\\blet's (?:think of|brainstorm|come up with)\\b", bare):
+		_ideas = []
+		_favorite = -1
+		_ideas_at = f.age
+		return ""
+	if _ideas_at < -1e5 or f.age - _ideas_at > 100.0 * maxf(_m.pace, 1.0):
+		return ""
+	var row := func(as_cat: String, as_raccoon: String, ask := "") -> String:
+		_ideas_at = f.age
+		_later(f.pick(as_cat if cat else as_raccoon), "idea", "nothing", "", 0.6, {"kind": "talk"}, ask)
+		return "?"
+	var detail := YourWords._has("^(?:(?:and|also|oh|plus|maybe|it should have|it has|it needs|it would have|but)[, ]+)*(?:with|it has|it needs|it should have|it would have|has) ((?:an? |the |some |lots of |two |three |many )?[a-z][a-z' -]{2,34})$", bare)
+	var one := YourWords._has("^(?:(?:ooh?|or|and|maybe|like|how about|what about|also|hm+|um+|uh|wait|no|yes|yeah|ok|well|it's|just|we could (?:build|make|do)|perhaps|even better|then)[, ]+)*((?:an?|some|two|three|many|lots of) (?!lot\\b|bit\\b|little\\b|few\\b|good\\b|idea|question|while\\b|minute|second|moment)[a-z][a-z' -]{2,60})$", bare)
+	if not _ideas.is_empty() and (detail or one and not YourWords._has("\\b(?:or|instead|how about|what about|even better)\\b", bare) and YourWords._has(BUILT, _ideas[-1]) and not YourWords._has(BUILT, one.get_string(1))):
+		var more := sayable((detail if detail else one).get_string(1))
+		if more.length() < 36:
+			_ideas[-1] += (" and " if _ideas[-1].contains(" with ") else " with ") + more
+			return row.call("with %s. yes. now it has a face.|%s in it. then i'd go in there every day.|%s. good. what does one hear in there?" % [more, more, more], "with %s! drawing it in. what else?|%s? you're costing me a fortune. love it.|%s. obviously. what kind of building hasn't one?" % [more, more, more])
+	if one and one.get_string(1).split(" ").size() < 11 and _thing_in(one.get_string(1)) != "":
+		var x := sayable(one.get_string(1))
+		if x.length() > 44:
+			x = Cards.a(_thing_in(x))
+		_ideas.append(x)
+		if _ideas.size() == 1:
+			return row.call("%s. oh. i can already see it from the side. more?|%s? i closed my eyes, and there it was.|%s. yes. and what's it like inside?" % [x, x, x], "%s! bold! writing it down. what else?|%s? now we're talking. more!|%s. my paws are itching already." % [x, x, x])
+		return row.call("or %s. hm. now i want both.|%s, too? my head has rooms for that.|%s. that one makes a different noise in me." % [x, x, x], "%s?! even better! or worse! i love it.|%s. okay, now it's getting hard to choose.|or %s. you're on fire. more!" % [x, x, x])
+	if _ideas.is_empty():
+		return ""
+	if YourWords._has("\\b(?:which|what)\\b.*\\b(?:pick|choose|like|prefer|favou?rite|best|better|go with|think|first)\\b|^(?:which|which one|so which|you (?:pick|choose|decide)|your (?:pick|choice|call))$", bare):
+		_favorite = _m._rng.randi() % _ideas.size() if _favorite < 0 else _favorite
+		var x: String = _ideas[_favorite]
+		return row.call("%s. it stayed in me the longest. should we?|%s, i think. it's the one that looked back at me. yes?" % [x, x], "%s. no question. say yes, and i start.|%s! the others can be number two. should i?" % [x, x], "own")
+	var nth := YourWords._has("\\b(?:the )?(first|second|third|last|other)(?: one| idea)?$", bare)
+	if nth:
+		var i: int = {"first": 0, "second": 1, "third": 2, "last": _ideas.size() - 1, "other": (maxi(_favorite, 0) + 1) % _ideas.size()}[nth.get_string(1)]
+		_favorite = clampi(i, 0, _ideas.size() - 1)
+	if nth or YourWords._has("^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|cool|great|perfect|alright|deal|fine|nice|and|then|ha|haha)[,. ]*)*(?:(?:let's|let us|can we|we should|you should|please|can you|go|just)[, ]+)*(?:(?:do|build|make|try|go with|take|start(?: with)?|for) (?:that|it|this|them)(?: one)?|do it|build it|start|go for it|sounds good|go ahead)?(?: then| please)?$", bare):
+		var x: String = _ideas[_favorite if _favorite >= 0 else _ideas.size() - 1]
+		_ideas_at = -1e6
+		return "build %s" % x if YourWords._has(BUILT, x) else "make %s" % x
+	return ""
+
+
 var _name_me_until := -1.0
 var _named_at := -1e6
 var _wants_place := {}          # "can we move it somewhere nicer?": it asked you where to
@@ -524,6 +581,10 @@ func hear(text: String) -> void:
 	if go == "":
 		go = _the_wish(said)
 	if go == "":
+		go = _ideas_of_yours(said)
+		if go == "?":
+			return
+	if go == "":
 		go = _in_other_words(said)
 	if go == "?where":
 		_later(f.pick("yes. where do you see it?|yes. by the window, by the door, or next to something?" if _m.whose == "cat" else "sure. where to? point or say.|i was thinking that, too. where do you want it?"), "idea", "nothing", "", 0.6, {"kind": "talk"}, "own")
@@ -555,7 +616,8 @@ func hear(text: String) -> void:
 	var search := search_in(text.to_lower().replace("’", "'").strip_edges())
 	meant.ones = []
 	_m.telling.mind_the_words(said)
-	var told := _m.telling.hears(said, meant) if search.is_empty() and (not meant.kind in ["in need", "name", "sorry", "mean"] or meant.kind == "sorry" and _m.telling.is_on() and YourWords._has("\\b(?:say|said|saying|says|told|tell|write|call|text)\\b", said)) and not (_m.deeds.open.size() > 0 and meant.kind in ["yes", "no", "no idea", "please", "change"]) and f.you.hurt < 0.7 else {}
+	var sure := _m.smalltalk.hears(said, {})
+	var told := _m.telling.hears(said, meant) if search.is_empty() and not (sure.get("firm", false) and sure.score >= 0.97) and (not meant.kind in ["in need", "name", "sorry", "mean"] or meant.kind == "sorry" and _m.telling.is_on() and YourWords._has("\\b(?:say|said|saying|says|told|tell|write|call|text)\\b", said)) and not (_m.deeds.open.size() > 0 and meant.kind in ["yes", "no", "no idea", "please", "change"]) and f.you.hurt < 0.7 else {}
 	if not told.is_empty():
 		meant.saying = told
 		meant.kind = "talk" if meant.kind != "private" else "private"

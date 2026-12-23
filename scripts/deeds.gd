@@ -93,7 +93,7 @@ static func clauses(said: String) -> PackedStringArray:
 func hears(said: String) -> Dictionary:
 	said = said.strip_edges()
 	var bare := said.rstrip("?!., ")
-	if _hit("\\b(?:can|could|may|let|want to|wanna|gonna|going to|have to|gotta|will|i'll|need to) (?:i |me |us |we )?(?:to )?show (?:you|ya|u)\\b|\\b(?:have|got|made|brought|found) something (?:for you|to show)\\b|\\b(?:got|made|brought|found) you (?:something|a (?:present|gift|surprise))\\b|\\b(?:wanna|want to) see (?:something|this|what)\\b|\\bguess what i(?:'ve)? (?:have|got|made|found|brought)\\b", said):
+	if _hit("\\b(?:can|could|may|let|want to|wanna|gonna|going to|have to|gotta|will|i'll|need to) (?:i |me |us |we )?(?:to )?show (?:you|ya|u)\\b|\\b(?:have|got|made|brought|found) something (?:for you|to show)\\b|\\b(?:got|made|brought|found) you (?:something|a (?:present|gift|surprise))\\b|\\b(?:wanna|want to) see (?:something|this|what)\\b|\\bguess what i(?:'ve)? (?:have|got|made|found|brought)\\b|^(?:hey |ok |look,? |here,? |wait,? )*(?:look (?:at )?what i(?:'ve| just)? (?:made|found|have|got|built|brought|drew|did)|(?:it's|its|this is|that's|these are|i made (?:this|it|something)|i built (?:this|it)|here is a (?:gift|present)|here's a (?:gift|present)) (?:all |just )?for (?:you|u|ya))$", said.rstrip("?!., ")):
 		return {"what": "look", "about": "", "how": ""}
 	if _hit(POLITE + "(?:look(?: here| at (?:this|that|what i).*)?|check (?:this|that|it) out|see this|what do you think(?: (?:of|about) (?:this|that|it)(?: one)?)?|do you (?:like|know) (?:this|that)(?: one| thing)?|what(?:'s| is) (?:this|that)(?: thing)?|do you know what (?:this|that|it) is)$", bare):
 		return {"what": "look", "about": "", "how": "this"}
