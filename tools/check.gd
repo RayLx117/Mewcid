@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "walls" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -76,6 +76,9 @@ func _run() -> void:
 	if part in ["", "talk"]:
 		_check_understanding()
 		await _check_talking(number)
+	if part in ["", "chats"]:
+		_check_lines()
+		await _check_chats(number)
 	if part in ["", "says"]:
 		await _check_saying(number)
 	if part in ["", "inner"]:
@@ -83,6 +86,8 @@ func _run() -> void:
 	if part in ["", "builds"]:
 		_check_blueprints(number)
 		await _check_building(number)
+	if part in ["", "megas"]:
+		await _check_mega(number)
 	if part in ["", "walls"]:
 		await _check_walls(number)
 	if part in ["", "lived"]:
@@ -201,6 +206,126 @@ func _check_understanding() -> void:
 	mind.free()
 	_check(not PlayerBody.is_sound({"where": "hand", "spot": [0.0, 9.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}) and PlayerBody.is_sound({"where": "foot", "spot": [0.0, 0.0, 0.0], "size": [0.1, 0.1, 0.1], "color": "ff0000"}), "only wears what makes sense", true)
 	print("ok    understands you, or knows that it doesn't")
+
+
+## Every line they can say: only letters the game has, short enough to read, and what comes after something comes after something there is.
+func _check_lines() -> void:
+	var bad := []
+	var kinds := {"telling": true, "remark": true, "bye": true, "tired": true, "down": true, "glad": true, "sweet": true, "sorry": true, "thanks": true, "hello": true, "how": true, "love": true, "why": true, "sleep": true, "thing": true}
+	var after := []
+	var letters := RegEx.create_from_string("^[a-zA-Z0-9.,!?':/ -]+$")
+	for file: String in ["sayings", "more_ways", "tellings", "takes"]:
+		for line in FileAccess.get_file_as_string("res://data/%s.txt" % file).split("\n", false):
+			if file == "sayings" and line.begins_with("["):
+				kinds[line.get_slice("[", 1).get_slice("]", 0)] = true
+				var row := YourWords._has("<(?=\\S)([a-z0-9' ,]+?)(?: !| >|$)", line.get_slice("]", 1))
+				if row:
+					after.append_array(Array(row.get_string(1).split(",")).map(func(k: String) -> String: return k.strip_edges()))
+			if not line.left(2) in ["= ", "~ "]:
+				continue
+			for one in line.substr(2).split("|"):
+				var plain := RegEx.create_from_string("\\{[a-z_0-9']+\\}").sub(one.strip_edges(), "x", true)
+				if plain == "" or plain.length() > 84 or letters.search(plain) == null:
+					bad.append("%s: %s" % [file, one])
+	_check(bad.is_empty(), "%d lines can't be shown: %s" % [bad.size(), bad.slice(0, 4)], true)
+	var lost := after.filter(func(k: String) -> bool: return not kinds.has(k))
+	_check(lost.is_empty(), "nothing comes after %s" % [lost], true)
+	for row: Array in [["hell yeah", 1], ["sure", 1], ["go for it", 1], ["nah", -1], ["i'd rather not", -1], ["maybe later", -1], ["the sky is blue", 0]]:
+		_check(Talking.agrees(row[0]) == row[1], "\"%s\" is %d" % [row[0], Talking.agrees(row[0])], true)
+	print("ok    every line can be said")
+
+
+## Whole little conversations (chats.txt), in a world with things and a building in it.
+func _check_chats(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	FarMind.unseen = true
+	var main := _open_world()
+	await process_frame
+	main.mind.set_process(false)
+	main.mind.with_pictures = false
+	main.mind.use_rng_seed(number)
+	var w: World = main.world
+	if w.friend == null:
+		w.arrive()
+	w.friend.set_process(false)
+	w.friend.with_pictures = false
+	w.friend.use_rng_seed(number + 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var man := Manner.born(rng)
+	man.roof = "open"
+	w.friend.architect.manner = man
+	var p: Dictionary = main.mind._order.start_room("sea", rng, Vector2i(8, 7))
+	p.erase("for")
+	w.buildings.complete(w.buildings.begin(w.buildings.plan_house(p, man, rng, "house"), {"part": int(p.id), "name": "library", "for": "books", "by": "raccoon"}))
+	var names := ["whale", "lighthouse", "teapot", "cactus"]
+	for i in names.size():
+		var m: CatMind = main.mind if i % 2 == 0 else w.friend
+		var item := m._new_job("piece")
+		var known := StarterDesigns.LIST.filter(func(d: Dictionary) -> bool: return d.name == names[i])
+		m._idea = {"what": "piece", "recipe": known[0].duplicate(true) if not known.is_empty() else Cards.recipe(names[i]), "why": ""}
+		m._add_subject(item)
+		item.podium = 0.0
+		m._settle_on(item, main.mind._order.best_spot(item, p, [], rng))
+		item.by = "cat"
+		item.placed = World.design_of(item.recipe).order.size()
+		w._take_in(item)
+		w.reserve(item)
+		w.tiles.add(item, w.spawn(item))
+	var c := Order.area(p).get_center()
+	main.player.position = Vector3(c.x, 0, c.y)
+	for m in w.minds():
+		m.cat.position = Vector3(c.x + 1.0, 0, c.y + 1.0)
+	var who: CatMind = main.mind
+	var all := 0
+	var wrong := []
+	for line in FileAccess.get_file_as_string("res://tools/chats.txt").split("\n", false):
+		if line.begins_with("#"):
+			continue
+		var said := line.get_slice("\t", 0)
+		var wants := line.get_slice("\t", 1)
+		if not said.begins_with("+ "):
+			who = w.friend if said.begins_with("r: ") else main.mind
+			who.talking.now.forget()
+			who.telling.what = ""
+			who.games.on = ""
+			who.deeds.open = {}
+			who.deeds.latest = {}
+			who.deeds.following = 0.0
+			who.refer.last = -1
+			who.refer.last_b = -1
+			who.refer.open = {}
+			who.agenda.list.clear()
+			who.smalltalk.kinds.clear()
+			who.smalltalk.last_kind = ""
+			w.buildings.requests.clear()
+			who._rest()
+		who.talking._reply = {}
+		who.talking._wait = -1.0
+		who.feelings.asleep = false
+		who.feelings.you.hurt = 0.0
+		who.sharing.mad = 0.0
+		var got := []
+		var on := func(text: String, _tone: String) -> void: got.append(text)
+		who.feelings.spoke.connect(on)
+		who.talking.hear(said.trim_prefix("r: ").trim_prefix("+ "))
+		var r: Dictionary = who.talking._reply
+		var ones: Array = r.get("meant", {}).get("ones", []).map(func(o: Dictionary) -> String: return "%s(%s%s)%s" % [o.what, o.get("name", o.about), "; " + str(o.how) if str(o.how) != "" else "", "?" + str(o.ask) if o.get("ask", "") != "" else ""])
+		var deed := str(r.get("deed", ""))
+		var came := "%s | !%s | %s" % [r.get("meant", {}).get("kind", ""), deed, ", ".join(ones)]
+		for i in 160:
+			who.talking.tick(0.05)
+		who.feelings.spoke.disconnect(on)
+		all += 1
+		var right := ones.is_empty() and not deed in ["make", "build", "draw", "sculpt"] if wants == "-" else Array(wants.split("|")).any(func(x: String) -> bool: return came.contains(x))
+		if not right or got.is_empty():
+			wrong.append("%s => %s %s" % [said, came, got])
+	for x: String in wrong:
+		print("      ", x)
+	_check(wrong.size() <= all * 0.03, "%d of %d things in a conversation come out right" % [all - wrong.size(), all], true)
+	main.queue_free()
+	await process_frame
+	print("ok    keeps up with whole conversations")
 
 
 ## Words between you: what belongs together, what comes back days later, what it finds out for you, and what it never keeps.
@@ -3683,7 +3808,7 @@ func _check_temper(main: Node3D, mind: CatMind) -> void:
 	var warm: float = f.you.warmth
 	mind.talking.hear("hello")
 	mind.talking.tick(3.0)
-	_check(said[-1][0].contains("mad") or said[-1][0].contains("nice"), "it tells you: %s" % said[-1][0])
+	_check(said[-1][0].contains("mad") or said[-1][0].contains("nice") or said[-1][0].contains(" back"), "it tells you: %s" % said[-1][0])
 	sharing.you_put(dear)
 	mind.talking.tick(3.0)
 	_check(sharing.mad < 0.3 and f.you.warmth >= warm, "putting it back makes up for it (%.2f)" % sharing.mad)
@@ -5371,6 +5496,49 @@ func _check_gardens(rng: RandomNumberGenerator) -> void:
 				bad.append(kind)
 	_check(bad.is_empty() and most < 5000, "and so do big buildings (up to %d blocks) %s" % [most, str(bad)])
 	_check(Manner.read("A zen garden is a dry landscape of raked gravel.", "Japanese garden").get("garden") == "zen" and Manner.read("The city has a grid plan with rectangular blocks.", "A city").get("layout") == "grid", "a text about gardens or cities teaches him that, too")
+
+
+## Something enormous: ordered in the chat, thought of, built up to the end, talked about, and still there after loading.
+func _check_mega(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, 150)
+	if world.friend == null:
+		world.arrive()
+	var his := world.friend
+	his.set_process(false)
+	his.with_pictures = false
+	his.use_rng_seed(number + 3)
+	his.talking.hear("build me a mega structure")
+	_check(world.buildings.requests.size() == 1 and Mega.is_order(world.buildings.requests[0].get("building", "")), "something enormous is on his list: %s" % [world.buildings.requests])
+	var is_mega := func(b: Dictionary) -> bool: return Buildings.plan_of(b).get("kind", "") == "mega"
+	var hours := _live(world, mind, func() -> bool: return world.buildings.list.any(is_mega), 5400.0)
+	var megas := world.buildings.list.filter(is_mega)
+	_check(not megas.is_empty(), "he thought of one after %d minutes" % roundi(hours / 60.0))
+	if megas.is_empty():
+		await _close_world(main)
+		return
+	hours = _live(world, mind, func() -> bool: return megas[0].phase == "done", 14400.0)
+	var blocks := Blueprint.blocks(Buildings.plan_of(megas[0])).size()
+	_check(megas[0].phase == "done", "%s stands after %d minutes (%s, step %s of %d)" % [megas[0].name, roundi(hours / 60.0), megas[0].phase, megas[0].get("step"), blocks])
+	var told := his.refer.asks("how did you come up with the " + str(megas[0].name))
+	his.talking.hear("tell me about the " + str(megas[0].name))
+	print("      ", megas[0].name, ": ", megas[0].get("says"), " ", told.get("says", ""))
+	var name: String = megas[0].name
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	megas = world.buildings.list.filter(is_mega)
+	_check(megas.size() == 1 and megas[0].name == name and megas[0].phase == "done" and Mega.is_sound(Buildings.plan_of(megas[0])), "it still stands after loading")
+	await _close_world(main)
+	print("ok    builds something enormous")
 
 
 func _check_building(number: int) -> void:

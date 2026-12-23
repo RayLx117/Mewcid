@@ -1983,7 +1983,7 @@ it was not fun
 = oh. then it's over now. that's the good part.|hm. come, look at something nice.
 ~ ugh. forget it. here it's better.|sounds like something to never do again.
 
-[missing somebody] sad >come
+[missing somebody] sad >come !
 my friend moved away
 i miss my friend
 i miss my family
@@ -1999,6 +1999,22 @@ my boyfriend broke up with me
 we broke up
 i lost my friend
 i lost somebody
+i miss my mom
+i miss my dad
+i miss my parents
+i miss my grandma
+i miss my grandpa
+i miss my sister
+i miss my brother
+i miss my girlfriend
+i miss my boyfriend
+i miss my husband
+i miss my wife
+i miss my kids
+i miss my old friends
+i miss her so much
+i miss him so much
+i miss everyone
 = missing somebody is heavy. put some of it on me.|then think of them out loud. i'll listen.
 ~ come here. that's a hole no block fits in. i know.|tell me about them. i want to know who they are.
 
@@ -3460,7 +3476,14 @@ how is that funny
 = neither do i. but it makes a nice sound at the end.|you have to say it slowly. then it's not funny, but it's warm.
 ~ if i explain it, it dies. let it live.|think about it tonight. you'll laugh at three in the morning.
 
-[joke bad] happy <joke
+[joke bad] happy <joke !
+that was so bad
+that was awful
+that was lame
+boo
+that is a dad joke
+that is not funny
+that was not funny
 that was terrible
 lol that was terrible
 that was so bad
@@ -3574,14 +3597,14 @@ he barks a lot
 = i can see it a bit, when you say it like that.|you look warm when you talk about it.
 ~ sounds like my kind of person.|i like them already. any vices?
 
-[brought back] idea <trip bring
+[brought back] idea <will bring you,should i bring
 what do you want
 what should i bring
 anything special
 = something small that was lying around. with the smell still on it.|a stone. a round one, if there is one.
 ~ a brick. every place has a different brick.|snacks. foreign snacks.
 
-[test why] idea <why,why more
+[test why] idea <why
 but why
 why though
 and why is that
@@ -4377,7 +4400,7 @@ what is it like being a raccoon
 = like a room with many small drawers. one is always open.|quiet, with one bright thing in the middle. today it's you.
 ~ like a building site at night. all lights on. nobody has a permit.|loud. good loud. there's music and somebody's always hammering.
 
-[why that thought] idea <what are you thinking,thinking,look like in head,what kind,secret,favorite thing,favorite other,want for christmas
+[why that thought] idea <what are you thinking,what are you thinking of,look like in head,what kind,secret,favorite thing,favorite other,want for christmas
 why that
 why
 how come
@@ -5485,7 +5508,7 @@ it worked
 = oh good. was there a moment when you knew it?|then the worry was only a noise. good.
 ~ ha! i knew it. i had a good feeling in my left whisker.|see? all that sweating for nothing. tell me everything.
 
-[made it how] idea <most,thing,what do
+[made it how] idea <thing,remark
 how did you come up with that
 how did you think of that
 how did you get that idea
@@ -6673,7 +6696,7 @@ i was in a meeting all day
 = sit straight, say one good thing, and look at the window for the rest.|five minutes is long, if you do nothing in it. do nothing with me.
 ~ meetings. everybody talks, nobody lifts. bring snacks.|nod a lot. say 'let's circle back'. works every time.
 
-[crush unseen] sad <crush,like someone,does he like me,in love
+[crush unseen] sad <got somebody,like someone,thinks of you,been in love
 they do not know i exist
 she does not know i exist
 he does not know i exist
@@ -8975,7 +8998,7 @@ i only slept three hours
 = oh no. then everything's too loud today. we do small things. quiet ones.|was it your head, or the pillow? i can lend you a corner.
 ~ rough. sit. doctor raccoon says: no plans, only snacks.|then you get the soft chair today. house rule.
 
-[monster in dream] scared <nightmare
+[monster in dream] scared <dreams,dream what,dream weird
 there was a monster in it
 it was a monster
 there was a monster
@@ -11861,7 +11884,7 @@ i have a stupid question
 = yes. i like questions. they've got a hole in them, and one can look in.|ask. i've got my listening ears on. they're the same ears.
 ~ questions! my best subject. go.|shoot. if i don't know it, i'll say it with confidence.
 
-[hear the purr] happy <do you purr,raccoon sound,purr !
+[hear the purr] happy <meow,raccoon sound !
 can i hear it
 let me hear it
 show me
@@ -11883,7 +11906,7 @@ what should i do now
 = order a thing, and watch it grow. or we walk. or we only sit, that's allowed.|say an animal and a color. i'll make it, and you say if it looks right.|tell me one thing from your day. then i have something to do, too.
 ~ okay! options: order a building. race me. or tell me what this city's missing.|say 'build me a ...' and finish the sentence. best game there is.|we could look at what's new. we could make something new. i vote second.
 
-[did that already] idea <what to do,bored,bored here,i am bored !
+[did that already] idea <what to do,bored me,are you bored,tired of building !
 i already did that
 i did that already
 did that
@@ -11996,7 +12019,7 @@ you have so much stuff
 = every one of them came from somewhere. i know them all by the way they stand.|i can look for one i don't need. ... no. i need that. and that.
 ~ throw away? that word's banned in this city.|too much stuff? that's called a collection. say which one, and i'll think about it.
 
-[guess it] happy <gift,its for you,i got you something,guess !
+[guess it] happy <gift,its for you !
 guess what it is
 guess
 can you guess
@@ -14069,3 +14092,32 @@ i mean why not
 well why not
 = good. that's how most nice things start.|okay. then we do, and look what comes.
 ~ that's the spirit. half my city started with 'why not'.|exactly! no reason is the best reason.
+
+[make friends how] idea !
+how do i make friends
+how do you make friends
+how can i make friends
+how do i make new friends
+how do i find friends
+i do not know how to make friends
+i am bad at making friends
+i want to make friends
+i have no friends
+= sit near somebody, and don't want anything. it works on me.|come back often. that's all i did with you, and look.
+~ share a snack. it has never failed me. well, once. with a goose.|say hi first. it's scary for two seconds. then it's over.
+
+[missing far] sad <missing somebody,missing far,gone a while !
+she lives far away
+he lives far away
+they live far away
+she lives in another country
+he lives in another city
+we live far apart
+i have not seen her in years
+i have not seen him in years
+i have not seen them in a long time
+i do not see her often
+we do not see each other much
+i only see her at christmas
+= far is a big word for such a small somebody. do you hear their voice sometimes?|then write them something small. small things travel well.
+~ that's a lot of road between two people. call them. today. i'll wait.|far away is the worst floor plan there is. when do you see them next?

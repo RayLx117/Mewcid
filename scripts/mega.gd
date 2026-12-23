@@ -889,11 +889,11 @@ static func is_understood(u: Variant) -> bool:
 
 
 ## Words for something this big, when somebody orders one.
-const ORDERS := "mega ?(?:structures?|builds?|build|city|tower|cities|buildings?)|sky ?(?:city|bridge|scraper city|scraper|street|town|village)|(?:flying|floating|hanging|vertical) (?:city|town|village|street|garden)|(?:city|town|village|street) in the (?:sky|air|clouds)|arcology|space elevator|(?:tower|stairs|stairway|bridge|road) to (?:the )?(?:sky|clouds?|heaven|moon|stars|space)|super ?(?:structure|tower)|giant (?:city|bridge)|bridge"
+const ORDERS := "mega ?(?:structures?|builds?|build|city|tower|cities|buildings?)|sky ?(?:city|bridge|scraper city|scraper|street|town|village)|(?:flying|floating|hanging|vertical) (?:city|town|village|street|garden)|(?:city|town|village|street) in the (?:sky|air|clouds)|arcology|space elevator|(?:tower|stairs|stairway|bridge|road) to (?:the )?(?:sky|clouds?|heaven|moon|stars|space)|super ?(?:structure|tower)|giant (?:city|bridge)"
 
 
 static func is_order(building: String) -> bool:
-	return building != "" and Pastime._match("(?i)^(?:" + ORDERS + ")$").search(building) != null
+	return building != "" and Pastime._match("(?i)^(?:" + ORDERS + "|bridge)$").search(building) != null
 
 
 ## What the words of an order want from it: {move: how much, "hubs", "tall"}.
@@ -1465,8 +1465,13 @@ static func walls(plan: Dictionary, all: Array) -> Dictionary:
 static func spot_for(world: World, f: Form, near: Vector2, rng: RandomNumberGenerator) -> Vector2:
 	var feet := footprint(f)
 	var ground := world.ground
-	for i in 160:
-		var at := near + Vector2.from_angle(rng.randf() * TAU) * (18.0 + i * 0.42)
+	var reach := 0.0
+	for r: Array in feet:
+		reach = maxf(reach, maxf(maxf(-r[0].position.x, -r[0].position.y), maxf(r[0].end.x, r[0].end.y)))
+	if ground.extent < reach + 75.0: # the world is as big as it has to be
+		ground.grow(reach + 75.0)
+	for i in 700: # further and further out
+		var at := near + Vector2.from_angle(rng.randf() * TAU) * (18.0 + i * 0.2)
 		at = Vector2(Halls.corner_of(Vector2i((at / Halls.TILE).round())))
 		if feet.any(func(r: Array) -> bool: return Rect2(r[0].position + at, r[0].size).intersects(Town.LOBBY.grow(3.0))):
 			continue

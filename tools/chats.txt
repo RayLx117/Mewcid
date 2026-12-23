@@ -1,0 +1,93 @@
+# Whole little conversations. What you say, then what it should come to: a piece of "kind | deed | orders" (or several, with |), or "-" for: no order at all.
+# "r: " is for the raccoon, "+ " goes on with the talk. Everything must get an answer, too.
+make a bridge	!make
++ over the river	change(the bridge; over the river)
+make a lamp	!make
++ on top of the library	change(the lamp; on top of the library)
+make a kite	!make
++ made of glass	change(the kite
+make me a dragon	!make
++ no wait a unicorn	!make
++ make it pink	change(the unicorn; make it pink)
+make a frog	!make
++ cancel it	cancel(the frog
+build me a room	build
++ with a bed	change(the room; with a bed)
++ and a window	change(the room; with a window)
++ and paint it blue	change(the room; paint it blue)
+r: build me a room	build
++ with a bed	change(the room; with a bed)
++ and a window	change(the room; with a window)
+can i have your hammer	make(hammer)?offer
++ why not	make(hammer)
+can i have your hammer	make(hammer)?offer
++ nah	nothing(hammer)
+r: can i have your hammer	make(hammer)?offer
++ hell yeah	make(hammer)
+can i have a hammer	!make
+make the whale blue	change(the whale; blue)
+throw the teapot in the trash	apart(
+move the whale next to the library	move(the whale; next to the library)
+call the whale bob	name(the whale; bob)
+turn the lighthouse around	turn(
+take the cactus apart	apart(
+where is the whale	thing
+who made the lighthouse	thing
+make it less dark	change
+can we make a haunted house	build
+could you build us a plane	!make
+simon says hop	!hop
+im going to bed	!bed
+its my birthday	!surprise
+i cant stop laughing	-
++ a video	-
+how was your day	-
+i had a terrible day	-
++ my boss yelled at me	-
++ i just want to sleep	-
+my dog died	-
+i got the job	-
+make sure you eat	-
+lets make it work	-
+ill make it up to you	-
+make yourself at home	-
+i have to make dinner	-
+that makes sense	-
+i dont like that man	-
+that isnt a good deal	-
+ok so then why dont you just go	-
+the movie was bad	-
++ the ending made no sense	-
+we need to take out the trash	-
+i take the bus to work	-
+she put her phone away	-
+he builds houses for a living	-
+do you want one	-
+what do you think of pizza	-
+why is the sky blue	-
+are you happy	-
+do you love me	-
+im sorry	-
+thank you	-
+youre the best	-
+wyd	-
+idk what to do anymore	-
+u ok	-
+lol	-
+brb	-
+sure. my mom called today	-
+r: how was your day	-
+r: i had a terrible day	-
++ my boss yelled at me	-
+r: my dog died	-
+r: i got the job	-
+r: make sure you eat	-
+r: that makes sense	-
+r: the movie was bad	-
+r: we need to take out the trash	-
+r: are you happy	-
+r: do you love me	-
+r: whats your favorite building	-
+r: thank you	-
+r: youre annoying	-
+r: im bored	-

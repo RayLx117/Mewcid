@@ -45,6 +45,9 @@ func hears(said: String, names: Dictionary) -> Dictionary:
 		var joke := _right_now(said)
 		if not joke.is_empty():
 			return joke
+	var after := _going_on(said)
+	if after.get("firm", false) and after.get("score", 0.0) >= 0.97: # "that was terrible", after a joke
+		return after
 	var sure := Ear.hears(said, _m.whose, names)
 	if sure.get("firm", false) and sure.score >= 0.97: # "you or him?" isn't always about which one
 		return sure

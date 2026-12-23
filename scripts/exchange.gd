@@ -112,7 +112,7 @@ func belongs(text: String, meant: Dictionary) -> Dictionary:
 		var again := _m.talking.understand(whole)
 		if again.about == about and not again.kind in ["", "topic"]:
 			return again
-		if meant.kind in ["", "topic", "doing"] and (meant.about == "" or meant.kind == "") and not said.strip_edges().ends_with("?") and said.split(" ", false).size() < 3 and Gist.asks(said) == false:
+		if meant.kind in ["", "topic", "doing"] and (meant.about == "" or meant.kind == "") and not said.strip_edges().ends_with("?") and (said.split(" ", false).size() < 3 or _is("^(?:they|these|those)(?:'re| are) (?:so |very |really |too |pretty |quite |all )*[a-z]+[.! ]*$", said)) and Gist.asks(said) == false:
 			return {"kind": "listens", "about": about, "word": _last_word(said)}
 	return meant
 

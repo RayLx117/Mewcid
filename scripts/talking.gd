@@ -11,7 +11,7 @@ extends RefCounted
 ## Who finds the words: the big mind you linked (far_mind.gd) for what is hard, the small model on this computer (brain.gd)
 ## for the rest, and its instinct if there is neither. What really happens goes through deeds.gd in all three cases.
 
-const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|restaurant|bakery|arcade|stadium|hotel|zoo|hospital|aquarium|cinema|movie theater|police station|fire station|supermarket|planetarium|bathhouse|tavern|clubhouse|bookstore|laboratory|farm|post office|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
+const BUILDINGS := Mega.ORDERS + "|house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|restaurant|bakery|arcade|stadium|hotel|zoo|hospital|aquarium|cinema|movie theater|police station|fire station|supermarket|planetarium|bathhouse|tavern|clubhouse|bookstore|laboratory|farm|post office|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
 const LOOKS := "big|bigger|huge|giant|small|smaller|little|tiny|tall|taller|high|higher|low|lower|shorter|wide|wider|narrow|narrower|long|longer|round|rounder|darker|brighter|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "follow", "leave", "play", "sleep", "look", "make", "draw", "act", "look up"] # what the small model may choose
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
@@ -151,6 +151,11 @@ func understand(text: String) -> Dictionary:
 		return {"kind": "private", "about": ""}
 	if _m.whose == "raccoon": # "build something tall": he knows what that is
 		var any := YourWords._has("\\b(?:build|make|create|construct|design) (?:me |us )?((?:something|anything|the) (?:really |very |super |so |as )*(?:tall|big|huge|high|giant|enormous|massive|crazy|insane|epic|grand|amazing|impressive|biggest|tallest|highest|craziest|coolest)(?: thing| building)?\\b.*)$", said)
+		if any and YourWords._has("\\b(?:big|huge|giant|enormous|massive|crazy|insane|epic|grand|impressive|biggest|craziest|coolest)\\b", any.get_string(1)):
+			return {"kind": "build", "about": "mega structure", "building": "mega structure", "words": Gate.cut(Gate.plain(any.get_string(1)), 160)}
+		var spans := YourWords._has("\\b(?:build|make|create|construct|design|i want|i need) (?:me |us )?(?:an? |the |some )((?:[a-z]+ ){0,3}bridge)\\b(.*)$", said)
+		if spans:
+			return {"kind": "build", "about": "bridge", "building": "bridge", "words": Gate.cut(Gate.plain(spans.get_string(1) + spans.get_string(2)), 160)}
 		if any:
 			return {"kind": "build", "about": "tower", "building": "tower", "words": Gate.cut(Gate.plain(any.get_string(1)), 160)}
 	for t: Array in _tests:
@@ -718,6 +723,10 @@ var _picked := ""               # what it thought of when you only said how it s
 var _picked_at := -1e6
 
 func _in_other_words(said: String) -> String:
+	if now.is_open() and YourWords._has("^(?:ha(?:ha)*|lol|ok|and|please|now|yes|no|wait|oh|hm+|cool|nice|,| )*(?:(?:tell me |do |say |give me |got |let's hear )?(?:another|one more|a different one|a new one|a better one|a second one)(?: one)?|again|more|next(?: one)?|encore)(?: please| then| now)*[.!? ]*$", said):
+		for row: Array in [["joke", "tell me a joke"], ["secret", "tell me a secret"], ["sing", "sing me a song"], ["something weird", "tell me something weird"], ["learned", "tell me something weird"], ["another fact", "tell me something weird"]]: # "another one", after a joke
+			if _m.smalltalk.last_kind.begins_with(row[0]):
+				return row[1]
 	var again := _the_order_again(said)
 	if again != "":
 		return again
@@ -735,6 +744,8 @@ func _in_other_words(said: String) -> String:
 	var f := _f()
 	# "make something that flies", "something cozy would be nice"
 	var some := YourWords._has("^(?:.*\\b)?(?:make|build|draw|paint|create|sculpt|want|need|like|love|have) (?:me |us |for me )?((?:something|anything) .{3,50})$|^(?:.*\\b(?:but|so|and|maybe|well|idk) )?((?:something|anything) .{3,40}?) (?:would|could|might|will) (?:be|look) (?:nice|good|cool|great|fun|awesome|lovely|perfect|cute)(?: .{0,20})?$", bare)
+	if some and _m.whose == "raccoon" and YourWords._has("\\b(?:build|make|create|design|construct)\\b", bare) and YourWords._has("\\b(?:big|huge|giant|enormous|massive|crazy|insane|epic|grand|impressive|biggest|craziest|coolest)\\b", some.get_string(1) + some.get_string(2)):
+		some = null # he knows what that is
 	if some and YourWords._has("\\b(?:not|don't|didn't|never|to (?:say|tell|ask|show)|wrong|else)\\b", some.get_string(1) + some.get_string(2)) == null and YourWords._has("^(?:do|did|does|have|are|is) (?!you think you c)", bare) == null:
 		var how := Something.asked(some.get_string(1) + some.get_string(2))
 		var color := YourWords._has("\\b%s\\b" % Something.COLOR, how)
@@ -1659,7 +1670,7 @@ func _by_instinct(meant: Dictionary) -> void:
 	if _m.smalltalk.last_kind != "":
 		_m.smalltalk.kinds.append(_m.smalltalk.last_kind)
 		_m.smalltalk.kinds = _m.smalltalk.kinds.slice(-3)
-	_m.smalltalk.last_kind = meant.saying.kind if meant.has("saying") else (meant.kind if meant.kind in ["bye", "tired", "down", "glad", "sweet", "sorry", "thanks", "hello", "how", "love", "why", "sleep"] else "")
+	_m.smalltalk.last_kind = meant.saying.kind if meant.has("saying") else (meant.kind if meant.kind in ["bye", "tired", "down", "glad", "sweet", "sorry", "thanks", "hello", "how", "love", "why", "sleep", "thing"] else "")
 	if meant.has("saying"):
 		var row := _m.smalltalk.answer(meant.saying)
 		if f.you.hurt > 0.5 and row[2] != "":

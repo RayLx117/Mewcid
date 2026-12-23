@@ -401,6 +401,9 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				var missing: String = _m.refer.pick(about, [], false).missing
 				if missing != "":
 					return _offered(one, missing)
+				var moving := find_thing(about)
+				if what in ["change", "apart"] and not moving.is_empty() and _world().is_in_use(moving):
+					return no.call("the %s is still on its way. ask me when it stands" % World.name_of(moving))
 				return no.call("i don't see that one here" if what in ["change", "apart"] else "that isn't one of the plans")
 			if found.size() > 1:
 				if found.all(func(p: Dictionary) -> bool: return p.kind == "thing"):
