@@ -1,4 +1,4 @@
-// An eye: one soft-edged rectangle facing the camera, white at the sides, dark inside.
+// An eye: one soft-edged rectangle on the face, turning and tilting with the head, white at the sides, dark inside.
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
@@ -26,9 +26,12 @@ void vertex() {
 		seen += d < 0.01 || d > -center.z - 0.28 ? 1.0 : 0.0;
 	}
 	visible_amount = smoothstep(0.12, 0.3, facing) * smoothstep(0.2, 0.9, seen / 3.0);
-	shown_size = size * vec2(clamp(facing * 1.12, 0.05, 1.0), open);
+	shown_size = size * vec2(1.0, open);
+	// Lies on the face. Seen from the front the head's own right is on the left.
+	vec3 across = -normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	vec3 up = normalize((MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	center += normalize(-center) * 0.1;
-	POSITION = PROJECTION_MATRIX * vec4(center + vec3(VERTEX.xy * shown_size, 0.0), 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(center + across * VERTEX.x * shown_size.x + up * VERTEX.y * shown_size.y, 1.0);
 }
 
 void fragment() {
