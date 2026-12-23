@@ -751,6 +751,8 @@ func _weigh(much: float, why := "") -> void:
 func _drifts() -> bool:
 	if _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > 0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand()):
 		return false
+	if not _waiting_game(options()).is_empty(): # a puzzle comes first
+		return false
 	_drifted = true
 	var on_mind := something_on_its_mind()
 	if on_mind == "":
