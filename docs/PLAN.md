@@ -562,7 +562,8 @@ world turns out different and none gets stuck.
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
 **Next, after the first test on your PC** (your note of December 22)
-1. The main menu screen, and its settings
+1. The main menu screen, and its settings (first version built, see `scripts/panel.gd`: the living world behind it, worlds to go back to, settings
+   in six groups; waiting for your tweaks)
 2. Linking Claude, or another AI, to the game: write the instructions, try them, and settle how it works on both sides, in the game and in
    what gets sent to the new Claude Code session
 3. Sound: the music, the talking sounds, and a few of the "action" sounds

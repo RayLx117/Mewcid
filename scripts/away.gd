@@ -42,6 +42,10 @@ func _init(the_main: Node3D, hours: float) -> void:
 	back.color = DARK
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
+	var name := Menu.Name.new()
+	name.dot = 10.0
+	name.position = Vector2(Menu.LEFT, 58)
+	add_child(name)
 	var middle := CenterContainer.new()
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(middle)

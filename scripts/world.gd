@@ -57,6 +57,7 @@ static var lives_on := true # while the game is closed
 var gone_for := 0.0       # hours the game was closed
 var you_were := Vector3.INF # where you stood, while you aren't there
 var watched_from := Vector3.INF # where the camera is, while you are only that, see watching.gd
+var is_new := false        # nobody was ever here
 var away := false         # they're living through the time you missed, see away.gd
 var computer: Computer
 
@@ -122,6 +123,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
+		is_new = true
 		Cards.from_data(null)
 		Pastime.from_data(null)
 		Feast.from_data(null)
@@ -887,14 +889,60 @@ func _write(data: Dictionary, older: bool) -> void:
 
 ## Puts the current world aside (it isn't deleted) and starts an empty one.
 func start_over() -> void:
+	_put_aside()
+	get_tree().reload_current_scene()
+
+
+## What there was before, the newest first: {"file", "when", "things", "loves", "age"}
+static func earlier_ones() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var form := RegEx.create_from_string("^old-(\\d{4}-\\d\\d-\\d\\d)T(\\d\\d)-(\\d\\d)-\\d\\d\\.json$") # not the copies of them
+	var names := Array(DirAccess.get_files_at(folder))
+	names.sort()
+	names.reverse()
+	for name: String in names:
+		var m := form.search(name)
+		if m == null or out.size() >= 12:
+			continue
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(folder.path_join(name))) != OK or not json.data is Dictionary or json.data.get("version") != VERSION or not json.data.get("items") is Array:
+			continue
+		var f: Dictionary = json.data.feelings if json.data.get("feelings") is Dictionary else {}
+		var loves := str(f.get("into", ""))
+		out.append({"file": name, "when": "Until %s, %s:%s" % [m.get_string(1), m.get_string(2), m.get_string(3)], "things": json.data.items.size(), "loves": loves if loves != "" else str(f.get("obsession", "")), "age": float(f.get("age", 0.0))})
+	return out
+
+
+static func in_words(things: int, loves: String, age: float) -> String:
+	var out := "%d %s, %s old" % [things, "thing" if things == 1 else "things", "%d minutes" % maxi(roundi(age / 60.0), 1) if age < 5400.0 else "%d hours" % roundi(age / 3600.0)]
+	return out + (". The cat can't stop thinking about %s." % Feelings.plural(loves) if loves != "" else ".")
+
+
+## Back to one of them. The one you were in takes its place in the list.
+func go_to(old: String) -> void:
+	if take_back(old):
+		get_tree().reload_current_scene()
+
+
+func take_back(old: String) -> bool:
+	if old != old.get_file() or _read(folder.path_join(old)).is_empty():
+		return false
+	_put_aside()
+	return DirAccess.rename_absolute(folder.path_join(old), _file(0)) == OK
+
+
+func _put_aside() -> void:
 	save()
 	mind = null # so nothing saves over the new one
-	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	var now := Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system())
+	var stamp := ""
+	while stamp == "" or FileAccess.file_exists(folder.path_join("old-%s.json" % stamp)): # never over another one
+		stamp = Time.get_datetime_string_from_unix_time(now).replace(":", "-")
+		now += 1
 	DirAccess.rename_absolute(_file(0), folder.path_join("old-%s.json" % stamp))
 	for i in range(1, BACKUPS + 1):
 		if FileAccess.file_exists(_file(i)):
 			DirAccess.rename_absolute(_file(i), folder.path_join("old-%s.%d.json" % [stamp, i]))
-	get_tree().reload_current_scene()
 
 
 func _file(copy: int) -> String:

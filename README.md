@@ -49,7 +49,7 @@ computer decides where it clicks. You can sit down and use the browser too.
 
 And **what isn't possible yet, they can ask for.** They read what people do with a thing, want to try it, and find that they can't. If you allow it,
 a Claude Code session on your computer writes that one missing piece, and it comes into the running game. The animal notices, and tries it. To link it:
-menu (H), **What they wish for**. How it works is in [the plan](docs/PLAN.md#asking-the-creator-what-isnt-possible-yet-built-claude-code-on-windows-still-has-to-be-tried-on-a-real-pc).
+menu (H), **Settings, Link an AI**. How it works is in [the plan](docs/PLAN.md#asking-the-creator-what-isnt-possible-yet-built-claude-code-on-windows-still-has-to-be-tried-on-a-real-pc).
 
 Everything is saved when you quit, in the folder `world` next to the game. Copy the whole game folder to another computer, and your world comes along.
 
@@ -83,9 +83,12 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
 | F5 | Leave your body and be a camera that follows the cat or the raccoon, and keeps both it and what it is doing in the picture. The arrow keys switch between them, 1 to 5 change the view (follow, close, from above, its eyes, free), the mouse turns it, the wheel zooms. Walls and roofs in between fade away (not in the free one). Free: fly with WASD, Space up, Ctrl down, Shift faster. They can't see you meanwhile. F5 again and you are back |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |
-| H or Esc | Menu: sound, music, internet, the look, a new world, leaving. Click the world to go back |
+| H or Esc | Menu: settings, back to the main menu, leaving. Click the world to go back |
 | F11 | Full screen |
 | F | Filter on/off, to see the plain models |
+
+The game starts with the **main menu**: the world already goes on behind it, and you walk in from there. Under **Worlds** you can start a new one
+and go back to earlier ones.
 
 A sculpture takes the cat a few minutes. **Their pace** in the menu speeds it up if you want to see more, and
 **Start a new world** begins again (the old world is kept as a file). Under **The look**, **Copy settings** puts the current slider values on the clipboard.

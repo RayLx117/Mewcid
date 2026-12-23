@@ -22,6 +22,7 @@ const DEFAULTS := {
 	"mouse": 1.0,
 	"light": 0.0,
 	"updates": 1.0,
+	"calm": 0.0,
 }
 const KEPT := "user://settings.json"
 const LINE_SPEED := 0.5
@@ -109,6 +110,8 @@ func _ready() -> void:
 			if get_tree().current_scene == self:
 				get_tree().reload_current_scene())
 		add_child(time)
+	elif Menu.first:
+		panel.open_front(true)
 
 
 func set_filter(on: bool) -> void:
@@ -131,6 +134,9 @@ func _remember_settings() -> void:
 			settings.reflection = DEFAULTS.reflection
 		settings.pace = maxf(settings.pace, 0.25)
 		settings.block_size = clampf(settings.block_size, 0.02, 0.12)
+		if was.get("sound") is float and was.get("music") is float: # as loud as it was, in every world
+			world.sounds.volume = was.sound
+			world.sounds.music = was.music
 		if was.get("full") == true:
 			set_full(true)
 	else:
@@ -145,6 +151,8 @@ func keep_settings() -> void:
 		var all := settings.duplicate()
 		all.full = is_full()
 		all.look = 2
+		all.sound = world.sounds.volume
+		all.music = world.sounds.music
 		file.store_string(JSON.stringify(all, "  "))
 
 
@@ -176,6 +184,7 @@ func apply_settings() -> void:
 	env.glow_intensity = settings.glow
 	env.glow_enabled = settings.glow > 0.01
 	mind.pace = settings.pace
+	Engine.max_fps = 60 if settings.calm > 0.5 else 0
 	player.look_speed = settings.mouse
 	filter.fine = 0.7 if settings.light > 0.5 else 1.0
 	get_viewport().scaling_3d_scale = filter.fine
@@ -195,6 +204,8 @@ func _notification(what: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player.seated and not watching.on:
+		return
+	if panel.front:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		show_menu(false)
@@ -219,7 +230,7 @@ func _process(delta: float) -> void:
 	_shift_time += delta * settings.shift_speed * _quick * (1.0 + settings.move_boost * walking)
 	filter.set_look(settings.rim, settings.glitch * _jitter, settings.reflection)
 	# Someone who is reading wants a calm picture.
-	_fringe = lerpf(_fringe, 0.3 if (player.seated and not watching.on) or panel.visible or $Journal._open else 1.0, 1.0 - exp(-4.0 * delta))
+	_fringe = lerpf(_fringe, 0.3 if (player.seated and not watching.on) or (panel.visible and not panel.front) or $Journal._open else 1.0, 1.0 - exp(-4.0 * delta))
 	finish.material.set_shader_parameter("fringe", settings.fringe * _fringe)
 	finish.material.set_shader_parameter("mood", _mood)
 	world.computer.mood = Color(_mood.r, _mood.g, _mood.b, minf(_mood.a * 1.6, 0.75))

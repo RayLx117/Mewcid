@@ -17,6 +17,7 @@ const BETTER := 0.24            # and how much better that has to be
 const JUMPS := 14.0             # further than this it doesn't fly, it's just there
 
 var on := false
+var aside := 0.0                # how far to the right of the middle it keeps them, as a part of the distance
 var way := FOLLOW
 var who := "cat"
 
@@ -559,6 +560,7 @@ func _follow(m: CatMind, delta: float) -> Transform3D:
 	_far_speed = d.y
 	# Walls and roofs in between open up by themselves, see in_the_way() in look.gdshaderinc. Only never under the floor.
 	var eye := _middle + turn.z * _far * _closer
+	eye -= turn.x * aside * _far * _closer * 1.2
 	eye.y = maxf(eye.y, 0.3)
 	return Transform3D(turn, eye)
 

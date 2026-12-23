@@ -91,6 +91,10 @@ func is_on() -> bool:
 	return folder != ""
 
 
+func short() -> String:
+	return "version %d" % mine.number if mine.number > 0 else "made by hand"
+
+
 func how_it_is() -> String:
 	if mine.number <= 0:
 		return "This copy was put together by hand."
@@ -139,7 +143,7 @@ func _process(delta: float) -> void:
 
 ## You aren't using the computer, building, typing, petting, riding or reading the menu, nothing is in the air, and nobody is writing an ability.
 func _is_free() -> bool:
-	return (not _main.player.seated or _main.watching.on) and not _main.hands.is_busy() and not _main.hands._field.visible and not _main.panel.visible and not _main.world.away and _main.world.creator._pid == 0 \
+	return (not _main.player.seated or _main.watching.on) and not _main.hands.is_busy() and not _main.hands._field.visible and (not _main.panel.visible or _main.panel.front) and not _main.world.away and _main.world.creator._pid == 0 \
 			and not _main.chat.is_open() and not _main.wheel.is_open() and _main.carrying.loose.is_empty() and _main.hands._pet == null and _main.world.abilities.run_of("you") == null and not _main.player.carried
 
 
@@ -276,7 +280,7 @@ func _try_everything() -> void:
 func go() -> void:
 	leaving = true
 	var window := _main.get_window()
-	_put(folder.path_join("window.json"), JSON.stringify({"at": [window.position.x, window.position.y], "size": [window.size.x, window.size.y], "mode": window.mode, "caught": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "watching": _main.watching.to_data()}))
+	_put(folder.path_join("window.json"), JSON.stringify({"at": [window.position.x, window.position.y], "size": [window.size.x, window.size.y], "mode": window.mode, "caught": Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "front": _main.panel.front, "watching": _main.watching.to_data() if not _main.panel.front else {}}))
 	if DisplayServer.get_name() != "headless":
 		_main.hands.add_child(_curtain("something new comes in. back in a moment."))
 		await get_tree().create_timer(1.6).timeout
@@ -357,6 +361,8 @@ func come_back() -> void:
 			window.position = Vector2i(int(d.at[0]), int(d.at[1]))
 		elif d.get("mode") is float and int(d.mode) in [Window.MODE_MINIMIZED, Window.MODE_MAXIMIZED]:
 			window.mode = int(d.mode) as Window.Mode
+		if d.get("front") != true: # you were in there already
+			Menu.first = false
 		if d.get("caught") != true:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_main.watching.from_data(d.get("watching"))

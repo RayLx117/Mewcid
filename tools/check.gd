@@ -26,6 +26,7 @@ func _run() -> void:
 	if part in ["", "quick"]:
 		_check_designs(number)
 		await _check_controls()
+		await _check_front()
 		await _check_physics(number)
 		_check_feelings(number)
 		await _check_noticing(number)
@@ -1577,6 +1578,70 @@ func _surf(world: World, s: Surfing) -> float:
 
 
 # --- The player ----------------------------------------------------------------------------
+
+## In front of the game: somebody is in the picture, no key gets through to the world, and from there you walk in.
+func _check_front() -> void:
+	var main := _open_world()
+	await process_frame
+	var panel: Menu = main.panel
+	_check(not panel.front and not panel.visible, "nothing is in front of a check")
+	_check(main.world.is_new, "it knows that nobody was ever here")
+	main.player.position = Vector3(3, 0, 5)
+	panel.open_front()
+	await _frames(3)
+	_check(panel.front and panel.visible and main.watching.on and main.watching.aside > 0.0, "the way in is a look at one of them")
+	_key(KEY_F5, true)
+	_key(KEY_H, true)
+	_key(KEY_ESCAPE, true)
+	await _frames(3)
+	_check(panel.visible and panel.front and main.watching.on, "no key of the game works there")
+	for k: Key in [KEY_F5, KEY_H, KEY_ESCAPE]:
+		_key(k, false)
+	for name: String in panel._pages:
+		panel.turn_to(name)
+		await process_frame
+		_check(panel._pages[name].visible and panel._pages.values().filter(func(c: Control) -> bool: return c.visible).size() == 1, "the page \"%s\" opens" % name, true)
+	panel.turn_to("look")
+	_key(KEY_ESCAPE, true)
+	await _frames(2)
+	_check(panel.page == "picture", "Esc goes one step back")
+	_key(KEY_ESCAPE, false)
+	_key(KEY_DOWN, true)
+	await _frames(2)
+	_check(panel.page == "controls", "the arrows go through the list")
+	_key(KEY_DOWN, false)
+	panel.turn_to("first")
+	_key(KEY_DOWN, true)
+	await _frames(2)
+	_key(KEY_DOWN, false)
+	_key(KEY_ENTER, true)
+	await _frames(2)
+	_key(KEY_ENTER, false)
+	await create_timer(1.0).timeout
+	_check(not panel.front and not panel.visible and not main.watching.on and not main.player.seated and main.player.position.distance_to(Vector3(3, 0, 5)) < 0.5, "Enter walks you in, to where you were")
+	main.show_menu(true)
+	panel.open_front()
+	_check(panel.front and main.watching.on, "and from the menu you can go out there again")
+	# Worlds: a new one puts the old one in the list, and you can go back to it.
+	var things: int = main.world.items.size()
+	main.world.feelings.write("I put a pebble here to remember it.")
+	var knows := func(w: World) -> bool: return w.feelings.notes.any(func(n: Dictionary) -> bool: return "pebble" in str(n.text))
+	main.world._put_aside()
+	await _close_world(main)
+	var all := World.earlier_ones()
+	_check(all.size() == 1 and all[0].things == things, "a new world leaves the old one in the list")
+	main = _open_world()
+	await process_frame
+	_check(main.world.is_new and not knows.call(main.world), "a new world is another one")
+	_check(not main.world.take_back("../world.json") and not main.world.take_back("old-none.json"), "only worlds that are there can be opened")
+	_check(main.world.take_back(all[0].file), "it goes back to the old one")
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	_check(knows.call(main.world) and not main.world.is_new and World.earlier_ones().size() == 1, "which is as it was, and the other one waits now")
+	await _close_world(main)
+	_clear_folder()
+
 
 func _check_controls() -> void:
 	var main := _open_world()
