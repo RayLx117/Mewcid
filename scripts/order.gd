@@ -18,6 +18,7 @@ const AROUND := ["bench", "stool", "lamp", "stool"] # what comes to a piece in t
 const FURTHEST := 100.0       # metres from the computer
 
 ## What makes things belong together, to this cat.
+var wanted := []                 # where you want the next one, see Architect.near_of
 var sorting := {"subject": 0.9, "color": 0.3, "kind": 0.3, "feeling": 0.2}
 ## What makes a spot feel right, -1 to 1 each.
 var eye := {"near": 0.5, "line": 0.0, "middle": 0.0, "mirror": 0.0, "edge": 0.0, "room": 0.3, "color": 0.2, "view": 0.3, "door": 0.0}
@@ -715,11 +716,33 @@ static func _on_the_lines(c: Vector2, size: Vector2) -> Rect2:
 	return Rect2(Halls.corner_of(Vector2i(((c - size * 0.5) / Halls.TILE + Halls.SHIFT).round())), size)
 
 
+## Where you said: next to the library, behind it, over here. The nearest that's free, and not at the other end of the world.
+func _plot_near(size: Vector2, rng: RandomNumberGenerator) -> Rect2:
+	var at := Vector2(wanted[0], wanted[1])
+	var way := Vector2(wanted[3], wanted[4])
+	var close := float(wanted[2]) + maxf(size.x, size.y) * 0.5
+	var best := Rect2()
+	var top := INF
+	for i in 400:
+		var angle := way.angle() + rng.randfn(0.0, 0.5) if way != Vector2.ZERO and i < 250 else rng.randf() * TAU
+		var spot := _on_the_lines(at + Vector2.from_angle(angle) * (close + rng.randf() * (4.0 + i * 0.05)), size)
+		var c := spot.get_center()
+		var score := c.distance_to(at) + (0.0 if way == Vector2.ZERO else 9.0 * (1.0 - way.dot((c - at).normalized())))
+		if score < top and _plot_is_free(spot):
+			top = score
+			best = spot
+	return best
+
+
 ## A loose plot: as near to the computer as there is room, but with a mind of its own about it.
 func find_plot(size: Vector2, item: Dictionary, beside: Dictionary, rng: RandomNumberGenerator, green := false) -> Rect2:
 	var reach := 25.0
 	for p in parts:
 		reach = maxf(reach, area(p).get_center().length() + 4.0)
+	if not wanted.is_empty():
+		var there := _plot_near(size, rng)
+		if there.size.x > 0.0:
+			return there
 	for attempt in 14:
 		var best := Rect2()
 		var top := -INF

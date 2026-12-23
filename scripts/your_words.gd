@@ -185,7 +185,7 @@ func one(ways: Array, not_this := "") -> String:
 	var best := ""
 	var top := -INF
 	for w: String in yours:
-		if not ways.has(yours[w].how) or w == not_this:
+		if not ways.has(yours[w].how) or w == not_this or w.contains("'") or Spelling.is_common(w, 1) or yours[w].how == "thing" and not Kinds.is_a_thing(w):
 			continue
 		var pull := likes(w) - 0.35 * minf(yours[w].used, 6.0) + _m._rng.randf() * 0.8
 		if pull > top:

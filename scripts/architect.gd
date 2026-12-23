@@ -510,6 +510,10 @@ func _go_on() -> bool:
 	return true
 
 
+func _stop_wanting() -> void:
+	_m._order.wanted = []
+
+
 func _begin(job: Dictionary) -> bool:
 	var world := _m._world
 	var all := _all()
@@ -532,6 +536,10 @@ func _begin(job: Dictionary) -> bool:
 			var r: Dictionary = job.request
 			all.requests.erase(r)
 			var order: Order = world.mind._order if r.by == "cat" else _m._order
+			_m._order.wanted = r.get("near", [])
+			if not _m._order.wanted.is_empty():
+				_m._order.wanted = _m._order.wanted.duplicate()
+				_stop_wanting.call_deferred()
 			if Mega.is_order(r.get("building", "")) and _new_mega(r):
 				return true
 			if Monument.ORDERS.has(r.get("building", "")):
@@ -1984,8 +1992,17 @@ func request(what: String, by: String, words := "", building := "") -> bool:
 	var all := _all()
 	if what == "" or all.requests.size() > 4 or all.requests.any(func(r: Dictionary) -> bool: return r.for == what and r.get("building", "") == building):
 		return false
-	all.requests.append({"for": Gate.cut(what, 40), "by": by, "at": _f().age, "words": words, "building": building})
+	var r := {"for": Gate.cut(what, 40), "by": by, "at": _f().age, "words": words, "building": building}
+	var near := _m.refer.spot_in(words) if by == "you" else []
+	if not near.is_empty():
+		r.near = near_of(near)
+	all.requests.append(r)
 	return true
+
+
+## See Referring.spot_in. As it's saved: [x, y, how far, the way there x, y].
+static func near_of(near: Array) -> Array:
+	return [near[0].x, near[0].y, near[1], near[2].x, near[2].y]
 
 
 func _unseen() -> Dictionary:

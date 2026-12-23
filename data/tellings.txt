@@ -1572,7 +1572,7 @@ starts \bthe (?:power|electricity|lights?|internet|wifi|heat|water)(?: just| is|
 ~ perfect time for stories. or for sleeping. or a heist.|good thing i build with windows.
 
 [my day] idea
-starts ^(?:so |ok |well |guess what,? |and |oh |hey |today |yesterday |honestly )*(?:i|we|my [a-z]+|our [a-z]+|someone|somebody|this (?:guy|girl|man|woman|lady|kid|person))(?:'m|'ve|'re|'s)? (?!(?:love|like|hate|want|need|think|know|guess|hope|wish|believe|mean|said|say|don't|do not|can|could|will|would|should|see|bet|wonder|feel|agree|understand|remember|win|lose|give up|quit|promise|swear|dare)\b)(?:[a-z']+ ?){2,}
+starts ^(?:so |ok |well |guess what,? |and |oh |hey |today |yesterday |honestly )*(?:i|we|my [a-z]+|our [a-z]+|someone|somebody|this (?:guy|girl|man|woman|lady|kid|person))(?:'m|'ve|'re|'s)? (?!(?:really|just really|love|like|hate|want|need|think|know|thinking|was thinking|were thinking|been thinking|am thinking|guess|hope|wish|believe|mean|said|say|don't|do not|can|could|will|would|should|see|bet|wonder|feel|agree|understand|remember|win|lose|give up|quit|promise|swear|dare)\b)(?:[a-z']+ ?){2,}
 = oh. how was it, right in the middle of it?|and? was it more a round thing or one with corners?|really. i'd have liked to stand next to you there.|tell me the bit nobody else would notice.
 ~ oh yeah? and how did that go?|okay, i'm sitting down for this. go on.|no way. you? today? tell me more.|and then? don't stop at the good part.
 - \b(?:compliment|nice to me|smiled|helped me|hugged|thanked|proud)\b

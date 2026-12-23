@@ -101,6 +101,7 @@ var thought: Thought
 var words: Words
 var _decided := false
 var _words_up := 2.6
+var _goes_up := {}              # what it made for the top of something
 var _side_look := Vector2(5, 0)
 var in_bed := false
 var _idea := {}               # what it is thinking about doing
@@ -1547,7 +1548,9 @@ func _plan_furniture(only := {}, along := 0) -> void:
 
 
 func _find_place(item: Dictionary) -> void:
-	var place := _order.place(item, _not_on(), _rng)
+	var place := deeds.place_ahead(item) # where you said
+	if place.is_empty():
+		place = _order.place(item, _not_on(), _rng)
 	if not place.is_empty():
 		_take_place(item, place)
 
@@ -2108,8 +2111,19 @@ func _finish() -> void:
 		item.own = deeds.names_ahead[World.name_of(item)]
 		item.named_for = "you said so, before it was even there."
 		deeds.names_ahead.erase(World.name_of(item))
+	for key: String in deeds.places_ahead.keys(): # and where it goes
+		if key == World.name_of(item) or Cards.named(key) == World.name_of(item):
+			var how: String = deeds.places_ahead[key].how
+			deeds.places_ahead.erase(key)
+			if RegEx.create_from_string("^(?:on top of|onto|on) ").search(how) and item.type == "piece":
+				_goes_up = {"item": item, "how": how}
 	_world.keep(item, node)
 	_after_adding(item)
+	if not _goes_up.is_empty(): # "make a frog and put it on the whale"
+		var up := deeds.weigh("move", World.name_of(_goes_up.item), _goes_up.how)
+		_goes_up = {}
+		if up.get("ok", false) and up.get("ask", "") == "":
+			deeds.do(up)
 	if _try and item.has("tried"):
 		_watch(item)
 		return
@@ -2142,7 +2156,9 @@ func _one_more(item: Dictionary) -> bool:
 
 ## The canvas floats along beside the cat to where it will stand.
 func _carry_drawing() -> void:
-	var place := _along_a_hall(job)
+	var place := deeds.place_ahead(job)
+	if place.is_empty():
+		place = _along_a_hall(job)
 	if place.is_empty():
 		place = _order.place(job, _not_on(), _rng)
 	if place.is_empty():

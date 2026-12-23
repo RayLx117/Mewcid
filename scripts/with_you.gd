@@ -939,7 +939,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate(), "remarks": _m.remarks.to_data()}
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate(), "remarks": _m.remarks.to_data(), "ahead": {"names": _m.deeds.names_ahead.duplicate(), "places": _m.deeds.places_ahead.duplicate(true)}}
 
 
 func from_data(d: Variant) -> void:
@@ -961,6 +961,15 @@ func from_data(d: Variant) -> void:
 	if d.get("made_alone") is float:
 		made_alone = int(d.made_alone)
 	heard.from_data(d.get("heard"))
+	var ahead: Variant = d.get("ahead")
+	if ahead is Dictionary:
+		for key: Variant in ahead.get("names", {}) if ahead.get("names") is Dictionary else {}:
+			if key is String and ahead.names[key] is String:
+				_m.deeds.names_ahead[key] = ahead.names[key].left(28)
+		for key: Variant in ahead.get("places", {}) if ahead.get("places") is Dictionary else {}:
+			var at: Variant = ahead.places[key]
+			if key is String and at is Dictionary and at.get("how") is String and (not at.has("at") or at.at is Array and at.at.size() == 2 and at.at.all(func(n: Variant) -> bool: return n is float or n is int)):
+				_m.deeds.places_ahead[key] = at
 	_m.telling.from_data(d.get("stories"))
 	_m.remarks.from_data(d.get("remarks"))
 	_m.given = str(d.get("given", "")).left(24) if d.get("given", "") is String else ""

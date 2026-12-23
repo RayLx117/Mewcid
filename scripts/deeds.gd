@@ -52,6 +52,7 @@ static var _alter := ""
 
 var following := 0.0
 var names_ahead := {}           # what you want something to be called that isn't made yet
+var places_ahead := {}          # where you want something that isn't made yet: {thing: {"how", "at"}}
 var latest := {}                # what you two agreed on last: {"about", "what"}
 var open := {}                  # it asked you whether, which or how: {"what", "about", "how", "many", "needs", "until"}
 var done_for_you := 0
@@ -797,6 +798,40 @@ func do(one: Dictionary) -> void:
 		"remember": _m._with_you.heard.remember(one.about, _m.talking._known_in(one.about.to_lower()))
 
 
+## You said where it goes, before it's there: "make a dragon and put it next to the lighthouse".
+func goes_there(about: String, what: String, how: String) -> void:
+	var called := _hit("\\b(?:called|named) ([a-z][a-z' -]{0,26}?)(?:,|$)", how)
+	if called and what in ["make", "draw"] and Gate.kind_words(called.get_string(1)):
+		names_ahead[about] = Gate.cut(called.get_string(1), 28)
+	var where := _m.refer.place_in(how) if what in ["make", "draw"] else ""
+	if where == "":
+		return
+	var pointed := _m.refer.spot_in(how) if _hit("\\b(?:here|there|me)$", where) else [] # you point now, not when it's done
+	places_ahead[about] = {"how": where, "at": [pointed[0].x, pointed[0].y]} if not pointed.is_empty() else {"how": where}
+
+
+## Where you wanted this to go, as a place for it. {} if you didn't say, or there's no room.
+func place_ahead(item: Dictionary) -> Dictionary:
+	var name := World.name_of(item)
+	for key: String in places_ahead:
+		if key != name and Cards.named(key) != name and not Abilities.is_a(key, name):
+			continue
+		var said: Dictionary = places_ahead[key]
+		var to := {}
+		if said.has("at"):
+			var spot := _world().room_for(item, Vector2(said.at[0], said.at[1]))
+			to = {"at": spot, "turn": World.turn_toward(spot, CatMind._flat(_m._player.position)), "part": -1} if spot.is_finite() else {}
+			for p: Dictionary in _m._order.parts:
+				if not to.is_empty() and Order.area(p).has_point(spot):
+					to.part = int(p.id)
+		else:
+			to = _m.refer.place(RegEx.create_from_string("^(?:on top of|onto|on)\\b").sub(said.how, "next to"), item) # it goes up when it's done
+		if to.is_empty() or to.has("why") or to.has("on"):
+			return {}
+		return {"at": to.at, "turn": int(to.turn), "part": int(to.part), "why": "%s said it goes here." % Senses._first(_f().your_name()), "new": false, "asked": true}
+	return {}
+
+
 ## What you want comes before its own ideas.
 func _plan(m: CatMind, what: String, about: String, how: String) -> void:
 	var p := m.agenda.add(what, about, "you", how)
@@ -806,6 +841,7 @@ func _plan(m: CatMind, what: String, about: String, how: String) -> void:
 		p.times = _m.talking._times
 	if how != "" and not p.words.contains(how):
 		p.words = (p.words + " " + how).strip_edges().right(200)
+	m.deeds.goes_there(about, what, how)
 	m.agenda.list.erase(p)
 	var at := 0
 	while at < m.agenda.list.size() and m.agenda.list[at].by == "you":
@@ -859,6 +895,7 @@ func _change(p: Dictionary, how: String) -> void:
 				p.ref.about = else_what[0]
 			p.ref.words = (p.ref.words + " " + how).strip_edges().right(200)
 			p.ref.by = "you"
+			goes_there(p.ref.about, p.ref.do, how)
 			latest.about = p.ref.about
 		"request":
 			if else_what[1] != "":
@@ -868,9 +905,18 @@ func _change(p: Dictionary, how: String) -> void:
 			if else_what[0] != "":
 				p.ref.for = else_what[0]
 			p.ref.words = (p.ref.words + " " + how).strip_edges().right(200)
+			var near := _m.refer.spot_in(how)
+			if not near.is_empty():
+				p.ref.near = Architect.near_of(near)
 			latest.about = _order_name(p.ref.for, p.ref.building)
 		"site":
-			if else_what != ["", ""]:
+			var near := _m.refer.spot_in(how)
+			if else_what == ["", ""] and not near.is_empty(): # the same, but over there
+				var b: Dictionary = p.ref
+				world.buildings.give_up(b)
+				world.friend.architect.dropped(b)
+				world.buildings.requests.push_front({"for": b.get("for", ""), "by": "you", "at": world.friend.feelings.age, "words": "%s %s" % [b.get("words", ""), how], "building": b.get("building", ""), "near": Architect.near_of(near)})
+			elif else_what != ["", ""]:
 				var b: Dictionary = p.ref
 				world.buildings.give_up(b)
 				world.friend.architect.dropped(b)

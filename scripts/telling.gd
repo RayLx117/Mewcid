@@ -94,6 +94,8 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	var bare := RegEx.create_from_string("(?:[, ]+(?:you know|u know|ya know|(?<!best )man|dude|bro|buddy|lol|haha\\w*|though|tho|anyway)|, *right)$").sub(said.rstrip("?!., "), "")
 	if bare == "" or YourWords._has("^(?:ok |okay |well |so |anyway,? |sorry,? |alright,? |i think )*(?:bye|goodbye|good night|gn|cya|see (?:you|ya)|(?:i )?(?:gotta|got to|have to|need to|should|must) (?:go|leave|run|head)\\b|i'm (?:off|leaving now|heading out)|talk later|later)", bare):
 		return {}
+	if _waits() and not (_m.talking.now.asked == "own" or _m.games.is_on()): # it asked something of its own
+		return {}
 	var on := is_on()
 	if not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
 		return {}
@@ -126,7 +128,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	var hit: RegExMatch
 	for t: Dictionary in themes():
 		hit = t.starts.search(bare)
-		if hit and not (t.what == "my day" and (on or known.get("score", 0.0) >= 0.8)):
+		if hit and not (t.what == "my day" and (on or meant.get("kind", "") in ["down", "glad", "tired", "in need", "sweet", "bye"] or known.get("score", 0.0) >= 0.8 or _waits() or _new_word(meant))):
 			starts = t
 			break
 	if on:
@@ -174,7 +176,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 
 ## "Wonderwall." "Of a wolf." "Like five times." Only a word or two more about what you were telling: it takes them in.
 func _detail(bare: String, said: String) -> Dictionary:
-	if said.ends_with("?") or _m.smalltalk.last_kind != "telling" and what != "my day" or not _m.talking.now.is_open() or not _m.talking.orders_in(said).is_empty():
+	if said.ends_with("?") or _waits() or _m.smalltalk.last_kind != "telling" and what != "my day" or not _m.talking.now.is_open() or not _m.talking.orders_in(said).is_empty():
 		return {}
 	var hit := YourWords._has("^(?:(?:and|but|so|well|oh|um+|uh+|like|just|only|maybe|probably|mostly|i think|i guess|it's|its|it is|it was|they're|he's|she's|with|of|about|on|in|at|to|for|from|by|near|a|an|the|my|some|called|named|kind of|really|very|around|almost|over) )*([a-z0-9][a-z0-9' -]{0,28}?)(?: (?:maybe|i think|i guess|probably|or something|though|now|actually))?$", bare)
 	if hit == null or bare.split(" ", false).size() > 5:
@@ -194,6 +196,17 @@ func _detail(bare: String, said: String) -> Dictionary:
 		row.cat = "%s. okay. now i see it better.|oh. %s. that changes the picture, in a good way.|%s. i put that in, too. what else is in there?" % [it, it, it]
 		row.raccoon = "%s! now it's getting good.|%s. of course. it all makes sense now.|ooh. %s. go on, go on." % [it, it, it]
 	return row
+
+
+## It asked you something of its own and wants to know that first.
+func _waits() -> bool:
+	return _m.showing.asks != "" or _m.talking.now.is_open() and not _m.talking.now.asked in ["", "own"] or not _m.deeds.open.is_empty() or _m.games.is_on()
+
+
+## "I saw a grumblewort": then it wants to know what that is.
+func _new_word(meant: Dictionary) -> bool:
+	var word := str(meant.get("about", ""))
+	return word != "" and not word.contains(" ") and not Kinds.is_a_thing(word) and not YourWords.is_ordinary(word) and Takes.sort_of(word) == ""
 
 
 ## "What did you make?", "your tower is nice": that's not about what you are telling.
@@ -228,6 +241,8 @@ func _fits_in(theme: Dictionary, bare: String) -> Dictionary:
 
 ## It has "she" in it, or starts with "and": then it goes on.
 func _goes_with_it(said: String, meant: Dictionary) -> bool:
+	if what == "my day" and meant.get("kind", "") in ["i like", "dislike"]:
+		return false
 	if _m.smalltalk.last_kind != "telling" and what != "my day" or said.ends_with("?") or YourWords._has("^(?:so |and |but |ok |hey |anyway )*(?:what|who|where|when|why|how|which|can|could|should|shall|do|does|did|is|are|will|would|have|has)\\b", said) or Ear.hears(said, _m.whose, {}).get("score", 0.0) > 0.8 or said.split(" ", false).size() < 3 or YourWords._has("\\b(?:you|your|you're|u)\\b", said) or not _m.talking.orders_in(said).is_empty():
 		return false
 	return YourWords._has("\\b(?:she|he|they|her|him|his|them|it|that|we|us|there)\\b|^(?:and|but|so|because|then|i|i'm|i've|my|just|maybe|also|the|it's|at|in|with|after|before)\\b", said) != null
@@ -235,7 +250,7 @@ func _goes_with_it(said: String, meant: Dictionary) -> bool:
 
 ## It said something of its own to that, but you may go on about it: "i have a headache", "since this morning".
 func opens(said: String) -> void:
-	if is_on() or YourWords._has("\\b(?:you|your|you're|u)\\b", said) or said.ends_with("?") or said.split(" ", false).size() < 3 or YourWords._has("^(?:so |ok |well |and |oh |hey |today |yesterday |honestly )*(?:i|i'm|i've|we|we're|my|our|someone|somebody|there|the|it's|it|he|she|they)\\b", said) == null:
+	if is_on() or _waits() or YourWords._has("^(?:i |we )(?:really |just |do |also )*(?:love|like|hate|adore|prefer) ", said) or YourWords._has("\\b(?:you|your|you're|u)\\b", said) or said.ends_with("?") or said.split(" ", false).size() < 3 or YourWords._has("^(?:so |ok |well |and |oh |hey |today |yesterday |honestly )*(?:i|i'm|i've|we|we're|my|our|someone|somebody|there|the|it's|it|he|she|they)\\b", said) == null:
 		return
 	what = "my day"
 	who = ""

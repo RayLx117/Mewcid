@@ -1677,6 +1677,47 @@ func place(how: String, item: Dictionary) -> Dictionary:
 	return {"at": spot, "turn": turn, "part": part}
 
 
+## The place in what you want: "a red dragon, next to the lighthouse" -> "next to the lighthouse". "" if there is none it knows.
+func place_in(words: String) -> String:
+	var hit := YourWords._has("\\b((?:right |just )?(?:next to|beside|near|close to|by|behind|in front of|on top of|on|inside|in|outside|across from|to the left of|to the right of|left of|right of|between|against|around|under) (?:the |that |your |my |this |me\\b|you\\b|here\\b)[a-z' -]{0,30}?|(?:right |over )?(?:here|there))(?= (?:with|and|but|so|please|that|which|for|like|then)\\b|[,.!?]|$)", words.to_lower())
+	if hit == null:
+		return ""
+	var how := hit.get_string(1).strip_edges()
+	return "" if YourWords._has("^(?:in|on) (?:the |that |your |my |this )(?:middle of nowhere|morning|evening|night|world|end|way|style|shape|dark|same|other|air|internet|web)\\b", how) else how
+
+
+## Where that is, for something as big as a house: [the middle of it, how far to stay away, which way (zero: any)], [] if it doesn't know.
+func spot_in(words: String) -> Array:
+	var how := place_in(words)
+	if how == "" or not _m._player.is_inside_tree():
+		return []
+	var eye := CatMind._flat(_m._player.position)
+	var look := CatMind._flat(-_m._player.global_basis.z).normalized()
+	if YourWords._has("\\bthere$", how):
+		return [_looks_at_the_floor(eye, look) + look * 3.0, 0.0, Vector2.ZERO]
+	if YourWords._has("\\b(?:here|me|you)$", how):
+		return [eye, 0.0, Vector2.ZERO]
+	var hit := YourWords._has("(%s|across from) (.+)$" % PLACES, how)
+	if hit == null:
+		return []
+	var whom := hit.get_string(2)
+	if YourWords._has("^(?:the |your |my )?(?:computer|tower|big screen|lobby|middle|center)\\b", whom):
+		return [Vector2.ZERO, 0.0, Vector2.ZERO]
+	var b := building_in(whom)
+	var it := pick(whom, [], false)
+	var way := func(front: Vector2) -> Vector2:
+		return {"behind": -front, "in front of": front, "across from": front, "left of": front.orthogonal(), "to the left of": front.orthogonal(), "right of": -front.orthogonal(), "to the right of": -front.orthogonal()}.get(hit.get_string(1), Vector2.ZERO)
+	if not b.is_empty() and (it.items.is_empty() or not it.named):
+		var area := Blueprint.area_of(Buildings.plan_of(b))
+		var part := _m._order.part(int(b.get("part", -1)))
+		var front := (Order.door(part) - area.get_center()).normalized().round() if not part.is_empty() else Vector2.DOWN
+		return [area.get_center(), maxf(area.size.x, area.size.y) * 0.5, way.call(front)]
+	if it.items.is_empty() or not it.named:
+		return []
+	var one: Dictionary = it.items[0]
+	return [World.spot_of(one), World.size_of(one).length() * 0.5, way.call(Vector2(0, -1).rotated(-int(one.turn) * PI * 0.5))]
+
+
 func _on_top(item: Dictionary, base: Dictionary) -> Dictionary:
 	var world := _world()
 	if not Stacking.can_carry(base) or world.is_in_use(base):

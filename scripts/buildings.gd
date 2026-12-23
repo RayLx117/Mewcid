@@ -396,6 +396,8 @@ func from_data(d: Variant) -> void:
 					continue
 				if r.has("home") and not Architect.is_a_home(r.home) or r.has("part") and not (r.part is float or r.part is int):
 					continue
+				if r.has("near") and not (r.near is Array and r.near.size() == 5 and r.near.all(func(n: Variant) -> bool: return (n is float or n is int) and is_finite(n))):
+					r.erase("near")
 				requests.append(r)
 	if not d.get("list") is Array:
 		return

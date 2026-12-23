@@ -11,7 +11,7 @@ extends RefCounted
 ## Who finds the words: the big mind you linked (far_mind.gd) for what is hard, the small model on this computer (brain.gd)
 ## for the rest, and its instinct if there is neither. What really happens goes through deeds.gd in all three cases.
 
-const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
+const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|restaurant|bakery|arcade|stadium|hotel|zoo|hospital|aquarium|cinema|movie theater|police station|fire station|supermarket|planetarium|bathhouse|tavern|clubhouse|bookstore|laboratory|farm|post office|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
 const LOOKS := "big|bigger|huge|giant|small|smaller|little|tiny|tall|taller|high|higher|low|lower|shorter|wide|wider|narrow|narrower|long|longer|round|rounder|darker|brighter|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "follow", "leave", "play", "sleep", "look", "make", "draw", "act", "look up"] # what the small model may choose
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
@@ -170,7 +170,7 @@ func understand(text: String) -> Dictionary:
 		if t[0] in ["make", "build"] and YourWords._has("\\b(?:does|do|did|will|would|can|could|doesn't|don't) (?:it|he|she|they|that|this|people|cats|the [a-z]+|a [a-z]+|i) $|^(?:it|he|she|they|people|that|this|what|who|which) $|\\b(?:what|who|which) (?:would |could |might )?$", said.left(hit.get_start())):
 			continue
 		if t[0] == "build": # a whole building: what it is for, and every word you said about it
-			if Deeds._hit("\\b(?:to|next to|near|by|beside|behind|on|in|at|from) (?:the |my |your |this |that )?$", hit.get_string(1) + " ") and _thing_in(hit.get_string(1)) != "" or hit.get_string(1).strip_edges() in ["to the", "to", "next to the"]:
+			if Deeds._hit("\\b(?:to|next to|near|by|beside|behind|in front of|across from|on|in|inside|at|from|around|outside) (?:(?:the|my|your|this|that|our) (?:[a-z]+ ){0,2})?$", hit.get_string(1).strip_edges() + " ") and _thing_in(hit.get_string(1)) != "" or hit.get_string(1).strip_edges() in ["to the", "to", "next to the"]:
 				continue # "a bridge to the library"
 			var first := Deeds._hit("^([a-z0-9,' -]{0,40}?)\\b(" + BUILDINGS + ")\\b(.*)$", hit.get_string(1) + hit.get_string(2) + hit.get_string(3))
 			if first and Deeds._hit("^,? (?:with|and|that|which|for|on|by|next to)\\b", first.get_string(3)): # "a house with a red roof and a garden"
@@ -183,6 +183,9 @@ func understand(text: String) -> Dictionary:
 		for i in range(1, hit.get_group_count() + 1):
 			if hit.get_string(i) != "":
 				about = _thing_in(hit.get_string(i))
+		if t[0] == "make" and about == "":
+			var one_of_us := YourWords._has("\\b(?:an?|another|some|two|three) (?:[a-z]+ ){0,2}(cat|kitty|kitten|raccoon)s?\\b", hit.get_string())
+			about = one_of_us.get_string(1).replace("kitty", "cat").replace("kitten", "cat") if one_of_us else ""
 		if t[0] == "what is" and about == "" and RegEx.create_from_string("\\b(?:this|that|it)\\b").search(said):
 			return {"kind": "doing", "about": ""}
 		if hit.get_group_count() > 0 and about == "":
@@ -656,6 +659,9 @@ func _lets_go_of(it: String) -> void:
 		_m.deeds.do(_m.deeds.weigh(forgets.what, forgets.about, forgets.how))
 
 
+var _picked := ""               # what it thought of when you only said how it should be
+var _picked_at := -1e6
+
 func _in_other_words(said: String) -> String:
 	var again := _the_order_again(said)
 	if again != "":
@@ -672,6 +678,21 @@ func _in_other_words(said: String) -> String:
 	const AT := "next to|beside|near|close to|by|behind|in front of|on top of|between|left of|right of|against|around|in|inside|over"
 	var bare := said.rstrip("?!., ")
 	var f := _f()
+	# "make something that flies", "something cozy would be nice"
+	var some := YourWords._has("^(?:.*\\b)?(?:make|build|draw|paint|create|sculpt|want|need|like|love|have) (?:me |us |for me )?((?:something|anything) .{3,50})$|^(?:.*\\b(?:but|so|and|maybe|well|idk) )?((?:something|anything) .{3,40}?) (?:would|could|might|will) (?:be|look) (?:nice|good|cool|great|fun|awesome|lovely|perfect|cute)(?: .{0,20})?$", bare)
+	if some and YourWords._has("\\b(?:not|don't|didn't|never|to (?:say|tell|ask|show)|wrong|else)\\b", some.get_string(1) + some.get_string(2)) == null and YourWords._has("^(?:do|did|does|have|are|is) (?!you think you c)", bare) == null:
+		var how := Something.asked(some.get_string(1) + some.get_string(2))
+		var color := YourWords._has("\\b%s\\b" % Something.COLOR, how)
+		var plain := how if color == null else how.replace(color.get_string(), "").strip_edges()
+		var fond: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.can_make(n) or not ModelShelf.find(n).is_empty())
+		var one := Something.like(plain, fond, _m._rng) if plain != "" else ""
+		if one == "" and color:
+			one = str(fond[_m._rng.randi() % fond.size()]) if not fond.is_empty() else Something.like("cute", [], _m._rng)
+		if one != "" and Gate.kind_words(one):
+			_picked = one
+			_picked_at = f.age
+			var verb := "draw" if YourWords._has("\\b(?:draw|paint)\\b", bare) else "make"
+			return "%s %s%s" % [verb, "a %s " % color.get_string() if color else "", Cards.a(one) if color == null else one]
 	var where := YourWords._has("^(?:no+,? |wait,? |actually,? |sorry,? |hm+,? |um+,? |maybe,? |ok,? |just |how about |what about |put it |then |i think |i meant? |not there,? )*((?:right |just |over )?(?:%s) (?:the |that |this |your |my |me\\b|here\\b|there\\b).{0,40}?|(?:over |right )?(?:here|there))(?: maybe| please| i think| then| instead| would be (?:nice|good|cool))*$" % AT, bare)
 	if where and not _wants_place.is_empty() and f.age < float(_wants_place.until):
 		var what := str(_wants_place.what)
@@ -719,6 +740,40 @@ func _corrected(said: String) -> String:
 		out = RegEx.create_from_string("\\b(?:it|that|this)\\b").sub(was, x)
 	return out if out != was else x
 
+## ":(", "<3", "*hugs you*": what people type when they mean a face or do something with their hands.
+const SIGNS := {":(": "i am sad", ":'(": "i am so sad", ":c": "i am sad", "=(": "i am sad", ":[": "i am sad", ";(": "i am sad", "</3": "my heart is broken", "<3": "i love you", "<33": "i love you", "<333": "i love you", ":*": "kiss", ":)": "i am smiling at you", ":-)": "i am smiling at you", "=)": "i am smiling at you", ":]": "i am smiling at you", ":3": "i am smiling at you", "^^": "i am smiling at you", "^_^": "i am smiling at you", "uwu": "i am smiling at you", "owo": "i am smiling at you",
+	":d": "haha", "xd": "haha", "=d": "haha", ":p": "nyeh", ";p": "nyeh", ";)": "wink", ";-)": "wink", ":o": "wow", ":0": "wow", "o_o": "wow", "!": "wow", "!!": "wow", "!!!": "wow", ":/": "meh", ":|": "meh", "-_-": "sigh", "._.": "sigh", ">:(": "i am angry", "y": "yes", "n": "no", "ye": "yes", "nn": "no", "o": "oh", "o7": "yes sir"}
+const ACTED := [["^(?:gently |softly |slowly |quickly )*(?:pets?|pats?|strokes?|scratch(?:es)?|rubs?)\\b", "let me pet you"], ["\\b(?:hugs?|cuddles?|snuggles?|squeezes?)\\b", "hugs"], ["\\bboops?\\b", "boop your nose"], ["\\b(?:kiss(?:es)?)\\b", "kiss"], ["\\bhigh ?fives?\\b", "high five"], ["\\bfist ?bumps?\\b", "fist bump"],
+	["^(?:sits?|lies?|lays?|flops?)\\b", "i will sit with you"], ["^(?:waves?|nods hello)\\b", "hello"], ["^(?:laughs?|giggles?|chuckles?|snorts?|wheezes?)\\b", "haha"], ["^(?:cr(?:y|ies)|sobs?|sniff(?:s|les)?)\\b", "i am so sad"], ["^(?:sighs?)\\b", "sigh"], ["^(?:yawns?)\\b", "yawn"], ["^(?:shrugs?)\\b", "i do not know"], ["^(?:nods?)\\b", "yes"],
+	["^(?:shakes (?:my |his |her |their )?head)\\b", "no"], ["^(?:smiles?|grins?|beams?)\\b", "i am smiling at you"], ["^(?:winks?)\\b", "wink"], ["^(?:bows?|curtsies?)\\b", "bow"], ["^(?:dances?|twirls?)\\b", "let's dance"], ["^(?:sings?|hums?)\\b", "sing with me"], ["^(?:runs? away|leaves?|walks away)\\b", "bye"], ["^(?:faints?|dies|falls over|collapses?)\\b", "i am dead"], ["^(?:gasps?)\\b", "wow"]]
+
+## [what you mean], or [an answer, its tone].
+func _acted_out(text: String) -> Array:
+	var bare := text.strip_edges().to_lower()
+	if SIGNS.has(bare):
+		return [SIGNS[bare]]
+	var hit := YourWords._has("^\\*+ ?([a-z][a-z' ,-]{1,60}?)[.!]? ?\\*+$|^-([a-z][a-z' ,-]{1,60})-$", bare)
+	if hit == null:
+		var ends := YourWords._has("^(.{3,}?) ?(?:<3+|:\\)|:-\\)|:d|\\^\\^|:3|;\\)|:p|:\\()$", bare) # "you're cute <3"
+		return [text.strip_edges().left(ends.get_string(1).length())] if ends else [text]
+	var does := hit.get_string(1) + hit.get_string(2)
+	var cat := _m.whose == "cat"
+	var gives := YourWords._has("^(?:gives?|hands?|offers?|feeds?|brings?|passes|shares?|puts down) (?:you |the cat |the raccoon |it |him |her |them )?(an? |some |the |my |your )?([a-z][a-z' -]{1,24}?)(?: (?:to|with) (?:you|the cat|the raccoon|it|him))?$", does)
+	if gives and not YourWords.is_rude(gives.get_string(2)):
+		var x := ("" if gives.get_string(1) == "my " else gives.get_string(1)) + gives.get_string(2)
+		var sweet := YourWords._has("\\b(?:hug|kiss|pat|high five|cuddle)s?\\b", x)
+		if sweet:
+			return ["hugs"]
+		return [("%s? for me? i hold it very carefully. ... now i smell it.|oh. %s. thank you. i keep half for later. ... there's no half left.|for me? %s. nobody ever gave me %s before." if cat else "%s! gone. what %s? i never saw it.|ooh, %s. half for me, half for later-me.|%s? i accept. i was born for this.").replace("%s", x), "happy"]
+	var throws := YourWords._has("^(?:throws?|tosses|kicks?|rolls?|launch(?:es)?) (?:you )?(?:an? |the |my |some )?([a-z][a-z' -]{1,20}?)(?: (?:to|at|for|towards?|over to) .*)?$", does)
+	if throws and not YourWords.is_rude(throws.get_string(1)):
+		return [("i look where it goes. ... it goes far. do i have to?|got it. in my head. it's a very good %s.|i ran two steps. then i saw something nicer. sorry, %s." if cat else "mine! mine mine mine. ... got it. again!|and the crowd goes wild! he's got the %s!|i caught it with my face. that counts.").replace("%s", throws.get_string(1)), "happy"]
+	for row: Array in ACTED:
+		if YourWords._has(row[0], does):
+			return [row[1]]
+	return ["i saw that. you did it very nicely.|mhm. then i do it, too. ... did you see?|okay. i pretend with you. what happens next?" if cat else "ha! nice moves. my turn. ... that was it. you missed it.|and then? don't stop, i'm invested.|okay, we're doing this. i put on a tiny hat.", "happy"]
+
+
 
 var _last_named := ""           # the thing the sentence before was about
 
@@ -729,7 +784,12 @@ func hear(text: String, the_rest := false) -> void:
 		lines.append(["you", text])
 		lines = lines.slice(-14)
 	_also = ""
-	var right := as_meant(text)
+	var acted := _acted_out(text)
+	if acted.size() > 1:
+		f.feel("we pretended something", {"joy": 0.08, "company": 0.08}, "")
+		_later(f.pick(acted[0]), acted[1], "nothing", "", 0.5, {"kind": "talk"})
+		return
+	var right := as_meant(acted[0])
 	var said := right.to_lower().replace("’", "'").strip_edges()
 	var first := YourWords._has("^(?:(?:oh|ooh|ah|cool|nice|great|awesome|sweet|neat|wow|whoa|ok|okay|alright|all right|sure|haha\\w*|lol|lmao|lmfao|rofl|hehe\\w*|xd|good|perfect|interesting|hm+|well|so|um+|uh+|anyway|btw|by the way|lowkey|highkey|ngl|tbh|yo|bruh|bro|dude)[,!. ]+)+(?=(?:can|could|will|would|what|what's|where|where's|who|who's|why|how|how's|when|which|make|build|put|move|show|let me|let's|do you|does|did|is|are|i want|give|bring|take|name|call)\\b)", said)
 	if first and said.length() - first.get_string().length() > 5: # "cool, can i see it?"
@@ -997,6 +1057,10 @@ func orders_in(said: String) -> Array:
 		return [search]
 	var out := []
 	var told := ""
+	var row := YourWords._has("^((?:[a-z,']+ ){0,5}?(?:make|draw|build|paint|sculpt|create)(?: me| us)?) ((?:an?|some) (?:(?!with|that|which|for|to|on|in|of|and)[a-z'-]+ ?){1,4}(?:(?:,? and |, )(?:an?|some) (?:(?!with|that|which|for|to|on|in|of|and)[a-z'-]+ ?){1,4}){1,4})[.!?]*$", said)
+	if row: # "make a frog, a snail and a boat"
+		var each := RegEx.create_from_string(",? and (?=an? |some )|, ").sub(row.get_string(2), "\n", true).split("\n", false)
+		said = ". ".join(Array(each).map(func(x: String) -> String: return "%s %s" % [row.get_string(1), x.strip_edges()]))
 	var parts := Deeds.clauses(said)
 	_m.refer.breath({})
 	if Deeds._hit("^(?:(?:but|and|so|hey|oh|well) )*(?:should i\\b|if (?:you|i|we) (?:could|had|were|was)\\b)", said): # it's asked what it thinks
@@ -1010,6 +1074,14 @@ func orders_in(said: String) -> Array:
 			told = c # "i told you to build a tower. i want to change it"
 			continue
 		var last: Dictionary = out[-1] if not out.is_empty() else {}
+		var same := YourWords._has("^(?:and |then |and then |also |please |can you |could you |maybe )*(?:put|place|stand|set|hang|paint|color|colour|make|give|leave|keep|build|draw) (?:it|that|them|him|her|this)(?: (?:be|look|to be))? ((?!up$|down$|away$)[a-z].*)$", c)
+		var called := YourWords._has("^(?:and |then |and then |please |can you |could you |maybe )*(?:call|name) (?:it|him|her|that|them) ([a-z][a-z' -]{0,26})$", c)
+		if called and last.get("what", "") in ["build", "make", "draw"] and i > 0:
+			last["how"] = ("%s, called %s" % [last.how, called.get_string(1)]).left(160)
+			continue
+		if same and last.get("what", "") in ["build", "make", "draw"] and i > 0: # "make a dragon and put it next to the lighthouse": that dragon
+			last["how"] = ("%s, %s" % [last.how, same.get_string(1)]).left(160)
+			continue
 		if last.get("what", "") in ["build", "make", "draw", "tell", "change"] and (one.is_empty() or one.what == "change") and Deeds._is_a_change(c) and (one.is_empty() or Exchange._is(Exchange.ONES, c)) and _plain_order(c).is_empty():
 			var more := "about" if last.what == "tell" else "how" # "a tower, big and red"
 			last[more] = (last[more] + ", " + c).left(160)
@@ -1589,6 +1661,9 @@ func _by_instinct(meant: Dictionary) -> void:
 			else:
 				says = "%s. okay. i'll think about how.|yes. i see it already." % Cards.a(about) if cat else "%s? easy.|okay. mine will be better than you think." % Cards.a(about)
 				tone = "idea"
+			if about == _picked and f.age - _picked_at < 30.0 and deed == "make":
+				_picked = ""
+				says = ("then %s. that's like that, i think.|i know something like that. %s.|hm. ... %s. yes?" if cat else "say no more. %s.|got it. %s. trust me.|easy. %s. that's the most like that i know.").replace("%s", Cards.a(about))
 		"look up":
 			deed = "look up"
 			says = "%s. i'll look.|okay. i'll read about it." % about if cat else "on it.|%s. let's see what they hide." % about
