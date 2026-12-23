@@ -117,7 +117,7 @@ func hears(said: String) -> Dictionary:
 		var which_one := hit.get_string(1).rstrip("?!., ")
 		if not which(said, plans()).is_empty() or (which_one == "" or _hit("^(?:it|that|this|them)\\b", which_one)) and not _of_late().is_empty():
 			return {"what": "cancel", "about": which_one, "how": ""}
-	hit = _hit(POLITE + "(?:take apart|tear down|destroy|remove|get rid of|demolish|knock down|dismantle|delete|trash|bin|throw away|throw out|toss|toss out|throw|smash|break|blow up|burn|burn down|crush) (.{2,}?)(?: away| out| in the (?:trash|bin|garbage))?$", said)
+	hit = _hit(POLITE + "(?:take apart|tear down|destroy|remove|get rid of|demolish|knock down|dismantle|delete|trash|bin|throw away|throw out|toss out|smash|break|blow up|burn|burn down|crush|(?:toss|throw|put)(?= .* (?:away|out|in the (?:trash|bin|garbage))$)) (?!up\\b|in\\b|down\\b)(.{2,}?)(?: away| out| in the (?:trash|bin|garbage))?$", said)
 	if hit:
 		return {"what": "apart", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
 	hit = _hit("\\b(?:do|build|make|finish|draw) (.{2,40}?) first\\b|\\b(.{2,40}?) (?:is|are) (?:way |much )?more important\\b|\\bprioriti[sz]e (.{2,40})|\\bhurry(?: up)? with (.{2,40})", said)
@@ -139,7 +139,7 @@ func hears(said: String) -> Dictionary:
 		var about := (hit.get_string(1) + hit.get_string(2)).rstrip("?!., ")
 		if not find_thing(about).is_empty() or _hit("^(?:the|that|this|your) ", about) and Kinds.is_a_thing(_names_in(about)[-1] if not _names_in(about).is_empty() else ""):
 			return {"what": "bring", "about": about, "how": ""}
-	hit = _hit("\\b(?:can|could|will) you (?:learn|figure out|find out) (?:how )?to (.{3,60})$|\\b(?:i wish|if only) (?:you|we) could (.{3,60})$|" + POLITE + "learn (?:how )?to (.{3,60})$|\\bask (?:the creator|for|up there) (?:to |for |if )?(.{3,60})$", bare)
+	hit = _hit("\\b(?:can|could|will) you (?:learn|figure out|find out) (?:how )?to (.{3,60})$|\\b(?:i wish|if only) (?:you|we) could (.{3,60})$|" + POLITE + "learn (?:how )?to (.{3,60})$|(?:^|\\byou )(?:please )?ask (?:the creator|for|up there) (?:to |for |if )?(.{3,60})$", bare)
 	if hit:
 		return {"what": "wish", "about": hit.get_string(1) + hit.get_string(2) + hit.get_string(3) + hit.get_string(4), "how": ""}
 	var able := _learned(said)
@@ -1113,9 +1113,14 @@ func answers(said: String, kind: String) -> Dictionary:
 	if open.is_empty():
 		return {}
 	var one := open
+	match Talking.agrees(said):
+		1: kind = "yes"
+		-1: kind = "no"
 	match one.ask:
 		"offer":
-			if kind in ["yes", "please"] or _hit("^(?:yes|yeah|sure|ok|okay|please|do it|go ahead|make (?:one|it)|i'?d like that|that would be|why not|of course|absolutely|definitely)\\b", said):
+			if _hit("^(?:oh |no |nah |ok |and |but )*(?:it|that)(?:'?s| is) (?:ok|okay|fine|alright|all right)$", said.strip_edges().rstrip("?!., ")): # "it's fine" lets it off
+				kind = "no"
+			elif kind in ["yes", "please"] or _hit("^(?:yes|yeah|sure|ok|okay|please|do it|go ahead|make (?:one|it)|i'?d like that|that would be|why not|of course|absolutely|definitely)\\b", said):
 				open = {}
 				one.ask = ""
 				if one.what == "change":

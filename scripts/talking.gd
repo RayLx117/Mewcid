@@ -62,7 +62,7 @@ const MEANT := [
 	["wonders", "^(?:can|do|does|did|are|is) (?:an? |the )?(?!you\\b|your\\b|i\\b|my\\b|we\\b|it\\b|he\\b|she\\b|they\\b|that\\b|this\\b|there\\b)([a-z]+) (?:[a-z' ]{2,30})\\?*$|^(?:hey |so |and |but |ok |hm+ |i wonder |do you know |any idea )*(?:why|how|where|when|who|which|what)(?: (?:kind|sort|type|many|much|big|old|far|fast|tall|long|deep|high|heavy))? (?:do|does|did|is|are|was|were|can|could|would|has|have|invented|made|discovered|built|lives?|[a-z]+s)\\b (?:an? |the |some )?(?!you\\b|your\\b|i\\b|my\\b|we\\b|it\\b|he\\b|she\\b|they\\b|that\\b|this\\b)([a-z][a-z' -]{1,40})"],
 	["hello", "^(?:hi|hey|hello|hiya|yo|g'day|heya|howdy|good morning|good evening|morning|meow|mew)\\b"],
 	["yes", "^(?:yes|yeah|yep|yup|sure|ok|okay|of course)\\b"],
-	["no", "^(?:no|nope|nah|not now)\\b"],
+	["no", "^(?:no(?! one\\b)|nope|nah|not now)\\b"],
 ]
 const WISHES := [
 	"\\b(?:i|we)(?:'ve| have)? (?:really |just |also |kind of |kinda |do |still )*(?:want|need|wish for|wish (?:i|we) had|could use|would (?:really )?(?:like|love|want)|'d (?:really )?(?:like|love|want)|always wanted|should (?:totally |really |definitely |maybe )?(?:have|get)|have to have|must have|gotta have) (?:you to (?:make|build) (?:me |us )?)?(?:an?|some|another|more|one of those|two|three) ([a-z][a-z' -]{1,40})",
@@ -78,7 +78,7 @@ const WISHES := [
 ## There are models of those, too, but whoever wants one wants the real thing.
 const IDLE := {"cat": "i'm sitting in a thought. it's roomy.|looking around. somebody has to know where everything is.|a bit of nothing. i'm good at it. and you?|waiting for the next idea. it's late.|listening to the floor. it has a lot to say today.|nothing. it takes longer than one thinks.|i was looking at you, just now.",
 	"raccoon": "planning. it looks like standing around. it's planning.|guarding this spot. very successfully.|thinking big. standing small.|nothing, and i'm busy with it. what's up?|on break. don't tell the boss. i'm the boss.|waiting for somebody to say 'build something'.|counting my blessings. and my bricks."}
-const NOT_MADE := ["backflip", "flip", "handstand", "cartwheel", "somersault", "frontflip", "headstand", "pose", "trick", "dance", "party", "wish", "phone call", "deal", "bet", "mess", "noise", "difference", "mistake", "decision", "plan", "effort", "point", "promise", "fuss", "scene", "living", "break", "hug", "nap", "pet", "favor", "favour", "minute", "second", "hand", "kiss", "look", "word", "story", "joke", "game", "friend", "name", "question", "answer", "idea", "moment", "rest", "sleep", "walk", "coffee", "money", "food", "water", "help", "love", "home", "job", "day", "holiday", "vacation", "change", "doctor", "drink", "snack", "phone", "computer", "pick", "choice", "turn", "try", "test", "win", "guess", "bet", "deal", "plan", "point", "care", "need", "want", "wait", "stop", "start", "end", "way", "lot", "bit", "side", "part", "kind", "sort", "type", "reason", "problem", "fun", "luck", "joy", "work", "trip", "visit", "talk", "chat", "call", "show", "use", "shot", "hint", "clue"]
+const NOT_MADE := ["sure", "sense", "reservation", "appointment", "detour", "mistakes", "choices", "progress", "excuse", "excuses", "offer", "exception", "entrance", "impression", "speech", "calls", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "hundred", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "suspense", "triple", "double", "yourself", "home", "straighter", "neat", "mild", "weird", "dirty", "backflip", "flip", "handstand", "cartwheel", "somersault", "frontflip", "headstand", "pose", "trick", "dance", "party", "wish", "phone call", "deal", "bet", "mess", "noise", "difference", "mistake", "decision", "plan", "effort", "point", "promise", "fuss", "scene", "living", "break", "hug", "nap", "pet", "favor", "favour", "minute", "second", "hand", "kiss", "look", "word", "story", "joke", "game", "friend", "name", "question", "answer", "idea", "moment", "rest", "sleep", "walk", "coffee", "money", "food", "water", "help", "love", "home", "job", "day", "holiday", "vacation", "change", "doctor", "drink", "snack", "phone", "computer", "pick", "choice", "turn", "try", "test", "win", "guess", "bet", "deal", "plan", "point", "care", "need", "want", "wait", "stop", "start", "end", "way", "lot", "bit", "side", "part", "kind", "sort", "type", "reason", "problem", "fun", "luck", "joy", "work", "trip", "visit", "talk", "chat", "call", "show", "use", "shot", "hint", "clue"]
 const GOES_ON := ["ever", "now", "last", "tonight", "together", "instead", "soon", "later", "quick", "quickly", "right", "fly", "swim", "grow", "sleep", "come", "made", "move", "taste", "smell", "feel", "happen", "exist", "called", "invented", "blue", "green", "red", "big", "small", "fast", "old", "work", "works", "looks", "look", "sounds", "sound", "means", "mean", "lives", "live", "feels", "tastes", "smells", "moves", "yesterday", "again", "today", "tomorrow", "already", "too", "maybe", "eat", "eats"]
 const LITTLE := ["the", "and", "you", "your", "with", "that", "this", "what", "when", "where", "there", "have", "here", "just", "like", "love", "want", "about", "from", "they", "them", "then", "some", "very",
 	"really", "please", "think", "know", "make", "made", "look", "will", "would", "could", "should", "does", "dont", "cant", "going", "come", "good", "nice", "cool", "thing", "things", "something", "anything", "time", "today",
@@ -126,7 +126,7 @@ static func plainly(text: String) -> String:
 		for word: String in SHORT:
 			_short.append([RegEx.create_from_string("(?<![a-z'])" + word + "(?![a-z'])"), SHORT[word]])
 		_long = RegEx.create_from_string("([a-z])\\1{2,}")
-	var said := YourWords.strong_words().sub(text.to_lower(), "", true).replace("’", "'").strip_edges()
+	var said := YourWords.strong_words().sub(text.to_lower(), "", true).replace("’", "'").replace("é", "e").strip_edges()
 	for hit in _long.search_all(said): # "sooo", "gooood"
 		var one := hit.get_string(1)
 		var word := RegEx.create_from_string("[a-z']*" + hit.get_string() + "[a-z']*").search(said)
@@ -171,6 +171,10 @@ func understand(text: String) -> Dictionary:
 			continue
 		if t[0] in ["make", "build"] and YourWords._has("^(?:make|making|made) (?:me|you|us|him|her|them|people|everyone) (?:to )?(?:all |so |really |very |a bit |feel )*(?:feel|blush|laugh|cry|smile|giggle|happy|sad|mad|angry|nervous|proud|hungry|tired|sick|jealous|better|worse|dizzy|scared|sleepy|curious|crazy|famous|rich|strong|rethink|think|wonder|want|believe|forget|remember|wait|dance|jump|work|stop|special|yours|look (?:good|bad|cool|dumb|stupid)|sound)\\b", said.substr(hit.get_start())):
 			continue
+		if t[0] in ["make", "build", "play"] and _only_said(said):
+			continue
+		if t[0] == "make" and YourWords._has("\\bmake (?:it|that|this|them|the [a-z]+(?: [a-z]+)?) (?:(?:less|more|extra|slightly|way|much|even|a bit|a little|a lot|super|really|too|so|not so|as) )+[a-z]+|\\bmake (?:the|this|that) [a-z]+ [a-z]+er\\b", said): # "make it less sweet"
+			return {"kind": "change", "about": ""}
 		if t[0] == "build": # a whole building: what it is for, and every word you said about it
 			if Deeds._hit("\\b(?:to|next to|near|by|beside|behind|in front of|across from|on|in|inside|at|from|around|outside) (?:(?:the|my|your|this|that|our) (?:[a-z]+ ){0,2})?$", hit.get_string(1).strip_edges() + " ") and _thing_in(hit.get_string(1)) != "" or hit.get_string(1).strip_edges() in ["to the", "to", "next to the"]:
 				continue # "a bridge to the library"
@@ -199,7 +203,9 @@ func understand(text: String) -> Dictionary:
 	var gist := Gist.of(said)
 	if known != "" and not (gist in ["thanks", "bye", "sorry", "mean"]):
 		return {"kind": "topic", "about": known}
-	if gist == "sweet" and _is_about_others(said):
+	if gist == "mean" and YourWords._has("^(?:and |but |so )*(?:your|my|his|her|their|the|both|everyone|everybody|they|people)\\b(?! (?:face|stuff|work|art|buildings?|drawings?|jokes?|things?))|\\bcan you\\b|\\bcould you\\b|\\bwill you\\b|\\b(?:rainy|it|days|weather|traffic|parts?)\\b", said):
+		gist = ""
+	if gist in ["sweet", "glad", "dislike", "mean"] and (gist != "glad" and _is_about_others(said) or YourWords._has(SOMEBODY_ELSE, said) and not YourWords._has("\\byou(?:'re|r|rs)?\\b", said)):
 		gist = ""
 	if gist != "" and not (gist in ["sweet", "glad"] and _a_thing_in(said) != ""):
 		return {"kind": gist, "about": ""}
@@ -208,8 +214,12 @@ func understand(text: String) -> Dictionary:
 	return {"kind": "", "about": _strange_in(text)}
 
 
+const SOMEBODY_ELSE := "^(?:(?:and|but|so|because|maybe|i (?:think|heard|guess|know)|well|yes|no)[, ]+)*(?:(?:he|she|they|people|everyone|everybody|nobody|no one|somebody|someone|[a-z]+s|my (?!day|week|favou?rite)[a-z]+)(?:'s|'re|'ll|'d)? (?:is|are|was|were|think|thinks|say|says|said|has|have|had|like|likes|love|loves|told|do|does|did|didn't|don't|doesn't|always|never|just|still|really|also|got|gets|look|looks|sound|sounds|seem|seems|want|wants|made|makes)\\b|(?:no one|nobody|everyone) [a-z]+s |it has |[a-z]+ing (?:is|does|can|will|makes)n?'?t?\\b|it's (?:always|never|usually|often|sometimes) )"
+
 ## "Trains are so cool": nice, but not about the one who hears it.
 static func _is_about_others(said: String) -> bool:
+	if YourWords._has(SOMEBODY_ELSE, said) and not YourWords._has("\\byou(?:'re|r|rs)?\\b", said):
+		return true
 	var one := YourWords._has("^(?:i think |the |my |all )*([a-z' -]{3,24}?) (?:is|are|was|were|looks?|sounds?) ", said)
 	return one != null and not one.get_string(1) in ["this", "that", "these", "those", "they", "everything", "your work", "work", "job"] and not one.get_string(1).contains("you") and Takes.sort_of(one.get_string(1)) != ""
 
@@ -249,6 +259,17 @@ func _wished_for(said: String) -> String:
 			if thing.contains(" ") and not YourWords.is_ordinary(one) and not NOT_MADE.has(one) and not Gist.is_a_feeling(one) and ModelShelf._is_a_thing(one):
 				return one
 	return ""
+
+
+## Words of making and doing that nobody has to do anything for: "i'll make it work", "make sure it's shut", "let's play it safe".
+const ONLY_SAID := "\\bmak(?:e|es|ing) (?:sure|sense|do\\b|believe|peace|(?:a|an|the|my|your|some|any|no|another|such a|one) (?:[a-z]+ )?(?:wish|mistakes?|choices?|difference|detour|break|reservation|appointment|decision|deal|calls?|joke|fuss|scene|mess|living|progress|excuses?|offer|promise|exception|entrance|impression|speech|toast|recovery|lot|habit|effort|killing|fortune|dent)\\b|(?:bad|good|small|big|real|any|more|too much|so much|enough|a lot of) (?:choices?|mistakes?|decisions?|money|noise|progress|sense|friends|small talk)|money|noise|progress|mistakes|friends|fun of|the most of|it (?:work|through|out|up to|home|back|on time|in time|to\\b|quick|fast|snappy|a (?:double|triple|habit|point)|two\\b|three\\b|count|rain or))" \
+	+ "|\\b(?:i|we|they|people|he|she|it|who|everybody|somebody|you)(?:'ll|'d|'ve|'re|'m| will| would| just| always| usually| sometimes| never| somehow| all| both| also| then| rather| better| might| may| had to| used to| tried to| almost| finally| already| still| even)* (?:make|makes|making|made|draw|drew|paint|build|built|building) " \
+	+ "|\\b(?:only if|if|when|once|because|since|after|before|until|while|that|whether) (?:i|we|you|they|he|she|it) (?:make|makes|made|do|does|draw|build|play)\\b|\\b(?:it's|it is|that's|like it's|they're|he's|she's) (?:building|making|drawing)\\b" \
+	+ "|\\bplay(?:ing)? (?:it (?:safe|cool|by ear)|for (?:the|a|our|my)|dumb|dead|along)\\b|\\bturn (?:left|right|around) (?:at|on|onto|into|after|before|here|there)\\b|\\bgo straight\\b|\\bhow do you make\\b" \
+	+ "|\\b(?:will|'ll|would|did|do|does|to|and|can|could) add (?:one|two|that|this|it)\\b"
+
+static func _only_said(said: String) -> bool:
+	return YourWords._has(ONLY_SAID, said) != null and not YourWords._has("\\bi want you to\\b|\\b(?:can|could|will|would) you (?:please |just |also |maybe )*(?:make|build|draw|paint)\\b(?! (?:sure|sense))", said)
 
 
 ## "me a big red dragon please" -> "dragon"
@@ -305,6 +326,19 @@ func _strange_in(text: String) -> String:
 
 
 # --- Hearing you -----------------------------------------------------------------------------
+
+const FILLS := "(?:oh|i mean|um+|uh+|hm+|well|so|and|then|ok|okay|please|just|haha|lol|wait|actually|i think|i guess|i suppose|maybe|you know what|cat|raccoon|buddy|dude|bro|man)"
+const A_YES := "(?:yes+|yeah+|yea+h?|yep|yup|ya+s*|ye+|yessir|yes sir|aye|si|sure(?: thing)?|for sure|ok(?:ay)?|k+|alright|all right|aight|bet|word|deal|fine|cool|great|perfect|nice|awesome|sweet|good|right|correct|exactly|indeed|certainly|absolutely|definitely|totally|of course|obviously|naturally|mhm+|uh-? ?huh|please(?: do)?|go|go for it|go ahead|go on|do it|do that|make it|make one|make me one|get one|let's do (?:it|that|this)|let's go|let's|why not|sounds (?:good|great|fun|nice|like a plan)|works for me|(?:good|great|nice|cool|awesome) idea|i(?:'d| would) (?:like|love) (?:that|one|it|to)|i want (?:that|one|it|to)|that(?:'d| would) be (?:so |really |very )?(?:great|nice|good|cool|awesome|lovely|amazing|fun|perfect)|i would|i do|i am|i(?:'m| am) (?:very |pretty |totally |quite )?(?:sure|certain|positive|serious)|(?:very|pretty|totally|quite) sure|100(?: percent)?|be my guest|by all means|knock yourself out|if you (?:want|like|insist|say so)(?: to)?|i (?:don't|do not|wouldn't) mind(?: at all)?|(?:fine|okay|ok|good) (?:by|with|for) me|you bet|hell yeah|hell yes|heck yeah|heck yes|(?:that|it)(?:'?s| is) (?:ok|okay|fine|good|alright)|i think so|i guess(?: so)?|i suppose(?: so)?|positive|say no more|make it so|proceed|confirm(?:ed)?|yes please|send it|affirmative|count me in|i(?:'m| am) in)"
+const A_NO := "(?:no+|nope|nah+|na+h|nuh-? ?uh|not (?:now|really|today|yet|necessary|needed|this time|right now|interested|at all|a chance|that one|for me|anymore|sure)|no (?:thanks|thank you|need|way|wait|stop|don't|please|not that|no)|never ?mind|nvm|never|skip(?: (?:it|that|this))?|forget (?:it|that|about it|about that)|cancel(?: (?:it|that|this))?|don't(?: (?:do it|do that|bother|you dare|worry about it))?|do not(?: do (?:it|that))?|please (?:don't|do not|stop)|leave (?:it|him|her|them|that)(?: (?:alone|there|be|as it is|like that|standing))?|let it (?:be|stand|stay)|keep (?:it|him|her|them|that)|stop(?: it)?|later|maybe later|(?:some )?other time|another time|(?:some )?other day|another day|i changed my mind|(?:i(?:'d| would) )?rather not|better not|i(?:'m| am) (?:good|ok|okay|fine|not sure|not interested)|we(?:'re| are) good|pass|(?:hard|i'll|i) pass|hell no|heck no|absolutely not|definitely not|of course not|certainly not|please no|i don't(?: (?:think so|want (?:to|that|it|one)|need (?:it|that|one)))?|i do not(?: (?:think so|want (?:to|that|it|one)|need (?:it|that|one)))?|hold on|thanks but no thanks|no thanks i(?:'m| am) good|negative|abort)"
+
+## You were asked something: 1 for yes, -1 for no, in whatever words, 0 if it was neither.
+static func agrees(said: String) -> int:
+	var bare := said.to_lower().replace("’", "'").strip_edges().rstrip("?!., ")
+	for what: Array in [[A_NO, -1], [A_YES, 1]]:
+		if YourWords._has("^(?:%s[,. !]+)*%s(?:[,. !]+(?:%s|%s|thanks|thank you|now|today|though|tho|with it))*$" % [FILLS, what[0], what[0], FILLS], bare):
+			return what[1]
+	return 0
+
 
 ## The same without the slips of your fingers.
 func as_meant(text: String) -> String:
@@ -587,7 +621,7 @@ func _ideas_of_yours(said: String) -> String:
 	if nth:
 		var i: int = {"first": 0, "second": 1, "third": 2, "last": _ideas.size() - 1, "other": (maxi(_favorite, 0) + 1) % _ideas.size()}[nth.get_string(1)]
 		_favorite = clampi(i, 0, _ideas.size() - 1)
-	if nth or YourWords._has("^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|cool|great|perfect|alright|deal|fine|nice|and|then|ha|haha)[,. ]*)*(?:(?:let's|let us|can we|we should|you should|please|can you|go|just)[, ]+)*(?:(?:do|build|make|try|go with|take|start(?: with)?|for) (?:that|it|this|them)(?: one)?|do it|build it|start|go for it|sounds good|go ahead)?(?: then| please)?$", bare):
+	if nth or agrees(bare) == 1 or YourWords._has("^(?:(?:ok(?:ay)?|yes|yeah|yep|sure|cool|great|perfect|alright|deal|fine|nice|and|then|ha|haha)[,. ]*)*(?:(?:let's|let us|can we|we should|you should|please|can you|go|just)[, ]+)*(?:(?:do|build|make|try|go with|take|start(?: with)?|for) (?:that|it|this|them)(?: one)?|do it|build it|start|go for it|sounds good|go ahead)?(?: then| please)?$", bare):
 		var x: String = _ideas[_favorite if _favorite >= 0 else _ideas.size() - 1]
 		_ideas_at = -1e6
 		return "build %s" % x if YourWords._has(BUILT, x) else "make %s" % x
@@ -949,17 +983,21 @@ func hear(text: String, the_rest := false) -> void:
 	elif instead != "":
 		right = instead
 		said = instead
+	var after_well := YourWords._has("^(?:(?:well|oh|ah|hey|hi|hello|boy|man|dude|hmm*|um+|uh+|i mean|you know|actually|ok(?:ay)? so|so um|see|look|listen|honestly|anyway|yeah well)[,. ]+)+(?!done\\b|well\\b|then\\b)(\\S+ \\S+ \\S+.*)$", said) if go == "" and instead == "" and name_it == "" else null
+	if after_well and _m.smalltalk.hears(said, {}).get("score", 0.0) < 0.97: # "well, that's between two and four"
+		said = after_well.get_string(1)
+		right = right.right(said.length()) if right.to_lower().ends_with(said) else said
 	var after_no := YourWords._has("^(?:no+|nah|nope|yes|yeah|ok|okay)[,. ]+(?!not\\b|more\\b|one\\b|way\\b|idea|problem|thank|need|worries|doubt|longer|matter|clue|i (?:don't|do not|didn't|mean)\\b)(\\S+ \\S+ .+)$", said)
 	if after_no and instead == "" and go == "" and _m.deeds.open.is_empty() and _m.showing.asks == "" and _m.refer.open.is_empty(): # "no, it's actually really nice" is about how nice it is
 		var rest := after_no.get_string(1)
-		if _m.smalltalk.hears(rest, _m.refer.names()).get("score", 0.0) >= 0.8 or not understand(rest).kind in ["", "topic", "doing", "no", "yes"] or not _m.refer.asks(rest).is_empty():
+		if rest.split(" ", false).size() >= (3 if not YourWords._has("^(?:i|it|he|she|they|we|you|that|there|this)(?:'s|'re|'m)? (?:really |already |just )*(?:do|does|did|am|is|are|was|were|have|has|will|would|can|could|don't|didn't|doesn't|isn't|haven't|it|that)\\b(?: (?:too|also|now|it|that|not|really|already))*$", rest.rstrip("?!., ")) else 9) or _m.smalltalk.hears(rest, _m.refer.names()).get("score", 0.0) >= 0.8 or not understand(rest).kind in ["", "topic", "doing", "no", "yes"] or not _m.refer.asks(rest).is_empty():
 			said = rest
 			right = rest
 	if YourWords._has("\\b(?:it|that|this|the|make|build|draw|put|move|turn|paint|call)\\b", said):
 		_before = {"said": said, "at": f.age}
 	var alone := understand(right)
 	var meant := now.belongs(right, alone)
-	if meant.kind == "why" and not YourWords._has("^(?:but |and |oh |so |no,? |ok(?:ay)?,? |wait )*(?:why|how come|what for)(?:'s| not| did| do| does| are| is| was| were| would| would)*(?: (?:you|u|that|this|it|he|she|they|so|is|are|was|feel|feeling|like|sad|happy|mad|angry|upset|scared|excited|smiling|quiet|grumpy|do|doing|did|does|say|said|saying|think|thinking|want|to|the|a|really|just|tho|though|right|now|then|exactly|matter|what|wanted|there|here|made|make|build|built|one|big|blue|red|small|today|all))*[?!. ]*$", said):
+	if meant.kind == "why" and not YourWords._has("^(?:but |and |oh |so |no,? |ok(?:ay)?,? |wait )*(?!(?:why|how come) (?:did|do|does|is|are|was|were|would|will|can) (?:she|they|people|everyone|the|my|some)\\b)(?:why|how come|what for)(?:'s| not| did| do| does| are| is| was| were| would| would)*(?: (?:you|u|that|this|it|he|she|they|so|is|are|was|feel|feeling|like|sad|happy|mad|angry|upset|scared|excited|smiling|quiet|grumpy|do|doing|did|does|say|said|saying|think|thinking|want|to|the|a|really|just|tho|though|right|now|then|exactly|matter|what|wanted|there|here|made|make|build|built|one|big|blue|red|small|today|all))*[?!. ]*$", said):
 		meant = alone if alone.kind != "wonders" or alone.about != "" else {"kind": "", "about": ""} # it asks about something else than what it just did
 	_m.looks_at_you = 6.0
 	var heard := _m._with_you.heard
@@ -1067,6 +1105,9 @@ func _what_you_want(said: String, meant: Dictionary, search := {}) -> Array:
 		if one.has("typed"):
 			w.merge({"typed": one.typed, "then": one.then})
 		out.append(w)
+	if out.size() == 1 and not out[0].ok and out[0].what in ["change", "apart"] and out[0].get("ask", "") == "" and not _m.refer.pick(said, [], false).named \
+			and not YourWords._has("^(?:(?:please|can you|could you|will you|would you|now|then|and|also|ok|hey|just|i want you to|let's|cat|raccoon)[, ]+)*(?:make|change|paint|colou?r|turn|give|take|tear|destroy|remove|delete|get rid|knock|break|demolish|add|put|trash|throw|smash|burn|blow|crush|toss)\\b", said): # "that's just the altitude change, i think"
+		return []
 	if ones[0].has("typed"):
 		meant.kind = "order"
 		meant.about = out[0].about if Gate.kind_words(ones[0].typed) else ""
@@ -1123,14 +1164,28 @@ func orders_in(said: String) -> Array:
 	_m.refer.breath({})
 	if Deeds._hit("^(?:(?:but|and|so|hey|oh|well) )*(?:should i\\b|if (?:you|i|we) (?:could|had|were|was)\\b)", said): # it's asked what it thinks
 		return out
+	if Deeds._hit("^(?:(?:but|and|so|then|ok|well)[, ]+)*you can (?!make|build|draw|paint|put|take|bring|move|go|come|stop|call|name|delete|remove|start|do it|have)\\b", said):
+		return out
+	if Deeds._hit("^(?:(?:but|and|so|because|well|then|maybe|perhaps|hopefully|i think|i guess|i heard|apparently)[, ]+)*(?:(?:he|she|they|we|people|everyone|everybody|somebody|someone|nobody|my [a-z]+(?: [a-z]+)?|(?:it|that) (?:would|might) be [a-z]+ if)\\b)(?!'?s? ?(?:should|could|can|needs?|has to|have to|must|ought|want|gotta|really (?:should|need)))", said) and not _m.refer.pick(said, [], false).named: # somebody else does that, somewhere else
+		return out
 	for i in parts.size():
 		var c: String = parts[i]
 		if i > 0: # "i don't like the tree, get rid of it"
 			_m.refer.breathe(parts[i - 1])
+		if i == 0 and parts.size() > 1 and YourWords._has("^(?:(?:oh|just|ok|no|yes|hey|please|sorry|thank you|ha)[,.! ]+)*(?:wait|look|hold on|look at that|hang on|stay)[.,! ]*$", c): # "wait, do i need my passport?"
+			continue
+		if YourWords._has("\\bturn (?:left|right) (?:at|on|onto|into|after|before)\\b|\\bgo straight\\b|\\b(?:i|we)(?:'ll| will|'d| would| can| could) (?:just |then |also |rather )*(?:tell|look|take|make|bring|move|put|give|remove|delete)\\b|^(?:just )?(?:call|ask) (?:if|when|me|us|before|for)\\b", c) and not YourWords._has("\\byou\\b", c):
+			continue
 		var one := _m.deeds.hears(c)
 		if one.is_empty() and Exchange._is(NO_ORDER, c):
 			told = c # "i told you to build a tower. i want to change it"
 			continue
+		if one.get("what", "") == "name" and YourWords._has("^(?:an? (?!bob)|if |when |even |officially |quits|a day|in\\b|off\\b|out\\b|for\\b|back\\b|under\\b|it\\b|changes$)", str(one.how)):
+			continue
+		if one.get("what", "") in ["bring", "lead"]:
+			one.about = RegEx.create_from_string(" (?:first|now|please|then|real quick|quickly|before|after)\\b.*$").sub(str(one.about), "")
+			if one.about in ["that", "this", "a call", "a hand", "a break", "a second", "a minute", "a moment"] or _m.refer.pick(str(one.about), [], false).items.is_empty() and _m.refer.building_in(str(one.about)).is_empty() and one.what == "bring":
+				one = {}
 		var last: Dictionary = out[-1] if not out.is_empty() else {}
 		var same := YourWords._has("^(?:and |then |and then |also |please |can you |could you |maybe )*(?:put|place|stand|set|hang|paint|color|colour|make|give|leave|keep|build|draw) (?:it|that|them|him|her|this)(?: (?:be|look|to be))? ((?!up$|down$|away$)[a-z].*)$", c)
 		var called := YourWords._has("^(?:and |then |and then |please |can you |could you |maybe )*(?:call|name) (?:it|him|her|that|them) ([a-z][a-z' -]{0,26})$", c)
@@ -1790,6 +1845,8 @@ func _by_instinct(meant: Dictionary) -> void:
 			f.feel("you laughed", {"joy": 0.12, "company": 0.1, "you.warmth": 0.02}, "%s laughed. It sounded round." % Senses._first(f.your_name()))
 		"dislike":
 			says = "oh. what's wrong with it?|you don't? tell me what to change." if cat else "hm. what would you do with it?|not good? say how, then."
+			if YourWords._has("\\bi (?:really |just |absolutely |kinda )*(?:hate|dislike|don't (?:really )?(?:like|love)|can't stand) (?!it\\b|this|that|these|those|the\\b|your|them)", str(meant.get("said", ""))): # that's something out there
+				says = "you don't? is it the sound, the smell, or what it does?|okay. then we keep it out of here.|hm. was it always like that, or did something happen?" if cat else "noted. it's banned. i'll make a sign.|same. probably. what did it do to you?|then more for somebody else. good riddance."
 			tone = "sad"
 			question = "own"
 		"quiet": says = "i can do that. i'm good at it.|okay." if cat else "fine. lips shut.|quiet. me. okay."

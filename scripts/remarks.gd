@@ -610,7 +610,7 @@ func hears(said: String) -> String:
 	if _offers != "":
 		var what := _offers
 		_offers = ""
-		if _m.talking.now.is_open() and YourWords._has("^(?:(?:oh|um+|hm+|ok|okay|yes|yeah|yep|sure|please|cool|fine|alright|go|let's|do|it|of|course|go ahead|why|not|tell|me|i'd love to|i would love to|you're on|bring it on)[,. !]*)+$", said.to_lower()):
+		if _m.talking.now.is_open() and (Talking.agrees(said) == 1 or YourWords._has("^(?:(?:oh|um+|hm+|ok|okay|yes|yeah|yep|sure|please|cool|fine|alright|go|let's|do|it|of|course|go ahead|why|not|tell|me|i'd love to|i would love to|you're on|bring it on)[,. !]*)+$", said.to_lower())):
 			return what
 	return "?" if _answers(said) else ""
 
@@ -630,11 +630,11 @@ func _answers(said: String) -> bool:
 	asking = ""
 	if said.ends_with("?") or bare.split(" ", false).size() > 16 or not _m.talking.orders_in(said).is_empty() or YourWords.is_private(said):
 		return false
-	var how := "idk" if YourWords._has(IDK, bare) else ("yes" if YourWords._has(YES, bare) else ("no" if YourWords._has(NO, bare) else "any"))
+	var how: String = "idk" if YourWords._has(IDK, bare) else ("yes" if YourWords._has(YES, bare) else ("no" if YourWords._has(NO, bare) else {1: "yes", -1: "no", 0: "any"}[Talking.agrees(bare)]))
 	var a := short_of(bare)
 	if how == "any" and (not q.has("any") or a == ""):
 		return false
-	var bare_word := how in ["yes", "no"] and YourWords._has("^(?:(?:yes|yeah|yep|yup|ya|no|nope|nah|sure|of course|not really|kind of|oh|um+|hm+|well|i do|i don't|i am|i'm not|a bit|a little|haha|lol)[,. !]*)+$", bare) != null
+	var bare_word: bool = how in ["yes", "no"] and YourWords._has("^(?:(?:yes|yeah|yep|yup|ya|no|nope|nah|sure|of course|not really|kind of|oh|um+|hm+|well|i do|i don't|i am|i'm not|a bit|a little|haha|lol)[,. !]*)+$", bare) != null
 	if how in ["yes", "no"] and not q.has(how):
 		how = "any" if q.has("any") and a != "" and not bare_word else how
 	var ways: Array = q.get(how, _all.get({"idk": "no answer", "yes": "only yes", "no": "only no"}.get(how, ""), {})).get(_m.whose, [])

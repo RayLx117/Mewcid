@@ -542,7 +542,7 @@ func it_said(text: String) -> void:
 	if said.size() > 60:
 		said.pop_front()
 	spoken.erase(text)
-	spoken[text] = age
+	spoken[text] = age if spoken.is_empty() else maxf(age, float(spoken[spoken.keys()[-1]]) + 0.001) # the later one is always the later one
 	if spoken.size() > 700:
 		for old: String in spoken.keys().slice(0, 100):
 			spoken.erase(old)

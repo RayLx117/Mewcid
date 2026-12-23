@@ -922,7 +922,7 @@ const ASKS := [ # what, and how one says it. The first that fits something here 
 	["not one", "^(?:but |oh |no |hey |hm )*(?:that|this|it)(?:'s| is| does| do) ?(?:not|n't)(?: really| even)? (?:look like )?(?:an? |the )([a-z' -]{3,24})$|^(?:that|this|it) (?:doesn't|does not|isn't|don't) (?:really |even )?(?:look like |look anything like )?(?:an? |the )([a-z' -]{3,24})$"],
 	["unkind", "^(?:oh |hey |and |but |no |sorry )*(?:i (?:really |just )*(?:do not|don't|hate|dislike) (?:like |love )?)" + X + "$|^(?:oh |hey |and |but |no |sorry )*" + X + " (?:is|are|looks|look|turned out|seems) (?:so |really |very |super |pretty |quite |just |kind of |a bit |a little )*(?:ugly|bad|boring|gross|terrible|awful|weird|strange|creepy|wrong|scary|messy|odd|stupid|dumb|lame|not (?:good|nice|right|great)|crooked|empty)\\b.*$"],
 	["feels", "^(?:is|are|does|do|can|could|will|would|has|have|was|did) " + X + " ([a-z].{1,40})$"],
-	["points", "^(?:hey |ok |so |no |i mean |i meant |look at |see |about |and )*((?:the|that|this|those|these|your|my) [a-z0-9' -]{3,60}|[a-z'-]{2,16})$"],
+	["points", "^(?:hey |ok |so |no |i mean |i meant |look at |see |about |and )*((?:the|that|this|those|these|your|my) (?!(?:sounds?|looks?|seems?|means?|is|was|are|were|would|will|makes?|made|feels?|happen(?:s|ed)?|took|takes|works?|worked|goes|went|hurts?|has|had|could|can|must|might|should|does|did|depends|explains)\\b)[a-z0-9' -]{3,60}|[a-z'-]{2,16})$"],
 ]
 
 

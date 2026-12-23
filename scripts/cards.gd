@@ -283,7 +283,13 @@ static func _way(name: String) -> String:
 		return "p"
 	if c.is_empty() and name.ends_with("ing"): # baking, sailing
 		return "m"
-	return c.grammar if not c.is_empty() else ("s" if name == "blocks" else "c")
+	if not c.is_empty():
+		return c.grammar
+	const PAIRS := ["blocks", "pants", "jeans", "shorts", "trousers", "leggings", "tights", "overalls", "pajamas", "pyjamas", "glasses", "sunglasses", "goggles", "binoculars", "scissors", "pliers", "tweezers", "headphones", "earphones", "clothes", "groceries", "leftovers", "fries", "chips", "stairs", "taxes", "snacks", "shoes", "boots", "socks", "gloves", "slippers", "sneakers"]
+	var last := name.get_slice(" ", name.get_slice_count(" ") - 1).to_lower()
+	if PAIRS.has(last) or last.length() > 3 and last.ends_with("s") and not last.right(2) in ["ss", "us", "is", "as", "os"] and Kinds.one(last) != last: # "some pants", "nose drops"
+		return "s"
+	return "c"
 
 
 static func a(name: String) -> String:

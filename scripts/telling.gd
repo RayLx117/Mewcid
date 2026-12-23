@@ -103,6 +103,8 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	if what in ["", "my day"] and YourWords._has("\\b(?:can't find|cannot find|can not find|lost in|lost|looking for) (?:the|your|that) [a-z]", bare) and _m.refer.asks(said).get("what", "") in ["where", "lost in"]:
 		what = ""
 		return {}
+	if not is_on() and YourWords._has("^(?:so |and |but |ok |hey |well |wait |yikes |oh )*(?:did|does|do|is|are|was|were|has|have|had|will|would|can|could|should)n?'?t? (?:he|she|they|it|there|the|that|this|we|any|some|somebody|someone|people|everyone|anyone|your|my|his|her|their)\\b", bare) and said.strip_edges().ends_with("?"): # it's asked, not told
+		return {}
 	var on := is_on()
 	if not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
 		return {}
@@ -152,8 +154,12 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 		if its.is_empty():
 			its = starts.first
 			_found = PackedStringArray()
-			if starts.what == "my day" and YourWords._has("^(?:so |ok |well |and |oh |hey )*(?:(?:i|we)(?:'m| am|'re| are)|(?:my|our) [a-z]+(?: [a-z]+)? (?:is|are|keeps?|won't|has|have|smells?|looks?|hurts?)) ", bare):
-				its = {"cat": "oh. since when? do you like it like that?|right now? then i look at you a bit more carefully.|mhm. is that good, or do we have to do something?", "raccoon": "right now? as we speak? tell me more.|okay. is that a problem, or are we celebrating?|noted. need anything? snack? hammer?"}
+			if starts.what == "my day":
+				var echo := _m.smalltalk.echoes(bare)
+				if not echo.is_empty():
+					its = {"cat": echo[0], "raccoon": echo[1]}
+				elif YourWords._has("^(?:so |ok |well |and |oh |hey )*(?:(?:i|we)(?:'m| am|'re| are)|(?:my|our) [a-z]+(?: [a-z]+)? (?:is|are|keeps?|won't|has|have|smells?|looks?|hurts?)) ", bare):
+					its = {"cat": "oh. since when?|is that good, or do we have to do something?|okay. and how is that for you?", "raccoon": "right now? as we speak? tell me more.|okay. is that a problem, or are we celebrating?|noted. need anything? snack? hammer?"}
 		return _says(starts, its)
 	if on and starts.get("what", "") == what and not starts.parts.is_empty(): # the same once more, in other words
 		return _says(starts, starts.on)
