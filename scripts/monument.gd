@@ -11,7 +11,7 @@ extends RefCounted
 ##   "way": how it is bent, see WAYS, "cubes": the figure (packed as in design.gd), "colors", "of": what it shows}
 
 const STYLE := "monument"
-const FORMS := ["statue", "fountain", "column", "obelisk", "arch", "feeling"]
+const FORMS := ["statue", "fountain", "column", "obelisk", "arch", "feeling", "machine"]
 const MATTERS := {"as it is": "", "stone": "a7a49c", "marble": "e6e2da", "bronze": "8a6a45", "copper": "6fa892", "gold": "d9b04a", "iron": "5a5e68", "patchwork": ""}
 ## turn: how often it winds around itself on the way up. slices: how much of it is air. lean and wave: metres. stretch: how much higher than wide.
 const WAYS := {"turn": [-1.5, 1.5], "slices": [0.0, 0.5], "lean": [-1.6, 1.6], "wave": [0.0, 0.9], "stretch": [0.7, 1.6], "arms": [1.0, 6.0], "taper": [0.0, 0.95], "swell": [-0.6, 0.9], "glow": [0.0, 1.0]}
@@ -20,6 +20,7 @@ const MOST := 900                 # blocks of a figure
 const LONG := 5                   # cubes in one block
 ## Words for what he makes. In what order: the first form that a title names, then the one a page names most.
 const WORDS := {
+	"machine": Machine.ABOUT,
 	"fountain": "fountains?|water ?jets?|water feature",
 	"obelisk": "obelisks?|needle|steles?|stelae|menhirs?|standing stones?|monoliths?",
 	"arch": "triumphal arch(?:es)?|arch(?:es)?|gateways?|torii",
@@ -30,6 +31,10 @@ const WORDS := {
 const MADE_OF := {"bronze": "bronze", "copper": "copper|verdigris", "gold": "gold|golden|gilded", "marble": "marble|alabaster", "stone": "stone|granite|limestone|sandstone|concrete|rock", "iron": "iron|steel|metal", "patchwork": "mosaic|tiles?|colou?rful|patchwork"}
 ## The word in what you ask for.
 const ORDERS := {"statue": "statue", "sculpture": "statue", "monument": "statue", "colossus": "statue", "memorial": "statue", "totem pole": "column", "column": "column", "obelisk": "obelisk", "fountain": "fountain", "arch": "arch"}
+
+
+static func form_of(building: String) -> String:
+	return ORDERS.get(building, "machine" if Machine.is_order(building) else "")
 
 
 # --- Where the ideas come from ---------------------------------------------------------------
@@ -75,6 +80,8 @@ static func read(text: String, title: String) -> Dictionary:
 	var of := shows(title + ". " + text.left(3000))
 	if of != "":
 		out.of = of
+	if form == "machine":
+		out.merge(Machine.read(said))
 	return out
 
 
@@ -104,6 +111,8 @@ static func felt(f: Feelings, rng: RandomNumberGenerator) -> Dictionary:
 
 ## Why it looks like that, the way he would say it.
 static func why(work: Dictionary) -> String:
+	if work.form == "machine":
+		return Senses._first(Machine.how(work))
 	var w: Dictionary = work.get("way", {})
 	var says := []
 	if absf(w.get("turn", 0.0)) > 0.6:
@@ -129,6 +138,8 @@ static func made(idea: Dictionary, of: String, manner: Dictionary, rng: RandomNu
 		"matter": idea.get("matter", ["as it is", "as it is", "stone", "bronze", "marble", "patchwork"][rng.randi() % 6]), "way": way, "of": ""}
 	if of != "" and Show.get_to_know(of):
 		put(work, Cards.recipe(of), of)
+	if form == "machine":
+		Machine.made(work, idea, idea.get("known", []), rng)
 	if form == "statue" and not work.has("cubes"): # nobody knows what it should show. Then it shows that
 		work.form = "obelisk" if manner.get("roof", "") == "flat" else "column"
 	return work
@@ -174,6 +185,7 @@ static func rows(cells: Dictionary) -> Array:
 ## Half of what it takes up on the ground. A place for it has to be a good deal wider.
 static func foot(work: Dictionary) -> float:
 	match work.form:
+		"machine": return Machine.foot(work)
 		"fountain": return clampf(1.3 + work.tall * 0.2, 1.7, 3.2)
 		"arch": return clampf(work.tall * 0.42, 1.9, 3.4)
 		"column", "obelisk": return clampf(0.7 + work.tall * 0.1 + work.steps * 0.2, 1.0, 2.6)
@@ -188,6 +200,8 @@ static func tiles(work: Dictionary) -> Vector2i:
 ## [Rect2, how high], from the middle: what nobody walks through. One can walk through an arch.
 static func bodies(work: Dictionary) -> Array:
 	var r := foot(work)
+	if work.form == "machine":
+		return Machine.bodies(work)
 	if work.form == "arch":
 		var leg := r * 0.34
 		return [[Rect2(-r, -leg, leg * 1.2, leg * 2.0), float(work.tall)], [Rect2(r - leg * 1.2, -leg, leg * 1.2, leg * 2.0), float(work.tall)]]
@@ -196,17 +210,27 @@ static func bodies(work: Dictionary) -> Array:
 
 # --- Blocks ------------------------------------------------------------------------------------
 
+static func matter_of(w: Dictionary, colors: Array) -> Color:
+	return Color(MATTERS[w.matter]) if MATTERS[w.matter] != "" else colors[1].lerp(Color("b9b2a6"), 0.35)
+
+
 static func blocks(out: Array, plan: Dictionary, colors: Array, pave: Color, rng: RandomNumberGenerator) -> void:
 	var w: Dictionary = plan.work
 	var r := foot(w)
 	var tall: float = w.tall
-	var base: Color = Color(MATTERS[w.matter]) if MATTERS[w.matter] != "" else colors[1].lerp(Color("b9b2a6"), 0.35)
+	var base := matter_of(w, colors)
 	var layer := [0] # what goes up first
 	var part := func(p: Vector3, s: Vector3, c: Color, shade := 0.8, lamp := 0.0, stage := 1, turn := 0.0) -> void:
 		Blueprint._add(out, stage, p, s, c, shade, lamp, false, turn, 60 + layer[0])
 	var tint := func(c: Color) -> Color: return Color.from_ok_hsl(fposmod(rng.randf() * 0.25 + colors[3].ok_hsl_h, 1.0), 0.5, 0.66) if w.matter == "patchwork" else c.lightened(rng.randf() * 0.07)
 	var water := Color.from_ok_hsl(0.56, 0.5, 0.55)
 	var y := 0.05
+	if w.form == "machine": # and what moves on it, see machines.gd
+		Machine.blocks(w, colors, base, part)
+		var perch := Machine.perch(w)
+		if not perch.is_empty():
+			_figure(out, w, perch[0], perch[1], perch[2], base, rng, 40, 300)
+		return
 	if w.form == "arch":
 		var leg := r * 0.34
 		var span := r - leg * 1.2
@@ -399,6 +423,8 @@ static func _feeling(part: Callable, w: Dictionary, y: float, wide: float, high:
 # --- Words -------------------------------------------------------------------------------------
 
 static func told(work: Dictionary) -> String:
+	if work.form == "machine":
+		return Machine.told(work)
 	var of: String = Feelings.a(work.of) if work.get("of", "") != "" else ""
 	var high := "%d steps high" % roundi(work.tall / 0.7)
 	match work.form:
@@ -411,6 +437,8 @@ static func told(work: Dictionary) -> String:
 
 
 static func called(work: Dictionary, f: Feelings) -> String:
+	if work.form == "machine":
+		return Machine.called(work)
 	var of: String = work.get("of", "")
 	match work.form:
 		"fountain": return "the %s fountain" % of if of != "" else "the fountain"
@@ -428,6 +456,8 @@ static func called(work: Dictionary, f: Feelings) -> String:
 
 static func is_sound(w: Variant) -> bool:
 	if not w is Dictionary or not FORMS.has(w.get("form")) or not MATTERS.has(w.get("matter")) or not w.get("way") is Dictionary or not w.get("of") is String:
+		return false
+	if w.form == "machine" and not Machine.is_sound(w):
 		return false
 	for row: Array in [["tall", TALL[0], TALL[1]], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
 		if not (w.get(row[0]) is float or w.get(row[0]) is int) or not is_finite(w[row[0]]) or w[row[0]] < row[1] or w[row[0]] > row[2]:

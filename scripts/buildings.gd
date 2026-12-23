@@ -15,6 +15,7 @@ var requests: Array[Dictionary] = [] # {"for", "by", "at"}
 
 var ways := Skyways.new()
 var moving := Movers.new()
+var machines := Machines.new() # what turns, lifts, throws, swings and rings
 
 var _world: World
 var _shown := {}               # id -> Shown
@@ -25,6 +26,8 @@ func setup(world: World) -> void:
 	_world = world
 	ways.setup(world)
 	moving.setup(world)
+	machines.setup(world)
+	add_child(machines)
 
 
 func by_id(id: int) -> Dictionary:
@@ -79,6 +82,9 @@ func around(p: Vector2) -> Dictionary:
 
 ## The floor under somebody's feet: 0 is the ground.
 func floor_at(p: Vector3) -> float:
+	var deck := machines.floor_at(p)
+	if deck > 0.0:
+		return deck
 	if p.y > 6.0:
 		return ways.floor_at(p)
 	for b in list:
@@ -87,10 +93,15 @@ func floor_at(p: Vector3) -> float:
 	return ways.floor_at(p) if not ways.is_empty() else 0.0
 
 
+## Where the floor there takes whoever stands on it, in metres a second.
+func push(p: Vector3) -> Vector3:
+	return moving.push(p) + machines.push(p)
+
+
 ## How far behind a big canvas the wall is that it can hang on. 0 if there is none.
 func wall_behind(item: Dictionary) -> float:
 	var b := of_part(int(item.get("part", -1)))
-	if b.is_empty() or b.phase != "done" or b.plan.get("kind", "") != "house" or item.has("lifted"):
+	if b.is_empty() or b.phase != "done" or b.plan.get("kind", "") != "house" or b.plan.has("bent") or item.has("lifted"): # nothing hangs on a bent wall
 		return 0.0
 	var area := Blueprint.area_of(b.plan)
 	var from := World.spot_of(item) - area.get_center()
@@ -164,6 +175,8 @@ func old_walls(p: Dictionary) -> Array[Dictionary]:
 
 ## A second floor, if there is room for its stairs. Changes the plan. False if there is none.
 func add_loft(plan: Dictionary, part: Dictionary, rng: RandomNumberGenerator) -> bool:
+	if plan.has("bent"):
+		return false
 	var door := Blueprint.side_of(Blueprint.area_of(plan), Vector2(plan.openings[0][0], plan.openings[0][1]))
 	var own: Array = old_walls(part).map(func(i: Dictionary) -> Rect2: return World.area_of(i))
 	if not of_part(int(part.id)).is_empty():
@@ -313,6 +326,7 @@ func change(b: Dictionary, plan: Dictionary) -> void:
 	b.phase = "drawing"
 	_show(b)
 	moving.renew()
+	machines.renew()
 
 
 func _note(b: Dictionary) -> void:
@@ -349,6 +363,7 @@ func complete(b: Dictionary) -> void:
 	b.phase = "done"
 	_show(b)
 	moving.renew()
+	machines.renew()
 
 
 ## Not built after all, or the place is gone.
@@ -363,11 +378,13 @@ func give_up(b: Dictionary) -> void:
 		b.phase = "done"
 		_show(b)
 		moving.renew()
+		machines.renew()
 		return
 	if b.has("part"):
 		_of_part.erase(int(b.part))
 	list.erase(b)
 	moving.renew()
+	machines.renew()
 
 
 func forget_place(part: int) -> void:
@@ -383,6 +400,7 @@ func _process(delta: float) -> void:
 		s.live(delta, from)
 	ways.live(delta)
 	moving.live(delta)
+	machines.live(delta)
 
 
 # --- Saving --------------------------------------------------------------------------------
@@ -429,6 +447,7 @@ func from_data(d: Variant) -> void:
 		_show(b)
 	moving.from_data(d.get("walked"))
 	moving.renew()
+	machines.renew()
 
 
 # --- What one sees of it -------------------------------------------------------------------
@@ -639,7 +658,7 @@ class Shown extends Node3D:
 			var shape := CollisionShape3D.new()
 			shape.shape = BoxShape3D.new()
 			shape.shape.size = row[1]
-			shape.position = row[0]
+			shape.transform = Transform3D(row[2] if row.size() > 2 else Basis(), row[0])
 			_walls.add_child(shape)
 		add_child(_walls)
 		# Whoever stood in a corner that is closed now steps out of it.
@@ -789,7 +808,12 @@ class Site extends Node3D:
 			box(_sheet, Vector3(0.97, 0.05, 0), Vector3(0.1, 0.1, 1.54), Color("5876b4"), 0.2, 0.9)
 			var by := 1.15 / maxf(_half.x, _half.y) * 0.5
 			if _plan.kind == "house":
-				for r: Array in Blueprint.runs_of(_plan):
+				if _plan.has("bent"):
+					for r: Array in Grown.ring(_plan):
+						var l := box(_sheet, (r[0] + r[1]) * 0.5 * by + Vector3(0, 0.03, 0), Vector3((r[1] - r[0]).length() * by + 0.01, 0.012, 0.03), Color("e8f0ff"), 1.0)
+						l.rotation.y = atan2(-(r[1].z - r[0].z), r[1].x - r[0].x)
+						_sheet_lines.append(l)
+				for r: Array in [] if _plan.has("bent") else Blueprint.runs_of(_plan):
 					var a := Blueprint._at(_half, r[0], r[1], 0.0) * by
 					var z := Blueprint._at(_half, r[0], r[2], 0.0) * by
 					_sheet_lines.append(box(_sheet, (a + z) * 0.5 + Vector3(0, 0.03, 0), (a - z).abs() + Vector3(0.03, 0.012, 0.03), Color("e8f0ff"), 1.0))
@@ -866,7 +890,16 @@ class Site extends Node3D:
 		_fence = Node3D.new()
 		add_child(_fence)
 		if _plan.kind == "house":
-			for r: Array in Blueprint.runs_of(_plan):
+			if _plan.has("bent"):
+				var ring := Grown.ring(_plan)
+				for i in ring.size():
+					var mid: Vector3 = (ring[i][0] + ring[i][1]) * 0.5
+					var d: Vector3 = ring[i][1] - ring[i][0]
+					var tape := box(_fence, mid * (1.0 + 0.42 / mid.length()) + Vector3(0, 0.62, 0), Vector3(d.length() * 1.06, 0.09, 0.02), Buildings.ROPE if i % 2 == 0 else Color("33343c"), 0.5 if i % 2 == 0 else 0.0)
+					tape.rotation.y = atan2(-d.z, d.x)
+					if i % 8 == 0:
+						_cone(mid * (1.0 + 0.42 / mid.length()))
+			for r: Array in [] if _plan.has("bent") else Blueprint.runs_of(_plan):
 				var a := Blueprint._at(_half, r[0], r[1], 0.62, 0.42)
 				var z := Blueprint._at(_half, r[0], r[2], 0.62, 0.42)
 				var n := maxi(roundi((r[2] - r[1]) / 0.5), 1)

@@ -19,6 +19,8 @@ var runs := 0.0               # 0 to 1
 var up := 0.0                 # how fast you're going up, or down
 var floors: Callable          # how high the floor is at a spot, see buildings.gd
 var belts: Callable           # where the floor carries you, in metres a second, see movers.gd
+var decks: Callable             # the machine under a point, see Machines.under
+var _was_thrown := false
 var _taken := Vector3.ZERO
 var field: LawField           # where you are now, things may move differently
 var pitch := 0.0:
@@ -72,6 +74,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch -= event.relative.y * LOOK_SPEED * look_speed * gentle
 
 
+## Something threw you up, that many metres.
+func thrown(high: float) -> void:
+	if seated or carried:
+		return
+	up = sqrt(2.0 * 9.81 * high)
+	_was_thrown = true
+	position.y += 0.03
+
+
 func _process(delta: float) -> void:
 	if seated or carried:
 		velocity = Vector3.ZERO
@@ -99,7 +110,7 @@ func _process(delta: float) -> void:
 		_dip_speed += 0.5
 	elif not stands or up > 0.0:
 		# Let go early and it's a small jump.
-		up -= law.get("gravity", 9.81) * (1.7 if up > 0.0 and not pressed and law.is_empty() else 1.0) * delta
+		up -= law.get("gravity", 9.81) * (1.7 if up > 0.0 and not pressed and law.is_empty() and not _was_thrown else 1.0) * delta
 		up *= exp(-3.0 * thick * delta)
 		_fell = minf(up, 0.0)
 	elif law.has("bounce") and _fell < -0.9:
@@ -112,10 +123,17 @@ func _process(delta: float) -> void:
 		level = floors.call(position)
 		if level > 0.0 and up <= 0.0 and position.y < level + 0.25:
 			up = 0.0
+	if up <= 0.0:
+		_was_thrown = false
 	velocity.y = up
 	var walked := velocity
+	var deck: Dictionary = decks.call(position) if decks.is_valid() and is_inside_tree() and up <= 0.0 else {}
 	var along: Vector3 = belts.call(position) if stands and belts.is_valid() and is_inside_tree() else Vector3.ZERO
-	_taken = _taken.lerp(along, 1.0 - exp(-7.0 * delta)) if stands else _taken # it takes you along, and you keep that when you jump
+	if not deck.is_empty() and stands: # a machine doesn't slip away under you, and it turns you, too
+		_taken = along
+		rotation.y += Machines.turned(deck)
+	else:
+		_taken = _taken.lerp(along, 1.0 - exp(-7.0 * delta)) if stands else _taken # it takes you along, and you keep that when you jump
 	velocity += _taken
 	if law.has("wind"):
 		velocity += field.wind() * (0.55 if stands else 1.6)

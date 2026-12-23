@@ -35,9 +35,13 @@ func _his() -> bool:
 
 ## The way it takes: with a belt in it, if it knows them and that's quicker.
 func way(found: PackedVector2Array, from: Vector2, to: Vector2) -> PackedVector2Array:
-	if not knows or found.is_empty() or _m.doing in ["game", "pace", "raise_go", "measure_out"] or GOING.has(_m.doing) or _moving().lines.is_empty():
+	if found.is_empty():
 		return found
-	var best := _moving().quicker(found, from, to, CatMind.SPEED * _m._look.walk * _m.hurry)
+	if _m.gait.runs and found.size() > 2 and _m._world.ground.is_straight(from, to): # no detour over the nice stones
+		found = PackedVector2Array([to])
+	if not knows or _m.doing in ["game", "pace", "raise_go", "measure_out"] or GOING.has(_m.doing) or _moving().lines.is_empty():
+		return found
+	var best := _moving().quicker(found, from, to, _m.gait.on_average(from.distance_to(to)))
 	if best != found:
 		used += 1
 	return best

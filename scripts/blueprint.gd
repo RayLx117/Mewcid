@@ -59,6 +59,8 @@ static func side_of(area: Rect2, p: Vector2) -> int:
 static func height_of(plan: Dictionary) -> float:
 	if plan.kind == "mega":
 		return Mega.form_of(plan).high
+	if plan.has("bent"):
+		return plan.bent.tall
 	return 3.0 if plan.kind in ["garden", "street"] else plan.manner.high + (2.5 if not plan.get("loft", {}).is_empty() else 0.0) + LOFT * plan.get("rise", 0)
 
 
@@ -82,6 +84,8 @@ static func holes(plan: Dictionary, side: int) -> Array:
 
 ## The pieces of wall that touch the ground: [side, from, to].
 static func runs_of(plan: Dictionary) -> Array:
+	if plan.has("bent"):
+		return Grown.runs(plan)
 	var out := []
 	var half := area_of(plan).size * 0.5
 	for side in 4:
@@ -104,6 +108,8 @@ static func solids(plan: Dictionary) -> Array[Rect2]:
 		return Streets.solids(plan)
 	if plan.kind == "mega":
 		return Mega.solids(plan)
+	if plan.has("bent"):
+		return Grown.solids(plan)
 	var out: Array[Rect2] = []
 	if plan.kind == "arcade":
 		for f: Array in arches(plan):
@@ -190,18 +196,22 @@ static func floor_at(plan: Dictionary, p: Vector3) -> float:
 	return 0.0
 
 
-## What somebody bumps into: [middle, size] of each box, from the middle of the area.
+## What somebody bumps into: [middle, size] of each box, from the middle of the area, and a Basis if it is turned.
 static func bodies(plan: Dictionary) -> Array:
 	var out := []
 	var c := area_of(plan).get_center()
 	if plan.kind == "garden":
 		for row: Array in Garden.bodies(plan):
+			if row[1] <= 0.0: # only kept free
+				continue
 			out.append([Vector3(row[0].get_center().x - c.x, row[1] * 0.5, row[0].get_center().y - c.y), Vector3(row[0].size.x, row[1], row[0].size.y)])
 		return out
 	if plan.kind in ["arcade", "street"]:
 		for r in solids(plan):
 			out.append([Vector3(r.get_center().x - c.x, 1.4, r.get_center().y - c.y), Vector3(r.size.x, 2.8, r.size.y)])
 		return out
+	if plan.has("bent"):
+		return Grown.bodies(plan)
 	var high := height_of(plan)
 	var half := area_of(plan).size * 0.5
 	for r: Array in runs_of(plan):
@@ -260,6 +270,8 @@ static func blocks(plan: Dictionary) -> Array:
 		return _in_order(Garden.blocks(plan, rng))
 	if plan.kind == "mega":
 		return Mega.blocks(plan)
+	if plan.has("bent"):
+		return _in_order(Grown.blocks(plan))
 	var m: Dictionary = plan.manner
 	var colors: Array = m.colors.map(func(c: Variant) -> Color: return Manner.quiet(Color(str(c))))
 	var half := area_of(plan).size * 0.5
@@ -914,6 +926,8 @@ static func is_sound(p: Variant) -> bool:
 	p.rise = clampi(int(p.rise), 0, 3) if p.get("rise") is float or p.get("rise") is int else 0
 	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
 		return false
+	if p.has("bent") and not (Grown.is_sound(p.bent) and Grown.can_have(p)):
+		p.erase("bent")
 	if p.has("front") and not (Front.can_have(p) and Front.is_sound(p.front)):
 		p.erase("front")
 	var loft: Variant = p.get("loft", {})

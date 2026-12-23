@@ -399,7 +399,7 @@ func way_to(from: Vector3, to: Vector3) -> Array:
 
 ## Where the floor carries whatever stands there, in metres a second. Nothing on a floor that stands still.
 func moving(spot: Vector3) -> Vector3:
-	return _world.buildings.moving.push(spot) if spot.is_finite() else Vector3.ZERO
+	return _world.buildings.push(spot) if spot.is_finite() else Vector3.ZERO
 
 
 ## For everything with wheels, runners or feet: goes on from a spot, this far a second, the way it looks. It follows the slope, goes

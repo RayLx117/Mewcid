@@ -628,8 +628,15 @@ world turns out different and none gets stuck.
     pick them up; on a belt they ride along. The cat keeps its own things off. Whatever the creator adds (a car, say) can drive on all of them (`kit.drive`, in the creator's guide).
     **Normal houses are designed** (`front.gd`): he draws 26 of each and judges them: can you tell it from far away, does one thing lead, do the walls have depth, is there a beat, does it hold the balance. One part leads
     (a tower, a small house on top, a gable, a big entrance, a window that leans out, the roof), and never the same one twice in a row. Ask him "why does it have a tower?" He hears "tiny" and "huge", too.
-    *More of the same kind, still to do:* lifts, turntables, slides, springs, a wheel that turns in the wind and drives the belts, drawbridges, doors that open by themselves, lamps that follow you; found on
-    pages about how machines work, understood, put together in new ways. Rooms designed from the inside the way the fronts are now. Terraces you can get up to.
+    **Machines** (`machine.gd`, `machines.gd`, `operating.gd`): a machine is what it does (turns, lifts, throws, swings, rings), what pushes it (wind, water, a motor, a weight) and what goes between (gears, a belt,
+    a crank). He learns all three from pages and puts them together in his own way. You and the animals can ride them; ask him what one does and why ("build me a wind powered carousel").
+    **The fastest way** (`movers.gd`, `gait.gd`): they know how long every way takes, moving walkways included, and take the quickest, over several belts if that helps. In a hurry they run: the cat gallops and is out of
+    breath soon, the raccoon bounds, slower but for longer. Not everywhere: only when they want to be there fast, when they feel like it, or when you run.
+    **Houses without corners** (your message of December 23; `grown.gd`): one skin that is wall and roof at once, like a shell, an egg, a bud with petals, a beehive, a wave, a cave, a rib cage, a mushroom, a tree, a hill, a
+    horn, a pine cone, or two of them mixed. He draws 24, throws out what wouldn't hold, and can tell you why it stands. About every third house of his own is one; you can ask ("something organic", "a house like a
+    mushroom", "make it square after all"), and pages about such things make him like them more.
+    *More of the same kind, still to do:* mega structures that grew (a tower like a tree with houses in its crown), bridges and arches in the same bent way, curved streets; houses of several bubbles that lean on each
+    other; slides, a wheel in the wind that drives the belts, drawbridges, doors that open by themselves, lamps that follow you. Rooms designed from the inside the way the fronts are now. Terraces you can get up to.
 
 **Right after, or in between where it fits**
 

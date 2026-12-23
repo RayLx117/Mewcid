@@ -103,7 +103,7 @@ Things
 
 Roads, ramps, bridges (the raccoon builds them, many go high up; everything on wheels, runners or feet belongs on them)
 - `drive(spot, angle, speed, delta, around := 0.8) -> Dictionary` one step on: `{"spot", "tilt", "stuck"}`. It follows ramps up and down, goes along with floors that move, stops before things, walls and edges. Every frame: `var on := kit.drive(spot, angle, speed, delta)`, `spot = on.spot`, `kit.move(car, spot, angle, on.tilt)`, `kit.place(spot + Vector3(0, seat, 0), angle)`
-- `floor_at(spot) -> float` how high the floor is there. `moving(spot) -> Vector3` where a moving walkway carries whatever stands there, metres a second
+- `floor_at(spot) -> float` how high the floor is there. `moving(spot) -> Vector3` where a moving walkway or a machine carries whatever stands there, metres a second
 - `way(spot) -> Dictionary` `on` ("ground" "street" "ramp" "bridge" "ring" "link" "floor" "lift"), `along` Vector3, `wide`, `left`, `right` (metres to the edges), `steep`, `grip`, `strong` (tons), `air` (room above), `carries` (["drive", "rail", ...]), `ahead` [Vector3] its middle from here on. `can_use(spot, "drive", wide := 0.0, tons := 0.0) -> bool`
 - `way_to(from, to) -> Array` of Vector3 over streets, ramps and bridges
 - What the player drove somewhere stays where they left it

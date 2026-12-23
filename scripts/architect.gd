@@ -11,14 +11,14 @@ extends RefCounted
 
 const HIS := ["build", "study", "pedestal", "upstairs", "water", "model", "stroll"]
 const ITS := ["ask_room", "ask_home", "look_on", "look_in", "upstairs", "stroll"]
-const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "ask_walls", "look_on", "look_in", "water", "model", "stroll", "ride"]
-const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll", "ride_look", "ride", "ride_against"]
-const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_on_go", "look_in_go", "water_go", "model_go", "stroll_go", "ride_go", "ride_to", "ride_back"]
+const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "ask_walls", "look_on", "look_in", "water", "model", "stroll", "ride", "mech"]
+const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll", "ride_look", "ride", "ride_against", "mech_look", "mech_on", "mech", "mech_off"]
+const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_on_go", "look_in_go", "water_go", "model_go", "stroll_go", "ride_go", "ride_to", "ride_back", "mech_go"]
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
-const WORKS := ["Fountains", "Colossal statues", "Statues", "Sculptures", "Monuments and memorials", "Obelisks", "Monumental columns", "Triumphal arches", "Outdoor sculptures", "Animal sculptures", "Sculpture", "Land art", "Garden ornaments", "Roadside attractions", "Topiary"] # and those of the big works, see monument.gd
-const TRADE := ["Architectural styles", "Architectural elements", "House types", "Garden features", "Rooms", "Buildings and structures by type", "Towers", "Bridges by structural type", "Vernacular architecture", "Novelty buildings", "Roofs", "Windows", "Architectural history"] # the drawers out there his ideas come from, see roller.gd
+const WORKS := ["Fountains", "Colossal statues", "Statues", "Sculptures", "Monuments and memorials", "Obelisks", "Monumental columns", "Triumphal arches", "Outdoor sculptures", "Animal sculptures", "Sculpture", "Land art", "Garden ornaments", "Roadside attractions", "Topiary", "Mechanisms (engineering)", "Simple machines", "Windmills", "Watermills", "Amusement rides", "Automata (mechanical)", "Mechanical musical instruments", "Vertical transport devices"] # and those of the big works, see monument.gd
+const TRADE := ["Architectural styles", "Architectural elements", "House types", "Garden features", "Rooms", "Buildings and structures by type", "Towers", "Bridges by structural type", "Vernacular architecture", "Novelty buildings", "Roofs", "Windows", "Architectural history", "Organic architecture", "Expressionist architecture", "Domes", "Art Nouveau architecture", "Animal shells", "Fungus morphology and anatomy", "Structures built by animals", "Biomimetics"] # the drawers out there his ideas come from, see roller.gd
 const GREENS := {"garden": "", "park": "wild", "orchard": "orchard", "maze": "maze", "labyrinth": "maze", "plaza": "square", "town square": "square", "meadow": "wild", "pond": "wild"} # orders that need no roof
 ## Big ones: [tiles wide, tiles deep, floors more, what is on top]
 const GRAND := {"tower": [5, 5, 3, ""], "skyscraper": [5, 5, 3, ""], "castle": [8, 8, 0, "turrets"], "palace": [8, 8, 1, "turrets"], "fortress": [8, 8, 0, "turrets"], "cathedral": [6, 9, 1, "clock"], "church": [6, 8, 0, "clock"],
@@ -60,11 +60,13 @@ var _tries := 0
 var _street := {}             # the one that is missing, and when he last looked
 var _street_at := -1e5
 var riding: Riding             # floors that move, see there
+var operating: Operating       # and machines
 
 
 func _init(mind: CatMind) -> void:
 	_m = mind
 	riding = Riding.new(mind)
+	operating = Operating.new(mind)
 
 
 func _f() -> Feelings:
@@ -98,6 +100,7 @@ func _wake() -> void:
 func wish(w: Dictionary) -> void:
 	var f := _f()
 	riding.wish(w)
+	operating.wish(w)
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	if _his():
 		_wake()
@@ -149,6 +152,7 @@ func start(what: String) -> bool:
 	match what:
 		"build": ok = _go_on()
 		"ride": ok = riding.start()
+		"mech": ok = operating.start()
 		"study":
 			_m.go_surfing(to_look_up())
 			ok = true
@@ -471,7 +475,7 @@ func _could_have_loft() -> Dictionary:
 
 
 func _told(plan: Dictionary) -> String:
-	return Garden.told(plan) if plan.kind == "garden" else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Manner.told(plan.manner))
+	return Garden.told(plan) if plan.kind == "garden" else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
 
 
 func _workshop() -> Dictionary:
@@ -551,7 +555,7 @@ func _begin(job: Dictionary) -> bool:
 				return true
 			if Movers.is_order(r.get("building", "")):
 				return _new_belts(_street_for(r), r.by, YourWords._has("\\b(?:all|every|everywhere|each)\\b", r.words) != null)
-			if Monument.ORDERS.has(r.get("building", "")):
+			if Monument.form_of(r.get("building", "")) != "":
 				return _new_work(r)
 			if GREENS.has(r.get("building", "")):
 				var asked := Manner.read(r.words, r.building)
@@ -779,11 +783,13 @@ func _new_work(request: Dictionary) -> bool:
 	var of := _big
 	if by != "":
 		of = request.for if request.for != request.building else ""
-		idea = {"form": Monument.ORDERS[request.building]}
+		idea = {"form": Monument.form_of(request.building)}
 		for w: Dictionary in works: # how others did it
-			if w.form == idea.form and idea.size() == 1:
+			if w.form == idea.form and idea.size() == 1 and idea.form != "machine":
 				idea.merge(w)
 		idea.merge(Monument.asked(request.words), true)
+		if idea.form == "machine":
+			idea.merge(Machine.asked("%s %s" % [request.words, request.building]), true)
 		if of != "" and not Cards.can_make(of):
 			Show.get_to_know(of)
 	else:
@@ -801,6 +807,10 @@ func _new_work(request: Dictionary) -> bool:
 			of = ""
 	_big = ""
 	var m := _manner_for(of)
+	var from := idea # as it stands in what he remembers
+	if idea.get("form", "") == "machine": # everything he read about machines, not only that one
+		idea = idea.duplicate()
+		idea.known = works.filter(func(w: Dictionary) -> bool: return w.form == "machine" and not is_same(w, from))
 	var work := Monument.made(idea, of, m, rng)
 	if work.form == "statue" or by == "": # his own hand is in everything
 		for key: String in Monument.felt(f, rng).way:
@@ -818,7 +828,7 @@ func _new_work(request: Dictionary) -> bool:
 		_m._order.parts.erase(p)
 		_since.no_work = f.age
 		return false
-	works.erase(idea)
+	works.erase(from)
 	_b = _all().begin(plan, {"part": int(p.id), "name": request.get("called", p.name), "for": work.of, "wished": by, "words": request.get("words", ""), "building": request.get("building", "")})
 	_changed_mind = true
 	_since.site = f.age
@@ -828,12 +838,14 @@ func _new_work(request: Dictionary) -> bool:
 		says = "%s wants %s. %s. I already know where." % [Senses._first(f.your_name()), Cards.a("%s %s" % [request.for, request.building] if request.for != request.building else request.building), Senses._first(Monument.told(work))]
 	elif work.form == "feeling":
 		says = "I have something in my chest and no word for it. So I'm going to build it. %s" % Monument.why(work)
+	elif work.form == "machine" and idea.has("name") and not work.from.is_empty():
+		says = "I read about \"%s\" and about \"%s\", and nobody ever put them together. %s. I can already hear it." % [idea.name, work.from[0], Senses._first(Monument.told(work))]
 	elif idea.has("name"):
 		says = "\"%s\" won't leave my head. Mine will be different. %s." % [idea.name, Senses._first(Monument.told(work))]
 	else:
 		says = "The cat makes small ones. I want to look up at it. %s." % Senses._first(Monument.told(work))
 	f.feel("he plans something to look up at", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, says)
-	f.say("bigger. bigger. there.|you'll see it from everywhere.", "idea", 0.8)
+	f.say("bigger. bigger. there.|you'll see it from everywhere." if work.form != "machine" else "it's going to move. on purpose.|one wheel, two wheels, and then you.", "idea", 0.8)
 	return true
 
 
@@ -995,6 +1007,8 @@ func redraw(b: Dictionary, words: String) -> bool:
 	if old.has("work"):
 		plan = old.duplicate(true)
 		var new := Monument.asked(words, old.work.tall)
+		if old.work.form == "machine":
+			new.merge(Machine.asked(words), true)
 		if new.is_empty(): # he heard that you want something, but not what
 			plan.work.way = Monument.felt(_f(), rng).way
 		new.erase("way")
@@ -1004,6 +1018,8 @@ func redraw(b: Dictionary, words: String) -> bool:
 			while plan.work.tall > Monument.TALL[0] and Monument.tiles(plan.work).x * Halls.TILE > p.area[2] + 0.1:
 				plan.work.tall *= 0.95
 		plan.work.tall = maxf(plan.work.tall, Monument.TALL[0])
+		if plan.work.form == "machine":
+			Machine.fit(plan.work)
 	elif old.kind == "garden":
 		plan = all.plan_garden(p, Manner.with(old.manner, asked, 1.0, rng) if not asked.is_empty() else _manner_for(b.get("for", "")), rng, asked.get("garden", old.get("style", "")))
 	else:
@@ -1026,7 +1042,17 @@ func redraw(b: Dictionary, words: String) -> bool:
 			plan.rise = maxi(int(plan.get("rise", 0)) - 1, 0)
 		var lead: String = old.get("front", {}).get("lead", "")
 		var wish := Front.wish(words)
-		_think_about(plan, b.get("for", ""), words)
+		var bent := Grown.wish(words)
+		if bent.not:
+			plan.erase("bent")
+		if plan.has("bent"):
+			plan.bent = Grown.changed(plan, words, rng)
+		else:
+			if bent["is"]: # there's no second floor in one of those
+				plan.merge({"loft": {}, "top": "", "sort": "house"}, true)
+				plan.gaps = []
+				plan.gaps = all._gaps(plan, p)
+			_think_about(plan, b.get("for", ""), words)
 		if wish.lead == "" and wish.not == "" and lead != "" and not asked.is_empty() and Front.can_have(plan): # that part stays, if nobody said anything about it
 			plan.front = Front.think(plan, rng, b.get("for", ""), lead, {lead: 3.0})
 	if plan.is_empty() or not all.could_stand(plan, []) and b.plan.is_empty():
@@ -1083,7 +1109,8 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 				m = Manner.with(m, asked, 1.0, rng)
 		if _ordered.has("high"): # something has to fit on the wall
 			m.high = clampf(maxf(m.high, _ordered.high), Manner.RANGES.high[0], Manner.RANGES.high[1])
-		var plan := all.plan_house(p, m, rng, "house" if (high or not _ordered.is_empty()) and i < 3 else ("pavilion" if i == 3 else ""), quirks)
+		var curvy := i < 3 and _wants_curves(about)
+		var plan := all.plan_house(p, m, rng, "house" if curvy or (high or not _ordered.is_empty()) and i < 3 else ("pavilion" if i == 3 else ""), quirks)
 		var grand: Array = _ordered.get("grand", GRAND.get(_ordered.get("building", ""), []))
 		var size := size_in(_ordered.get("words", ""))
 		if not grand.is_empty() and plan.sort == "house":
@@ -1091,11 +1118,14 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 			plan.top = grand[3]
 			if grand[3] == "clock" and plan.manner.roof in ["open", "saw", "butterfly", "skyline"]:
 				plan.manner.roof = "gable"
-		elif plan.sort == "house" and plan.area[2] > 9.0 and rng.randf() < 0.06:
+		elif plan.sort == "house" and plan.area[2] > 9.0 and rng.randf() < 0.06 and not curvy:
 			plan.top = "turrets"
 		if size != 0 and plan.sort == "house":
 			plan.rise = clampi(int(plan.get("rise", 0)) + (1 if size > 1 else (-2 if size < 0 else 0)), 0, 3)
-		if size > -2 and (high or rng.randf() < 0.35) and plan.sort in ["house", "studio"] and i < 3:
+		if curvy:
+			plan.top = ""
+			_grow(plan, about, _ordered.get("words", ""))
+		if not plan.has("bent") and size > -2 and (high or rng.randf() < 0.35) and plan.sort in ["house", "studio"] and i < 3:
 			all.add_loft(plan, p, rng)
 		if not all.could_stand(plan, old):
 			continue
@@ -1110,8 +1140,51 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 	return {}
 
 
+## Should this one have no corners? When you or the cat say so, always. Otherwise he likes them, and more so the more he read about them.
+func _wants_curves(about: String) -> bool:
+	var asked := Grown.wish(_ordered.get("words", ""))
+	if asked["is"] or asked.not:
+		return asked["is"]
+	if _ordered.has("high") or _ordered.has("home") or _ordered.get("building", "") != "" and GRAND.has(_ordered.building) and _m._rng.randf() < 0.6: # a big picture needs a straight wall
+		return false
+	if about != "" and Grown.wish(about).idea != "":
+		return _m._rng.randf() < 0.8
+	var read := learned.filter(func(m: Dictionary) -> bool: return m.has("grown")).size()
+	var lately := _all().list.slice(-2).filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).has("bent")).size()
+	return _m._rng.randf() < 0.36 + minf(read * 0.06, 0.24) - lately * 0.16
+
+
+## Bends it. Nothing changes if it can't be.
+func _grow(plan: Dictionary, about: String, words: String) -> void:
+	plan.erase("bent")
+	if not Grown.can_have(plan):
+		return
+	var likes := {}
+	for m: Dictionary in learned:
+		if m.get("grown", "") is String and m.get("grown", "") != "":
+			likes[m.grown] = minf(likes.get(m.grown, 0.0) + 0.15, 0.6)
+	for b in _all().list: # each one is new
+		var g: Dictionary = Buildings.plan_of(b).get("bent", {})
+		if not g.is_empty() and Buildings.plan_of(b).seed != plan.seed:
+			likes[g.idea] = likes.get(g.idea, 0.0) - 0.7
+	if plan.get("rise", 0) > 1:
+		likes.horn = likes.get("horn", 0.0) + 0.5
+	var idea: String = Grown.wish(words).idea
+	if idea == "" and about != "":
+		idea = Grown.wish(about).idea
+	plan.erase("front")
+	plan.quirks = [] # the whole house is one
+	plan.bent = Grown.think(plan, _m._rng, idea, likes)
+
+
 ## How it looks from outside. He thinks about what he read, about what you said, and about what stands here already.
 func _think_about(plan: Dictionary, about: String, words: String) -> void:
+	if plan.has("bent"): # that says it all
+		return
+	if Grown.wish(words)["is"]:
+		_grow(plan, about, words)
+		if plan.has("bent"):
+			return
 	plan.erase("front")
 	var likes := {}
 	for m: Dictionary in learned:
@@ -1154,6 +1227,9 @@ func _tiles_for(size: int, grand: Array) -> Vector2i:
 func next(doing: String) -> void:
 	if doing.begins_with("ride"):
 		riding.next(doing)
+		return
+	if doing.begins_with("mech"):
+		operating.next(doing)
 		return
 	match doing:
 		"measure_out": _m._be("measure", _m._rng.randf_range(1.2, 2.2))
@@ -1632,6 +1708,10 @@ func _is_finished() -> void:
 			if o:
 				o.feelings.feel("it saw how high that is", {"interest": 0.35, "joy": 0.15, "them.liking": 0.08}, "I looked up at \"%s\" and kept looking up. There are little houses on it. He made a place where the sky was." % _b.name)
 				o.architect._since.erase("upstairs")
+		if plan.has("bent"):
+			for one: String in plan.bent.says.slice(0, 2):
+				f.write(one.left(1).to_upper() + one.substr(1))
+			f.say("no corners. NONE. go look for one.|it grew. i only helped.|you can walk around it forever. there's no corner to stop at.", "happy", 1.0)
 		if plan.has("front") and not plan.front.says.is_empty():
 			f.write("\"%s\" has %s. %s" % [_b.name, Front.told(plan.front), Exchange.first_part(plan.front.says[0]).left(1).to_upper() + Exchange.first_part(plan.front.says[0]).substr(1)])
 		if not plan.quirks.is_empty():
@@ -1940,7 +2020,7 @@ func _way_up(delta: float) -> void:
 			_high.lift = {}
 			return
 	var left := to - at
-	var step: float = delta * (1.5 if _his() else 1.35) * _m._look.walk
+	var step: float = delta * _m.gait.up_there(delta, path, _high.i, (1.5 if _his() else 1.35) * _m._look.walk)
 	if left.length() <= step:
 		at = to
 		if not path[_high.i][1]:
@@ -1950,7 +2030,7 @@ func _way_up(delta: float) -> void:
 	_m.cat.position.x = at.x
 	_m.cat.position.z = at.z
 	_m.cat.level = at.y
-	_m.cat.speed = 1.0
+	_m.cat.speed = step / maxf(delta, 0.001)
 	_spot = at + left.normalized() * 6.0 + Vector3(0, 1.0, 0)
 	if Vector2(left.x, left.z).length() > 0.05:
 		_m.cat.rotation.y = lerp_angle(_m.cat.rotation.y, atan2(-left.x, -left.z), 1.0 - exp(-6.0 * delta))
@@ -2184,7 +2264,7 @@ func _seen_enough() -> void:
 # --- Every moment --------------------------------------------------------------------------
 
 func tick(delta: float) -> void:
-	if _m.cat.level > 0.0 and _m.doing != "up":
+	if _m.cat.level > 0.0 and _m.doing != "up" and not _m.doing in ["mech_on", "mech", "mech_off"]:
 		if _m.cat.level > 4.0 and _drops <= 0.0: # something more important down there: it jumps. They land on their feet
 			_f().say("wheee!", "happy", 1.0)
 		_drops = minf(_drops + delta * 9.81, 16.0) if _m.cat.level > 4.0 or _drops > 3.0 else 3.0
@@ -2202,6 +2282,7 @@ func tick(delta: float) -> void:
 		_look_for_guests()
 	match _m.doing:
 		"ride", "ride_look", "ride_against": riding.tick(delta)
+		"mech_look", "mech_on", "mech", "mech_off": operating.tick(delta)
 		"raise": _raise(delta)
 		"up": _on_the_stairs(delta)
 		"sketch":
@@ -2238,6 +2319,7 @@ func _look_for_guests() -> void:
 func look_at() -> Vector3:
 	match _m.doing:
 		"ride", "ride_look", "ride_against": return riding.look_at()
+		"mech_look", "mech_on", "mech", "mech_off": return operating.look_at()
 		"permit", "ask_room":
 			var o := _m._world.other_of(_m.whose)
 			return o.cat.position + Vector3(0, 1.0, 0) if o else Vector3.INF
@@ -2261,7 +2343,7 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
+	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -2274,7 +2356,7 @@ func from_data(d: Variant) -> void:
 	if d.get("works") is Array:
 		for w: Variant in d.works:
 			if w is Dictionary and w.get("name") is String and Gate.kind_words(w.name) and Monument.FORMS.has(w.get("form")) and works.size() < 12:
-				var whole := Monument.made({"form": "column"}, "", {}, _m._rng)
+				var whole := Monument.made({"form": "machine" if w.form == "machine" else "column"}, "", {}, _m._rng)
 				whole.merge(w, true)
 				if Monument.is_sound(whole):
 					works.append(w)
@@ -2291,6 +2373,7 @@ func from_data(d: Variant) -> void:
 			if d.since[kind] is float and is_finite(d.since[kind]):
 				_since[kind] = d.since[kind]
 	riding.from_data(d.get("rides"))
+	operating.from_data(d.get("machines"))
 	built = int(d.built) if d.get("built") is float or d.get("built") is int else 0
 
 

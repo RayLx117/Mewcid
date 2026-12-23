@@ -28,7 +28,7 @@ const WISHES := [
 ]
 
 static func can_have(plan: Dictionary) -> bool:
-	return plan.get("kind", "") == "house" and plan.get("sort", "") in ["house", "studio"] and not plan.openings.is_empty()
+	return plan.get("kind", "") == "house" and not plan.has("bent") and plan.get("sort", "") in ["house", "studio"] and not plan.openings.is_empty()
 
 
 ## It has its towers already.

@@ -654,6 +654,9 @@ func asks(said: String) -> Dictionary:
 	var floor_moves := _m.architect.riding.asks(said)
 	if not floor_moves.is_empty():
 		return floor_moves
+	var machine := _m.architect.operating.asks(said)
+	if not machine.is_empty():
+		return machine
 	var looks := _asks_of_the_front(said)
 	if not looks.is_empty():
 		return looks
@@ -825,18 +828,18 @@ func _of_another_sort(said: String) -> bool:
 ## "Why does it have a tower?" "What's with the window that sticks out?" "Why does it look like that?" "What was your idea here?"
 func _asks_of_the_front(said: String) -> Dictionary:
 	var about_all := YourWords._has("\\bwhy (?:does|did|is|do|would)\\b.{0,40}\\b(?:look|looks|looking|shaped?|built) (?:like (?:that|this)|so|that way|this way)\\b|\\b(?:what|how) (?:was|were|is|did)\\b.{0,24}\\b(?:idea|thinking|design|plan|concept|come up)\\b.{0,24}\\b(?:here|this|that|it|house|building|place)\\b|\\b(?:explain|tell me about) (?:the |this |your )?(?:design|front|facade|architecture)\\b", said)
-	var asks := about_all or YourWords._has("\\b(?:why|what(?:'s| is|s| are)|how come|what for|explain|tell me about|who thought of)\\b", said)
+	var asks := about_all or YourWords._has("\\b(?:why|what(?:'s| is|s| are)|how come|what for|explain|tell me about|who thought of)\\b|\\bhow (?:does|can|is|do) (?:it|this|that|the \\w+|they)\\b.{0,20}\\b(?:stand\\w*|hold\\w*|stay\\w*|carry|carries)\\b", said)
 	if not asks:
 		return {}
 	var b := _world().buildings.around(CatMind._flat(_m._player.position))
 	if b.is_empty():
 		b = _building_spoken_of()
 	var near := 26.0
-	if b.is_empty() or Buildings.plan_of(b).get("front", {}).is_empty(): # whatever you're standing in front of
+	if b.is_empty() or not (Buildings.plan_of(b).has("front") or Buildings.plan_of(b).has("bent")): # whatever you're standing in front of
 		b = {}
 		for one in _world().buildings.done():
 			var far: float = Blueprint.area_of(Buildings.plan_of(one)).get_center().distance_to(CatMind._flat(_m._player.position))
-			if far < near and not Buildings.plan_of(one).get("front", {}).is_empty():
+			if far < near and (Buildings.plan_of(one).has("front") or Buildings.plan_of(one).has("bent")):
 				near = far
 				b = one
 	if b.is_empty():
@@ -844,12 +847,12 @@ func _asks_of_the_front(said: String) -> Dictionary:
 	var plan := Buildings.plan_of(b)
 	var says := ""
 	if about_all:
-		var all: Array = plan.front.says
+		var all: Array = plan.bent.says if plan.has("bent") else plan.front.says
 		says = all[_m._rng.randi() % maxi(all.size() - 1, 1)] if _m.whose == "raccoon" else "i asked him once. he said: \"%s\"" % all[0]
 	else:
 		if YourWords._has("\\b(?:build|make|made of|big|high|tall|old|color)\\b", said):
 			return {}
-		says = Front.why(plan, said, _m.whose == "cat")
+		says = Grown.why(plan, said, _m.whose == "cat") if plan.has("bent") else Front.why(plan, said, _m.whose == "cat")
 	if says == "":
 		return {}
 	last_b = b.id

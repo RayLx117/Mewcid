@@ -1045,7 +1045,7 @@ func _when_free() -> void:
 			var off := (_m._here() - CatMind._flat(_m._player.position)).normalized()
 			_m._go(_world().ground.random_place(_m._here() + off * 8.0, 3.0, _m._rng))
 		"ride":
-			if not _m.architect.riding.start(one.line):
+			if not (_m.architect.operating.start(one.machine) if one.has("machine") else _m.architect.riding.start(one.line)):
 				_m._rest()
 		"play":
 			if not _world().playing.start(_m):

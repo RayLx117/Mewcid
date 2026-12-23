@@ -88,6 +88,10 @@ func _run() -> void:
 		await _check_building(number)
 	if part in ["", "belts"]:
 		await _check_belts(int(args[1]) if args.size() > 1 else 6)
+	if part in ["", "machines"]:
+		await _check_machines(int(args[1]) if args.size() > 1 else 6)
+	if part in ["", "grown"]:
+		await _check_grown(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "megas"]:
 		await _check_mega(number)
 	if part in ["", "walls"]:
@@ -5441,7 +5445,7 @@ func _check_big_works(rng: RandomNumberGenerator, bad: Array) -> void:
 	for i in 160:
 		for key: String in mind.now:
 			mind.now[key] = rng.randf_range(-1.0, 1.0)
-		var idea := Monument.felt(mind, rng) if i % 4 == 0 else {"form": Monument.FORMS[i % 6], "tall": rng.randf_range(Monument.TALL[0], Monument.TALL[1])}
+		var idea := Monument.felt(mind, rng) if i % 4 == 0 else {"form": Monument.FORMS[i % 7], "tall": rng.randf_range(Monument.TALL[0], Monument.TALL[1])}
 		var work := Monument.made(idea, StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].name if i % 3 != 0 else "", Manner.born(rng), rng)
 		var tiles := Vector2(Monument.tiles(work)) * Halls.TILE
 		var door := [3.0 + tiles.x * 0.5, -8.0 + tiles.y + 0.5]
@@ -5533,6 +5537,252 @@ func _check_gardens(rng: RandomNumberGenerator) -> void:
 
 ## Something enormous: ordered in the chat, thought of, built up to the end, talked about, and still there after loading.
 ## Floors that move: he lays them, everybody finds out what they're for, and things of yours go along.
+## What turns, lifts, throws, swings and rings, who gets on it, and how fast anybody can be somewhere.
+## Houses without corners: they hold, one gets in, there's room in there, and you can order them.
+func _check_grown(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	if world.friend == null:
+		world.arrive()
+	var his := world.friend
+	for m in world.minds():
+		m.set_process(false)
+		m.with_pictures = false
+		m.use_rng_seed(number + (3 if m == his else 0))
+	var all := world.buildings
+	var most := 0
+	var room := 1.0
+	var looks := {}
+	var kinds := Grown.ROOTS.keys()
+	for i in 72:
+		var size := Vector2(rng.randi_range(5, 9), rng.randi_range(5, 9)) * Halls.TILE
+		var side := i % 4
+		var c := Vector2(42.0, -42.0)
+		var half := size * 0.5
+		var off := rng.randf_range(-1.0, 1.0) * maxf(half.dot(Blueprint.along(side).abs()) - 2.5, 0.0)
+		var door := c + Blueprint.out_of(side) * half.dot(Blueprint.out_of(side).abs()) + Blueprint.along(side) * off
+		var plan := {"kind": "house", "area": [c.x - half.x, c.y - half.y, size.x, size.y], "seed": rng.randi() % 99999, "manner": Manner.born(rng), "openings": [[door.x, door.y]], "gaps": [], "sort": "house", "loft": {}, "quirks": [], "ridge": 0, "rise": int(i % 7 == 0) * 2}
+		plan.bent = Grown.think(plan, rng, kinds[i % kinds.size()] if i < 48 else "")
+		looks[plan.bent.idea] = true
+		plan = JSON.parse_string(JSON.stringify(plan))
+		var sound := Blueprint.is_sound(plan) and plan.has("bent")
+		var blocks := Blueprint.blocks(plan)
+		most = maxi(most, blocks.size())
+		var whole := blocks.all(func(b: Array) -> bool: return b[Blueprint.AT].is_finite() and b[Blueprint.SIZE].is_finite() and minf(minf(b[Blueprint.SIZE].x, b[Blueprint.SIZE].y), b[Blueprint.SIZE].z) > 0.01 and b[9].is_finite() and absf(b[9].determinant() - 1.0) < 0.01)
+		# Nothing hangs in the door, or into somebody's face inside.
+		var clear := true
+		for b: Array in blocks:
+			var at: Vector3 = b[Blueprint.AT]
+			var flat := Vector2(at.x, at.z)
+			var reach: float = b[Blueprint.SIZE].length() * 0.4
+			if b[Blueprint.STAGE] == 6 and at.y > 2.6 or at.y - reach > 2.0:
+				continue
+			if absf(flat.dot(Blueprint.along(side)) - off) < 0.75 and flat.dot(Blueprint.out_of(side)) > 0.0:
+				clear = false
+			elif flat.length() < 1.8:
+				clear = false
+		# The skin has no holes: every ray from the middle meets it, a window or a door.
+		var stands := all.could_stand(plan, [])
+		var closed := 0.0
+		for r in Blueprint.solids(plan):
+			closed += r.get_area()
+		room = minf(room, 1.0 - closed / size.x / size.y)
+		if not (sound and whole and clear and stands) or blocks.size() > 2600 or closed > size.x * size.y * 0.52:
+			_check(false, "%s and %s, %s m: sound %s, whole %s, clear %s, stands %s, %d blocks, %.0f%% of it is inside" % [plan.bent.idea, plan.bent.and, size.snappedf(0.1), sound, whole, clear, stands, blocks.size(), 100.0 - 100.0 * closed / size.x / size.y])
+	_check(looks.size() == kinds.size(), "72 houses without corners stand, the biggest has %d blocks, at least %.0f%% of the ground is inside" % [most, room * 100.0])
+	# He reads about them.
+	var m := Manner.read("The nautilus shell grows in a spiral. Each chamber of the shell is bigger. The shell is strong. A spiral shell. Shells are curved. The nautilus has a dome.", "Nautilus shell")
+	_check(m.get("grown", "") == "shell", "he learns from a page about a shell: %s" % [m])
+	for row: Array in [["a house like a mushroom", "cap"], ["something round and organic", "egg"], ["a wavy building", "wave"], ["a house for a snail", ""], ["a twisted tower", "horn"], ["a big square house", ""]]:
+		_check(Grown.wish(row[0]).idea == row[1], "\"%s\" is %s" % [row[0], Grown.wish(row[0])])
+	for said: String in ["build me a mushroom house", "build a house shaped like a shell", "can you build something organic", "build a curvy building without corners", "i want a building that looks like a flower"]:
+		_check(his.talking.understand(said).get("kind", "") == "build", "\"%s\" is an order: %s" % [said, his.talking.understand(said)])
+	his.talking.hear("build me a house shaped like a shell")
+	var stood := func(b: Dictionary) -> bool: return b.phase == "done" and b.plan.has("bent")
+	var took := _live(world, mind, func() -> bool: return all.list.any(stood), 7200.0)
+	var mine := all.list.filter(stood)
+	_check(not mine.is_empty() and mine[0].plan.bent.idea == "shell", "it stands after %d minutes" % roundi(took / 60.0))
+	if not mine.is_empty():
+		var b: Dictionary = mine[0]
+		var part := world.order.part(int(b.part))
+		var fits := 0
+		for i in 12:
+			var item := {"id": 910000 + i, "type": "piece", "name": "test", "recipe": StarterDesigns.varied(rng, []), "seed": i, "care": 1.0, "fondness": 0.5, "placed": 1, "podium": 0.0, "turn": 0, "at": [0.0, 0.0], "colors": ["c4a050", "70a0c0", "c07090", "80b070", "9070c0", "d0d0c0", "505868", "c08050"]}
+			var spot := world.order.best_spot(item, part, [], rng)
+			if spot.is_empty():
+				break
+			fits += 1
+			world.settle_in(item, spot.at, spot.turn)
+			var at := World.spot_of(item) - Blueprint.area_of(b.plan).get_center()
+			var bad := not Grown._is_in(b.plan, Vector3(at.x, 0.5, at.y), 0.3) or world.ground.path(world.ground.nearest_free(Vector2.ZERO), world.ground.nearest_free(Blueprint.area_of(b.plan).get_center())).is_empty()
+			if bad:
+				_check(false, "a thing stands at %s, not inside" % at)
+		_check(fits >= 3, "%d things find a place along its walls" % fits)
+		main.player.position = Vector3(b.plan.openings[0][0], 0, b.plan.openings[0][1])
+		for said: String in ["why does it look like that?", "why is it so round?", "how does it stand up?"]:
+			var says: Dictionary = his.refer._asks_of_the_front(said)
+			_check(str(says.get("says", "")) != "", "\"%s\": %s" % [said, says.get("says", "")])
+		var before: float = b.plan.bent.tall
+		_check(his.architect.redraw(b, "make it taller and more twisted") and b.next.bent.tall > before and absf(b.next.bent.twist) > 0.85 and b.next.bent.idea == "shell", "you can have it taller: %.1f instead of %.1f m" % [b.next.bent.tall, before])
+		_check(his.architect.redraw(b, "make it square with corners") and not b.next.has("bent"), "and with corners after all")
+	# And he does it on his own, too, but not only.
+	var curved := 0
+	for i in 200:
+		curved += int(his.architect._wants_curves(""))
+	_check(curved > 20 and curved < 140, "%d of 200 of his own have no corners" % curved)
+	await _close_world(main)
+
+
+func _check_machines(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	if world.friend == null:
+		world.arrive()
+	var his := world.friend
+	for m in world.minds():
+		m.set_process(false)
+		m.with_pictures = false
+		m.use_rng_seed(number + (3 if m == his else 0))
+	var all := world.buildings
+	var machines := all.machines
+	var player: Player = main.player
+	# Any three answers make a machine that can stand.
+	for i in 125:
+		var idea := {"form": "machine", "does": Machine.DOES[i % 5], "power": Machine.POWERS[(i / 5) % 4], "via": Machine.VIAS[(i / 20) % 3]}
+		var work := Monument.made(idea, ["owl", "", "horse"][i % 3], Manner.born(rng), rng)
+		var tiles := Vector2(Monument.tiles(work)) * Halls.TILE
+		var plan: Dictionary = JSON.parse_string(JSON.stringify({"kind": "garden", "area": [3.0, -8.0, tiles.x, tiles.y], "seed": rng.randi() % 99999, "manner": Manner.born(rng), "openings": [[3.0 + tiles.x * 0.5, -8.5]], "style": Monument.STYLE, "grown": 1.0, "quirks": [], "work": work}))
+		var fits := Machine.foot(work) * 2.0 < tiles.x - 1.4
+		var parts := Machine.parts(plan.work, [Color.RED, Color.WHITE, Color.BLUE, Color.GREEN], Color.GRAY, rng)
+		var steady := true
+		var deck := parts.filter(func(p: Dictionary) -> bool: return p.has("deck"))
+		for k in 60:
+			for p: Dictionary in parts:
+				steady = steady and Machine.pose(p, plan.work, k * 0.5, {}).is_finite()
+		if not (Blueprint.is_sound(plan) and fits and steady and deck.size() == (0 if work.does == "rings" else 1) and Blueprint.blocks(plan).size() < 3000) or i == 0:
+			_check(Blueprint.is_sound(plan) and fits and steady, "a machine that %s by %s over %s: sound %s, fits %s, steady %s, %d blocks" % [work.does, work.power, work.via, Blueprint.is_sound(plan), fits, steady, Blueprint.blocks(plan).size()])
+	var mill := Monument.read("A windmill turns wind into work. The sails turn a shaft, and gears turn the shaft into a millstone. The gears are made of wood, a small gear and a big gear. Windmills need wind. The wind turns the sails.", "Windmill")
+	_check(mill.get("form") == "machine" and mill.get("power") == "wind" and mill.get("via") == "gears", "he learns from a page about a mill what pushes it: %s" % [mill])
+	var ride := Monument.read("A carousel is a rotating platform with seats. The carousel is a merry-go-round. Rotating platforms carry riders.", "Carousel")
+	var both := Monument.made({"form": "machine", "does": ride.get("does"), "name": "Carousel", "known": [mill]}, "", Manner.born(rng), rng)
+	_check(both.does == "turns", "and from another one what it could do: %s" % Machine.told(both))
+	for said: String in ["build me a carousel", "can you make a trampoline", "i want a giant swing", "build a wind powered lift machine", "make a machine that throws me"]:
+		_check(his.talking.understand(said).get("kind", "") == "build", "\"%s\" is an order: %s" % [said, his.talking.understand(said)])
+	# You order one.
+	his.talking.hear("build me a wind powered carousel with a horse")
+	var stands := func(b: Dictionary) -> bool: return Machines._runs(b)
+	var hours := _live(world, mind, func() -> bool: return all.list.any(stands), 5400.0)
+	_check(all.list.any(stands) and machines.all.size() == 1, "it stands after %d minutes" % roundi(hours / 60.0))
+	if machines.all.is_empty():
+		await _close_world(main)
+		return
+	var w: Dictionary = machines.all[0].w
+	_check(w.does == "turns" and w.power == "wind", "as you said: %s" % Machine.told(w))
+	hours = _live(world, mind, func() -> bool: return his.architect.operating.knows.has("turns") and mind.architect.operating.knows.has("turns"), 5400.0)
+	_check(his.architect.operating.knows.has("turns") and mind.architect.operating.knows.has("turns"), "both got on and know what it does after %d minutes" % roundi(hours / 60.0))
+	player.position = machines.all[0].c + Vector3(3.6, 0, 0)
+	for said: String in ["how does it work?", "what does this do?", "why did you build this?", "how do i use it?"]:
+		for m in world.minds():
+			_check(m.architect.operating.asks(said).get("says", "") != "", "%s: \"%s\" %s" % [m.whose, said, m.architect.operating.asks(said).get("says", "")])
+	# You on each of them.
+	for i in 5:
+		var work := Monument.made({"form": "machine", "does": Machine.DOES[i], "power": "motor", "via": "gears"}, "", Manner.born(rng), rng)
+		var tiles := Vector2(Monument.tiles(work)) * Halls.TILE
+		var plan := {"kind": "garden", "area": [90.0 + i * 20.0, 90.0, tiles.x, tiles.y], "seed": 5, "manner": Manner.born(rng), "openings": [[90.0 + i * 20.0 + tiles.x * 0.5, 89.5]], "style": Monument.STYLE, "grown": 1.0, "quirks": [], "work": work}
+		all.complete(all.begin(plan, {"name": work.does}))
+	await _frames(2)
+	for m in machines.all.slice(1):
+		if m.w.does == "rings":
+			continue
+		var deck: Dictionary = Machines.deck_of(m)
+		player.seated = false
+		player.up = 0.0
+		player._taken = Vector3.ZERO
+		player.position = m.c + deck.now * Vector3(0.8, deck.p.deck.top, 0.5) + Vector3(0, 0.05, 0)
+		var from: Vector3 = player.position
+		var high := 0.0
+		var far := 0.0
+		var on := 0
+		for k in 300:
+			await process_frame
+			high = maxf(high, player.position.y)
+			far = maxf(far, Vector2(player.position.x - from.x, player.position.z - from.z).length())
+			on += int(not machines.under(player.position).is_empty())
+		match m.w.does:
+			"turns": _check(far > 1.0 and on > 280, "it carries you round and doesn't lose you: %.1f m, on it %d of 300" % [far, on])
+			"lifts": _check(high > m.w.tall - 2.6 and on > 280, "it lifts you: %.1f m" % high)
+			"throws": _check(absf(high - Machine.throws(m.w) - 0.5) < 0.6, "it throws you as high as he said: %.1f of %.1f m" % [high, Machine.throws(m.w)])
+			"swings": _check(far > 0.6 and on > 260, "it swings you: %.1f m, on it %d of 300" % [far, on])
+	# The cat on the thrower.
+	var up := machines.all.filter(func(m: Dictionary) -> bool: return m.w.does == "throws")
+	mind._rest()
+	mind.cat.position = up[0].c + Vector3(0, 0, -5.0)
+	player.position = Vector3(0, 0, 60)
+	_check(mind.architect.operating.start(up[0].id), "the cat can get there")
+	var best := [0.0]
+	_live(world, mind, func() -> bool:
+		best[0] = maxf(best[0], mind.cat.level)
+		return mind.architect.operating.knows.has("throws"), 90.0)
+	_check(best[0] > Machine.throws(up[0].w) * 0.7 and mind.cat.level <= 0.01, "it was thrown %.1f m up and is down again" % best[0])
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	_check(world.buildings.machines.all.size() == 6 and world.mind.architect.operating.knows.has("throws"), "they all still run, and it knows what they do")
+	await _check_running(main, number)
+	await _close_world(main)
+
+
+## Running, and the quickest way.
+func _check_running(main: Node3D, number: int) -> void:
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.set_process(false)
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, -90)
+	for m in world.minds():
+		m._rest()
+		m.set_process(false)
+	world.friend.cat.position = Vector3(-90, 0, -90)
+	var took := []
+	for runs in 2:
+		var from := world.ground.nearest_free(Vector2(-60, 60))
+		var to := world.ground.nearest_free(Vector2(-35, 60))
+		mind.cat.position = Vector3(from.x, 0, from.y)
+		mind._velocity = Vector3.ZERO
+		mind.gait.breath = 1.0
+		mind.doing = "wander"
+		mind._go(to)
+		mind.gait.runs = runs == 1
+		var t := 0.0
+		var top := 0.0
+		while mind._walking and t < 90.0:
+			mind._walk(CatMind.STEP)
+			top = maxf(top, mind.cat.speed)
+			t += CatMind.STEP
+		took.append(t)
+		_check(mind._here().distance_to(to) < 0.5 and (top > 4.2) == (runs == 1), "%s: there in %.1f s, %.1f m/s at most" % ["running" if runs else "walking", t, top])
+	_check(took[1] < took[0] * 0.45, "running is a lot quicker")
+	mind.gait.runs = true
+	mind.gait.breath = 1.0
+	var long := 0.0
+	while not mind.gait._winded and long < 60.0:
+		mind.gait.goes(CatMind.STEP, PackedVector2Array([mind._here() + Vector2(200, 0)]))
+		long += CatMind.STEP
+	_check(long > 6.0 and long < 14.0, "it can do that for %.0f seconds, then it has to walk" % long)
+
+
 func _check_belts(number: int) -> void:
 	VoxelPiece.skip_meshes = true
 	var main := _open_world()
@@ -5580,6 +5830,51 @@ func _check_belts(number: int) -> void:
 	var foot := world.ground.path(from, to)
 	var quick := moving.quicker(foot, from, to, CatMind.SPEED)
 	_check(quick != foot and quick.has(line.a - line.dir * 0.5), "they take it when that's quicker")
+	# From anywhere to anywhere: never slower than on foot, and it changes from one belt to another where that helps.
+	var had := {}
+	for b in all.list:
+		if b.phase == "done" and b.plan.get("kind", "") == "street" and b.plan.key.begins_with("long"): # as if the town was a lot bigger
+			had[b.plan.key] = b.plan.get("belts", [])
+			var d: Vector2 = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP][int(b.plan.key.right(1))]
+			var side := d.orthogonal() * 1.0
+			b.plan.belts = [[d.x * 15.0 - side.x, d.y * 15.0 - side.y, d.x * 75.0 - side.x, d.y * 75.0 - side.y, 1.7], [d.x * 75.0 + side.x, d.y * 75.0 + side.y, d.x * 15.0 + side.x, d.y * 15.0 + side.y, 1.7]]
+	moving.renew()
+	var changed := 0
+	var better := 0
+	var slowest := 0
+	for i in 60:
+		var a_way := func(k: int) -> Vector2: return Vector2.from_angle(k * PI * 0.5) * rng.randf_range(20, 70) + Vector2.from_angle(k * PI * 0.5 + PI * 0.5) * rng.randf_range(-14, 14)
+		var p := world.ground.nearest_free(a_way.call(i % 4)) # somewhere beside one street, and somewhere beside another
+		var q := world.ground.nearest_free(a_way.call(i % 4 + 1 + int(i / 4.0) % 3))
+		var plain := world.ground.path(p, q)
+		if plain.is_empty():
+			continue
+		var began := Time.get_ticks_usec()
+		var best := moving.quicker(plain, p, q, CatMind.SPEED)
+		slowest = maxi(slowest, Time.get_ticks_usec() - began)
+		if best == plain:
+			continue
+		better += 1
+		var was := moving.on_foot(plain, p, CatMind.SPEED)
+		var now := moving.on_foot(best, p, CatMind.SPEED)
+		var open_all := true
+		var at := p
+		var used := {}
+		for s in best:
+			open_all = open_all and (at.distance_to(s) < 0.7 or world.ground.is_straight(at, s))
+			var there := moving.line_at(at.lerp(s, 0.5))
+			if not there.is_empty() and (s - at).normalized().dot(there.dir) > 0.95:
+				used[there.a] = true
+			at = s
+		changed += int(used.size() > 1)
+		if now > was or not open_all or at.distance_to(q) > 1.0:
+			_check(false, "from %s to %s: %.0f s instead of %.0f, open %s" % [p, q, now, was, open_all])
+	for b in all.list:
+		if b.phase == "done" and b.plan.get("kind", "") == "street" and had.has(b.plan.key):
+			b.plan.belts = had[b.plan.key]
+	moving.renew()
+	line = moving.lines[0]
+	_check(better > 12 and changed > 3 and slowest < 60000, "%d of 60 ways are quicker with belts, %d with more than one, and it takes at most %.0f ms to find them" % [better, changed, slowest / 1000.0])
 	_check(moving.push(Vector3(line.a.x, 0, line.a.y) + Vector3(line.dir.x, 0, line.dir.y) * 4.0).length() > 2.0, "it's fast in the middle")
 	_check(moving.lines.any(func(l: Dictionary) -> bool: return l.dir.dot(line.dir) < -0.9), "and one comes back")
 	# What you put on it goes along, and you can take it off again.
@@ -5801,6 +6096,7 @@ func _live(world: World, mind: CatMind, until: Callable, most: float) -> float:
 		mind.tick(CatMind.STEP)
 		if world.friend:
 			world.friend.tick(CatMind.STEP)
+		world.buildings.machines.live(CatMind.STEP)
 		time += CatMind.STEP
 	return time
 

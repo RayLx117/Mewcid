@@ -187,39 +187,116 @@ static func _long(way: PackedVector2Array, from: Vector2) -> float:
 	return out
 
 
-## Somebody wants to get from here to there and has found a way on foot. Is there a quicker one, with a belt in it?
-## walk: metres a second on their own feet. Returns the way they should take.
+## Seconds on foot. Over a floor that goes the other way it takes longer, and with it, it's quicker.
+func on_foot(way: PackedVector2Array, from: Vector2, walk: float) -> float:
+	var out := 0.0
+	var at := from
+	for p in way:
+		var far := at.distance_to(p)
+		var n := maxi(ceili(far / 0.5), 1)
+		var dir := (p - at) / maxf(far, 0.001)
+		for i in n:
+			var q := at.lerp(p, (i + 0.5) / n)
+			var speed := walk
+			if _world.ground.is_moving(q):
+				var by := push(Vector3(q.x, 0, q.y))
+				speed = maxf(walk + Vector2(by.x, by.z).dot(dir), 0.15)
+			out += far / n / speed
+		at = p
+	return out
+
+
+## Somebody wants to get from here to there and has found a way on foot. This is the quickest one there is: over one belt or over
+## five of them, from one to the next, getting off early, or none at all.
+## It looks at the stops first (both ends of every belt, and where one could get on or off in between) as if one could fly from one to
+## the next, always goes on with what looks quickest, and only then works out how one really walks there. So it hardly has to look for ways.
 func quicker(way: PackedVector2Array, from: Vector2, to: Vector2, walk: float) -> PackedVector2Array:
 	if lines.is_empty() or way.is_empty():
 		return way
-	var best := way
-	var time := _long(way, from) / walk
-	for l in lines:
-		if (to - from).dot(l.dir) < SHORT:
+	var most := on_foot(way, from, walk) * 0.95 # not for a second or two
+	if most < SHORT / walk:
+		return way
+	var stops: Array = [[from, -1, 0.0], [to, -2, 0.0]] # [where, which line, how far along it]
+	for i in lines.size():
+		var l := lines[i]
+		if (from.distance_to(_nearest(l, from)) + to.distance_to(_nearest(l, to))) / walk > most: # not even close
 			continue
-		var on_at := clampf((from - l.a).dot(l.dir), -0.5, l.long)
-		var off_at := clampf((to - l.a).dot(l.dir), 0.0, l.long + 0.5)
-		if off_at - on_at < SHORT:
+		var at: Array[float] = [-0.5, l.long + 0.5]
+		for p: Vector2 in [from, to]:
+			at.append((p - l.a).dot(l.dir))
+		for o in lines:
+			if not is_same(o, l) and o.of != l.of:
+				for p: Vector2 in [o.a, o.b]:
+					if p.distance_to(_nearest(l, p)) < 9.0:
+						at.append((p - l.a).dot(l.dir))
+		at.sort()
+		var last := -9.0
+		for s in at:
+			if s >= -0.5 and s <= l.long + 0.5 and s - last > 0.8:
+				stops.append([l.a + l.dir * s, i, s])
+				last = s
+	if stops.size() < 4:
+		return way
+	var open: Array = [[from.distance_to(to) / (walk + FAST), 0.0, 0, {}, PackedVector2Array(), true]] # [at least, so far, stop, where it came from, how, is that sure]
+	var done := {}
+	var looked := 0
+	while not open.is_empty():
+		var k := 0
+		for i in open.size():
+			if open[i][0] < open[k][0]:
+				k = i
+		var e: Array = open[k]
+		open.remove_at(k)
+		if e[0] >= most:
+			return way
+		if done.has(e[2]):
 			continue
-		var begin: Vector2 = l.a + l.dir * on_at
-		var end: Vector2 = l.a + l.dir * off_at
-		var ride := seconds(l, on_at, off_at, walk)
-		if ride + (from.distance_to(begin) + end.distance_to(to)) / walk > time * 0.94:
+		var here: Array = stops[e[2]]
+		if not e[5]: # is there really a way, and how long is it?
+			var was: Vector2 = stops[e[3].stop][0]
+			var steps := PackedVector2Array()
+			if was.distance_to(here[0]) > 0.6 and not _world.ground.is_straight(was, here[0]):
+				looked += 1
+				if looked > 20:
+					return way
+				steps = _world.ground.path(was, here[0])
+				if steps.is_empty():
+					continue
+			steps.append(here[0])
+			var takes: float = e[3].time + on_foot(steps, was, walk)
+			open.append([takes + here[0].distance_to(to) / (walk + FAST), takes, e[2], e[3], steps, true])
 			continue
-		if not _world.ground.is_straight(begin, end):
-			continue
-		var there := _world.ground.path(from, begin)
-		var on_from_there := _world.ground.path(end, to)
-		if from.distance_to(begin) > 0.6 and there.is_empty() or end.distance_to(to) > 0.6 and on_from_there.is_empty():
-			continue
-		var takes := ride + (_long(there, from) + _long(on_from_there, end)) / walk
-		if takes < time * 0.94:
-			time = takes
-			best = there
-			best.append(begin)
-			best.append(end)
-			best.append_array(on_from_there)
-	return best
+		var me := {"stop": e[2], "time": e[1], "from": e[3], "steps": e[4]}
+		done[e[2]] = me
+		if e[2] == 1:
+			var out := PackedVector2Array()
+			var one := me
+			var rides := false
+			while not one.is_empty():
+				rides = rides or one.steps.size() == 1 and one.stop > 1
+				var whole: PackedVector2Array = one.steps.duplicate()
+				whole.append_array(out)
+				out = whole
+				one = one.from
+			return out if rides else way
+		for i in range(1, stops.size()):
+			if done.has(i) or i == e[2]:
+				continue
+			var there: Array = stops[i]
+			if there[1] == here[1]: # along on it
+				if there[2] > here[2] + 0.5 and _world.ground.is_straight(here[0], there[0]):
+					var takes: float = e[1] + seconds(lines[here[1]], here[2], there[2], walk)
+					open.append([takes + there[0].distance_to(to) / (walk + FAST), takes, i, me, PackedVector2Array([there[0]]), true])
+				continue
+			var least: float = e[1] + here[0].distance_to(there[0]) / walk
+			least += there[0].distance_to(to) / (walk + FAST)
+			if least < most:
+				open.append([least, e[1], i, me, PackedVector2Array(), false])
+	return way
+
+
+static func _nearest(l: Dictionary, p: Vector2) -> Vector2:
+	return l.a + l.dir * clampf((p - l.a).dot(l.dir), 0.0, l.long)
 
 
 ## Once a moment: who walks where, so that he knows which street is worth it.

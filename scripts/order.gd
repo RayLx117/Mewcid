@@ -257,6 +257,7 @@ func slots(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberGener
 	var c := room.get_center()
 	var corner := room.size * 0.5
 	var out := []
+	var plan := Buildings.plan_of(_world.buildings.of_part(int(p.id))) if not _world.buildings.of_part(int(p.id)).is_empty() else {}
 	for run: Array in walls_of(p):
 		var back := Blueprint.out_of(int(run[0]))
 		var along := Blueprint.along(int(run[0]))
@@ -278,7 +279,7 @@ func slots(item: Dictionary, p: Dictionary, avoid: Array, rng: RandomNumberGener
 		for k: float in at:
 			if k < from - 0.01 or k > to + 0.01:
 				continue
-			var spot := (c + back * (corner.dot(back.abs()) - OFF_THE_WALL - size.y * 0.5) + along * k).snappedf(0.05)
+			var spot := (c + back * (corner.dot(back.abs()) - OFF_THE_WALL - size.y * 0.5 - (Grown.inset(plan, int(run[0]), k - size.x * 0.5 - 0.45, k + size.x * 0.5 + 0.45) if plan.has("bent") else 0.0)) + along * k).snappedf(0.05)
 			var turn := World.turn_toward(spot, spot - back * 5.0)
 			var takes := Vector2(size.y, size.x) if turn % 2 == 1 else size
 			var here := Rect2(spot - takes * 0.5, takes)

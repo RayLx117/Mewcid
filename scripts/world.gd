@@ -137,7 +137,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(buildings)
 	if "floors" in player:
 		player.floors = buildings.floor_at
-		player.belts = buildings.moving.push
+		player.belts = buildings.push
+		player.decks = buildings.machines.under
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():

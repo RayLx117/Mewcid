@@ -100,6 +100,10 @@ func _init() -> void:
 	neck = Vector3(0, 0.84, -0.56)
 	waddle = 0.085
 	stride_rate = 6.6
+	jump = 1.75 # he bounds: all fours nearly together, back round, bottom up
+	one_two = 0.25
+	hump = 0.2
+	tail_back = -0.5
 	eye_size = Vector2(0.2, 0.2)
 	eye_dark = 1.4 # all black, except for one tiny sparkle
 	eye_sparkle = 0.045

@@ -213,6 +213,10 @@ func is_on_a_way(area: Rect2) -> bool:
 	return false
 
 
+func is_moving(p: Vector2) -> bool:
+	return _moving.has(_cell(p))
+
+
 ## A free spot of this size, as near to a place as possible. Vector2.INF if there is none.
 func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomNumberGenerator) -> Vector2:
 	for ring in 26:

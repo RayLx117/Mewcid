@@ -46,6 +46,7 @@ var _hosting: Hosting        # small visitors
 var _in_a_row := 0            # walls it put up without a break
 var _wanting: Wanting        # what can't be done here, and what can since it asked
 var _feasting: Feasting      # special days
+var gait := Gait.new(self)
 var hurry := 1.0             # how much faster than usual, in a game
 var _settling: Settling      # floors, faraway places, old things taken up again
 var _against := false         # it's making the opposite of something
@@ -325,6 +326,7 @@ func _process(delta: float) -> void:
 	while _extra >= STEP:
 		_extra -= STEP
 		tick(STEP)
+	architect.operating.show()
 	if with_pictures:
 		_show(minf(delta, 0.1))
 
@@ -371,6 +373,8 @@ func tick(delta: float) -> void:
 	counting.tick(delta)
 	architect.tick(delta)
 	cat.speed = maxf(cat.speed, architect.riding.carried(delta))
+	if not _walking:
+		gait.rests(delta)
 	_hosting.tick(delta)
 	_wanting.tick(delta)
 	balance.tick(delta)
@@ -3130,6 +3134,7 @@ func _go(to: Vector2) -> void:
 	_goal = to
 	_tries = 0
 	_rounds = 0
+	gait.sets_out(to)
 	_start_walk()
 
 
@@ -3188,12 +3193,18 @@ func _walk(delta: float) -> void:
 			_try_again(blocker)
 	else:
 		# It turns first and mostly walks the way it faces, so it never slides sideways.
+		var quick := gait.goes(delta, _route)
 		var facing := atan2(-way.x, -way.y)
-		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-4.0 * hurry * delta))
+		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-(4.0 + 1.6 * (quick / SPEED - 1.0)) * hurry * delta))
 		var ahead := -cat.basis.z
 		var dir := Vector3(way.x, 0, way.y).normalized()
-		_velocity = _velocity.lerp(dir * SPEED * _look.walk * hurry * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-5.0 * delta))
+		_velocity = _velocity.lerp(dir * quick * maxf(ahead.dot(dir), 0.0) ** 2.0, 1.0 - exp(-(5.0 + 2.0 * float(gait.is_fast())) * delta))
+	var was := cat.position
 	cat.position += _velocity * delta
+	if gait.is_fast() and not _world.ground.is_walkable(_here()) and _world.ground.is_walkable(_flat(was)): # nobody runs through a wall
+		cat.position = was
+		_velocity *= 0.2
+		gait.bumps()
 	_squeeze_past(delta)
 	_shoulder_past(delta)
 	cat.speed = _velocity.length()

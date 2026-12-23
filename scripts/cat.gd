@@ -95,6 +95,15 @@ var apart := 0.17                     # legs from the middle
 var neck := Vector3(0, 1.2, -0.5)
 var waddle := 0.0                     # how much it rolls from side to side as it walks
 var stride_rate := STRIDE_RATE
+## When it runs: metres from one jump to the next, how far apart the two paws of a pair come down, how much its back works, and where the tail goes.
+var jump := 2.5
+var one_two := 0.55
+var hump := 0.11
+var tail_back := 1.2
+var _run := 0.0
+var _bank := 0.0
+var _faced := 0.0
+var _hip_at: Array[float] = []
 var eye_size := Vector2(0.29, 0.115)
 var eye_dark := 0.66                  # how much of an eye is dark
 var eye_sparkle := 0.0                # size of a tiny white dot on each eye
@@ -156,6 +165,8 @@ func _ready() -> void:
 	_eye_material.set_shader_parameter("dark_part", eye_dark)
 	_eye_material.set_shader_parameter("sparkle", eye_sparkle)
 	_build()
+	for hip in _hips:
+		_hip_at.append(hip.position.z)
 	bounds = AABB(Vector3(-0.75, 0.0, -1.15), Vector3(1.5, 2.95, 2.9))
 	super()
 
@@ -198,8 +209,9 @@ func _process(delta: float) -> void:
 	_set_on_meshes("tint", _tint)
 	var fold := acos(clampf(1.0 - _pose.w / (leg - 0.04), 0.0, 1.0))
 	_time += delta
-	_walk = fmod(_walk + speed * delta * stride_rate, TAU)
-	var stride := clampf(speed / 1.6, 0.0, 1.0)
+	_run = lerpf(_run, smoothstep(2.3, 3.4, speed) * (1.0 - _curl), 1.0 - exp(-7.0 * delta))
+	_walk = fmod(_walk + speed * delta * lerpf(stride_rate, TAU / jump, _run), TAU)
+	var stride := clampf(speed / 1.6, 0.0, 1.0) * (1.0 - _run)
 	for i in _hips.size():
 		# Diagonal legs move together.
 		var phase := _walk + (0.0 if i == 0 or i == 3 else PI)
@@ -237,9 +249,42 @@ func _process(delta: float) -> void:
 	_head.rotation += Vector3(_lean.y * 0.6, _lean.x * 0.35, _lean.x)
 	_body.rotation.z += _lean.x * 0.12 + sin(_time * 75.0) * 0.004 * _purr
 	_move_tail(stride, up)
+	_sprint(delta)
 	var blink := 0.28 if fmod(_time, 4.7) > 4.56 else 1.0
 	for eye in _eyes:
 		eye.scale.y = 0.12 if asleep else blink * _wide * lerpf(1.0, 0.62, _droop) * lerpf(1.0, 0.22, _purr)
+
+
+## Running isn't walking faster. Both front paws reach out together, both hind paws push off together, one a moment before the other,
+## and in between it flies: once stretched long, once folded up under itself. The back works like a spring.
+func _sprint(delta: float) -> void:
+	_bank = lerpf(_bank, clampf(wrapf(rotation.y - _faced, -PI, PI) / maxf(delta, 0.001) * 0.07, -0.22, 0.22), 1.0 - exp(-6.0 * delta))
+	_faced = rotation.y
+	if _run < 0.01:
+		for i in _hips.size():
+			_hips[i].position.z = _hip_at[i]
+		_body.scale.z = 1.0
+		_body.rotation.x = 0.0
+		return
+	var long := sin(_walk) * _run # 1: stretched out. -1: folded up
+	var pitch := sin(_walk + 0.7) * hump * _run
+	var air := (absf(sin(_walk)) * 0.15 - 0.09) * _run
+	for i in _hips.size():
+		var front := i < 2
+		var at := _walk + (one_two * 0.5 if i % 2 == 0 else -one_two * 0.5) + (0.0 if front else PI * 0.92)
+		_hips[i].rotation.x = lerpf(_hips[i].rotation.x, sin(at) * (0.95 if front else 0.85) + (0.12 if front else -0.08), _run)
+		_knees[i].rotation.x = lerpf(_knees[i].rotation.x, -maxf(cos(at), 0.0) * 1.35, _run) # folded on the way forward
+		_hips[i].position.z = _hip_at[i] * (1.0 + 0.13 * long)
+		_hips[i].position.y -= _hip_at[i] * sin(pitch)
+	position.y += air
+	rotation.z += _bank * _run
+	_body.scale.z = 1.0 + 0.13 * long
+	_body.rotation.x = pitch
+	_head.position += Vector3(0, -0.16, -0.1) * _run
+	_head.rotation.x -= pitch * 0.9 - 0.06 * _run # its eyes stay where it's going
+	_tail[0].rotation.x += tail_back * _run
+	for i in _tail.size():
+		_tail[i].rotation.x += sin(_walk - 0.6 - i * 0.45) * 0.09 * _run
 
 
 func _move_tail(stride: float, up: float) -> void:
