@@ -212,7 +212,7 @@ func _over() -> void:
 func invitation() -> String:
 	if full > 0.3 or welcome() < 0.5 or not _m.senses.ready_for("invitation", 300.0):
 		return ""
-	return ("you could pet me. the %s, if you want.|my %s is free." if _m.whose == "cat" else "see this %s? it needs scratching.|the %s. go on. you know you want to.") % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
+	return ("you could pet me. the %s, if you want.|my %s is free." if _m.whose == "cat" else "my %s itches. just saying.|the %s. go on. you know you want to.") % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
 
 
 func to_data() -> Dictionary:

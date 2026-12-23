@@ -800,6 +800,8 @@ func _of_another_sort(said: String) -> bool:
 	if after == null:
 		return false
 	var noun := after.get_string(1)
+	if noun in ["food", "color", "colour", "animal", "song", "game", "movie", "book", "number", "word", "day", "season", "snack", "drink", "music", "weather", "sound", "smell"] and YourWords._has("\\b(?:you|your|u|ur)\\b", said) and not YourWords._has("\\b(?:here|made|built|this)\\b", said):
+		return true
 	return not YourWords._has(A_THING, noun) and not YourWords._has(A_PICTURE, noun) and not noun in ["you", "that", "in", "of", "here", "work", "creation", "piece", "ever", "and", "or", "right", "now", "at", "for", "is", "have"] and not things().any(func(i: Dictionary) -> bool: return _named(i, noun) > 0.5)
 
 
@@ -1018,6 +1020,8 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 	if what == "named how" and (w.has("ask") or w.has("b") or not w.item.has("own")):
 		return {}
 	if what in WEAK and x in ["it", "this", "that", ""] and _spoken_of().is_empty() or what in WEAK and x.begins_with("there"):
+		return {}
+	if what == "is a" and (x in ["it", "this", "that", ""] and _spoken_of().is_empty() or hit and YourWords._has("^(?:good |bad |real |video |computer |great )*(?:game|dream|joke|test|trick|simulation|lie|idea|question|promise|deal|threat|secret|problem|world|sign)\\b", hit.get_string(2))): # "is this a game?"
 		return {}
 	if what == "points" and YourWords._has("\\b(?:is|are|was|were|do|does|did|can|will|has|have|had|for|to|of|i|you|we|me)\\b", x):
 		return {}

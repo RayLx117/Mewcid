@@ -1,0 +1,33 @@
+# Riddles. question # what counts as right (a pattern) # the answer # a hint
+what has hands, but can't clap? # clock|watch # a clock # it hangs around and never waits.
+what gets wetter the more it dries? # towel # a towel # you need it after a bath.
+what has teeth and never bites? # comb|zipper|saw # a comb # it likes hair. not mine.
+what goes up and never comes down? # age|years|getting older # your age # you get one more every year.
+what has one eye and can't see? # needle|storm|hurricane|potato # a needle # it pulls a thread behind it.
+what can you catch, but never throw? # cold|flu|breath # a cold # achoo.
+what has a neck, but no head? # bottle|shirt|sweater|guitar # a bottle # you drink from it.
+what's full of holes and still holds water? # sponge # a sponge # you squeeze it.
+what runs, but has no legs? # water|river|nose|tap|faucet|clock|engine # water # it's wet.
+what belongs to you, but others use it more? # name # your name # i say it sometimes.
+the more you take, the more you leave behind. what is it? # (?:foot)?steps?|footprints? # steps # you're doing it when you walk.
+what has a thumb and four fingers, and isn't alive? # glove|mitten # a glove # it's for cold days.
+what can fill a whole room and takes up no space? # light|sound|smell|air|darkness # light # you switch it on.
+what gets bigger the more you take away? # hole|pit # a hole # i can dig one.
+what has to be broken before you can use it? # egg|glow ?stick|piggy # an egg # breakfast.
+what has many keys, but opens no door? # piano|keyboard # a piano # it can sing if you press it.
+what has words, but never speaks? # book|letter|page|newspaper # a book # you can close it.
+what's always in front of you, but can't be seen? # future|tomorrow|air # the future # it isn't here yet.
+what stays in one corner and goes around the world? # stamp # a stamp # it sits on a letter.
+what has four legs and can't walk? # table|chair|bed|sofa|desk # a table # you eat at it.
+i'm light as a feather, but nobody can hold me for long. what am i? # breath|air # your breath # you're doing it right now.
+what disappears as soon as you say its name? # silence|quiet # silence # shh.
+what has a bottom at the top? # legs?|leg # your legs # you stand on two of them.
+what comes down, but never goes up? # rain|snow # rain # it goes tap tap on a roof.
+what has a bed, but never sleeps? # river # a river # it's always running.
+what follows you all day and is gone at night? # shadow # your shadow # it's flat, and it has your shape.
+what has ears, but can't hear? # corn|field|bread # corn # it's yellow, and you can pop it.
+what kind of room has no doors? # mushroom # a mushroom # it's a room you can eat. some of them.
+what's black when it's clean and white when it's dirty? # (?:black|chalk) ?board|board # a blackboard # it's in a school.
+what flies without wings? # time|cloud|kite|balloon|rocket # time # it's always too short on weekends.
+what gets shorter the longer it stands? # candle # a candle # it's hot at the top.
+what has a head and a tail, but no body? # coin # a coin # flip it.

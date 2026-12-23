@@ -22,7 +22,8 @@ const SAME := {"larger": "bigger", "huge": "big", "large": "big", "giant": "big"
 static var _all: Array = []        # {"kind", "tone", "deed", "asked", "cat", "raccoon", "question"}
 static var _rows: Array = []       # [its words, their weight in all, which saying, pairs of words]
 static var _weight := {}           # word -> how much it says
-static var _exact := {}            # a whole sentence -> which saying
+static var _exact := {}            # a whole sentence -> which sayings
+static var _turns := {}
 static var _later: Array = []      # [a whole sentence, its words, which saying]: what only fits right after something
 static var _having := {}           # word -> rows with it
 
@@ -68,7 +69,9 @@ static func _open() -> void:
 			if _all[i].has("after"):
 				_later.append([" ".join(words), row, i])
 				continue
-			_exact[" ".join(words)] = i
+			var same: Array = _exact.get_or_add(" ".join(words), [])
+			if not same.has(i):
+				same.append(i)
 			_rows.append([row, 0.0, i, _pairs_of(words)])
 			for w: String in row:
 				many[w] = many.get(w, 0) + 1
@@ -169,7 +172,11 @@ static func hears(said: String, who := "cat", things := {}) -> Dictionary:
 	var best := {}
 	var whole := " ".join(words)
 	if _exact.has(whole):
-		best = _all[_exact[whole]].duplicate()
+		var some: Array = _exact[whole]
+		var exact: Array = some.filter(func(i: int) -> bool: return _all[i].asked.has(text.rstrip("?!., "))) if some.size() > 1 else some
+		some = exact if not exact.is_empty() else some
+		_turns[whole] = int(_turns.get(whole, -1)) + 1 # more than one fits: they take turns
+		best = _all[some[int(_turns[whole]) % some.size()]].duplicate()
 		best.score = 1.0
 		return best
 	if words.has("#") == false: # "that's not a whale" is what one says about any thing

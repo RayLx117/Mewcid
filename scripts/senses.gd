@@ -146,7 +146,8 @@ func _notice_looking(delta: float, there: Vector2, facing: Vector2, items: Array
 		_feelings.feel("you looked at %s for a long time" % Feelings.the(name), {"pride": 0.2, "you.warmth": 0.03, "you.curiosity": 0.25, "you.gratitude": 0.2},
 				"%s looked at %s for a long time." % [_first(who), Feelings.the(name)])
 		if item.has("recipe"):
-			_feelings.subjects[name].interest = minf(_feelings.subjects[name].interest + 0.2, 1.0) if _feelings.subjects.has(name) else 0.5
+			if _feelings.subjects.has(name):
+				_feelings.subjects[name].interest = minf(_feelings.subjects[name].interest + 0.2, 1.0)
 			_feelings.ask("What does %s see in %s?" % [who, Feelings.the(name)], "you:" + name)
 
 

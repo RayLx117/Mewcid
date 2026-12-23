@@ -124,8 +124,9 @@ func _another_way(said: String, meant: Dictionary) -> Dictionary:
 	var out := {"kind": "change", "about": about, "color": "", "how": "", "word": ""}
 	var hit := YourWords._has("\\b(%s)\\b" % "|".join(PackedStringArray(Reader.COLORS.keys())), said)
 	if hit:
-		out.word = hit.get_string(1)
-		out.color = WithYou.family_near(Color(Reader.COLORS[out.word]))
+		out.color = WithYou.family_near(Color(Reader.COLORS[hit.get_string(1)]))
+		var both := YourWords._has("\\b((?:%s)(?:,? (?:and|with) (?:%s)|, (?:%s))*)\\b" % ["|".join(PackedStringArray(Reader.COLORS.keys())), "|".join(PackedStringArray(Reader.COLORS.keys())), "|".join(PackedStringArray(Reader.COLORS.keys()))], said)
+		out.word = both.get_string(1) if both else hit.get_string(1)
 	var not_so := YourWords._has("\\b(?:not|isn't|less) (?:that |so |too |as |quite )*(big|huge|tall|large|small|tiny|little)\\b|\\btoo (?:much )?(big|huge|tall|large|small|tiny|little)\\b", said)
 	if not_so:
 		out.how = "giant" if (not_so.get_string(1) + not_so.get_string(2)) in ["small", "tiny", "little"] else "tiny"
@@ -133,7 +134,7 @@ func _another_way(said: String, meant: Dictionary) -> Dictionary:
 	for how: String in SIZES if not_so == null else {}:
 		if _is(SIZES[how], said):
 			out.how = how
-			out.word = (out.word + " and " if out.word != "" else "") + how
+			out.word = (out.word + " and " if out.word != "" else "") + str({"tower": "taller", "giant": "bigger", "tiny": "smaller"}.get(how, how))
 			break
 	return out if out.word != "" else {}
 
@@ -305,7 +306,7 @@ func by_instinct(meant: Dictionary, will: String) -> Array:
 			return ["%s is like %s. okay. i can see it now." % [meant.about, like] if cat else "like %s? that i can work with." % like, "idea"] if will == "make" else ["like %s? hm. i'll look, to be sure." % like, "idea"]
 		"change":
 			if will == "make":
-				return ["%s. okay. i can see it.|%s. that's better, yes." % [meant.word, meant.word] if cat else "%s? deal.|%s. fine. costs extra." % [meant.word, meant.word], "idea"]
+				return ["%s. okay. i can see it.|%s. that's better, yes." % [meant.word, meant.word] if cat else "%s? deal.|%s. fine. costs extra.|%s! now it's getting good." % [meant.word, meant.word, meant.word], "idea"]
 			return ["%s %s. hm. i'd have to think about that." % [meant.word, Cards.plural(about)] if cat else "%s? do i look like a shop?" % meant.word, "plain"]
 		"please": return ["okay. because you said please." if cat else "say it again. fine. fine.", "happy"] if will != "nothing" else ["not now. it isn't you." if cat else "nice word. still no.", "plain"]
 		"listens":

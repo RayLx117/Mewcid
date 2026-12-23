@@ -101,6 +101,8 @@ func listener(text: String) -> CatMind:
 	var named := _named_in(_plain_names(text))
 	var best: CatMind
 	var near := INF
+	if named == "" and (to == null or to == _with) and is_instance_valid(_with) and _with.doing != "sleep" and _time - _talked < 90.0 and _with._here().distance_to(CatMind._flat(main.player.position)) < HEARD * 2.5:
+		return _with # in the middle of a talk it stays the same one
 	for m: CatMind in main.world.minds():
 		var far: float = m._here().distance_to(CatMind._flat(main.player.position))
 		if far > CALLED:

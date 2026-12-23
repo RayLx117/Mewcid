@@ -87,11 +87,27 @@ func _theme() -> Dictionary:
 ## What it says to that, as a saying (see smalltalk.gd), or {} if that's nothing you tell it.
 func hears(said: String, meant: Dictionary) -> Dictionary:
 	said = said.strip_edges()
-	var bare := RegEx.create_from_string("[, ]+(?:you know|u know|ya know|man|dude|bro|buddy|lol|haha\\w*|though|tho|right|anyway)$").sub(said.rstrip("?!., "), "")
+	var bare := RegEx.create_from_string("(?:[, ]+(?:you know|u know|ya know|man|dude|bro|buddy|lol|haha\\w*|though|tho|anyway)|, *right)$").sub(said.rstrip("?!., "), "")
 	if bare == "" or YourWords._has("^(?:ok |okay |well |so |anyway,? |sorry,? |alright,? |i think )*(?:bye|goodbye|good night|gn|cya|see (?:you|ya)|(?:i )?(?:gotta|got to|have to|need to|should|must) (?:go|leave|run|head)\\b|i'm (?:off|leaving now|heading out)|talk later|later)", bare):
 		return {}
 	var on := is_on()
-	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b.*\\b(?:you|u)\\b", bare) != null
+	if on and not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
+		return {}
+	var whom := YourWords._has("\\b(?:my|our) (?:old |best |little |big |late |first )*(%s)\\b" % (HE + " " + SHE + " friend dog cat puppy kitten hamster bunny rabbit bird fish horse pet cousin teacher neighbor parrot turtle").replace(" ", "|"), bare)
+	if whom:
+		_whom = whom.get_string(1)
+		_whom_at = _m.feelings.age
+	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
+	if on and what != "grief" and YourWords._has("\\b(?:he|she|it|they) (?:just |has |had |recently |sadly |actually )*(?:died|passed(?: away)?|is dead|is gone(?: now)?|didn't make it|had to be put down)\\b", bare): # the one you were telling about
+		for t: Dictionary in themes():
+			if t.what == "grief":
+				_begins(t, null)
+				who = _whom if _m.feelings.age - _whom_at < 240.0 * maxf(_m.pace, 1.0) else ""
+				_she = "she" if (" " + SHE + " ").contains(" " + who + " ") else ("he" if (" " + HE + " ").contains(" " + who + " ") or YourWords._has("\\bhe (?:just|has|had|recent|sadly|died|pass|is|did)", bare) else ("she" if YourWords._has("\\bshe\\b", bare) else "they"))
+				if not stories.is_empty():
+					stories.back().who = who
+					stories.back().she = _she
+				return _says(t, t.first)
 	if on and not asks_you and what != "": # "i saw crumbs on your face" can be part of it
 		var its := _part_for(_theme(), bare)
 		if not its.is_empty() and not _is_about_us(said.replace("your ", "a ")):
@@ -151,6 +167,8 @@ func _is_about_us(said: String) -> bool:
 	return YourWords._has("\\byour (?!right|welcome)|^(?:hey |ok |so |anyway,? )*(?:what|where|who|how|when)(?:'s| is| are| were| did| do| have) (?:you|your|he|the)\\b(?!.*\\b(?:think|feel|fall asleep|sleep|do when)\\b)|^(?:make|build|draw|bring|come|show|look|put|move|follow|stop)\\b", said) != null
 
 
+var _whom := ""                      # "my dog": who "he" may be later
+var _whom_at := -1e6
 var _found := PackedStringArray()   # what the pattern caught, the whole of it first
 
 func _part_for(theme: Dictionary, bare: String) -> Dictionary:
@@ -163,7 +181,7 @@ func _part_for(theme: Dictionary, bare: String) -> Dictionary:
 
 
 func _fits_in(theme: Dictionary, bare: String) -> Dictionary:
-	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b.*\\b(?:you|u)\\b", bare) != null
+	var asks_you := YourWords._has("^(?:so |and |but |ok |hey |wait )*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
 	for part: Dictionary in theme.parts:
 		if asks_you and not part.asks_you: # "do you like ice cream?" isn't about the one that fell down
 			continue
@@ -185,7 +203,7 @@ func _begins(theme: Dictionary, hit: RegExMatch) -> void:
 	what = theme.what
 	who = ""
 	for g: String in ["who", "who2", "who3", "what", "what2", "what3"]:
-		if who == "" and hit.names.has(g):
+		if hit and who == "" and hit.names.has(g):
 			who = hit.get_string(g)
 	who = who.trim_prefix("best ")
 	_parts = PackedStringArray()

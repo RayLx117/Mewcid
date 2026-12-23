@@ -731,6 +731,8 @@ func do(one: Dictionary) -> void:
 		_m.refer.goes_on()
 	if one.what in ["make", "draw", "act", "build", "look up", "change", "first"] and Gate.kind_words(one.about):
 		latest = {"about": one.get("name", one.about) if one.what != "build" else _order_name(one.about, one.building), "what": one.what}
+		_m.refer.last = -1 # "it" is now what it will be, not what it goes next to
+		_m.refer.last_b = -1
 	if one.what in NEEDS_PAWS:
 		_next.append(one)
 		one.until = _f().age + WAITS * maxf(_m.pace, 1.0)

@@ -10,6 +10,15 @@
 starts! \b(?:my |our )(?<who>grandma|grandmother|nana|granny|grandpa|grandfather|mom|mother|dad|father|uncle|aunt|cousin|brother|sister|friend|best friend|husband|wife|son|daughter|neighbor|teacher|dog|cat|puppy|kitten|hamster|bunny|rabbit|bird|fish|horse|pet) (?:just |has |had |recently |sadly )*(?:died|passed(?: away)?|is gone|is dead|didn't make it|was put down|had to be put down)\b|\b(?:lost|put down|buried) (?:my |our )(?<who2>grandma|grandmother|grandpa|grandfather|mom|dad|uncle|aunt|cousin|brother|sister|friend|best friend|husband|wife|son|daughter|dog|cat|puppy|kitten|pet)\b|\bfuneral\b
 = oh. come here. i'm so sorry. tell me about {her}, or don't. both is okay.|i'm sorry. that's a big empty place. i'll sit next to it with you.
 ~ oh. hey. i'm sorry. no jokes now. sit down. what was {she} like?|come here. i'm sorry. i put my tools down. tell me about {her}.
+- \b(?:name was|name is|named|called) (?:(?:him|her|it) )?(?!him\b|her\b)([a-z]+)\b
+= {1}. i said it out loud, softly. now it was said here, too.|{1}. that's a good name to keep.
+~ {1}. good name. i'll carve it somewhere it stays dry.|{1}. okay. nobody here forgets {1}.
+- \b(?:good|best|great) (?:boy|girl|dog|cat|man|woman|person|friend|one)\b
+= the best. i can hear it in how you say it.|then {she} knew it, too. they always know.
+~ the best ones never stay long enough. it's a design flaw.|i bet. and {she} had a good one, too. you.
+- \b(?:song|play it|sing|picture|photo|letter|poem|drawing)\b
+= yes. i'd like that. i'd listen with everything i have.|that's a good way to keep somebody. you can take it out and hold it.
+~ play it here. i'll keep quiet. i can. for {her}.|then {she's} got a song. most kings don't have a song.
 - \bused to\b|\b(?:always|every (?:sunday|summer|day|week|year|christmas))\b
 = that's a good thing to have of {her}. i want to keep that one, too.|i can see it when you say it. {she} sounds warm.|did you ever do that together?
 ~ i'd have liked {her}. i can tell from that alone.|now that is somebody worth missing. tell me one more.|keep that one. put it somewhere it can't get wet.
@@ -193,6 +202,9 @@ starts! \bi (?:have|got|'ve got) (?:a |an |my |to study for |so much |a lot of )
 starts \bi(?:'m| am) (?:so |really |very |pretty |kinda |kind of |a bit |a little |super )*(?:nervous|anxious|worried|scared|terrified|stressed|freaking out)\b|\bi have (?:an? |my )?(?:job )?(?:interview|audition|doctor'?s? appointment|surgery|operation|driving test|big day)\b
 = about what? say it out loud. it gets smaller out here.|come sit. what's the scary part? only the one part.
 ~ hey, hey. what is it? let's take it apart and look at the pieces.|nervous means it matters. what's coming?
+- \b(?:raccoons?|cats?|animals|zoo)\b
+= then you'll have somebody there who understands you. just go near.|animals don't mind if you're nervous. they only look at your hands.
+~ raccoons? there you go. you've got friends on the inside.|then you're set. find the one who looks bored. he runs the place.
 - \b(?:interview|job|audition|presentation|speech|talk in front)\b
 = they only want to know who you are. you're good at that.|talk to one kind face in there. there's always one.
 ~ walk in slow, sit down like it's your chair, and tell them one story.|ask them something, too. people love that. then they do the talking.
@@ -236,12 +248,18 @@ starts! \b(?:couldn't|can't|could not|can not|didn't|barely|hardly) (?:really )?
 ~ sleep any better? you were a zombie last time.|and? did you count bricks?
 
 [good news] happy
-starts \bi (?:just |finally |actually )*(?:got (?:the |a |my )?(?:new )?(?:job|promotion|promoted|raise|license|accepted|in)\b|passed|won|graduated|did it|made it|finished (?:it|my))|\bguess what\b.+|\b(?:good|great|big|amazing|awesome) news\b|\bi(?:'m| am) (?:so )?(?:proud|getting married|pregnant|engaged|moving in)\b|\bi(?:'m| am) going to be (?:a |an )?(?:dad|mom|father|mother|aunt|uncle)\b
+starts \bi (?:just |finally |actually )*(?:got (?:the |a |my )?(?:new )?(?:job|promotion|promoted|raise|license|accepted|in)\b|passed|won\b(?!')|graduated|did it|made it|finished (?:it|my))|\bguess what\b.+|\b(?:good|great|big|amazing|awesome) news\b|\bi(?:'m| am) (?:so )?(?:proud|getting married|pregnant|engaged|moving in)\b|\bi(?:'m| am) going to be (?:a |an )?(?:dad|mom|father|mother|aunt|uncle)\b
 = really? oh. say it again, i want to hear it twice.|you did? my tail did something on its own just now.
 ~ what?! come here! that's huge! tell me how it happened!|ha! i knew it! well, i didn't. but i do now!
 - \b(?:job|promot\w*|raise|hired)\b
 = they picked you. good. they have eyes, then.|will you still come here? then i'm only happy.
 ~ look at you, big shot. first paycheck, you buy the snacks.|do you get an office? with a window? ask for a window.
+- \b(?:zoo|animals|farm|shelter|vet|aquarium)\b
+= with animals? then they get somebody who listens. that's rare.|say hello to the ones nobody looks at.
+~ the zoo?! say hi to my cousins. don't trust the one with the hat.|animals? you've been training on us this whole time!
+- \b(?:start|starting|first day|begin|monday|tuesday|wednesday|thursday|friday|next week|tomorrow)\b
+= so soon? put your things by the door the evening before. it helps.|then you still have a few days that are only yours.
+~ first day! wear something with pockets. pockets are everything.|okay. good sleep, big breakfast, walk in like you own it.
 - \b(?:married|engaged|wedding)\b
 = oh. then somebody saves you the warm spot from now on.|will there be small lights? there should be small lights.
 ~ i do weddings! arches, a dance floor, one ice swan. call me.|yes!! who's the lucky one? do they like raccoons?
@@ -415,11 +433,84 @@ starts \bi (?:just |really |finally |also )*(?:made|cooked|baked|ate|had|ordered
 = did you cook again? i thought about the smell.|what did you eat today? was it as good as the {what}?
 ~ any more of that {what}? asking for a raccoon.|i dreamed about your {what}. there was plenty.
 
+[new babies] happy
+starts \b(?:my|our|the|a) (?:(?:sister|brother|friend|neighbor)'?s? )?(?:[a-z]+ )?(?<who>cat|dog|rabbit|bunny|hamster|horse|bird|sheep|cow|goat|sister|wife|cousin|friend|aunt|daughter|brother) (?:just |finally |has )*(?:had|gave birth|laid|got|is having) (?:her |a |an |some |five |two |three |four |six |the )?(?:to )?(?:a |an |her |some |five |two |three |four |six )?(?:kittens?|puppies|puppy|bab(?:y|ies)|twins|eggs?|foals?|bunnies|lambs?|birth|litter|chicks?|boy|girl)\b
+= oh. very small ones? are their eyes still shut?|new ones? they don't know anything yet. it's all still coming.
+~ tiny ones?! how tiny? show me with your fingers.|what?! congratulations! who do they look like?
+- \b(?:two|three|four|five|six|seven|eight|\d+)(?: of them| kittens| puppies)?\b
+= that many? is there one that always lies on top?|do they lie in one heap? that's how i'd do it.
+~ that's a whole crew. have they got a leader yet?|that's many. that's a small construction company.
+- \b(?:sure|hope|worried|scared|weak|sick|make it|survive|not eating|breathing|vet|die|dying|smallest|runt)\b
+= the small ones are stubborn. i'm thinking at it, very hard.|keep it warm. and tell it things. it hears you before it sees you.
+~ come on, little one. small guys surprise everybody. i would know.|hey. it has you. that's a pretty good start.
+- \b(?:okay|ok|better|fine|made it|healthy|strong|eating|drinking|grew|bigger)\b
+= oh good. good. i breathed out just now. did you hear it?|then it decided to stay. that's nice of it.
+~ ha! i knew it! tough little nugget!|yes!! somebody give that one a tiny medal.
+- \beyes?\b
+= then it saw you first. that's who it'll look for now.|what did it look at? it only gets one first thing.
+~ and the first thing it sees is your face. lucky. mostly.|welcome to the world, buddy. there's snacks.
+- \b(?:named|called|name is|name's|call|name|calling|naming) (?:(?:him|her|it|them|that one|this one|the \w+ one) )?(?!him\b|her\b|it\b|them\b)([a-z]+)\b
+= {1}. small name, big ears. i like {1} already.|{1}. i'll remember that one.
+~ {1}! that's a champion's name.|{1}? perfect. i'd hire a {1}.
+- \b(?:tiny|small|little|cute|fluffy|soft|adorable|loud|squeak\w*)\b
+= how small? smaller than my paw? oh.|then everybody has to walk slowly now. that's good for everybody.
+~ small is just big that isn't done yet.|i'm not crying. it's dust. building sites, you know.
+- \b(?:stayed|awake|all night|no sleep|tired|bottle|feed\w*|warm)\b
+= you sat there all night? then it knows how you smell. that's home.|that's the kindest thing i heard this week.
+~ all night? you're a good one. go lie down. then more photos.|you did that? respect. real respect.
+- \b(?:see|show|picture|photo|look at)\b
+= yes. tell me what it looks like, and i see it. ears first.|yes, please. slowly. from the nose to the tail.
+~ yes! describe! nose, ears, how much belly?|show, show! well. tell, tell!
+- \blooks? like (?:you|me|a)\b
+= like me? then it's a good thinker.|does it stare at walls, too? then it's family.
+~ poor thing. kidding! handsome little fella.|obviously. good looks travel.
+- goes on
+= i want to hear all of it. even what they do when nothing happens.|the first days are the longest ones. later they're the shortest.
+~ and? are they already causing trouble?|you're a grandparent! sort of. how does it feel?
+- later
+= how are the little ones? do they walk yet?
+~ how's the tiny crew? did they take over the couch?
+
+[haunted] scared
+starts \b(?:my|our|this|the) (?:house|room|home|apartment|flat|attic|basement|place|school|closet) (?:is|might be|may be|must be|could be) haunted\b|\bi (?:just |think i |swear i |really )*(?:saw|heard|have|met) (?:a |an |the )?(?:ghosts?|spirit|something (?:in|under|behind) (?:my|the))\b|\bthere(?:'s| is| was) (?:a |an )?(?:ghost|monster|somebody|someone|something) (?:in|under|behind|outside) (?:my|the|our)\b|\bi (?:keep|kept) hearing (?:footsteps|noises|voices|sounds|something|things|knocking|scratching)\b
+= haunted? by somebody nice? did you ask?|oh. what does it do? does it do it at the same time every day?
+~ haunted?! okay. don't panic. i'm not panicking. are you panicking?|cool cool cool. how big is it, and does it pay rent?
+- \b(?:footsteps?|steps|walking|knock\w*|noises?|sounds?|voices?|scratch\w*|creak\w*|bang\w*)\b
+= fast steps or slow ones? slow ones only want to think.|houses talk at night. mostly about the day.
+~ footsteps? barefoot or shoes? shoes would be worse. a ghost with a job.|could be pipes. could be a raccoon. was there food missing?
+- \b(?:door|window|light|lights|tv|closet|drawer|moved?|moving|opens?|closed?|fell|flicker\w*|by itself)\b
+= maybe it only wants to come in, and doesn't know how to say hello.|leave it open a bit. then nobody has to open it.
+~ doors that open alone are a building problem. or a ghost problem. i do both.|nope. nope nope. i'd move. i'd build a new house by noon.
+- \b(?:sister|brother|mom|dad|friend|roommate|dog|cat|everyone|too|also)\b
+= then it isn't only in your head. it's in two heads. that's better.|two of you? then you can hold hands and listen.
+~ a witness! okay, now it's a case. get a notebook.|so you're both nuts, or it's real. i'm not sure which i prefer.
+- \btalk to it\b|\bsay\b.*\b(?:it|hi|hello|ghost)\b|\bsay hi\b
+= yes. softly. say your name first. then ask for its name.|i'd say: hello. i live here, too. do you need something?
+~ sure. 'hi. rent's due.' wait for the reaction.|say you've got a raccoon. they respect that.
+- \b(?:what (?:would|should|do|can|will|could) (?:i|you|we)|what now|help)\b
+= i'd sit in the middle of the room and wait. it'd come. they're shy.|say hello to it. most scary things only want a hello.
+~ step one, snacks. step two, more lights. step three, blame the cat.|build a tiny house for it. outside. far outside.
+- \b(?:answers?|answered|talks back|says something|real)\b
+= then you've got somebody to talk to at night. ask if it's cold.|then you listen. it'll have waited a long time to say it.
+~ then you run. then you write a book. then we're rich.|if it answers, ask for the lottery numbers.
+- \b(?:scared|afraid|creepy|scary|freaked|terrified|spooky|can't sleep)\b
+= leave a small light on. it helps you, and it helps the ghost.|think of me sitting on the end of your bed. i'd be looking at the door.
+~ hey. ghosts can't even open a can. you've got this.|i'd come over and growl at it. from behind you.
+- \bnot helping\b|\bno help\b|\bserious\b
+= sorry. i'll try again. it's an old house, and you're safe in it.|no? hm. then i'll just stay here with you. does that help?
+~ i'm a raccoon. what did you expect? okay. lights on, door shut, tea.|fair. truth? it's the pipes. it's always the pipes.
+- goes on
+= is it cold in one corner? then don't sit there. that's its corner.|and what did you feel? more scared, or more curious?
+~ okay, that gave me goosebumps. under fur. do you know how hard that is?|write down the time. ghosts are very punctual.
+- later
+= did your house say something again at night?
+~ any news from your ghost? did it pay up?
+
 [new pet] happy
 starts \b(?:i|we) (?:just |finally )*(?:got|adopted|have|found|rescued|am getting|'m getting|are getting) (?:a |an |my |our |two |some )?(?:new |little |baby |stray |small )*(?<who>dog|puppy|cat|kitten|hamster|bunny|rabbit|bird|parrot|fish|horse|turtle|snake|lizard|guinea pig|pet)\b
 = really? what does {she} do when you come in the door?|a {who}? is it soft? what's the name?
 ~ a {who}! what's {their} name? and does {she} like raccoons?|you replaced us?! kidding. tell me everything about {her}.
-- \b(?:named?|called|name is|name's) ([a-z]+)\b
+- \b(?:named|called|name is|name's|call|name) (?:(?:him|her|it) )?(?!him\b|her\b|it\b|them\b)([a-z]+)\b
 = {1}. that's a good one. i said it twice, quietly.|{1}? hello, {1}. from here.
 ~ {1}! good name. easy to shout. you'll need that.|{1}. i'd carve that over a tiny door.
 - \b(?:cute|soft|fluffy|tiny|small|big|brown|black|white|orange|gray|spotted)\b
@@ -546,6 +637,18 @@ starts \bi(?:'m| am|'ve been| feel| get| have been)* (?:so |really |kind of |a b
 starts \b(?:my |a )(?<who>friend|best friend|brother|sister|mom|dad|roommate|cousin|girlfriend|boyfriend|wife|husband|parents) (?:is |are |was |were |got |keeps? |has been |have been )*(?:mad at me|ignoring me|not talking to me|being (?:mean|a jerk|weird|annoying)|annoying|yelled at me|lied to me|mean to me|angry (?:at|with) me|so annoying|fighting|won't talk)\b|\bi (?:had|got in|got into|am in) (?:a |an )?(?:big |huge )?(?:fight|argument) with (?:my )?(?<who2>friend|best friend|brother|sister|mom|dad|roommate|cousin|girlfriend|boyfriend|wife|husband|parents)?\b|\bwe (?:had a|got in a|got into a) (?:big |huge )?(?:fight|argument)\b
 = oh. that hurts more when it's somebody you like. what was it about?|do you want to be right, or do you want it to be good again?
 ~ uh oh. what happened? who started it? be honest.|okay. tell me your side. then i'll make up theirs.
+- \b(?:right|my fault|i was wrong|i know i|guilty|should(?:n't)? have|(?<!said )(?<!says )i never)\b
+= it takes something big to say that. you did it in one breath.|maybe both of you are a bit right. that happens a lot.
+~ ouch. honest. that's the hard part done, you know.|okay, points for saying it. now say it to {her}, not to me.
+- \b(?:busy|text|texted|reply|replied|answer|forgot|ignored|call(?:ed)? back)\b
+= then {she} heard nothing for a week. nothing can be very loud.|you had a full head. tell {her} that. it's true, and it helps.
+~ a week? for a raccoon that's a season. okay. fixable.|life gets loud. just say that. 'life got loud, i missed you.'
+- \b(?:hates?|hate me|leave me|over|lost (?:her|him|them)|never (?:talk|speak|forgive))\b
+= no. nobody fights with somebody they don't care about.|i don't think so. hate is cold. that was warm. too warm.
+~ nah. hate doesn't bother to complain. {she's} hurt, not gone.|if {she} hated you, you'd know. there'd be glitter.
+- \b(?:what (?:should|do|can|could|would) i|how (?:should|do|can) i)\b
+= write: i thought about what you said. you were right about a part of it.|small and true. 'i miss you. i'll listen this time.'
+~ keep it short. sorry, i messed up, snacks? that's my template.|don't explain for ten minutes. two sentences. then listen.
 - \b(?:sorry|apologi\w*|forgive|make up|talk to|fix)\b
 = sorry is a small word. but it opens a lot of doors.|say how it felt. not what {she} did. that works with him and me.
 ~ go first. it's annoying, and it works.|bring food. it's hard to stay mad with a full mouth.

@@ -135,6 +135,7 @@ var counting := Counting.new(self)    # whether what it made has as many legs as
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
+var games := WordGames.new(self)     # riddles, i spy and such
 var tales := Tales.new(self)         # stories, a sentence at a time
 var given := ""                      # the name you gave it
 var telling := Telling.new(self)     # what you tell it, over more than one sentence
@@ -275,7 +276,7 @@ func stays_with_you(long := 26.0) -> void:
 
 
 func _can_stay() -> bool:
-	return _hold.is_empty() and _carried == null and _flight <= 0.0 and _desk == null and _try == null and architect._high.is_empty() and not in_bed and deeds.following <= 0.0 \
+	return _hold.is_empty() and (_carried == null or doing in STAYS) and _flight <= 0.0 and _desk == null and _try == null and architect._high.is_empty() and not in_bed and deeds.following <= 0.0 \
 			and (doing in STAYS or _walking and doing.ends_with("_go") and not doing in ["lead_go", "follow_go", "bring_go", "fetch_go", "game_go", "host_go", "feast_go", "lift_go", "apart_go", "up_go", "ask_room_go", "climb_go"])
 
 

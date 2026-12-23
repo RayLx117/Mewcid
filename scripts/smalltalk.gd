@@ -67,6 +67,7 @@ var _knock := 0
 var _knocked := -1e6
 
 
+var kinds: Array[String] = []    # and the few before
 var last_kind := ""              # what kind of thing you two just said
 
 ## "And then?" "Another one." "Do you like it?", about whatever you were just at.
@@ -77,6 +78,11 @@ func _going_on(said: String) -> Dictionary:
 	var bare := said.strip_edges().rstrip("?!., ")
 	if last_kind != "":
 		var on := Ear.goes_on(bare, last_kind)
+		if on.is_empty() and bare.contains(" "): # or what you two said just before
+			for i in range(kinds.size() - 1, -1, -1):
+				on = Ear.goes_on(bare, kinds[i])
+				if not on.is_empty():
+					break
 		if not on.is_empty():
 			return on.merged({"score": 1.0}, true)
 		if YourWords._has("^(?:(?:tell me |say |do |give me |got |do you have |do you know |know )?(?:another|one more|any more|more|some more)(?: one| ones| of those| please)?|again|one more time|encore|next one|next)$", bare) and Ear.sayings().any(func(s: Dictionary) -> bool: return s.kind == last_kind and s.cat.contains("|")):
@@ -196,6 +202,11 @@ func _now(what: String) -> String:
 	var o: CatMind = world.other_of(_m.whose)
 	var heard := _m._with_you.heard
 	match what:
+		"next":
+			var plans := _m.talking._my_plans()
+			return ("%s. i can see it already." if cat else "%s! it's all in here.") % plans if plans != "" and plans.length() < 56 else ("i don't know yet. something that isn't here." if cat else "something nobody asked for. yet.")
+		"want":
+			return ("a bit more %s." if cat else "more %s. always.") % Cards.plural(f.favorite()) if f.favorite() != "" and f.favorite().length() < 24 else ("one more warm spot." if cat else "a bigger roof. and a second one for the first one.")
 		"myname": return ("you're %s. you told me." if cat else "%s. i don't forget who feeds me.") % heard.called if heard.called != "" else ("you never told me. what is it?" if cat else "you never said. what do i call you?")
 		"days":
 			var hours := int(f.age / 3600.0)

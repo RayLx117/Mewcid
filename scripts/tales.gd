@@ -4,7 +4,7 @@ extends RefCounted
 ## it goes on where it was. The stories stand in data/stories.txt.
 
 const FILE := "res://data/stories.txt"
-const ON := "^(?:oh |and |ok(?:ay)? |wow |haha |aw+ |hm+ |so |but )*(?:and|and then|then|then what|what then|what happened(?: next| then| after(?: that)?)?|what next|go on|keep going|continue|more|tell me more|really|wow|oh|oh no|no way|ok|okay|yes|yeah|yep|mhm|mm|aw+|haha\\w*|lol|hm+|cool|nice|cute|sad|i'?m listening|and after that|wait what|what|why|how|interesting|poor \\w+|good|i like (?:it|that|this|this story)(?: so far)?|next|please)$"
+const ON := "^(?:oh |and |ok(?:ay)? |wow |haha |aw+ |hm+ |so |but )*(?:and|(?:and )?then|then what|what then|(?:then )?what happened(?: next| then| after(?: that)?)?|what next|go on|keep going|continue|more|tell me more|really|wow|oh|oh no|no way|ok|okay|yes|yeah|yep|mhm|mm|aw+|haha\\w*|lol|hm+|cool|nice|cute|sad|i'?m listening|and after that|wait what|what|why|how|interesting|poor \\w+|good|i like (?:it|that|this|this story)(?: so far)?|next|please)$"
 const OFF := "\\b(?:stop|enough|boring|not now|never ?mind|shut up|quiet|another time|later|that's ok|no thanks|gotta go|have to go|bye|good ?night)\\b"
 
 static var _all := {"cat": [], "raccoon": []}
