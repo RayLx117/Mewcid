@@ -6,6 +6,8 @@ bored, gets sad, changes its mind, and slowly turns an empty world into its own.
 
 ## The core rules
 
+**Anything goes** (your main rule, December 23). Complete chaos, scary and violent things too. What holds it together is the art style and the animals, and they are how anything gets here.
+
 Everything we add has to serve at least one of these, and break none.
 
 1. **It feels.** Everything that happens leaves a mark on it, and the mark has a cause.
@@ -796,6 +798,9 @@ and hiding things, racing, a drawing half each, being awake at night)
 - *Still open:* the two of them teaching each other their tunes; a tune changing a little every time it's hummed
 
 **For later**
+- **Story mode and free play** (your idea of December 23). Free play is the game as it is. In story mode an AI *director* makes up a new story every time and never tells you.
+  It works very quietly, through the game itself: a page somebody happens to find, a wish that comes up, something that stands there in the morning, so the animals slowly turn towards it.
+  One such story: horror. The further you all build away from the computer, the more somebody is out there, peeking around the corners of the buildings and watching you from far away.
 - Weather and seasons that come from its feelings; day and night
 - Letters it leaves for you while you're away
 - Visiting another player's cat, through a saved file, with no server
