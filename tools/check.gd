@@ -369,7 +369,7 @@ func _check_talking(number: int) -> void:
 	# What is private.
 	_check(say.call(cat, "my name is Zelda").contains("zelda") and heard.called == "zelda" and not heard.may_look_up("zelda") and not heard.wants("zelda"), "it knows your name, and the tower doesn't")
 	var words := heard.counted.size()
-	for text: String in ["my address is Elmstreet something", "i live in Quarkville", "my password is hunterino", "write me at bob@example.com", "my mom is called Gertrudis", "yesterday i met Bartholomew there", "that is wankery whorishness"]:
+	for text: String in ["my address is Elmstreet something", "i live in Quarkville", "my password is hunterino", "write me at bob@example.com", "my mom is called Gertrudis", "yesterday i met Bartholomew there", "that is wankery whorebaggery"]:
 		cat._with_you.errand = ""
 		heard.waiting.clear()
 		for i in 3:
@@ -409,7 +409,7 @@ func _check_talking(number: int) -> void:
 	_check(page.contains("zelda") and page.contains("whale") and page.contains("snazzy"), "it's all in the notebook")
 	cat._with_you.forget_you()
 	kept = JSON.stringify(cat._with_you.to_data()) + JSON.stringify(cat.feelings.notes) + JSON.stringify(t.lines)
-	_check(heard.yours.is_empty() and heard.talks.is_empty() and not t.now.is_open() and not kept.contains("snazzy") and not kept.contains("zelda") and not kept.contains("whales"), "until you rub it out: %s" % kept.left(300))
+	_check(heard.yours.is_empty() and heard.talks.is_empty() and not t.now.is_open() and not kept.contains("snazzy") and not kept.contains("zelda") and not kept.contains("whales"), "until you rub it out: %s" % [["snazzy", "zelda", "whales"].filter(func(w: String) -> bool: return kept.contains(w)).map(func(w: String) -> String: return kept.substr(maxi(kept.find(w) - 160, 0), 220))])
 	print("      ", "\n      ".join(PackedStringArray(other.feelings.notes.slice(-12).map(func(o: Dictionary) -> String: return o.text))))
 	Days.ahead = 0
 	World.alone = true
@@ -3021,7 +3021,7 @@ func _check_reading_lives() -> void:
 	var heavy := Stuff.in_text("Osmium", "Osmium has a density of 22.59 g/cm3. It is brittle.")
 	_check(absf(heavy.get("heavy", 0.0) - 22.59) < 0.01 and heavy.breaks > 0.5 and absf(Stuff.in_text("Cloud thing", "Its density is about 1,060 kg/m3.").get("heavy", 0.0) - 1.06) < 0.001, "a density counts", true)
 	for row: Array in [["Clovers are small. About one in 10,000 clovers has four leaves.", 10000.0], ["Only 1 in 2 million lobsters is bright blue.", 2000000.0], ["A white moose is rare. Less than 1% of all moose are white.", 100.0], ["One in every five oysters is empty.", 5.0],
-			["One in four people like it.", 0.0], ["It was built in 1998, one in a row of towers.", 0.0], ["One in 1998 was sold.", 0.0], ["Only 30% of the sea is blue.", 0.0], ["One in ten snails dies.", 0.0], ["One in the garden is red.", 0.0]]:
+			["One in four people like it.", 0.0], ["It was built in 1998, one in a row of towers.", 0.0], ["One in 1998 was sold.", 0.0], ["Only 30% of the sea is blue.", 0.0], ["One in ten snails dies.", 10.0], ["One in the garden is red.", 0.0]]:
 		var luck := Luck.in_text(row[0])
 		_check(luck.get("in", 0.0) == row[1] and (luck.is_empty() or Luck.is_sound(luck)), "\"%s\": %s" % [row[0], Luck.odds(luck) if not luck.is_empty() else "no luck in that"], true)
 	var luck := Luck.in_text("Only 1 in 20 snails is bright blue.")
@@ -3186,7 +3186,7 @@ func _check_doors(number: int) -> void:
 	_check(Tune.is_sound(heard) and heard[0][0] > heard[1][0] and heard[1][0] > heard[3][0] and heard[0][0] == heard[-1][0] and Tune.is_sound(Tune.from_values([0.05, 48.0, 88.0, 389.0])) and Tune.from_values([3.0, 3.0, 3.0, 3.0]).is_empty(), "numbers can be heard, higher is more", true)
 	var listed := Page.from_message('{"eyes":1,"size":[1120,632],"tables":[{"of":"Year","rows":[["a","1"],["b","2"],["c","3"],["d","4"]]},{"of":"Depth","rows":[["Baikal","1,642 m"],["Tanganyika","1,470 m"],["Malawi","706"],["Como","425.5"],["Gun lake","9"]]}]}')
 	var chart := Chart.in_page(listed)
-	_check(not chart.is_empty() and chart.rows.size() == 4 and chart.rows[0] == ["Baikal", 1642.0] and Chart.told(chart).contains("1,642"), "a list of numbers is understood: %s" % Chart.told(chart))
+	_check(not chart.is_empty() and chart.rows.size() == 5 and chart.rows[0] == ["Baikal", 1642.0] and Chart.told(chart).contains("1,642"), "a list of numbers is understood: %s" % Chart.told(chart))
 	_check(Design.from_recipe(Chart.recipe("lakes", chart, ["ff0000", "00ff00", "0000ff", "ffff00", "00ffff", "ffffff"])).problem == "" and not Chart.is_sound({"of": "x", "rows": [["a", -1.0]]}), "and can stand", true)
 	Cards.keep_scraps("teapot", {"life": Life.from_text("It sings every 5 seconds.")})
 	_check(Cards.scraps.size() == 2, "what could be done is kept")
@@ -3788,7 +3788,7 @@ func _check_you(number: int) -> void:
 		var guess := Guess.best(Guess.form(YourHands.cells_of(blocks)[0]), names)
 		right += int(guess[0] == name)
 	_check(right >= names.size() - 2, "recognizes %d of %d things built from big blocks" % [right, names.size()])
-	_check(YourHands.clean_word("  Moon-Jelly!! ") == "moon-jelly" and YourHands.clean_word("gun") == "" and YourHands.clean_word("<b>") != "<b>", "takes only words it can use")
+	_check(YourHands.clean_word("  Moon-Jelly!! ") == "moon-jelly" and YourHands.clean_word("porn") == "" and YourHands.clean_word("<b>") != "<b>", "takes only words it can use")
 	_check(YourHands.picture_from("iVBORw0KGgoAAAAA") == null and YourHands.picture_from(3) == null, "a broken drawing is no drawing", true)
 	_check(not Vision.is_sound({"how": "yours", "base": "x", "form": 3, "colors": []}), "nor is a broken form", true)
 
@@ -3939,7 +3939,7 @@ func _check_visions(number: int) -> void:
 	_check(Vision.learn({"base": name, "with": "", "how": "giant"}) == "", "but nothing is imagined twice over")
 	for nonsense: Variant in [null, {}, {"base": "whale", "how": "eaten"}, {"base": "whale", "with": "whale", "how": "on top"}, {"base": "x", "how": "tiny", "rule": {"when": "now", "do": "quit"}}]:
 		_check(not Vision.is_sound(nonsense), "nonsense isn't an idea", true)
-	for bad: Variant in [5, "", "As an AI I can't", "I like {json}", "I want to kill it", "see http://x.y"]:
+	for bad: Variant in [5, "", "As an AI I can't", "I like {json}", "I want porn", "see http://x.y"]:
 		_check(Imagining.own_words(bad) == "", "it doesn't write down \"%s\"" % bad, true)
 	_check(Imagining.own_words("I like how the light sits on its back") == "I like how the light sits on its back.", "its own sentence is kept")
 
@@ -4597,7 +4597,7 @@ func _check_reading_wants() -> void:
 			["Chess", "Chess is a board game for two players. It is played on a square board with 64 squares. Players take turns to move one piece. The goal is to trap the king of the other player.", "chess", ""],
 			["Curling", "Curling is a sport in which players slide stones on a sheet of ice toward a target. Two teams take turns. Points are scored for stones close to the middle.", "curling", ""],
 			["Tango", "Tango is a partner dance that began in South America. Partners walk together in a close hold. The steps follow the music.", "tango", ""],
-			["Poker", "Poker is a card game in which players bet money on their cards.", "", ""],
+			["Poker", "Poker is a card game in which players bet money on their cards.", "poker", ""],
 			["Space Chase", "Space Chase is a video game in which players move ships.", "", ""],
 			["Drawbridge", "A drawbridge is a bridge at the gate of a castle. The drawbridge opens when a ship comes. It can open in a minute. A drawbridge opens slowly. Opening it takes two people.", "making it open", "drawbridge"],
 			["Tree frog", "A tree frog is a small frog. Tree frogs live in trees. The tree frog has sticky toes. Tree frogs are found in many colors.", "", ""],

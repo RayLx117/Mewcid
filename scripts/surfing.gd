@@ -518,7 +518,7 @@ func _on_with_it() -> bool:
 				_stand_before_it()
 			return true
 		"look":
-			if Web.shows_pictures(_page.address):
+			if _page and Web.shows_pictures(_page.address):
 				return false
 			_take_in()
 			_did("looked for pictures of it")
@@ -760,7 +760,7 @@ func _drifts() -> bool:
 	_finding = ""
 	_goal = ""
 	_most = maxi(_most, pages + 2)
-	_f.write("I came to the tower for something. Then I watched videos about %s. I don't know how that happened." % Cards.plural(on_mind))
+	_f.write("I came to the tower for something. Then I watched videos about \"%s\". I don't know how that happened." % on_mind)
 	_go(Web.videos_of(on_mind, _name))
 	return true
 

@@ -138,7 +138,7 @@ When someone does, it shows the web. Nothing else.** It is a real browser (Chrom
   before the game is ever sold, that has to be looked at again.
 - **You can sit down too**, with your own mouse and keyboard, at any side that is free, while they go on at theirs. + keeps a page, = opens the list all three share. Where you fill in a password, no animal goes afterwards.
 - **What a page says is never an order.** Only clicking, typing and scrolling exist, every choice is checked, and there are places no animal goes: accounts,
-  shops, payments, social networks, downloads, anything unkind. If a page asks whether it's human, it leaves.
+  payments, private messages, downloads. If a page asks whether it's human, it leaves.
 
 ### Doorways: how things get from out there into this world
 Everything found becomes a **find** of one kind, and each doorway turns one kind into something here. An animal knows its doorways, which it has tried, and how that went.
@@ -605,7 +605,7 @@ world turns out different and none gets stuck.
     *what kind is it* → *ask the right place* (what is it, what does it look like, what shape has it, how do people do it) → *leave out what gives them nothing* (shops, sign-ups,
     ads) → *take* what is needed → *make* it here → *look back*. 3D models that people share become cubes. To be researched, measured and improved until it holds.
     **In since December 23** (`errand.gd`): know → how (for what people do) → shape (8,500 free models, `model_shelf.gd`; for beekeeping that's a bee, a beehive and honey) →
-    look (pictures, then a shape after those) → out of the computer and build it. Painting comes last. No shops, no sign-up places (`useful.gd`). What it's doing now is in its notebook.
+    look (pictures, then a shape after those) → out of the computer and build it. Painting comes last. Which places are a waste of time nobody tells them: they try, remember (`nose.gd`), tell each other, and smell such links from afar after a while. Measured on a stand-in web where six of ten results are useless: more than 50 of 100 clicks for nothing without that memory, 10 to 17 with it. Now and then they drift off to a video. "Search for ..." is typed exactly as you said it. Safe search is off, with a switch in the settings. What it's doing now is in its notebook.
 15. **Talking that works.** Really literate: understands what you say, works out what that means in this game, asks back, does it. Slow answers are fine, help from outside is fine.
 
 **Right after, or in between where it fits**
@@ -741,7 +741,7 @@ and hiding things, racing, a drawing half each, being awake at night)
   - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and take it as a sign that you like such things
   - they keep pages, too, in the same list, so you can see what they liked, and open it. A small mark says whose it is
   - the history is shared as well: one goes where the other has just been. A page all three have been to becomes "ours", has its own place in the list, and may become a thing in the world
-  - *never:* pages of places where you sign in, mail, banks, shops. Those are not shown to them, even if you bookmark them
+  - *never:* pages of places where you sign in, mail, banks, checkouts. Those are not shown to them, even if you bookmark them
 - More kinds of puzzles it can really play on their own pages: number squares and groups of four are done; next chess puzzles, drawing games
 - A wall where it draws its results, day after day; an entry in the notebook for each
 - Favorite sites; falling down a rabbit hole far too late at night; getting bored and walking off mid-page

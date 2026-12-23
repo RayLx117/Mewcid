@@ -6,7 +6,7 @@ extends RefCounted
 
 ## The web comes in as it is: dark, violent, odd and silly things, too. Only these few stay out of what they say, make and paint:
 ## sex, hate, and hurting oneself. Beginnings of words, so "suicid" also stops "suicidal".
-const STOP := "suicid|self-harm|raped?\\b|rapist|sex\\b|sexual|sexy\\b|erotic|porn|hentai|nsfw|xxx\\b|rule ?34|genital|penis|vagina|copulat|sperm|semen|prostitut|nazi|hitler|racis|holocaust|genocid|pedophil|paedophil|incest\\b"
+const STOP := "suicid|self-harm|kill (?:yourself|yourselves|myself|himself|herself|themselves)\\b|raped?\\b|rapist|sex\\b|sexual|sexy\\b|erotic|porn|hentai|nsfw|xxx\\b|rule ?34|genital|penis|vagina|copulat|sperm|semen|prostitut|nazi|hitler|racis|holocaust|genocid|pedophil|paedophil|incest\\b"
 ## Nobody wears anything on half of the statues in a museum. That's art, and as long as it is, it comes in.
 const BARE := "breasts?|busty|nudes?|nudity|topless"
 const IN_ART := "art|arts|artists?|artistic|artwork|statues?|sculpt\\w*|paint\\w*|marble|bronze|museum|frescos?|figure (?:study|drawing|studies)|classical|goddess|renaissance|baroque|cubis\\w+"
