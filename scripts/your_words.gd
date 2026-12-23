@@ -19,7 +19,7 @@ const OFTEN := 3
 const HOWS := ["thing", "how", "call"]     # the ways you use a word: a flurbish, so flurbish, flurbish!
 
 ## About somebody, or a way to find somebody. Not looked up, not kept.
-const PRIVATE := "\\bmy (?:[a-z-]+ ){0,2}(?:address|password|passcode|pin|phone|number|e-?mail|birthday|account|school|boss|doctor|salary|street|mom|mum|mother|dad|father|parents?|brother|sister|son|daughter|wife|husband|girlfriend|boyfriend|kids?|children|surname)\\b|\\bi live (?:in|at|on|near)\\b|\\bi(?:'m| am) \\d+\\b|\\b(?:is|am|are) called\\b|\\b(?:his|her|their|'s) name\\b|@|\\d{5,}|https?:|www\\."
+const PRIVATE := "\\bmy (?:[a-z-]+ ){0,2}(?:address|password|passcode|pin|phone|number|e-?mail|birthday|account|school|boss|doctor|salary|street|mom|mum|mother|dad|father|parents?|brother|sister|son|daughter|wife|husband|girlfriend|boyfriend|kids?|children|surname)\\b|\\bi live (?:in|at|on|near)\\b|\\bi(?:'m| am) \\d+\\b|\\b(?:is|am|are) called\\b|\\b(?:his|her|their|(?<!let)(?<!what)(?<!it)(?<!that)'s) name\\b|@|\\d{5,}|https?:|www\\."
 const NAMED := "\\b(?:my name is|my name'?s|call me|i(?:'m| am) called) ([a-z][a-z'-]{1,17})\\b"
 const RUDE := "\\b(?:cunt\\w*|dick(?:head)?s?|cocks?|sluts?|whore\\w*|fag(?:got\\w*|s)?|nigg\\w*|retard\\w*|wank\\w*|twats?|pussy|boobs?|tits?)\\b"
 ## Words everybody uses all the time. The ones it reads often in the tower count as ordinary, too.
@@ -112,7 +112,7 @@ func hear(text: String, meant: Dictionary) -> void:
 		var word := YourHands.clean_word(all[i])
 		var how := 1 if before in ["so", "very", "really", "is", "are", "too", "looks", "that's", "it's", "pretty", "how"] else (2 if all.size() == 1 or (i == 0 and all[0].right(1) in ["!", ","]) else 0)
 		before = word
-		if word.length() < 3 or word.length() > 16 or word.contains(" ") or word == called or here.has(word) or is_ordinary(word):
+		if word.length() < 3 or word.length() > 16 or word.contains(" ") or word == called or here.has(word) or is_ordinary(word) or _m.refer.own_names().has(word):
 			continue
 		here[word] = true
 		var c: Dictionary = counted.get(word, {"n": 0, "how": [0, 0, 0], "day": 0})

@@ -614,6 +614,12 @@ world turns out different and none gets stuck.
     blue thing by the door"): they work out which one you mean. Every kind of everyday sentence gets an answer that makes sense, typos too. Nobody seems not to have understood.
 16. **The raccoon thinks bigger** (same message). Structures that go up very high and carry normal buildings, joined by one system of ways that always connects. His ways, floors and
     walls know what they are (how wide, how steep, where they lead, what may use them), so whatever the creator adds later, a car for example, can use them right away.
+    **And beyond, and more: whatever can make him better, in every possible way.** One way in: what makes people who build with blocks really good at it (a strong outline before any detail, depth in every
+    wall, few materials that go together, rhythm, things that lead the eye, scale you feel, places that tell what happened there, terrain that belongs to the building), found out, understood and
+    turned into his own way of working. The craft behind it, not anything taken from another game.
+    **"I want a whoa effect"** (your message of December 23). These mega structures should go crazy. He may take inspiration from the internet, but he never pastes it: he understands *why* something is
+    impressive (what holds it up, what makes it look so big, where the eye goes) and makes something of his own out of several ideas. So every mega structure starts with an idea of his that he can
+    explain, and every part of it can tell what it is there for. He still makes normal buildings; the big ones carry them.
 
 **Right after, or in between where it fits**
 

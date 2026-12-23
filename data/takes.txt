@@ -1,0 +1,334 @@
+# What comes to mind when somebody mentions something, by what sort of thing it is (data/sorts.txt). = the cat, ~ the raccoon.
+# {it}: "trains", {a}: "a train". Only for the first moment: what they really think of something they find out by themselves.
+[vehicle]
+= {it}? i like that somebody made a room that goes somewhere.|{it}. so much rolling. where would you go?|i'd sit by the window in {a} and not get out.
+~ {it}! four walls and it moves. genius.|{a}? give me a road and one of those.|{it}. i'd build the garage first, then the rest.
+[weapon]
+= {it}? sharp ideas. i'd put one on a wall and look at it.|{a} is a loud thing, even when it's quiet.|{it}. i like the shape. what it does i'm not sure about.
+~ {it}! finally something for the castle.|{a}? mine now. for decoration. mostly.|{it}. every tower needs a few on the wall.
+[music maker]
+= {it}? i'd press one part and listen until it's gone.|{a} has a room for sound inside. i like that.|do you play? i'd sit under it.
+~ {it}! i play a mean trash can. same thing.|{a}? we could start a band. you, me, the cat on silence.|do you play? play while i build. it goes faster.
+[clothes]
+= {it}? i only have fur. it's one size.|{it}. like a little house for one part of you.|do you wear that? what color?
+~ {it}? i have a mask. that's all i need.|{it}. with pockets? then i'm interested.|i'd wear {it}. i'd look great.
+[drink]
+= {it}? i like the cup most. and the steam, if there is some.|{it}. warm or cold? that's two different things.|i'd put my nose over it and stay there.
+~ {it}? i'd take two. one for the road.|{it}! builders run on that.|only if it comes with a snack.
+[sweet]
+= {it}? looks soft. does it taste like how it looks?|{it}. i'd keep one and never eat it.|small, round, good. i understand {it}.
+~ {it}! where? how many? are they guarded?|don't say {it} and then not have any.|{it}. best building material. sadly it gets eaten.
+[fruit]
+= {it}? i like the shape. it's like something thought about it.|{it}. i'd put one alone on a table.|which color? that matters.
+~ {it}! grows on trees and nobody watches it. perfect.|{it}? i wash mine first. it's a raccoon thing.|yes please.
+[food]
+= {it}? i never had it. tell me, is it more soft or more loud?|{it}. i'd like to see it being made. slowly.|does it smell warm? then i like it.
+~ {it}! now i'm hungry.|{it}? leave the lid open and look the other way.|i'd do things for {it}. small, legal things.
+[dino]
+= {it}? very big and very gone. i think about that a lot.|a dinosaur. i'd stand next to its foot and be happy.
+~ dinosaurs! i'd build one a house. a big door, first.|they had tiny arms and still ran everything. respect.
+[bird]
+= {it}? they sit very still and then they're gone. i understand that.|{a} looks at you with one eye. i do that, too.|{it}. so light. i'm not.
+~ {it}? architects, too. look at a nest.|{it}. good singers. bad at sharing.|i'd put a little tower up for them.
+[fish]
+= {it}? they live in slow. i want that.|{it}. no sound, just going. it's beautiful.|i could look at {a} all day. i wouldn't touch.
+~ {it}? dinner or friend? asking first is polite.|{it}. i'd build a glass wall for that.|good swimmers. i only wash things in water.
+[bug]
+= {it}? so small, and everything's in there.|{a}! i'd follow it all day and not say a word.|{it}. they always know where to go.
+~ {it}? crunchy. i mean, interesting.|{it}! best workers there are. no breaks.|six legs, or eight. i'd get so much done.
+[reptile]
+= {it}? they wait better than anyone.|{it}. cool on the outside. warm when it's sunny.|a slow blink. that's how {it} say hello, i think.
+~ {it}? we have an agreement. they stay there, i stay here.|{it}! armor and attitude.|cool skin. i'd make a gate that looks like that.
+[cat]
+= cats? that's me. what do you want to know?|a good shape. the best one, i think.
+~ cats? i live with one. it's quiet, then it isn't.|they act like they own the place. i build the place.
+[raccoon]
+= raccoons? i know one. he's loud and then he builds you something.|clever paws. and always hungry.
+~ raccoons! finally we're talking about something important.|best animal. i checked. twice.
+[animal]
+= {it}? i'd sit down near one and wait what it does.|{a}. do you think it would like me?|{it}. i like how they're all busy being that.
+~ {it}! would one fit through my doors? i can make them bigger.|{it}? friendly ones or running ones?|i'd give {a} a room with a view.
+[tree]
+= {it}? they stand in one place their whole life and it's enough.|{it}. i'd lean on one.|a tree is a slow kind of building.
+~ {it}! good beams, good hiding spots.|{it}? i know my way up.|i'd plan a whole street around {it}.
+[flower]
+= {it}? they open so slowly you miss it. i wouldn't.|{it}. a color with a stem.|i'd put one where you come in.
+~ {it}! for in front of the house. a path of them.|{it}? every good facade has some.|pretty. and nobody guards them.
+[plant]
+= {it}? something that grows without telling anybody.|{it}. i like green things. they're patient.|i'd look every morning if it got bigger.
+~ {it}! that goes along the path.|{it}? give me a pot and a corner.|a garden needs {it}. i'll write it down.
+[relative]
+= that's somebody who was there before you knew it. nice.|tell me about them. are they soft or loud?|{it}. i think you two are mine.
+~ {it}? do they cook?|bring them! i'll build a guest room.|sounds like people with stories.
+[job]
+= {a}? somebody who does one thing for a long time. i like that.|{it}. would you want to be that?|i think i'd be good at the quiet parts of that.
+~ {a}? i could do that. i have the hands for it.|{it}. respect. do they get lunch?|good job, that. mine's better.
+[fighter]
+= {it}? i'd watch from under something.|{it}. so much moving. i'd be the one who sits on the wall.|{a}! it's a big word for such a short fight.
+~ {it}! quiet feet, good outfit. like me.|{a}? i was that in another life. or last tuesday.|now i want to build a hideout.
+[spirit]
+= {it}? i'm not sure they're not there.|{a}. if one came, i'd ask what it likes.|{it}. they're somebody's idea that didn't want to go away.
+~ {it}! i'd leave the gate open for one.|{a}? big, scary, misunderstood. sounds like a neighbor.|i'd build something for {it}. with a tall door.
+[person]
+= {it}? i look at them for a while before i say something.|{it}. everybody is so different in the middle.|do you know one?
+~ {it}? depends. do they lock their bins?|{it}. some are all right. you are.|i'd have to meet one first.
+[furniture]
+= {it}? i know good ones by how long i stay.|{it}. the best place is under it.|a thing that waits for somebody. i like that.
+~ {it}! a room isn't a room without.|{it}? i can fit one in somewhere.|yes. against the wall, and leave the door free.
+[house]
+= {it}? i like the inside. and how it sounds when nobody's there.|{a}. many corners. i'd find mine.|ask him for one. he'd draw all night.
+~ {it}! say the word and i'll build you one.|{a}? now you're speaking my language.|{it}. big door, good roof, a bit of drama.
+[room]
+= {it}? one side open, three sides safe. good.|{it}. i'd put exactly one thing in it.
+~ {it}! give me four walls and a reason.|i have a drawing for that. somewhere. everywhere.
+[way]
+= {it}? it's nice that somebody walked there first.|{it}. you see the end and you still have to go.
+~ {it}! the most important part of a city. nobody says thank you.|straight ones for hurry, bent ones for looking.
+[structure]
+= {it}? big and calm. i like standing next to that.|{a} holds something up and doesn't complain.
+~ {it}! let me get my pencil.|{a}? i know how those stand. mostly.|i'd put that right by the main road.
+[toy]
+= {it}? do it again and again and it stays nice. that's rare.|{it}. i'd push it once and watch.
+~ {it}! mine. i mean, let's share.|{it}? i take them apart to see why they're fun.
+[computer]
+= {it}? a small window with everything in it. i could sit there for days.|{it}. it hums. i like that it hums.
+~ {it}! so many doors and not one lock i can't talk to.|{it}? useful. also warm to sleep on.
+[machine]
+= {it}? every part knows what the next one does.|{a}. i'd listen to it first.
+~ {it}! can i open it? just a little?|{a}? that would carry a lot of bricks.
+[tool]
+= {it}? a paw for something paws can't do.|{it}. i like when a thing is only for one thing.
+~ {it}! never enough of those.|{a}? i had one. it'll turn up.|show me a good {thing} and i show you a wall.
+[box]
+= {it}? is it empty? then it's perfect.|{a}! can i sit in it?
+~ {it}! what's in it?|{a}? the best part is not knowing yet.
+[picture]
+= {it}? somebody looked at something and didn't want it to go.|{it}. i make those. small ones, mostly.
+~ {it}! a town square needs one. a tall one.|{it}? i like the kind you can walk around.
+[sport]
+= {it}? so much running for one ball. i'd be the ball.|{it}. i'd watch the shadows on the floor.|do you do that? show me one move.
+~ {it}! i play dirty, i'll say that now.|{it}? i'd need a field, some lines and a trophy. i can make all three.|who's winning?
+[game]
+= {it}? i like rules that fit in one paw.|{it}. we could make our own. slower.
+~ {it}! what do we play for?|{it}? i only cheat a little.
+[dance]
+= {it}? i know one. it's mostly turning.|i do that when nobody looks. or when you look.
+~ {it}! i have moves. nobody asked, but i have them.|any floor's a dance floor if you're brave.
+[party]
+= {it}? i like the part after, when it's quiet and still smells like it.|{it}. lights, and people being nice. good.
+~ {it}! i'll do the lights. and the snacks. mostly the snacks.|{it}? we need a hall for that. give me an hour.
+[fight]
+= {it}. that's heavy. i'd sit very close to somebody.|i don't like how it ends. i like when it's over.
+~ {it}? bad for buildings. bad for everybody.|i'd rather build it up again than knock it down.
+[trip]
+= {it}? i'd go slowly and look at everything twice.|{it}. where to?
+~ {it}! take me with you. i travel light. on the way there.|{it}? good shoes, big bag, no plan.
+[work]
+= {it}? is it the kind where you forget the time? those are good.|do you do that every day? are you good at it?
+~ {it}. sounds tiring. does it pay in snacks?|{it}? i'd do it, but with a roof on it.
+[play]
+= that's the best kind of time. it isn't for anything.|yes. show me how you do it.
+~ {it}? always.|you had me at that.
+[weather]
+= {it}? we don't have that here. what does it sound like?|{it}. i saw it on the big screen. i put my paw on it.|i'd like to stand in that once.
+~ {it}? that's why roofs were invented.|{it}! good for gardens, bad for wet cement.|i'd build a place just to watch {it}.
+[fire]
+= {it}? warm, and never the same twice. i could look forever.|{it}. close, but not too close.
+~ {it}! every plaza looks better with that.|{it}? nice. from a safe distance. with a bucket.
+[illness]
+= {it}. that's a hard word. is it about you?|i'm sorry. i'd be warm and quiet next to that.
+~ {it}? ugh. i hope nobody we like has that.|that's no good. what helps? i'll get it.
+[bad feeling]
+= {it}. i know that one. it gets smaller if somebody sits there, too.|sometimes it comes in and there's no door. then we wait.
+~ {it}? i hammer something. it helps.|happens. come, we'll be loud for a bit.
+[good feeling]
+= {it}. it sits in the chest and it's round.|{it}? yes. it was here a minute ago. it's still a bit here.
+~ {it}! more of that, please.|{it}? i call it a good day on the building site.
+[water]
+= {it}? big and flat and thinking. like me.|{it}. i'd sit where it stops and starts.
+~ {it}! i wash everything. i'd wash that, too.|{it}? needs a bridge. everything needs a bridge.
+[mountain]
+= {it}? something that didn't move for so long that it won.|{it}. i'd look at it from below and be small.
+~ {it}! imagine the view. imagine a house on it.|{it}? the one builder i can't beat.
+[star]
+= {it}? very far, and still it's in your eye. strange.|{it}. i'd send it something small.
+~ {it}! shiny and nobody owns it. yet.|{it}? too high. for now. i'm working on stairs.
+[stone]
+= {it}? it was there before everybody. i'd ask it things.|{it}. cool and heavy. good in the paw.
+~ {it}! how shiny?|{it}? that lasts. that's a proper wall.
+[city]
+= is it loud there? i'd want one quiet window.|i'd like to see it from above, when the lights are on.|have you been there? what did it smell like?
+~ good roofs there, i bet. i collect roofs.|have you been? tell me about the streets. all of them.|i'd steal one idea from there. two.
+[place]
+= {it}? is there a good corner?|{it}. i'd sit in the middle until i know it.
+~ {it}! who planned it? i have notes.|{it}? i could make one. right over there.
+[money]
+= {it}? people look at it a lot. i don't see why.|numbers that everybody agreed on. funny.
+~ {it}? shiny ones or paper ones?|{it}! what are we buying?
+[school]
+= a place where they tell you things? i'd sit in front.|{it}. do you get to choose what you look at?
+~ {it}? i learned everything from bins and mistakes.|do they have a cafeteria?
+[science]
+= {it}? asking until it answers. i do that.|{it}. small questions with very long answers.
+~ {it}! that's how roofs stay up.|{it}? i do it by feel. and then i check.
+[belief]
+= big quiet things. i don't know. i like the question.|maybe. something is there when i'm not looking.
+~ {it}? i believe in a good foundation.|deep. ask me again on a roof, at night.
+[music]
+= {it}? it goes in here and stays a while.|{it}. i listen with my whole back.
+~ {it}! louder.|{it}? my hammer keeps the beat.
+[story]
+= {it}? i like when it stops in the middle and you think the rest.|which part do you still think about?
+~ {it}? is there a heist in it?|no spoilers. does the raccoon live?
+[word]
+= words. i collect the round ones.|{it}. i say it a few times until it's only a sound.
+~ {it}? i use a lot of those. free of charge.|talk is cheap. that's why i have so much of it.
+[body]
+= {it}? i have some of that. it's fluffy.|bodies are funny. they do so much without asking.
+~ {it}? mine work fine. the paws are the best part.|i'd name the paws. the rest just comes along.
+[season]
+= {it}? it's the way the light sits then.|every time feels like a different room.
+~ {it}! different season, different roof.|{it}? good time to build. they all are.
+[time]
+= time's strange. it's long, and then you came in.|{it}. i keep mine in small pieces.
+~ {it}? i live by lunch.|time's just the space between two buildings.
+[death]
+= then the place where they were stays warm for a while. i think.|it's quiet. i don't know more. stay a bit.
+~ that's why i build things that stay.|heavy. come sit. i'll be quiet for once.
+[feeling]
+= {it}. i feel it here, on the side.|i don't always know the word for it. that's a good one.
+~ {it}? happens to the best of us. me.|i get that when i see an empty lot.
+[thought]
+= {it}. i'd turn that around in my head for a day.|that's a big one. it has a back side, too.
+~ {it}? deep. i do my thinking on roofs.|good one. i'll chew on that.
+[doing]
+= {it}? i'd do it slowly and see what happens.|{it}. do you do that? tell me how.
+~ {it}? i'd try it once. twice if it's funny.|{it}. sounds like a tuesday to me.
+[happening]
+= {it}? i'd stop and look when that happens.|things happen, and afterwards the room is different.
+~ {it}? as long as my walls stay up.|i wasn't there. nobody saw me.
+[quality]
+= you can't hold that, but you can see it in things.|some things have more of that than others. i sort them.
+~ i like that in a building.|i have plenty of that. ask anyone.
+[state]
+= it's how something is right now. later it's different.|yes. i was that once. it passed by itself.
+~ happens. then you put a new coat of paint on it.|could be worse. could be raining in.
+[number]
+= numbers. i like the ones that lean.|how much is that in small cubes?
+~ is that a lot? it sounds like a lot. i'll take it.|i count in bricks.
+[group]
+= so many at once. i'd stand at the side.|together they're one big thing. that's nice.
+~ the more the merrier. and the bigger the hall.|we're a group, too. small, but good-looking.
+[shape]
+= {it}? i like shapes. they don't want anything.|you can find that everywhere if you squint.
+~ {it}! that'd make a floor plan.|good shape. bold. i'll use it.
+[stuff]
+= {it}? what does it feel like under the paw?|{it}. i'd make something small from it.
+~ {it}? can you build with it?|{it}! i'll take a cartload.
+[thing]
+= {it}? i'd like to look at one from all sides.|{a}. i think it would look good near the window.|{it}. somebody needed that, once, and made it. i like that.
+~ {it}! do you have one? do you need it?|{a}? i could find a spot for that.|{it}. shiny ones, or the boring kind?
+
+# --- more, so nobody hears the same twice
+[food]
+= {it}. do you eat it from the outside in, or the other way?|i'd save the last bite of {it} for later. and then i'd look at it.|is it the kind you eat alone, or with somebody?
+~ {it}? who's cooking, and is the window open?|say {it} again. slower.|i could build a kitchen around {it}.
+[drink]
+= {it}. i'd wait until it's just right. then i'd wait a bit more.|does it make a sound when you pour it? that's the best part.
+~ {it}! cheers. to walls.|cold, big glass, with a little roof on it. that's how i'd do {it}.
+[sweet]
+= {it}. one for now, one to look at.|i'd put {it} in a row, small to big.
+~ {it}! i smelled that from three rooms away.|breakfast, lunch and {it}.
+[animal]
+= {it}? what do they do when nobody looks? that's what i'd like to know.|{a} knows exactly who it is. i want that.|do {it} like corners?
+~ {it}! good feet or bad feet? it matters for the floor.|i'd trade a snack to meet {a}.|{it}. i respect anybody who can sleep like that.
+[bird]
+= {it}. they carry their house in their head, i think.|a small heart, very fast. i'd be quiet for {a}.
+~ {it}! free roof inspectors.|{it}? loud before breakfast. i relate.
+[bug]
+= {it}. six small steps and then it stops and thinks.|i'd make {a} a door in its own size.
+~ {it}! tiny building crews. unpaid.|{it}? outside, please. i'll make them a porch.
+[job]
+= what does {a} think about on the way home?|{a}. somebody has to know how that goes. good that somebody does.
+~ {a}? do they get a cool hat?|{a}! put me in touch. i know a guy who needs things. me.
+[person]
+= {a}? what do their hands do when they're not doing anything?|i'd like to know what {a} looks at first in a room.
+~ {a}? friend, customer or trouble?|every city needs {a}. i'll save them a spot.
+[relative]
+= do they laugh like you?|somebody who knew you when you were small. i'd ask them everything.
+~ family's like a roof. leaks sometimes, still good.|do they like architecture? they will.
+[thing]
+= {a}? where does it stand when nobody needs it?|{it}. i'd turn one around until i find its good side.
+~ {a}! what's it worth? just asking.|give me two of {it} and a bit of rope.|{a}? that goes in the hall. people should see it.
+[vehicle]
+= {a}. is it soft inside?|{it} are always on the way. i'm mostly already there.
+~ {it}! how wide? asking for my streets.|does {a} have a horn? it should have a horn.
+[game]
+= {it}? who starts? i like when it's the smaller one.|{it}. i'd watch you play. i'd be on your side.
+~ {it}! best of three. okay, best of nine.|what's the high score in {it}? i'll wait.
+[sport]
+= {it}? everybody runs, and one stands and watches. i'm that one.|{it}. it's nice when they hug after.
+~ {it}! i'd build the stadium. sixty thousand seats, one snack bar per seat.|{it}? i'm fast for four steps.
+[music]
+= {it}? is there a part that comes back? i wait for those.|{it}. some of it stays in the room when it's over.
+~ {it}! turn it up until the windows join in.|{it}? good for hammering. everything's good for hammering.
+[music maker]
+= {it}. the first sound is the bravest one.|what does {a} sound like when you only touch it?
+~ {it}! play something with a big ending.|{a}? i'd build a stage. small steps, big curtain.
+[place]
+= {it}. what's the first thing one hears there?|{it}? i'd find the spot where nobody walks and stay.
+~ {it}! are the paths any good?|{it}? how many ways in? always count the ways in.
+[room]
+= {it}. where does the light come in?|{it}? i'd be there when it's empty.
+~ {it}! high ceiling. always a high ceiling.|{it}? i can add one. where do you want the door?
+[school]
+= {it}. what's the one thing you still know from there?|{it}? the hallways are the interesting part, i think.
+~ {it}! who built it, and why is it always beige?|did they teach roofs? no? then i have questions.
+[work]
+= {it}. what's the first thing you do when it's over?|{it}? i work, too. mostly by looking.
+~ {it}! hard hat or soft hat?|{it}. rest is part of it. that's what i tell myself.
+[city]
+= so many lamps, and somebody lives behind every one.|what's the smallest street there?
+~ is it on a hill? hills are hard. i love hills.|i know that skyline. i've drawn worse ones.
+[weather]
+= {it}? does the light change before it comes?|{it}. i'd listen to it from under something.
+~ {it}! that's a test for every wall i know.|{it}? umbrella for you, roof for me.
+[story]
+= is it one where somebody comes home at the end?|{it}. i'd read the last page last. some don't.
+~ {it}! who's the villain? they always have the best house.|{it}? i liked the building in it.
+[picture]
+= {it}. i look at the edge first. then the middle.|what's just outside of it? that's what i ask myself.
+~ {it}! nice. needs a frame. and a building around the frame.|{it}? hang it where people have to stop.
+[toy]
+= {it}. it knows you when you come back.|{it}? do they have names?
+~ {it}! batteries or imagination?|{it}? i'd build them a city. to scale.
+[furniture]
+= {it}? soft side or straight side?|{it}. i'd try all of them, one nap each.
+~ {it}! custom made or not at all.|{it}? move it a bit left. trust me.
+[tree]
+= {it}? do you know one you like more than the others?|{it}. everything up there moves, and nothing goes away.
+~ {it}! nature's towers. no permits.|{it}? i never cut one that somebody lives in.
+[flower]
+= {it}? how long do they stay?|{it}. i'd learn the smell and then know it forever.
+~ {it}! by the front steps, in threes.|{it}? good. a city without them is just a parking lot.
+[tool]
+= {it}? it has the shape of what it does. that's honest.|does it feel good in the hand?
+~ {it}! hang it up where you can find it. i never do.|{it}? careful, i borrow things.
+[doing]
+= {it}? is it loud in your head when you do that, or quiet?|{it}. that's one i'd like to watch.
+~ {it}! any prizes for it?|{it}? sure. first one to fall down buys snacks.
+[clothes]
+= {it}? does it keep the warm in?|{it}. people change how they look every day. that's brave.
+~ {it}! fancy. for the opening of my next building, please.|{it}? as long as my tail fits.
+[way]
+= {it}. i'd go slowly, so it lasts.|where does it stop? i always want to know that.
+~ {it}! wide enough for two and a cart.|{it}? it needs a tree every twelve steps. that's a rule. mine.
+[structure]
+= {it}. you hear yourself different near it.|{a}? i'd touch the lowest stone.
+~ {it}! what holds it up? never mind, i know.|{a}? taller. they're always better taller.
+[spirit]
+= {a}. does it know that it's one?|{it}? maybe they're only shy.
+~ {it}? they'd love my attics.|{a}! does it pay rent?
+[star]
+= {it}. they look back, i think. just slowly.|when it's all dark, you see more. {it} taught me that.
+~ {it}! free ceiling lights.|{it}? i'd put a window in the roof just for that.

@@ -76,7 +76,7 @@ func belongs(text: String, meant: Dictionary) -> Dictionary:
 	var bare := said.rstrip("?!., ")
 	if meant.kind in ["private", "name", "mean", "sorry", "thanks", "sweet", "leave", "in need", "down", "surprise", "learned", "computer", "time"]:
 		return meant
-	if _is(WHY, said): # that can always be asked
+	if _is(WHY, said) and not (meant.kind == "wonders" and meant.about != "" and not _m.feelings.subjects.has(meant.about) and not _is("\\byou\\b", said)): # that can always be asked
 		return {"kind": "why", "about": meant.about if meant.about != "" and _m.feelings.subjects.has(meant.about) else (about if is_open() else "")}
 	if not is_open():
 		return meant
@@ -104,6 +104,8 @@ func belongs(text: String, meant: Dictionary) -> Dictionary:
 	if _is(REALLY, bare):
 		return {"kind": "really", "about": about}
 	# "Can you make one?" "look it up" "what is it?" "they are so fast"
+	if about != "" and _is("^(?:can|could|will|would) (?:you|u) (?:please )?(?:make|build|draw|paint|sculpt) (?:me |us )?(?:one|some|it|them|that)$", bare):
+		return {"kind": "make", "about": about}
 	if about != "" and _is(ONES, said):
 		var whole := RegEx.create_from_string("\\blook (?:it|that|them|this) up\\b").sub(said, "look up " + about)
 		whole = RegEx.create_from_string(ONES).sub(whole, about)
@@ -124,7 +126,11 @@ func _another_way(said: String, meant: Dictionary) -> Dictionary:
 	if hit:
 		out.word = hit.get_string(1)
 		out.color = WithYou.family_near(Color(Reader.COLORS[out.word]))
-	for how: String in SIZES:
+	var not_so := YourWords._has("\\b(?:not|isn't|less) (?:that |so |too |as |quite )*(big|huge|tall|large|small|tiny|little)\\b|\\btoo (?:much )?(big|huge|tall|large|small|tiny|little)\\b", said)
+	if not_so:
+		out.how = "giant" if (not_so.get_string(1) + not_so.get_string(2)) in ["small", "tiny", "little"] else "tiny"
+		out.word = (out.word + " and " if out.word != "" else "") + ("bigger" if out.how == "giant" else "smaller")
+	for how: String in SIZES if not_so == null else {}:
 		if _is(SIZES[how], said):
 			out.how = how
 			out.word = (out.word + " and " if out.word != "" else "") + how

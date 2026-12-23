@@ -706,7 +706,7 @@ func _new_work(request: Dictionary) -> bool:
 		_since.no_work = f.age
 		return false
 	works.erase(idea)
-	_b = _all().begin(plan, {"part": int(p.id), "name": p.name, "for": work.of, "wished": by, "words": request.get("words", ""), "building": request.get("building", "")})
+	_b = _all().begin(plan, {"part": int(p.id), "name": request.get("called", p.name), "for": work.of, "wished": by, "words": request.get("words", ""), "building": request.get("building", "")})
 	_changed_mind = true
 	_since.site = f.age
 	counts.works = counts.get("works", 0) + 1
@@ -780,7 +780,7 @@ func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	if plan.is_empty():
 		p.no_house = _f().age
 		return {}
-	var b := all.begin(plan, {"part": int(p.id), "name": p.name, "for": about, "wished": by, "words": _ordered.get("words", ""), "building": _ordered.get("building", "")})
+	var b := all.begin(plan, {"part": int(p.id), "name": _ordered.get("called", p.name), "for": about, "wished": by, "words": _ordered.get("words", ""), "building": _ordered.get("building", "")})
 	if _ordered.has("home"):
 		b.home = _ordered.home
 	_changed_mind = false

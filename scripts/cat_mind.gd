@@ -134,6 +134,8 @@ var counting := Counting.new(self)    # whether what it made has as many legs as
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
+var smalltalk := Smalltalk.new(self) # everyday talk
+var refer := Referring.new(self)  # which thing you mean, and what there is to say about it
 var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
@@ -2054,6 +2056,10 @@ func _finish() -> void:
 	job = {}
 	_node = null
 	feelings.has_built(_craft(item), 1.0)
+	if item.type == "piece" and deeds.names_ahead.has(World.name_of(item)): # you said what it's called before it was there
+		item.own = deeds.names_ahead[World.name_of(item)]
+		item.named_for = "you said so, before it was even there."
+		deeds.names_ahead.erase(World.name_of(item))
 	_world.keep(item, node)
 	_after_adding(item)
 	if _try and item.has("tried"):
@@ -2649,7 +2655,7 @@ func _set_down() -> void:
 	if _others().any(func(p: Vector2) -> bool: return spot.grow(0.35).has_point(p)):
 		_timer = 0.5 # someone's standing there
 		return
-	if not _world.ground.is_free(spot) and not _hold.swapped:
+	if not _hold.to.has("on") and not _world.ground.is_free(spot, Ground.GAP if _hold.get("how", "") == "asked" else 0.0) and not _hold.swapped:
 		_hold.to = _hold.from
 		_hold.stayed = true # it goes back to where it was, and still belongs to whoever had it
 	_world.put_down(item, _hold.node, _hold.to)
@@ -2665,6 +2671,9 @@ func _set_down() -> void:
 func _is_it_better() -> void:
 	if _hold.get("how", "") == "given":
 		sharing.put_away()
+		return
+	if _hold.get("how", "") == "asked":
+		deeds.stands_there()
 		return
 	if _hold.has("how"):
 		_company.put_down()
@@ -2718,6 +2727,11 @@ func _after_adding(item: Dictionary) -> void:
 	_with_you.finished(item)
 	_made_room = maxi(_made_room - 1, 0)
 	var order := _order
+	if item.has("recipe") and not item.has("map") and not item.has("law"):
+		if not item.has("born"):
+			item.born = _world.feelings.age
+		if _rng.randf() < 0.5 + 0.4 * float(item.get("score", 0.5)): # what came out well gets a name of its own
+			Naming.name_it(item, self)
 	var p := order.part(int(item.get("part", -1)))
 	if p.is_empty() or item.type == "furniture" or item.has("map"):
 		return

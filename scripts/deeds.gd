@@ -26,6 +26,9 @@ const ALL := {
 	"first": "do one of the plans before everything else (about: which one)",
 	"apart": "take something apart (about: which one)",
 	"bring": "carry a thing to them (about: the thing)",
+	"move": "carry a thing somewhere else (about: which one, how: where, like: next to the tree, on the shelf, here, to the left)",
+	"turn": "turn a thing around (about: which one)",
+	"name": "give a thing a name of its own (about: which one, how: the name, or empty if you should find one)",
 	"lead": "walk ahead and show them a thing or a building (about: which one)",
 	"try": "do one of the things you have learned (about: which one)",
 	"wish": "ask the creator up there for something nobody can do here yet (about: doing what)",
@@ -36,7 +39,7 @@ const ALL := {
 const FREELY := ["make", "draw", "act", "look up", "come", "look", "lead", "bring", "try", "play", "remember"]
 const GOING := ["lead_go", "follow_go", "show_go"]
 const STATES := ["lead", "follow", "show"]
-const NEEDS_PAWS := ["come", "follow", "leave", "play", "sleep", "look", "bring", "lead", "try", "apart"]
+const NEEDS_PAWS := ["come", "follow", "leave", "play", "sleep", "look", "bring", "lead", "try", "apart", "move", "turn"]
 const WAITS := 90.0             # seconds something can wait until its paws are free
 const FOLLOWS := 150.0
 const SURE_FOR := 70.0          # seconds a question of its own stays open
@@ -48,6 +51,7 @@ const POLITE := "^(?:(?:hey|hi|oh|ok|okay|so|and|now|then|well|um|uh|cat|kitty|r
 static var _alter := ""
 
 var following := 0.0
+var names_ahead := {}           # what you want something to be called that isn't made yet
 var latest := {}                # what you two agreed on last: {"about", "what"}
 var open := {}                  # it asked you whether, which or how: {"what", "about", "how", "many", "needs", "until"}
 var done_for_you := 0
@@ -79,7 +83,7 @@ static func _hit(pattern: String, said: String) -> RegExMatch:
 ## A sentence can hold more than one thing: "come here and tell the raccoon to build a tower. oh, and forget the whale".
 static func clauses(said: String) -> PackedStringArray:
 	var out := PackedStringArray()
-	for part in RegEx.create_from_string("[.!?;]+\\s*|,? (?:and )?then |, (?:and |but )?|\\band (?=(?:also |please )?(?:come|follow|tell|build|make|draw|forget|cancel|look|bring|show|go|stop|take|change|paint|do|play|i )\\b)").sub(said, "\n", true).split("\n", false):
+	for part in RegEx.create_from_string("(?<=[a-z])(?<!\\byou)(?<!\\bdid)(?<!\\bi)(?<!\\bto)(?<!\\bhe)(?<!\\bnot)(?<!\\bwe)(?<!\\bcat)(?<!\\braccoon)(?<!\\bnever)(?<!n't)(?<!\\bplease)(?<!\\bjust) (?=(?:get rid of|can you|could you|please|make it|move it|put it|turn it|paint it|change it|take it|give it|call it|name it) (?!to\\b))|[.!?;]+\\s*|,? (?:and )?then |, (?:and |but )?|\\band (?=(?:also |please )?(?:come|follow|tell|build|make|draw|forget|cancel|look|bring|show|go|stop|take|change|paint|do|play|put|move|name|call|turn|give|i )\\b)").sub(said, "\n", true).split("\n", false):
 		if part.strip_edges() != "":
 			out.append(part.strip_edges())
 	return out
@@ -96,6 +100,17 @@ func hears(said: String) -> Dictionary:
 	var hit := _hit("\\btell (?:the |your )?(?:cat|raccoon|other one|other|friend|buddy|him|her|them) (?:(?:to|that|about) )?(.{3,})$", said)
 	if hit:
 		return {"what": "tell", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
+	var more := _hit("^(?:and |but |oh |also |maybe |ok |yes |no )*(?:it (?:should|could|has to|needs to) (?:have|be|stand) )?((?:with|without) (?:an? |some |lots of |many |two |three |four |big |more |no )*[a-z][a-z' -]{2,40}|(?:next to|near|by|beside|behind|in front of|on top of) (?:the |my |your |that )?[a-z][a-z' -]{2,30}|an? (?:[a-z]+ ){0,2}(?:roof|window|door|garden|balcony|tower|chimney|stairs|floor|dome|porch|wall)s?)$", bare)
+	if more and _m.talking.now.is_open() and not latest.is_empty() and latest.get("about", "") != "" and _m.refer.now_it() in ["", latest.about]:
+		return {"what": "change", "about": latest.about, "how": more.get_string(1)}
+	var ordered := _m.refer.waited_for()
+	if more and not ordered.is_empty():
+		return {"what": "change", "about": ordered.about, "how": more.get_string(1)}
+	var with_it := _m.refer.orders(said)
+	if not with_it.is_empty():
+		return with_it
+	if _hit("^(?:so |and |but |hey |wait )*(?:why|how come|did you|did he|did it|who|when did|where did|how did)\\b", said): # that's asked, not ordered
+		return {}
 	hit = _hit("\\b(?:forget(?: about)?|never ?mind|cancel|stop (?:building|making|drawing|painting|working on|sculpting)|(?:you )?don'?t (?:have to |need to |want you to )?(?:build|make|draw|paint|finish|sculpt)|scrap|no need (?:for|to (?:build|make|draw)))\\b ?(.*)$", said)
 	if hit and not _hit("\\bfun\\b|\\bto\\b|\\bforget (?:me|you|that i)\\b", said):
 		var which_one := hit.get_string(1).rstrip("?!., ")
@@ -113,7 +128,7 @@ func hears(said: String) -> Dictionary:
 		return {"what": "follow", "about": "", "how": ""}
 	if _hit(POLITE + "(?:stay|wait|stop|sit|sit (?:down|here|there|still)|lie down|stay put|stay (?:right |over )?(?:here|there)|wait (?:here|there)|don'?t move|stop (?:it|that|following(?: me)?)|hold on|don'?t follow me)$", bare):
 		return {"what": "stay", "about": "", "how": ""}
-	hit = _hit("\\b(?:show me|take me to|lead me to|where(?:'s| is| are| did you (?:put|build|hang))) (?:where )?(.{3,})$", said)
+	hit = _hit("\\b(?:can i see|could i see|i (?:want|wanna|would like|need) (?:to )?(?:go )?see|let me see|let's (?:go )?see|show me|take me to|lead me to|where(?:'s| is| are| did you (?:put|build|hang))) (?:where )?(.{3,})$", said)
 	if hit and not _hit("\\bhow to\\b|\\bwhere are you\\b", said):
 		var about := hit.get_string(1).rstrip("?!., ")
 		if not _place_of(about).is_empty():
@@ -121,7 +136,7 @@ func hears(said: String) -> Dictionary:
 	hit = _hit("\\b(?:bring|fetch|get|give|hand|pass) (?:me|us) (.{3,})$|\\bcan i have (?:the|your|that) (.{3,})$", said)
 	if hit:
 		var about := (hit.get_string(1) + hit.get_string(2)).rstrip("?!., ")
-		if not find_thing(about, true).is_empty():
+		if not find_thing(about).is_empty() or _hit("^(?:the|that|this|your) ", about) and Kinds.is_a_thing(_names_in(about)[-1] if not _names_in(about).is_empty() else ""):
 			return {"what": "bring", "about": about, "how": ""}
 	hit = _hit("\\b(?:can|could|will) you (?:learn|figure out|find out) (?:how )?to (.{3,60})$|\\b(?:i wish|if only) (?:you|we) could (.{3,60})$|" + POLITE + "learn (?:how )?to (.{3,60})$|\\bask (?:the creator|for|up there) (?:to |for |if )?(.{3,60})$", bare)
 	if hit:
@@ -139,7 +154,7 @@ func hears(said: String) -> Dictionary:
 func _hears_a_change(said: String) -> Dictionary:
 	if _alter == "":
 		var looks := Talking.LOOKS + "|" + "|".join(PackedStringArray(Reader.COLORS.keys()))
-		_alter = "\\b(?:change|redo|rebuild|repaint|recolou?r|modify|adjust|rework|redesign|alter)\\b(?! (?:your|my) (?:mind|name))|\\bturn " + ONE + " into\\b|\\binstead\\b|\\b(?:make|paint|colou?r|build|want|need) " + ONE + " (?:to (?:be|have|look) |in |look |more |less |a (?:bit|little) |much |way |all )*(?:" + looks + "|with|without)\\b|\\b" + ONE + " (?:should|needs to|has to|must) (?:be|have|look)\\b|\\bi(?:'ve)? changed my mind\\b|\\b(?:add|put) (?:an? |some |more )?[a-z -]{2,24} (?:to|on|in|onto) " + ONE + "(?: |$)"
+		_alter = "\\b(?:change|redo|rebuild|repaint|recolou?r|modify|adjust|rework|redesign|alter)\\b(?! (?:your|my) (?:mind|name))|\\bturn " + ONE + " into\\b|\\binstead\\b|\\b(?:make|paint|colou?r|build|want|need) " + ONE + " (?:to (?:be|have|look) |in |look |more |less |a (?:bit|little) |much |way |all )*(?:" + looks + "|with|without)\\b|\\b" + ONE + " (?:should|needs to|has to|must) (?:be|have|look)\\b|\\bi(?:'ve)? changed my mind\\b|\\b(?:add|put) (?:an? |some |more )?[a-z -]{2,24}(?<! next)(?<! close) (?:to|on|in|onto) " + ONE + "(?: |$)"
 	var hit := _hit(_alter, said)
 	if hit == null:
 		return {}
@@ -190,7 +205,7 @@ func plans(with_buildings := true) -> Array:
 			var what := "drawing" if m.job.type == "drawing" else "building"
 			out.append({"kind": "job", "name": "%s %s" % [what, Cards.a(name)], "about": name, "words": name, "by": "you" if latest.get("about", "") == name else m.whose, "ref": m.job, "who": m, "now": true})
 		for p: Dictionary in m.agenda.list:
-			out.append({"kind": "plan", "name": Agenda.told(p), "about": p.about, "words": "%s %s" % [p.about, p.words], "by": p.by, "ref": p, "who": m, "now": false})
+			out.append({"kind": "plan", "name": {"make": "making %s", "draw": "painting %s", "act": "being %s"}.get(p.do, "reading about %s") % (Cards.a(p.about) if p.do in ["make", "draw", "act"] else Cards.plural(p.about)), "about": p.about, "words": "%s %s" % [p.about, p.words], "by": p.by, "ref": p, "who": m, "now": false})
 	if world.friend == null:
 		return out
 	for r: Dictionary in world.buildings.requests:
@@ -211,8 +226,12 @@ static func _order_name(what: String, building: String) -> String:
 ## Things that stand around you, as something one could change.
 func _things_near() -> Array:
 	var out := []
-	for item: Dictionary in _world().items_in(Rect2(CatMind._flat(_m._player.position), Vector2.ZERO).grow(12.0)):
-		if item.has("recipe") and not _world().is_in_use(item):
+	var here := _world().items_in(Rect2(CatMind._flat(_m._player.position), Vector2.ZERO).grow(12.0))
+	for item in _m.refer.things().slice(-300): # and whatever stands further away
+		if not here.any(func(i: Dictionary) -> bool: return is_same(i, item)):
+			here.append(item)
+	for item: Dictionary in here:
+		if item.has("recipe") and not item.has("map") and not _world().is_in_use(item):
 			var name := World.name_of(item)
 			out.append({"kind": "thing", "name": name, "about": name, "words": name, "by": World.maker_of(item), "ref": item, "who": _m, "now": false})
 	return out
@@ -233,8 +252,21 @@ func which(said: String, among: Array) -> Array:
 	var out := []
 	var words := _names_in(said)
 	var best := 0.0
+	var stand := among.filter(func(p: Dictionary) -> bool: return p.kind == "thing")
+	var meant: Dictionary = _m.refer.pick(said, stand.map(func(p: Dictionary) -> Dictionary: return p.ref), false) if not stand.is_empty() else {"items": [], "named": false}
+	if words.is_empty() and not meant.items.is_empty(): # "the pink one"
+		return stand.filter(func(p: Dictionary) -> bool: return meant.items.any(func(i: Dictionary) -> bool: return is_same(i, p.ref))).slice(0, 3)
 	for p: Dictionary in among:
 		var s := 0.0
+		if p.kind == "thing":
+			if meant.items.any(func(i: Dictionary) -> bool: return is_same(i, p.ref)):
+				s = 1.5 if meant.named else 0.9
+				if s > best + 0.01:
+					best = s
+					out = []
+				if s > best - 0.01:
+					out.append(p)
+			continue
 		for w: String in words:
 			if Abilities.is_a(p.about, w):
 				s += 1.5
@@ -251,6 +283,8 @@ func which(said: String, among: Array) -> Array:
 	if out.is_empty() and _hit(IT, said) or words.is_empty():
 		var late := _of_late(among)
 		return [late] if not late.is_empty() else []
+	if out.size() > 1 and out.all(func(p: Dictionary) -> bool: return p.kind == "thing"):
+		return out.slice(0, 3)
 	if out.size() > 1: # the one where you stand
 		var here := _world().buildings.around(CatMind._flat(_m._player.position))
 		for p in out:
@@ -266,6 +300,10 @@ func which(said: String, among: Array) -> Array:
 
 ## What "it" is: what you two talk about, what you agreed on, or the last thing you wanted.
 func _of_late(among: Array = plans(false)) -> Dictionary:
+	var spoken := _m.refer._spoken_of()
+	for p: Dictionary in among:
+		if p.kind == "thing" and not spoken.is_empty() and is_same(p.ref, spoken):
+			return p
 	for about: String in [_m.talking.now.about if _m.talking.now.is_open() else "", latest.get("about", "")]:
 		if about == "":
 			continue
@@ -276,26 +314,16 @@ func _of_late(among: Array = plans(false)) -> Dictionary:
 	return mine[-1] if not mine.is_empty() else {}
 
 
-## A thing that stands somewhere, by its name: the nearest one.
+## A thing that stands somewhere, by its name or by how it is: the one that fits best.
 func find_thing(said: String, handy := false) -> Dictionary:
-	var words := _names_in(said)
-	if words.is_empty():
+	var some := _m.refer.things().filter(func(i: Dictionary) -> bool: return World.is_handy(i) and not _world().is_in_use(i)) if handy else _m.refer.things()
+	if some.is_empty():
 		return {}
-	var best := {}
-	var top := 0.0
-	for item: Dictionary in _world().items:
-		if handy and (not World.is_handy(item) or _world().is_in_use(item)):
-			continue
-		var name := World.name_of(item)
-		var s := 0.0
-		for w: String in words:
-			s += float(Abilities.is_a(name, w))
-		if s > 0.0:
-			s += (0.4 if _hit("\\byour\\b", said) and World.maker_of(item) == _m.whose else 0.0) + 0.3 / (1.0 + World.spot_of(item).distance_to(_m._here()) * 0.05)
-			if s > top:
-				top = s
-				best = item
-	return best
+	if _hit("^(?:it|that|this|that one|this one|that thing|this thing)$", said.strip_edges()):
+		var it := _m.refer.pick(said.strip_edges())
+		return it.items[0] if not it.items.is_empty() and some.any(func(i: Dictionary) -> bool: return is_same(i, it.items[0])) else {}
+	var found := _m.refer.pick(said, some, false)
+	return found.items[0] if not found.items.is_empty() else {}
 
 
 ## A building or a thing you could be led to: {"name", "at", "item" or "b"}, or {}.
@@ -307,7 +335,7 @@ func _place_of(said: String) -> Dictionary:
 		return {"name": houses[0].name, "at": _world().ground.nearest_free(area.get_center()), "b": houses[0].ref}
 	if item.is_empty():
 		return {}
-	return {"name": Feelings.the(World.name_of(item)), "at": _m._in_front_of(item), "item": item}
+	return {"name": Referring.called(item), "at": _m._in_front_of(item), "item": item}
 
 
 # --- Can it, and would it? -----------------------------------------------------------------------
@@ -366,13 +394,20 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				if not item.is_empty():
 					found = [{"kind": "thing", "name": World.name_of(item), "about": World.name_of(item), "words": "", "by": World.maker_of(item), "ref": item, "who": _m, "now": false}]
 			if found.is_empty():
-				return no.call("i don't know which one you mean")
+				var missing: String = _m.refer.pick(about, [], false).missing
+				if missing != "":
+					return _offered(one, missing)
+				return no.call("i don't see that one here" if what in ["change", "apart"] else "that isn't one of the plans")
 			if found.size() > 1:
+				if found.all(func(p: Dictionary) -> bool: return p.kind == "thing"):
+					var ways := _m.refer.apart(found.map(func(p: Dictionary) -> Dictionary: return p.ref))
+					for i in found.size():
+						found[i].label = ways[i]
 				one.many = found
 				one.ask = "which"
 				return one
 			one.target = found[0]
-			one.name = found[0].name
+			one.name = Referring.called(found[0].ref) if found[0].kind == "thing" else (Cards.the(found[0].about) if found[0].kind in ["plan", "job"] else found[0].name)
 			if found[0].kind == "site" and Buildings.plan_of(found[0].ref).kind == "garden" and what == "change" and not _is_a_change(how):
 				one.ask = "how"
 			elif what == "change" and one.how == "":
@@ -383,15 +418,33 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 				if _world().is_in_use(found[0].ref) or not found[0].ref.has("recipe"):
 					return no.call("somebody is busy with it")
 				if found[0].by != _m.whose and found[0].by != "you":
+					var o := _world().other_of(_m.whose)
+					if o and o.whose == found[0].by: # whoever made it takes it apart
+						var theirs := o.deeds.weigh("apart", about)
+						return {"what": "tell", "about": "take %s apart" % found[0].name, "how": "", "ok": theirs.ok, "why": theirs.why, "target": theirs, "many": [], "ask": "", "name": found[0].name}
 					return no.call("that isn't mine")
 				if found[0].ref.get("fondness", 0.5) > 0.6:
 					one.ask = "sure"
 		"bring":
 			var item := find_thing(about, true)
 			if item.is_empty():
-				return no.call("there is none i could carry")
+				if not find_thing(about).is_empty():
+					return no.call("somebody is busy with that one" if _world().is_in_use(find_thing(about)) else "that's too big to hand over. i could show you")
+				var missing: String = _m.refer.pick(about, [], false).missing
+				return _offered(one, missing) if missing != "" else no.call("there is none i could carry")
 			one.target = item
 			one.name = World.name_of(item)
+		"move", "turn", "name":
+			var it := _m.refer.pick(about)
+			if it.items.is_empty():
+				return _offered(one, it.missing) if it.missing != "" else no.call("i'm not sure which one. look at it and say it again")
+			if it.items.size() > 1:
+				var ways := _m.refer.apart(it.items)
+				for i in it.items.size():
+					one.many.append({"kind": "thing", "name": World.name_of(it.items[i]), "label": ways[i], "about": World.name_of(it.items[i]), "words": "", "by": World.maker_of(it.items[i]), "ref": it.items[i], "who": _m, "now": false})
+				one.ask = "which"
+				return one
+			return _with_thing(one, it.items[0])
 		"lead":
 			one.target = _place_of(about)
 			if one.target.is_empty():
@@ -429,6 +482,92 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 	return one
 
 
+## Carrying, turning and naming: can that be done with this one?
+func _with_thing(one: Dictionary, item: Dictionary) -> Dictionary:
+	one.target = item
+	one.name = Referring.called(item)
+	one.ask = ""
+	one.many = []
+	_m.refer.last = int(item.get("id", -1))
+	var no := func(why: String) -> Dictionary:
+		one.ok = false
+		one.why = why
+		return one
+	if one.what == "name":
+		if one.how != "" and (YourWords.is_rude(one.how) or not Gate.kind_words(one.how)):
+			return no.call("it doesn't want to be called that")
+		if one.how == "":
+			item.erase("own")
+			one.how = Naming.give(item, _m.whose, _m.refer.own_names(), _m._rng)[0]
+			one.found = true
+		return one
+	if _world().is_in_use(item) or item.has("lifted"):
+		return no.call("somebody is busy with it")
+	if not can_be_moved(item):
+		return no.call("it's too big to carry" if one.what == "move" else "it's too heavy to turn")
+	if one.what == "move":
+		var where := _m.refer.place(one.how, item)
+		if where.has("why"):
+			if where.get("offers", "") != "":
+				return _offered(one, where.offers)
+			return no.call(where.why)
+		one.to = where
+	else:
+		one.to = World.place_of(item)
+		one.to.turn = posmod(int(item.turn) + (1 if _hit("left|right|bit|sideways", one.how) else 2), 4)
+		if _hit("\\bme\\b|\\bmy\\b", one.how):
+			one.to.turn = World.turn_toward(World.spot_of(item), CatMind._flat(_m._player.position))
+	return one
+
+
+## What an animal can carry if it has to. More than you can: it does that with all four paws.
+static func can_be_moved(item: Dictionary) -> bool:
+	if World.is_handy(item):
+		return true
+	if ["unfinished", "making", "lifted", "map", "law", "cells", "sky", "chart"].any(func(k: String) -> bool: return item.has(k)) or not item.type in ["piece", "drawing"]:
+		return false
+	var size := World.size_of(item)
+	return maxf(size.x, size.y) <= 5.0 and (item.type != "drawing" or CanvasBoard.big_of(item) < 2.0)
+
+
+## "It's too small": it could change that, if you say yes.
+func offer(item: Dictionary, how: String) -> void:
+	_m.refer.last = int(item.get("id", -1))
+	open = {"what": "change", "about": "", "how": "make it " + how, "ok": true, "why": "", "many": [], "ask": "offer", "name": World.name_of(item), "until": _f().age + SURE_FOR * maxf(_m.pace, 1.0),
+		"target": {"kind": "thing", "name": World.name_of(item), "about": World.name_of(item), "words": "", "by": World.maker_of(item), "ref": item, "who": _m, "now": false}}
+
+
+## There is none of those here. It could make one, though, if you say yes.
+func _offered(one: Dictionary, what: String) -> Dictionary:
+	if Gate.never(what) or not Gate.kind_words(what) or YourWords.is_rude(what):
+		one.ok = false
+		one.why = "there is none here"
+		return one
+	return {"what": "make", "about": what, "how": "", "ok": true, "why": "", "target": {}, "many": [], "ask": "offer"}
+
+
+## Walks ahead to show you something.
+func lead_to(target: Dictionary) -> void:
+	do({"what": "lead", "about": target.name, "name": target.name, "how": "", "ok": true, "why": "", "target": target, "many": [], "ask": ""})
+
+
+## It put a thing where you wanted it.
+func stands_there() -> void:
+	var item: Dictionary = _m._hold.item
+	item.was_at = _m._hold.from.at if _m._hold.from.get("at") is Array else [_m._hold.from.at.x, _m._hold.from.at.y]
+	var stayed: bool = _m._hold.get("stayed", false)
+	_m._update_name(_m._order.part(int(_m._hold.from.part)))
+	_m._update_name(_m._order.part(int(item.get("part", -1))))
+	_m._hold = {}
+	item.care = minf(float(item.get("care", 0.5)) + 0.1, 1.0)
+	item.let_be = Pastime.now() + 1500.0
+	if stayed:
+		_m.talking.speak("something was in the way. i put it back." if _m.whose == "cat" else "no room. somebody was quicker.", "plain")
+	else:
+		_m.talking.speak("there. like this?|it can see more from here." if _m.whose == "cat" else "there. perfect. don't touch it.|done. it's straight. i checked.", "happy")
+	_m._rest()
+
+
 ## "take pictures" -> "taking pictures". "" if there is no doing in it.
 static func doing_in(said: String) -> String:
 	said = RegEx.create_from_string("[^a-z' -]").sub(said, " ", true).strip_edges()
@@ -462,13 +601,17 @@ func says(one: Dictionary) -> Array:
 	var cat := _m.whose == "cat"
 	var name: String = one.get("name", one.about)
 	if one.get("took_back", false):
+		if one.get("offered", false):
+			return ["okay. then not.|all right. i keep it in my head, for later." if cat else "fine. more paint for me.|suit yourself. offer stands.", "plain"]
 		return ["okay. then it stays.|good. i liked it the way it is." if cat else "good. less work.|okay. forget i asked.", "happy"]
 	if not one.ok:
 		return [one.why + ".", "plain"]
 	match one.ask:
 		"which":
-			var names: Array = one.many.map(func(p: Dictionary) -> String: return p.name)
-			return ["which one? %s?" % Talking.sayable(" or ".join(PackedStringArray(names))), "idea"]
+			var names: Array = one.many.map(func(p: Dictionary) -> String: return p.get("label", p.name))
+			return ["which one? %s?" % Talking.sayable(" or ".join(PackedStringArray(Referring._few(names)))), "idea"]
+		"offer":
+			return ["there is no %s here. should i make one?|a %s? i can't see one. do you want one?" % [one.about, one.about] if cat else "no %s around here. want one?|a %s? we're out. should i make you one?" % [one.about, one.about], "idea"]
 		"how": return ["%s. okay. what should be different?|change %s? how?" % [name, name] if cat else "%s? sure. what do you want instead?|and how do you want %s?" % [name, name], "idea"]
 		"sure":
 			if one.what == "apart":
@@ -494,11 +637,28 @@ func says(one: Dictionary) -> Array:
 		"stay": return ["okay. i'll be here.|i'm staying." if cat else "fine. i'll wait. a bit.", "plain"]
 		"draw": return ["%s. on paper. okay." % Cards.a(one.about) if cat else "%s? hand me the good colors." % Cards.a(one.about), "idea"]
 		"act": return ["%s. i know how they move.|i can be %s." % [Cards.a(one.about), Cards.a(one.about)] if cat else "watch this. %s." % Cards.a(one.about), "happy"]
+		"change" when _hit("^(?:next to|beside|near|by|behind|in front of|between|over here|over there|here|there|close to)\\b", one.get("how", "")):
+			var spot: String = Gate.cut(Talking.sayable(one.how), 34)
+			return ["%s. okay. that's where it goes.|%s. i'll remember the spot." % [spot, spot] if cat else "%s. good spot. i'll clear it.|%s? noted. with a little arrow." % [spot, spot], "idea"]
 		"change":
+			var title := _hit("^called (.+)$", one.get("how", ""))
+			if title:
+				var it := title.get_string(1)
+				return ["%s. it sounds like it was always there.|%s. okay. i'll say it a few times, so it learns it." % [it, it] if cat else "%s! that goes on the sign.|%s. has a ring to it. done." % [it, it], "happy"]
+			var short := _hit("^(?:make (?:it|that|this|them) |in |be |more |much |a (?:bit|little|lot) |way |so |very )*((?:" + Talking.LOOKS + "|" + Referring.COLOR_WORDS + "|rainbow|bigger|smaller|taller|shorter|wider|rounder)(?: and [a-z]+)?)$", one.get("how", ""))
+			if short:
+				var way := short.get_string(1)
+				return ["%s. okay. i can see it already.|%s? hm. yes. %s, but %s." % [way, way, name, way] if cat else "%s! good thing i use pencil.|%s. bold. new plan for %s." % [way, way, name], "idea"]
 			return ["okay. %s, but different.|then i'll do %s that way." % [name, name] if cat else "changed. good thing i use pencil.|fine. new plan for %s." % name, "idea"]
 		"cancel": return ["okay. i'll let go of it.|then not." if cat else "crossed out.|gone. more time for me.", "plain"]
 		"first": return ["okay. that one first." if cat else "you're the boss. for now. %s first." % name, "idea"]
 		"apart": return ["okay. i'll keep the good cubes." if cat else "down it goes.|more blocks for me.", "plain"]
+		"move": return ["%s. okay. i'll carry it.|careful. i have it. nearly." % name if cat else "on it. mind the paws.|%s, coming through." % name, "happy"]
+		"turn": return ["okay. so it can look the other way.|i'll turn it. softly." if cat else "half a turn. easy.|around it goes.", "happy"]
+		"name":
+			if one.get("found", false):
+				return ["%s. it looks like one.|hm. %s. yes. that's its name now." % [one.how, one.how] if cat else "%s. it's official.|let me see. %s. done." % [one.how, one.how], "happy"]
+			return ["%s. okay. it looked up when you said it.|%s. that fits." % [one.how, one.how] if cat else "%s! i'll put it on a sign. maybe.|%s. good name. wish i had it." % [one.how, one.how], "happy"]
 		"bring": return ["%s. i'll get it.|wait here." % name if cat else "one %s, coming up.|on my way. tip me later." % name, "happy"]
 		"lead": return ["come. it's this way.|i'll show you." if cat else "follow the tail.|this way, this way.", "happy"]
 		"try": return ["okay. watch.|i know how that goes." if cat else "ha. watch this.", "happy"]
@@ -517,6 +677,7 @@ func hint(one: Dictionary) -> String:
 	match one.ask:
 		"which": return out + "It could be one of these, ask which: %s. " % ", ".join(PackedStringArray(one.many.map(func(p: Dictionary) -> String: return p.name)))
 		"how": return out + "They didn't say what should be different. Ask them. "
+		"offer": return "They speak of a %s, but there is none here. Tell them, and ask whether you should make one. " % one.about
 		"sure": return out + "That can't be undone, so ask whether they are sure. "
 	return out + "You can and you will. " + (one.why + ". " if one.why != "" else "")
 
@@ -560,6 +721,14 @@ func do(one: Dictionary) -> void:
 		open.until = _f().age + SURE_FOR * maxf(_m.pace, 1.0)
 		return
 	done_for_you += 1
+	if one.what == "tell":
+		_m.smalltalk.other_until = _f().age + 70.0 * maxf(_m.pace, 1.0)
+	if one.what in ["move", "turn"] or one.what == "change" and one.target.get("kind", "") == "thing":
+		var it: Dictionary = one.target if one.what != "change" else one.target.ref
+		_m.refer.last = int(it.get("id", -1))
+		_m.refer.repeat = {"what": one.what, "about": "it", "how": one.how}
+	elif one.what in ["make", "draw", "build", "look up"]:
+		_m.refer.goes_on()
 	if one.what in ["make", "draw", "act", "build", "look up", "change", "first"] and Gate.kind_words(one.about):
 		latest = {"about": one.get("name", one.about) if one.what != "build" else _order_name(one.about, one.building), "what": one.what}
 	if one.what in NEEDS_PAWS:
@@ -572,6 +741,11 @@ func do(one: Dictionary) -> void:
 	var world := _world()
 	var who := Senses._first(_f().your_name())
 	match one.what:
+		"name":
+			one.target.own = one.how
+			one.target.named_for = "you gave it that name." if not one.get("found", false) else "it's how it looks."
+			latest = {"about": World.name_of(one.target), "what": "name"}
+			_f().feel("%s has a name now" % Feelings.the(World.name_of(one.target)), {"joy": 0.08, "interest": 0.08, "company": 0.05}, "%s is called %s now.%s" % [Feelings.The(World.name_of(one.target)), one.how, "" if one.get("found", false) else " %s said so." % who])
 		"stay":
 			following = 0.0
 			_next.clear()
@@ -653,6 +827,18 @@ func instead(how: String, not_this: String) -> Array:
 
 func _change(p: Dictionary, how: String) -> void:
 	var world := _world()
+	var title := _hit("^called (.+)$", how)
+	if title: # only its name
+		var it: String = Gate.cut(title.get_string(1), 28)
+		if p.ref.has("phase"):
+			_f().write("%s is called %s now. I'm painting the sign." % [str(p.ref.name).capitalize(), it.capitalize()])
+			p.ref.name = it
+			latest.about = it
+		else:
+			p.ref.called = it
+			names_ahead[p.about] = it
+			latest = {"about": p.about, "what": "make"}
+		return
 	var else_what := instead(how, p.about)
 	var who := Senses._first(_f().your_name())
 	_f().write("%s wants %s different now: \"%s\". Good that it isn't stone. Even if it is." % [who, p.name, Gate.cut(Talking.sayable(how), 60)] if not YourWords.is_private(how) else "%s wants %s different now." % [who, p.name])
@@ -781,6 +967,14 @@ func _when_free() -> void:
 		"bring":
 			if _world().by_id(int(one.target.id)).is_empty() or not _m._with_you.fetch(one.target):
 				_m._rest()
+		"move", "turn":
+			var item: Dictionary = one.target
+			if not item.has("id") or _world().by_id(int(item.id)).is_empty() or item.has("lifted"):
+				_m._rest()
+				return
+			_m._hold = {"item": item, "to": one.to.merged({"part": int(item.get("part", -1)), "why": "", "new": false}), "from": World.place_of(item), "swapped": false, "how": "asked"}
+			_m.doing = "lift_go"
+			_m._go(_m._in_front_of(item))
 		"lead":
 			_lead = one.target
 			_m.doing = "lead_go"
@@ -849,6 +1043,17 @@ func answers(said: String, kind: String) -> Dictionary:
 		return {}
 	var one := open
 	match one.ask:
+		"offer":
+			if kind in ["yes", "please"] or _hit("^(?:yes|yeah|sure|ok|okay|please|do it|go ahead|make (?:one|it)|i'?d like that|that would be|why not|of course|absolutely|definitely)\\b", said):
+				open = {}
+				one.ask = ""
+				if one.what == "change":
+					return one
+				return weigh("make", one.about)
+			open = {}
+			if kind == "no":
+				return {"what": "nothing", "about": one.about, "how": "", "ok": true, "why": "", "target": {}, "many": [], "ask": "", "took_back": true, "offered": true}
+			return {}
 		"sure":
 			if kind == "yes" or _hit("^(?:do it|go ahead|please|i'?m sure|sure|exactly|right|yes)\\b", said):
 				open = {}
@@ -858,6 +1063,18 @@ func answers(said: String, kind: String) -> Dictionary:
 				open = {}
 				return {"what": "nothing", "about": one.get("name", one.about), "how": "", "ok": true, "why": "", "target": {}, "many": [], "ask": "", "took_back": true}
 		"which":
+			if one.many.all(func(p: Dictionary) -> bool: return p.kind == "thing"):
+				var it := _m.refer.one_of(said, one.many.map(func(p: Dictionary) -> Dictionary: return p.ref))
+				if it.is_empty():
+					return {}
+				open = {}
+				if one.what in ["move", "turn", "name"]:
+					return _with_thing(one, it)
+				one.target = one.many.filter(func(p: Dictionary) -> bool: return is_same(p.ref, it))[0]
+				one.name = one.target.name
+				one.many = []
+				one.ask = "how" if one.what == "change" and one.how == "" else ""
+				return one
 			var found := which(said, one.many) if not _names_in(said).is_empty() or _hit(IT, said) == null else []
 			var number := _hit("\\b(first|second|third|last|1|2|3)\\b", said)
 			if found.size() != 1 and number:
