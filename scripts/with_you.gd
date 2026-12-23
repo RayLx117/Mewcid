@@ -939,7 +939,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate()}
+	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate(), "remarks": _m.remarks.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -962,6 +962,7 @@ func from_data(d: Variant) -> void:
 		made_alone = int(d.made_alone)
 	heard.from_data(d.get("heard"))
 	_m.telling.from_data(d.get("stories"))
+	_m.remarks.from_data(d.get("remarks"))
 	_m.given = str(d.get("given", "")).left(24) if d.get("given", "") is String else ""
 	_m.games.asked = {}
 	for q: Variant in d.get("riddles") if d.get("riddles") is Array else []:

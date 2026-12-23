@@ -198,6 +198,8 @@ func by_kind(kind: String) -> Dictionary:
 func answer(saying: Dictionary) -> Array:
 	if str(saying.kind).begins_with("other"):
 		other_until = _f().age + 70.0 * maxf(_m.pace, 1.0)
+	if saying.kind in ["quiet please", "talk more"]:
+		_m.remarks.quieter(saying.kind == "quiet please")
 	if saying.kind == "story":
 		return [_m.tales.begins(), "idea", ""]
 	if saying.kind == "your name" and _m.given != "":

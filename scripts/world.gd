@@ -34,6 +34,7 @@ var far_mind := FarMind.new()
 var services := Services.new() # what has no page
 var roller := Roller.new()     # a number, and whatever is behind it out there
 var live := LiveNumbers.new()
+var air_between := {"at": -1e6, "who": "", "text": ""} # who said something last, see remarks.gd
 var visitors := Visitors.new()
 var bonds := Bonds.new()     # who belongs with whom
 var playing := Playing.new(self)

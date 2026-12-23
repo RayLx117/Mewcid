@@ -287,6 +287,8 @@ static func _way(name: String) -> String:
 
 
 static func a(name: String) -> String:
+	if name.begins_with("a ") or name.begins_with("an ") or name.begins_with("the ") or name.begins_with("some "):
+		return name
 	match _way(name):
 		"m", "s": return "some " + name
 		"p": return name
@@ -299,7 +301,9 @@ static func a(name: String) -> String:
 
 
 static func the(name: String) -> String:
-	return name if _way(name) == "p" else "the " + name
+	for word: String in ["a ", "an ", "some "]:
+		name = name.trim_prefix(word)
+	return name if _way(name) == "p" or name.begins_with("the ") else "the " + name
 
 
 static func many(name: String) -> bool:
@@ -307,6 +311,11 @@ static func many(name: String) -> bool:
 
 
 static func plural(name: String) -> String:
+	for word: String in ["a ", "an "]:
+		name = name.trim_prefix(word)
+	for word: String in [" on ", " with ", " in ", " of ", " under ", " at ", " made ", " from ", " for "]: # "dog on a skateboard"
+		if name.find(word) > 0:
+			return plural(name.get_slice(word, 0)) + name.substr(name.find(word))
 	if _way(name) != "c":
 		return the(name) if _way(name) == "t" else name
 	const ODD := {"mouse": "mice", "goose": "geese", "foot": "feet", "tooth": "teeth", "ox": "oxen", "man": "men", "woman": "women", "child": "children", "leaf": "leaves", "wolf": "wolves", "loaf": "loaves", "shelf": "shelves", "knife": "knives", "calf": "calves", "fish": "fish", "sheep": "sheep", "deer": "deer", "moose": "moose", "shrimp": "shrimp", "salmon": "salmon", "trout": "trout", "tuna": "tuna", "squid": "squid", "bison": "bison", "aircraft": "aircraft", "spacecraft": "spacecraft", "series": "series", "species": "species", "cactus": "cactuses", "volcano": "volcanoes", "tomato": "tomatoes", "potato": "potatoes", "hero": "heroes", "tornado": "tornadoes", "mosquito": "mosquitoes", "mango": "mangoes", "torpedo": "torpedoes", "wife": "wives", "life": "lives", "half": "halves", "elf": "elves", "thief": "thieves", "scarf": "scarves", "dwarf": "dwarves", "person": "people"}

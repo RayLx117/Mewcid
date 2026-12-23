@@ -575,6 +575,12 @@ func hear(text: String) -> void:
 		f.feel("we played a game with words", {"joy": 0.06, "company": 0.08}, "")
 		_later(f.pick(played[0]), played[1], "nothing", "", 0.5, {"kind": "talk"})
 		return
+	var meets := _m.remarks.hears(said)
+	if meets == "?":
+		return
+	elif meets != "":
+		hear(meets)
+		return
 	if _asks_for_something(said):
 		return
 	var go := _m.telling.as_order(said)
@@ -1419,6 +1425,21 @@ func _would(what: String, about := "") -> bool:
 		"make": pull += 0.4 * (f.subjects[about].interest if f.subjects.has(about) else 0.4) - 0.15
 		"come": pull += 0.25 - 0.3 * maxf(-f.now.company, 0.0)
 	return _m._rng.randf() < pull
+
+
+## It thought of something itself: "yes" is an order for it. "?" is for anything you name.
+func suggests(idea: String) -> void:
+	if idea == "?":
+		_wish = {"verb": "build" if _m.whose == "raccoon" else "make", "until": _f().age + 70.0 * maxf(_m.pace, 1.0)}
+		return
+	_ideas = [idea]
+	_ideas_at = _f().age
+	_favorite = 0
+
+
+## The words for what you answered, a moment later.
+func answers_with(says: String, tone: String, question := "") -> void:
+	_later(says, tone, "nothing", "", 0.6, {"kind": "talk"}, question)
 
 
 func _later(says: String, tone: String, deed: String, about: String, wait: float, meant := {}, question := "") -> void:

@@ -141,6 +141,7 @@ var given := ""                      # the name you gave it
 var telling := Telling.new(self)     # what you tell it, over more than one sentence
 var smalltalk := Smalltalk.new(self) # everyday talk
 var refer := Referring.new(self)  # which thing you mean, and what there is to say about it
+var remarks := Remarks.new(self) # what it says without being asked
 var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
@@ -378,6 +379,7 @@ func tick(delta: float) -> void:
 	talking.tick(delta)
 	deeds.tick(delta)
 	showing.tick(delta)
+	remarks.tick(delta)
 	sharing.tick(delta)
 	quirks.tick(delta)
 	looks_at_you = maxf(looks_at_you - delta, 0.0)
