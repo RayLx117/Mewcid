@@ -208,6 +208,17 @@ class Model extends Node3D:
 				"street":
 					for q: Array in plan.posts:
 						put.call(Rect2(q[0], q[1], 0, 0).grow(0.8), 0.15, 2.4, Color.from_ok_hsl(0.34, 0.45, 0.42) if int(q[2]) == Streets.TREE else Blueprint.GLOW, 0.8 if int(q[2]) == Streets.LAMP else 0.0)
+				"mega":
+					var form := Mega.form_of(plan)
+					var c := area.get_center()
+					for h in form.hubs:
+						put.call(Rect2(c + h.at, Vector2.ZERO).grow(h.a0), 0.0, h.high, colors[0])
+					for d in form.decks:
+						put.call(Rect2(c + form.hubs[d.hub].at + d.off, Vector2.ZERO).grow(d.out * 0.8), d.y - 0.8, d.y + 1.4, colors[1])
+					for w in form.ways:
+						if w.kind in ["ring", "bridge"]:
+							for q: Vector3 in w.pts:
+								put.call(Rect2(c + Vector2(q.x, q.z), Vector2.ZERO).grow(1.6), q.y - 0.4, q.y + 0.6, colors[2])
 				_:
 					for f: Array in Blueprint.arches(plan):
 						put.call(Rect2(f[0], Vector2.ZERO).grow(0.7), 0.25, 2.6, colors[1])

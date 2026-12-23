@@ -8,6 +8,8 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 instance uniform float ghost = 0.0;  // 1 is only an idea
 
+instance uniform float grand = 0.0;  // so big that one still sees it from the other end of the city
+
 varying vec3 local_pos;
 varying vec3 half_size;
 varying vec3 local_normal;
@@ -34,12 +36,36 @@ void fragment() {
 	}
 	bool mirrored = (CAMERA_VISIBLE_LAYERS & LAYER_MIRROR_ONLY) != 0u;
 	vec3 n = normalize(world_normal);
+	vec3 a = abs(local_normal);
+	float about_lamp = 0.0;
 	float light = 0.76 + 0.26 * n.y + 0.13 * dot(n, normalize(vec3(-0.7, 0.0, 0.6)));
 	light *= mix(0.82, 1.0, smoothstep(0.0, 0.9, world_pos.y));
+	light += grand * 0.1 * dot(n, vec3(-0.55, 0.0, 0.83)); // its sides are as different as day and evening, so one sees its shape
 	vec3 col = tint * mix(0.5, 1.12, about.x);
 	col = turn_hue(col, (hash12(vec2(about.w, 3.0)) - 0.5) * 0.16) * (0.965 + 0.07 * hash12(vec2(about.w, 9.0)));
-	col *= mix(light, 1.0, about.y);
-	vec3 a = abs(local_normal);
+	if (about.z > 1.5) {
+		// Small windows all over it, in rows as high as somebody is. Nobody made them one by one.
+		vec2 on = a.x > 0.5 ? local_pos.zy : local_pos.xy;
+		vec2 room = a.x > 0.5 ? half_size.zy : half_size.xy;
+		if (a.y < 0.5 && room.x > 0.7) {
+			vec2 count = max(floor(room * 2.0 / vec2(1.05, 1.5)), 1.0);
+			vec2 at = (on / room * 0.5 + 0.5) * count;
+			vec2 which = floor(at);
+			vec2 off = abs(fract(at) - 0.5);
+			vec2 soft = fwidth(at) + 0.02;
+			vec2 inside = 1.0 - smoothstep(vec2(0.26, 0.3) - soft, vec2(0.26, 0.3) + soft, off);
+			float pane = inside.x * inside.y * smoothstep(1.4, 0.4, max(soft.x, soft.y));
+			float who = hash12(which + about.w * 7.0);
+			float lit = step(0.62, who) * (0.75 + 0.25 * sin(shift_time * 0.05 + who * 40.0));
+			vec3 glass = mix(tint * 0.24, vec3(1.0, 0.82, 0.55) * (0.75 + 0.3 * who), lit);
+			col = mix(col * light, glass, pane);
+			about_lamp = pane * lit;
+		} else {
+			col *= light;
+		}
+	} else {
+		col *= mix(light, 1.0, about.y);
+	}
 	vec3 to_edge = half_size - abs(local_pos) + step(0.5, a) * 100.0;
 	float d = min(to_edge.x, min(to_edge.y, to_edge.z));
 	float line = 1.0 - smoothstep(0.006, 0.02 + fwidth(d), d);
@@ -58,6 +84,9 @@ void fragment() {
 		}
 		ALBEDO = pack_mask(view_dist, col, SOLID_ID);
 	} else {
-		ALBEDO = mix(to_linear(col) * (1.0 + about.y * 0.25), BACKDROP, haze(view_dist));
+		// What is that big stands in the haze like a mountain, and its lamps shine through.
+		float gone = mix(haze(view_dist), smoothstep(25.0, 210.0, view_dist) * 0.72 * (1.0 - clear_air), grand);
+		gone *= 1.0 - 0.6 * grand * max(about.y, about_lamp);
+		ALBEDO = mix(to_linear(col) * (1.0 + max(about.y, about_lamp) * 0.25), BACKDROP, gone);
 	}
 }

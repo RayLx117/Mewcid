@@ -57,6 +57,8 @@ static func side_of(area: Rect2, p: Vector2) -> int:
 
 
 static func height_of(plan: Dictionary) -> float:
+	if plan.kind == "mega":
+		return Mega.form_of(plan).high
 	return 3.0 if plan.kind in ["garden", "street"] else plan.manner.high + (2.5 if not plan.get("loft", {}).is_empty() else 0.0) + LOFT * plan.get("rise", 0)
 
 
@@ -100,6 +102,8 @@ static func solids(plan: Dictionary) -> Array[Rect2]:
 		return Garden.solids(plan)
 	if plan.kind == "street":
 		return Streets.solids(plan)
+	if plan.kind == "mega":
+		return Mega.solids(plan)
 	var out: Array[Rect2] = []
 	if plan.kind == "arcade":
 		for f: Array in arches(plan):
@@ -254,6 +258,8 @@ static func blocks(plan: Dictionary) -> Array:
 		return _in_order(Streets.blocks(plan, rng))
 	if plan.kind == "garden":
 		return _in_order(Garden.blocks(plan, rng))
+	if plan.kind == "mega":
+		return Mega.blocks(plan)
 	var m: Dictionary = plan.manner
 	var colors: Array = m.colors.map(func(c: Variant) -> Color: return Manner.quiet(Color(str(c))))
 	var half := area_of(plan).size * 0.5
@@ -900,6 +906,8 @@ static func is_sound(p: Variant) -> bool:
 		p.erase("dots")
 	if p.get("kind") == "garden":
 		return Garden.is_sound(p)
+	if p.get("kind") == "mega":
+		return Mega.is_sound(p)
 	p.rise = clampi(int(p.rise), 0, 3) if p.get("rise") is float or p.get("rise") is int else 0
 	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
 		return false

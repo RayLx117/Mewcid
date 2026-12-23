@@ -13,6 +13,8 @@ const ROPE := Color("ffcf4d")
 var list: Array[Dictionary] = []
 var requests: Array[Dictionary] = [] # {"for", "by", "at"}
 
+var ways := Skyways.new()
+
 var _world: World
 var _shown := {}               # id -> Shown
 var _of_part := {}             # id of a place -> building
@@ -20,6 +22,7 @@ var _of_part := {}             # id of a place -> building
 
 func setup(world: World) -> void:
 	_world = world
+	ways.setup(world)
 
 
 func by_id(id: int) -> Dictionary:
@@ -74,10 +77,12 @@ func around(p: Vector2) -> Dictionary:
 
 ## The floor under somebody's feet: 0 is the ground.
 func floor_at(p: Vector3) -> float:
+	if p.y > 6.0:
+		return ways.floor_at(p)
 	for b in list:
 		if not b.plan.is_empty() and b.plan.kind == "house" and not b.plan.get("loft", {}).is_empty() and Blueprint.area_of(b.plan).has_point(Vector2(p.x, p.z)):
 			return Blueprint.floor_at(b.plan, p)
-	return 0.0
+	return ways.floor_at(p) if not ways.is_empty() else 0.0
 
 
 ## How far behind a big canvas the wall is that it can hang on. 0 if there is none.
@@ -266,6 +271,12 @@ func could_stand(plan: Dictionary, less: Array) -> bool:
 		var out_there := p + (p - c).normalized().round() * 0.8
 		var door := ground.path(ground.nearest_free(out_there), ground.nearest_free(p - (p - c).normalized().round() * 2.2))
 		ok = not door.is_empty() and door[-1].distance_to(p) < 3.4 and ground.cut_off(area.grow(1.5), out_there).size() < 45
+	elif plan.kind == "mega": # one gets to all its ways in, and nobody is shut out from anything
+		var from := ground.nearest_free(Town.LOBBY.get_center() + Vector2(4.0, 4.0))
+		var before := ground.reachable(from)
+		ok = plan.openings.all(func(o: Array) -> bool:
+			var free := ground.nearest_free(Vector2(o[0], o[1]))
+			return free.is_finite() and free.distance_to(Vector2(o[0], o[1])) < 2.0 and not ground.path(from, free).is_empty()) and before > 200
 	elif plan.kind == "garden": # from every way in one gets to every other
 		var c := Blueprint.area_of(plan).get_center()
 		var spots: Array = plan.openings.map(func(o: Array) -> Vector2: return ground.nearest_free(Vector2(o[0], o[1]) + (Vector2(o[0], o[1]) - c).normalized().round() * 0.8))
@@ -364,6 +375,7 @@ func _process(delta: float) -> void:
 	var from := _world.viewer()
 	for s: Shown in _shown.values():
 		s.live(delta, from)
+	ways.live(delta)
 
 
 # --- Saving --------------------------------------------------------------------------------
@@ -426,6 +438,7 @@ class Shown extends Node3D:
 	var _walls: StaticBody3D
 	var _flying: Array = []        # [index, time, from where, comes down]
 	var _solid_for := {}
+	var _lifts: Array = []         # [see Skyways.lifts, its node]
 
 	func _init(of: Buildings, building: Dictionary) -> void:
 		_of = of
@@ -484,6 +497,13 @@ class Shown extends Node3D:
 		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		i.visibility_range_end = Tiles.FAR + 25.0
 		var area := Blueprint.area_of(Buildings.plan_of(b))
+		if Buildings.plan_of(b).kind == "mega": # one sees it from everywhere
+			i.visibility_range_end = 0.0
+			i.set_instance_shader_parameter("grand", 1.0)
+			var high := Blueprint.height_of(Buildings.plan_of(b)) + 6.0
+			i.custom_aabb = AABB(Vector3(-area.size.x * 0.5, -0.5, -area.size.y * 0.5), Vector3(area.size.x, high, area.size.y))
+			add_child(i)
+			return i
 		i.custom_aabb = AABB(Vector3(-area.size.x * 0.5 - 2.0, -0.1, -area.size.y * 0.5 - 2.0), Vector3(area.size.x + 4.0, 26.0, area.size.y + 4.0))
 		add_child(i)
 		return i
@@ -499,10 +519,12 @@ class Shown extends Node3D:
 			var k: Array = blocks[i]
 			mm.set_instance_transform(i, rest(k))
 			mm.set_instance_color(i, k[Blueprint.COLOR])
-			mm.set_instance_custom_data(i, Color(minf(k[Blueprint.SHADE], 1.2), k[Blueprint.LAMP], 1.0 if k[Blueprint.COVER] else 0.0, fposmod(hash(k[Blueprint.AT]) * 0.001, 90.0)))
+			mm.set_instance_custom_data(i, Color(minf(k[Blueprint.SHADE], 1.2), k[Blueprint.LAMP], float(k[Blueprint.COVER]), fposmod(hash(k[Blueprint.AT]) * 0.001, 90.0)))
 		return mm
 
 	static func rest(k: Array) -> Transform3D:
+		if k.size() > Mega.BASIS:
+			return Transform3D(k[Mega.BASIS] * Basis.from_scale(k[Blueprint.SIZE]), k[Blueprint.AT])
 		var turn := Basis(Vector3.UP, k[Blueprint.TURN]) if absf(k[Blueprint.TURN]) > 0.06 or k[Blueprint.TURN] == 0.0 else Basis(Vector3(0, 0, 1) if k[Blueprint.SIZE].x > k[Blueprint.SIZE].z else Vector3(1, 0, 0), k[Blueprint.TURN])
 		return Transform3D(turn * Basis.from_scale(k[Blueprint.SIZE]), k[Blueprint.AT])
 
@@ -554,6 +576,8 @@ class Shown extends Node3D:
 			var size: Vector3 = Vector3.ONE * 0.16
 			size = size.min(k[Blueprint.SIZE]).lerp(k[Blueprint.SIZE], smoothstep(0.35, 1.0, t))
 			_mm.set_instance_transform(_keep.size() + int(row[0]), Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), (1.0 - t) * 3.0) * Basis.from_scale(size), at))
+		for row: Array in _lifts:
+			row[1].position = Vector3(row[0].at.x - position.x, row[0].y, row[0].at.y - position.z)
 		if site:
 			site.live(delta)
 
@@ -584,6 +608,12 @@ class Shown extends Node3D:
 			for r in Streets.runs(plan):
 				ground.add(r, true, 0.3)
 				plots.append(r)
+		if plan.kind == "mega":
+			for r in Mega.kept(plan):
+				ground.add(r, true, 0.3)
+				plots.append(r)
+			_make_mega_solid(plan)
+			return
 		if plan.kind in ["house", "garden"]:
 			var p := Vector2(plan.openings[0][0], plan.openings[0][1])
 			_pockets = ground.cut_off(Blueprint.area_of(plan).grow(1.5), p + (p - Blueprint.area_of(plan).get_center()).normalized().round() * 0.8)
@@ -607,8 +637,40 @@ class Shown extends Node3D:
 					m.cat.position.x = free.x
 					m.cat.position.z = free.y
 
+	func _make_mega_solid(plan: Dictionary) -> void:
+		if not b.has("next"): # one can only go up when it's finished
+			_of.ways.add(b)
+			for l in _of.ways.lifts:
+				if l.of == int(b.id):
+					_lifts.append([l, _lift()])
+		_walls = StaticBody3D.new() # only holds the others
+		add_child(_walls)
+		var pieces := Mega.walls(plan, _keep + todo.slice(gone, maxi(int(b.step), gone)) if b.has("next") else _keep)
+		for key: Vector3i in pieces:
+			var body := StaticBody3D.new()
+			for row: Array in pieces[key]:
+				var shape := CollisionShape3D.new()
+				shape.shape = BoxShape3D.new()
+				shape.shape.size = row[1]
+				shape.transform = Transform3D(row[2], row[0])
+				body.add_child(shape)
+			_walls.add_child(body)
+
+	func _lift() -> Node3D:
+		var n := Node3D.new()
+		add_child(n)
+		var c := Manner.quiet(Color(str(Buildings.plan_of(b).manner.colors[2])))
+		Site.box(n, Vector3(0, -0.1, 0), Vector3(3.0, 0.2, 3.0), c, 0.0, 0.95)
+		for q: Vector3 in [Vector3(1.42, 0, 0), Vector3(-1.42, 0, 0), Vector3(0, 0, 1.42), Vector3(0, 0, -1.42)]:
+			Site.box(n, q + Vector3(0, 0.03, 0), Vector3(0.12, 0.05, 2.9) if q.x != 0.0 else Vector3(2.9, 0.05, 0.12), Blueprint.GLOW, 1.0)
+		return n
+
 	func let_through() -> void:
 		_solid_for = {}
+		for row: Array in _lifts:
+			row[1].queue_free()
+		_lifts.clear()
+		_of.ways.remove(int(b.id))
 		if not _pockets.is_empty():
 			_of._world.ground.open_up(_pockets)
 			_pockets = []
@@ -665,7 +727,9 @@ class Site extends Node3D:
 			add_child(stake)
 			_stakes.append(stake)
 			var next := _corner((i + 1) % 4)
-			var line := box(self, (at + next) * 0.5 + Vector3(0, 0.55, 0), (at - next).abs() + Vector3.ONE * 0.02, Buildings.ROPE, 0.8)
+			var line := box(self, (at + next) * 0.5 + Vector3(0, 0.55, 0), (at - next).abs() + Vector3.ONE * 0.02 if _plan.kind != "mega" else Vector3(0.02, 0.02, at.distance_to(next)), Buildings.ROPE, 0.8)
+			if _plan.kind == "mega":
+				line.rotation.y = atan2(next.x - at.x, next.z - at.z)
 			_lines.append(line)
 		show_stakes(int(b.get("stakes", 0)))
 		if b.phase in ["work", "inspect"]:
@@ -674,6 +738,9 @@ class Site extends Node3D:
 			hang_ribbon()
 
 	func _corner(i: int) -> Vector3:
+		if _plan.kind == "mega":
+			var p := Mega.corners(_plan)[i] - Blueprint.area_of(_plan).get_center()
+			return Vector3(p.x, 0, p.y)
 		var c: Vector2 = [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)][i] * (_half - Vector2.ONE * Blueprint.EDGE)
 		return Vector3(c.x, 0, c.y)
 
@@ -741,6 +808,30 @@ class Site extends Node3D:
 						var along := Vector2((i + 0.5) / 12.0 - 0.5, 0.0) if r.size.x > r.size.y else Vector2(0.0, (i + 0.5) / 12.0 - 0.5)
 						var q := p + along * r.size * by
 						_sheet_lines.append(box(_sheet, Vector3(q.x, 0.03, q.y), Vector3(maxf(r.size.x * by * (0.07 if along.x != 0.0 else 1.0), 0.03), 0.012, maxf(r.size.y * by * (0.07 if along.y != 0.0 else 1.0), 0.03)), Color("e8f0ff"), 1.0))
+			elif _plan.kind == "mega": # from the side: that's how one sees whether it works
+				var form := Mega.form_of(_plan)
+				by = 1.1 / maxf(maxf(_half.x * 2.0, form.high), 1.0)
+				var line := func(p: Vector3, q: Vector3, ink: Color) -> void:
+					var a := Vector3(p.x * by, 0.03, 0.62 - p.y * by)
+					var z := Vector3(q.x * by, 0.03, 0.62 - q.y * by)
+					if a.distance_to(z) > 0.004 and _sheet_lines.size() < 150:
+						var l := box(_sheet, (a + z) * 0.5, Vector3(0.01, 0.012, a.distance_to(z)), ink, 1.0)
+						l.rotation.y = atan2(z.x - a.x, z.z - a.z)
+						_sheet_lines.append(l)
+				for h in form.hubs:
+					for q: float in [-1.0, 1.0]:
+						line.call(Vector3(h.at.x + q * h.a0, 0, 0), Vector3(h.at.x + q * h.a1, h.high, 0), Color("e8f0ff"))
+				for d in form.decks:
+					var mid: float = form.hubs[d.hub].at.x
+					line.call(Vector3(mid - form.reach(d, PI), d.y, 0), Vector3(mid + form.reach(d, 0.0), d.y, 0), Color("a8e8a0"))
+				for w in form.ways:
+					if w.kind in ["ring", "bridge"]:
+						for i in range(0, w.pts.size() - 2, 2):
+							line.call(w.pts[i], w.pts[i + 2], Color("ffd98a"))
+				for sweep in form.sweeps:
+					if sweep.kind in ["leg", "arch", "lean"]:
+						for i in range(0, sweep.pts.size() - 2, 2):
+							line.call(sweep.pts[i], sweep.pts[i + 2], Color("ffb8d0"))
 			else:
 				for a: Array in Blueprint.arches(_plan):
 					var p: Vector2 = (a[0] - Blueprint.area_of(_plan).get_center()) * by
@@ -780,7 +871,7 @@ class Site extends Node3D:
 			sign.position = Blueprint._at(_half, door, t - Blueprint.DOOR * 0.5 - 1.5, 0.0, 0.5)
 			var out := Blueprint.out_of(door)
 			sign.rotation.y = atan2(-out.x, -out.y)
-		elif _plan.kind == "garden":
+		elif _plan.kind in ["garden", "mega"]:
 			for i in 4:
 				_cone(_corner(i) * 1.04)
 		elif _plan.kind == "street":
@@ -800,7 +891,7 @@ class Site extends Node3D:
 
 	## Where there is room beside it. The ground there is taken for as long as the work goes on.
 	func _find_pile() -> void:
-		var area := Blueprint.area_of(_plan)
+		var area := _yard()
 		var spots := []
 		for i in 24:
 			var p := area.get_center() + Vector2.from_angle(i * TAU / 24.0 + int(_plan.seed)) * (area.size.length() * 0.5 + 1.2 + (i % 3) * 0.7)
@@ -823,6 +914,10 @@ class Site extends Node3D:
 			var layer := int(i / 9.0)
 			box(pile_node, Vector3((i % 3 - 1) * 0.42 + rng.randf_range(-0.04, 0.04), 0.12 + layer * 0.23, (int(i / 3.0) % 3 - 1) * 0.42), Vector3(0.38, 0.22, 0.38), c)
 
+	## Where he works from: around all of it, or at the foot of the first tower if it's that big.
+	func _yard() -> Rect2:
+		return Rect2(Mega.hub_of(_plan), Vector2.ZERO).grow(Mega.form_of(_plan).inner(Mega.form_of(_plan).hubs[0], 0.0) + 1.0) if _plan.kind == "mega" else Blueprint.area_of(_plan)
+
 	func set_left(share: float) -> void:
 		var n := pile_node.get_child_count()
 		for i in n:
@@ -830,9 +925,9 @@ class Site extends Node3D:
 
 	## A crane, for what is too high for him.
 	func raise_crane() -> void:
-		if _crane or _plan.kind != "house":
+		if _crane or not _plan.kind in ["house", "mega"]:
 			return
-		var area := Blueprint.area_of(_plan)
+		var area := _yard()
 		var at := Vector2.INF
 		for i in 12:
 			var p := area.get_center() + Vector2.from_angle(i * TAU / 12.0 + 0.4) * (area.size.length() * 0.5 + 0.7)
@@ -849,16 +944,21 @@ class Site extends Node3D:
 		_crane.position = Vector3(at.x, 0, at.y) - _s.position
 		var high := Blueprint.height_of(_plan) + 5.0
 		var yellow := Color("d9a83c")
-		for i in ceili(high / 0.8):
-			box(_crane, Vector3(0, 0.4 + i * 0.8, 0), Vector3(0.26 if i % 2 == 0 else 0.34, 0.78, 0.26 if i % 2 == 0 else 0.34), yellow, 0.1)
+		var piece := 0.8 if _plan.kind == "house" else high / 44.0
+		var strong := 1.0 if _plan.kind == "house" else 3.4
+		for i in ceili(high / piece):
+			box(_crane, Vector3(0, piece * (i + 0.5), 0), Vector3(0.26 if i % 2 == 0 else 0.34, 0.0, 0.26 if i % 2 == 0 else 0.34) * strong + Vector3(0, piece * 0.98, 0), yellow, 0.1)
 		box(_crane, Vector3(0, 0.15, 0), Vector3(0.9, 0.3, 0.9), Color("62656f"))
 		_jib = Node3D.new()
 		_jib.position.y = high
 		_crane.add_child(_jib)
 		var reach := Vector2(_crane.position.x, _crane.position.z).length() + 1.5
-		for i in ceili(reach / 0.7):
-			box(_jib, Vector3(0, 0, -0.35 - i * 0.7), Vector3(0.2, 0.2 if i % 2 == 0 else 0.28, 0.68), yellow, 0.1)
-		box(_jib, Vector3(0, -0.1, 1.0), Vector3(0.6, 0.6, 0.7), Color("62656f"))
+		if _plan.kind == "mega":
+			reach = minf(_half.x * 1.2, 75.0)
+		var part := 0.7 if _plan.kind == "house" else reach / 30.0
+		for i in ceili(reach / part):
+			box(_jib, Vector3(0, 0, -part * (i + 0.5)), Vector3(0.2 * strong, (0.2 if i % 2 == 0 else 0.28) * strong, part * 0.97), yellow, 0.1)
+		box(_jib, Vector3(0, -0.1, strong), Vector3(0.6, 0.6, 0.7) * strong, Color("62656f"))
 		_rope = box(_jib, Vector3.ZERO, Vector3(0.03, 1.0, 0.03), Color("d8d8e0"))
 		_load = box(_jib, Vector3.ZERO, Vector3(0.5, 0.2, 0.5), Manner.quiet(Color(str(_plan.manner.colors[2]))))
 
@@ -886,9 +986,9 @@ class Site extends Node3D:
 			var to := _s.next_spot() - _crane.global_position
 			var want := atan2(-to.x, -to.z)
 			_jib.rotation.y = lerp_angle(_jib.rotation.y, want + 0.06 * sin(_time * 0.7), 1.0 - exp(-1.6 * delta))
-			var far := clampf(Vector2(to.x, to.z).length(), 1.0, 30.0)
+			var far := clampf(Vector2(to.x, to.z).length(), 1.0, 30.0 if _plan.kind == "house" else 75.0)
 			_swing = lerpf(_swing, far, 1.0 - exp(-1.6 * delta))
-			var drop := clampf(_jib.position.y - to.y - 1.3, 0.5, 12.0)
+			var drop := clampf(_jib.position.y - to.y - 1.3, 0.5, 12.0 if _plan.kind == "house" else 140.0)
 			_rope.position = Vector3(0.05 * sin(_time * 1.3), -drop * 0.5, -_swing)
 			_rope.scale.y = drop
 			_load.position = Vector3(0.08 * sin(_time * 1.3), -drop, -_swing)

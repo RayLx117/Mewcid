@@ -30,6 +30,9 @@ var manner := {}              # how he builds these days
 var _ideas: Array = []        # what came out of the drawers of his trade, still to look up
 var learned: Array = []       # what he took from pages and pictures: see Manner.read, the latest last
 var works: Array = []         # big works he read about and hasn't built yet, see Monument.read
+var understands: Array[Dictionary] = [] # why very big things work, see Mega.understood
+var _high := {}                # on the way up or down one of them: {"path", "i", "back", "lift"}
+var _drops := 0.0
 var _big := ""                # what he wants to see as high as a house
 var habits: Array = []        # quirks that are in nearly everything he builds
 var counts := {}              # for the checks
@@ -244,6 +247,7 @@ func to_look_up() -> String:
 func read(title: String, said: String, liking: float) -> bool:
 	if _his():
 		_heard_of(Monument.read(said, title), liking)
+		_understand(Mega.understood(said, title), liking)
 	var new := Manner.read(said, title)
 	if not _his() or new.is_empty() or (new.size() < 4 and liking < 0.6): # only a word in passing
 		return false
@@ -259,6 +263,17 @@ func _heard_of(work: Dictionary, liking: float) -> void:
 	if works.size() > 12:
 		works.pop_front()
 	_f().feel("he read about something big", {"interest": 0.2, "joy": 0.06}, "\"%s\". Somebody made that, and nobody lives in it. It's just big and there. I want one.|I read about \"%s\" and looked up at where the ceiling would be. There is no ceiling. Good." % [work.name, work.name])
+
+
+## Something very big, and he wants to know why it works. Not how it looks: what he builds from that will look like nothing he read about.
+func _understand(new: Dictionary, liking: float) -> void:
+	if new.is_empty() or understands.any(func(u: Dictionary) -> bool: return u.name == new.name):
+		return
+	new.liking = snappedf(liking, 0.01)
+	understands.append(new)
+	if understands.size() > KEEPS:
+		understands.pop_front()
+	_f().feel("he understood something big", {"interest": 0.25, "pride": 0.05}, "\"%s\". I don't want to have that one. I want to know why it works. I think it's this: %s.|I looked at \"%s\" until I stopped seeing it. What was left is: %s. I can use that." % [new.name, new.because, new.name, new.because])
 
 
 ## The cat makes small things. He'd rather have the same thing as high as a house.
@@ -365,6 +380,8 @@ func _next_job(only_look := false) -> Dictionary:
 			plain.append(h)
 	var wants_green: bool = houses >= 2 + greens * 2 and world.order.parts.size() < 60 and _ago("no_garden") > 1200.0
 	var wants_work: bool = houses >= 1 + _big_works().size() and not _workshop().is_empty() and _ago("no_work") > 900.0 and (_big != "" or not works.is_empty() or _f().obsession != "" or houses >= 3)
+	var megas := all.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "mega").size()
+	var wants_mega: bool = houses >= 3 + megas * 5 and megas < 4 and built >= 5 and _ago("no_mega") > 1500.0 and not _m._world.strain.is_full
 	var wants_great := houses >= 4 + great * 6 and _ago("no_great") > 1500.0
 	if not _workshop().is_empty() and _workshop().phase == "done" and _f().age - _street_at > 60.0:
 		_street_at = _f().age
@@ -372,7 +389,7 @@ func _next_job(only_look := false) -> Dictionary:
 	if only_look:
 		if not _street.is_empty():
 			return {"what": "?"}
-		if wants_green or wants_great or wants_work:
+		if wants_green or wants_great or wants_work or wants_mega:
 			return {"what": "?"}
 		return {"what": "?"} if not bare.is_empty() or not plain.is_empty() or not _could_have_loft().is_empty() else {}
 	if not _street.is_empty() and (_street.key == "lobby" or _street.key.begins_with("long")) and _m._rng.randf() < 0.75: # what everything else hangs on
@@ -391,6 +408,8 @@ func _next_job(only_look := false) -> Dictionary:
 		could.append_array([{"what": "work"}, {"what": "work"}, {"what": "work"}])
 	if wants_great:
 		could.append_array([{"what": "great"}, {"what": "great"}])
+	if wants_mega:
+		could.append_array([{"what": "mega"}, {"what": "mega"}, {"what": "mega"}])
 	var tired := _could_be_better()
 	if not tired.is_empty() and _m._rng.randf() < 0.35:
 		could.append({"what": "better", "b": tired})
@@ -513,6 +532,8 @@ func _begin(job: Dictionary) -> bool:
 			var r: Dictionary = job.request
 			all.requests.erase(r)
 			var order: Order = world.mind._order if r.by == "cat" else _m._order
+			if Mega.is_order(r.get("building", "")) and _new_mega(r):
+				return true
 			if Monument.ORDERS.has(r.get("building", "")):
 				return _new_work(r)
 			if GREENS.has(r.get("building", "")):
@@ -573,6 +594,7 @@ func _begin(job: Dictionary) -> bool:
 			f.feel("he plans a street", {"interest": 0.2, "calm": 0.05}, "Around the computer nobody builds anything. That's where everybody arrives. Only ways, and one or two nice things. I'm very strict about it." if about.key == "lobby" else "A city without streets is just things standing around. This one goes %d steps, straight as a tail in winter.|Every door looks at something. \"%s\" should look at a street." % [roundi(maxf(plan.area[2], plan.area[3]) / 0.7), about.part.name if about.has("part") else "The middle"])
 			return true
 		"great": return _new_great_one()
+		"mega": return _new_mega({})
 		"work": return _new_work({})
 		"better":
 			_b = job.b
@@ -755,6 +777,78 @@ func _new_great_one() -> bool:
 	_b.great = true
 	_f().feel("he plans something big", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, "Every city needs one thing you can see from everywhere. So you know where home isn't. I'll build the %s. %d steps wide. I checked the number, it's a good one." % [kind, roundi(Blueprint.area_of(_b.next).size.x / 0.7)])
 	return true
+
+
+## The biggest thing he can think of. What it does and what holds it is his own, out of everything he understood so far: he thinks of
+## many, looks at each from two sides and keeps the one that makes him hold his breath (see mega.gd). request: {} if it's his own idea.
+func _new_mega(request: Dictionary) -> bool:
+	var world := _m._world
+	var rng := _m._rng
+	var f := _f()
+	var likes := Mega.asked(request.get("words", "") + " " + request.get("building", ""))
+	var from := {}
+	for u in understands:
+		for move: String in u.moves:
+			likes[move] = likes.get(move, 0.0) + u.moves[move] * (0.3 + u.liking) * 0.5
+		if from.is_empty() or rng.randf() < 0.4:
+			from = u
+	# a line out of something it's about, or that somebody here loves
+	var about: String = request.get("for", "") if request.get("for", "") != request.get("building", "") else ""
+	var line := []
+	var line_of := ""
+	for what: String in [about, f.obsession, world.mind.feelings.obsession]:
+		if what != "" and Cards.can_make(what) and (about == what or rng.randf() < 0.6):
+			line = Mega.line_from(World.design_of(Cards.recipe(what)).cells)
+			if not line.is_empty():
+				line_of = what
+				break
+	if line.is_empty():
+		line = Mega.any_line(rng)
+	var all := Mega.think(rng, line, line_of, likes)
+	var idea := {}
+	var form: Mega.Form
+	var at := Vector2.INF
+	for row: Array in all.slice(0, 7):
+		form = Mega.Form.new(row[1])
+		at = Mega.spot_for(world, form, Town.LOBBY.get_center(), rng)
+		if at.is_finite():
+			idea = row[1]
+			break
+	if idea.is_empty():
+		_since.no_mega = f.age
+		return false
+	var plan := Mega.made(idea, at, _manner_for(about))
+	if not Mega.is_sound(plan) or not _all().could_stand(plan, []):
+		_since.no_mega = f.age
+		return false
+	var name: String = request.get("called", "") if request.get("called", "") != "" else Gate.cut(_name_for(form, line_of), 26)
+	_b = _all().begin(plan, {"name": name, "for": about, "wished": request.get("by", ""), "words": request.get("words", ""), "building": request.get("building", "")})
+	_b.says = form.says.duplicate()
+	_b.great = true
+	_changed_mind = true
+	_since.site = f.age
+	_since.no_mega = f.age
+	counts.megas = counts.get("megas", 0) + 1
+	f.feel("he thought of something enormous", {"interest": 0.45, "joy": 0.3, "pride": 0.2}, "%sI drew twenty-six of them and threw away twenty-five. This one goes up %d steps. %s" % ["%s wants something enormous. Finally. " % Senses._first(f.your_name()) if request.get("by", "") == "you" else "", roundi(form.high / 0.7), form.says[0] if not form.says.is_empty() else "It holds. I checked."])
+	if not from.is_empty() and rng.randf() < 0.8:
+		f.write("I remembered \"%s\": %s. Mine doesn't look like it at all. It only knows the same thing." % [from.name, from.because])
+	if line_of != "":
+		f.write("I followed the back of %s with my finger and took only the line. If you ever see %s in it, I did it wrong." % [Feelings.a(line_of), Feelings.a(line_of)])
+	f.say("i have an idea. it's big. it's really big.|you'll have to lean back to see all of it.", "idea", 1.0)
+	return true
+
+
+static func _name_for(form: Mega.Form, line_of: String) -> String:
+	var kinds: Array = form.idea.moves.map(func(m: Array) -> String: return m[0])
+	var names := {"hang": ["the upside-down town", "the hanging quarter"], "halo": ["the round street", "the crown road", "the ring"], "ribbon": ["the long way up", "the road around it"], "leap": ["the big jump", "the bow"], "gather": ["the held breath", "the tall gathering"],
+		"terrace": ["the hill on stilts", "the mountain"], "reach": ["the reaching tower", "the far floors"], "lean": ["the leaning ones", "the friends"], "drum": ["the hollow one", "the tall drum"], "ribs": ["the whale street", "the rib road"], "span": ["the street between", "the two and the street"], "hall": ["the high quarter", "the stacked town"]}
+	var out: Array = []
+	for k: String in names:
+		if kinds.has(k):
+			out.append_array(names[k])
+	if line_of != "":
+		out.append_array(["the %s towers" % line_of, "%s heights" % line_of])
+	return out[int(form.idea.seed) % out.size()] if not out.is_empty() else "the tall one"
 
 
 func _stairs_stay_free(plan: Dictionary) -> bool:
@@ -946,7 +1040,7 @@ func next(doing: String) -> void:
 			_climb = 0.0
 			_top = 0.0
 			_waits_there = -1.0
-			_m._be("up", 120.0)
+			_m._be("up", 120.0 if _high.is_empty() else 1500.0)
 		"up": _down_again()
 		"water_go": _m._be("water", 4.0)
 		"water": _watered()
@@ -973,7 +1067,9 @@ func blocked() -> void:
 
 ## Something else came up. Whatever he was in the middle of stays as it is.
 func stop() -> void:
-	_m.cat.level = 0.0
+	_high = {}
+	if _m.cat.level < 4.0:
+		_m.cat.level = 0.0
 
 
 func _plan() -> Dictionary:
@@ -995,6 +1091,11 @@ func _to_corner() -> void:
 		_to_the_drawing()
 		return
 	var a := _area()
+	if _plan().kind == "mega": # where its feet will be
+		var foot := Mega.corners(_plan())[_round]
+		_go("measure_out", foot)
+		_spot = Vector3(foot.x, 0.3, foot.y)
+		return
 	var c: Vector2 = [a.end, Vector2(a.position.x, a.end.y), a.position, Vector2(a.end.x, a.position.y)][_round]
 	_go("measure_out", c + (c - a.get_center()).normalized() * 0.9)
 	_spot = Vector3(c.x, 0.3, c.y)
@@ -1067,6 +1168,8 @@ func _outside() -> Vector2:
 		var a: Array = Blueprint.arches(plan)[0]
 		return a[0] + a[1].orthogonal() * (plan.wide * 0.5 + 1.6)
 	var p := Vector2(plan.openings[0][0], plan.openings[0][1])
+	if plan.kind == "mega":
+		return p + (p - Mega.hub_of(plan)).normalized() * 6.0
 	var d := (p - _area().get_center()).normalized().round()
 	return p + d * 2.4 + d.orthogonal() * 1.2
 
@@ -1170,11 +1273,18 @@ func _to_work() -> void:
 			return
 		s.make_solid(_b.next)
 	var stage := s.stage()
-	if stage >= 5 and s.site and _b.step >= s.gone:
+	if (stage >= 5 or _plan().kind == "mega") and s.site and _b.step >= s.gone:
 		s.site.raise_crane()
 	var to := s.next_spot()
 	var spot := Vector2(to.x, to.z)
-	if stage >= 5: # from out here he sees what the crane does
+	if _plan().kind == "mega": # he stands where he sees it, and the crane does the high part
+		var at := _outside()
+		if _m._here().distance_to(at) < 9.0:
+			_batch = 0
+			_m._be("raise", 60.0)
+			return
+		spot = at + Vector2.from_angle(_m._rng.randf() * TAU) * 3.0
+	elif stage >= 5: # from out here he sees what the crane does
 		var c := _area().get_center()
 		if _m._here().distance_to(c) < _area().size.length() * 0.5 + 2.5 and not _area().has_point(_m._here()) and _m._rng.randf() < 0.6: # he's fine where he is
 			_batch = 0
@@ -1197,7 +1307,7 @@ func _to_work() -> void:
 func craft() -> String:
 	if _plan().has("work"):
 		return "monuments"
-	return {"house": "houses", "street": "streets", "garden": "gardens", "arcade": "arches"}.get(_plan().kind, "houses")
+	return {"house": "houses", "mega": "towers", "street": "streets", "garden": "gardens", "arcade": "arches"}.get(_plan().kind, "houses")
 
 
 ## Where the walls are about to be. He goes on beside them.
@@ -1231,13 +1341,13 @@ func _raise(delta: float) -> void:
 		_tapped = 0.55
 		_m.cat.tap()
 	while _wait <= 0.0 and s.left() > 0:
-		_wait += EVERY / _f().pace_at(craft())
+		_wait += EVERY / _f().pace_at(craft()) * (0.4 if _plan().kind == "mega" else 1.0) # with a crane that never sleeps
 		var stage := s.stage()
 		var there := s.next_spot()
 		_spot = there
 		var down: bool = _b.step < s.gone
 		var from: Vector3 = _m.cat.position + Vector3(0, 1.2, 0)
-		if s.site and s.site.crane_tip().is_finite() and stage >= 5 and not down:
+		if s.site and s.site.crane_tip().is_finite() and (stage >= 5 or _plan().kind == "mega") and not down:
 			from = s.site.crane_tip()
 		elif s.pile.is_finite():
 			from = Vector3(s.pile.x, 0.6, s.pile.y)
@@ -1257,7 +1367,7 @@ func _raise(delta: float) -> void:
 			_part_is_done(stage)
 			return
 		var far := _m._here().distance_to(Vector2(s.next_spot().x, s.next_spot().z))
-		if _batch >= 180 or (_batch > 48 and far > 9.0 and s.stage() < 5):
+		if _batch >= 180 or (_batch > 48 and far > 9.0 and s.stage() < 5 and _plan().kind != "mega"):
 			_m._be("stand_back", 0.2)
 			return
 
@@ -1271,6 +1381,8 @@ func _part_is_done(stage: int) -> void:
 		2: f.feel("the walls are up", {"pride": 0.1, "calm": 0.05}, "All the walls of \"%s\" are up. It's quieter in there already." % _b.name)
 		4: f.feel("there are stairs", {"pride": 0.12, "joy": 0.08}, "There are stairs now. I went up and down twice to be sure they do both.")
 		5: f.feel("the roof is on", {"pride": 0.12, "joy": 0.1}, "The roof is on. Now it's a building and not a fence.")
+	if _plan().kind == "mega":
+		f.feel("another piece of it stands", {"pride": 0.12, "joy": 0.06}, ["\"%s\" has feet now. Everything else is just going up.", "\"%s\" is higher than my house. I waved at it.", "I can't throw that high any more. The crane does it. I point.", "There are houses on it already, and it isn't even done. Somebody could live there and hear me work.", "I looked up at \"%s\" and fell over. That's a good sign."][clampi(stage, 0, 4)].replace("%s", _b.name))
 	if r.randf() < 0.3 and _all().shown(_b).pile.is_finite():
 		_go("tea_go", _near(_all().shown(_b).pile, 1.3))
 	elif r.randf() < 0.14:
@@ -1297,6 +1409,11 @@ func _knock_on() -> void:
 		return
 	var a := _area()
 	var c := a.get_center()
+	if _plan().kind == "mega":
+		var foot := Mega.corners(_plan())[0]
+		_spot = Vector3(foot.x, 1.1, foot.y)
+		_go("knock_go", foot)
+		return
 	var out := Vector2.from_angle(_m._rng.randf() * TAU)
 	var p := c + Vector2(signf(out.x) * a.size.x * 0.5 if absf(out.x) > absf(out.y) else out.x * a.size.x * 0.35, signf(out.y) * a.size.y * 0.5 if absf(out.y) >= absf(out.x) else out.y * a.size.y * 0.35)
 	_spot = Vector3(p.x, 1.1, p.y)
@@ -1363,6 +1480,13 @@ func _is_finished() -> void:
 		if world.friend and is_same(_b, _workshop()) and _all().with_model().is_empty() and _all().put_model(_b):
 			f.feel("he made a model of everything", {"pride": 0.2, "interest": 0.2}, "I put a table in \"%s\" and built all of it again, small. Now I can see where everything should have gone." % _b.name)
 		_invent()
+		if plan.kind == "mega":
+			_since.erase("upstairs") # and now he has to go up there
+			f.say("look up.|it holds. it HOLDS.", "happy", 1.0)
+			var o := world.other_of(_m.whose)
+			if o:
+				o.feelings.feel("it saw how high that is", {"interest": 0.35, "joy": 0.15, "them.liking": 0.08}, "I looked up at \"%s\" and kept looking up. There are little houses on it. He made a place where the sky was." % _b.name)
+				o.architect._since.erase("upstairs")
 		if not plan.quirks.is_empty():
 			var q: String = plan.quirks[0]
 			f.write({"crooked window": "One window hangs a little. I saw it. It stays. It's looking at something.", "odd block": "There's one block in there that doesn't belong. That's how it knows it's mine.", "mouse door": "I made a small door as well. Nobody asked. Somebody small will be glad.",
@@ -1522,11 +1646,14 @@ func _carved() -> void:
 # --- Upstairs ------------------------------------------------------------------------------
 
 func _with_stairs() -> Dictionary:
-	var all := _all().done().filter(func(b: Dictionary) -> bool: return not b.plan.get("loft", {}).is_empty())
+	var all := _all().done().filter(func(b: Dictionary) -> bool: return not b.plan.get("loft", {}).is_empty() or b.plan.kind == "mega")
 	return all[_m._rng.randi() % all.size()] if not all.is_empty() else {}
 
 
 func _head_up() -> bool:
+	_high = {}
+	if _b.plan.kind == "mega":
+		return _head_high(_all().ways.view(_b, _m._rng))
 	_path = Blueprint.way_up(_b.plan)
 	var foot := Vector2(_path[0].x, _path[0].z)
 	var free := _m._world.ground.nearest_free(foot)
@@ -1538,6 +1665,9 @@ func _head_up() -> bool:
 
 ## Up the stairs, along the loft, a long look, and down again.
 func _on_the_stairs(delta: float) -> void:
+	if not _high.is_empty():
+		_way_up(delta)
+		return
 	if _waits_there > 0.0:
 		_waits_there -= delta
 		_m.cat.speed = 0.0
@@ -1572,8 +1702,121 @@ func _on_the_stairs(delta: float) -> void:
 		_down_again()
 
 
+## Up one of the very big ones: the road, or the lift if it's in a hurry. to: a spot up there, in the world.
+func _head_high(to: Vector3) -> bool:
+	var ways := _all().ways
+	if not to.is_finite():
+		return false
+	var here := _m.cat.position
+	var path := ways.route(here, to, _m._rng.randf() < 0.75)
+	if path.is_empty():
+		path = ways.route(here, to)
+	if path.is_empty():
+		return false
+	_high = {"path": path, "i": 0, "back": false, "lift": {}, "looks": 0}
+	var foot := Vector2(path[0][0].x, path[0][0].z)
+	var free := _m._world.ground.nearest_free(foot)
+	if _m._world.ground.path(_m._here(), free).is_empty():
+		_high = {}
+		return false
+	_go("up_go", free)
+	return true
+
+
+## One step after another along the ways, over floors and bridges, and in the lift.
+func _way_up(delta: float) -> void:
+	var f := _f()
+	if _waits_there > 0.0:
+		_waits_there -= delta
+		_m.cat.speed = 0.0
+		if _waits_there > 0.0:
+			return
+		_high.looks += 1
+		var next_one := _all().ways.view(_b, _m._rng) if _high.looks < 3 and _m._rng.randf() < 0.55 else Vector3.INF
+		var way: Array = _all().ways.route(_m.cat.position, next_one) if next_one.is_finite() else []
+		if way.is_empty() or way.size() > 90: # home, then
+			way = _all().ways.route(_m.cat.position, Vector3(_high.path[0][0]) * Vector3(1, 0, 1)) if not _high.back else []
+			_high.back = true
+		if way.is_empty():
+			_down_again()
+			return
+		if not _high.back:
+			_high.path = way
+		else:
+			_high.path = way
+		_high.i = 0
+		return
+	var path: Array = _high.path
+	if _high.i >= path.size():
+		if _high.back:
+			_down_again()
+			return
+		_waits_there = _m._rng.randf_range(9.0, 20.0)
+		_look_down()
+		return
+	var to: Vector3 = path[_high.i][0]
+	var at := Vector3(_m.cat.position.x, _m.cat.level, _m.cat.position.z)
+	var lift: Dictionary = _high.lift
+	if path[_high.i][1]: # in a lift, or waiting for one
+		if lift.is_empty():
+			lift = _all().ways.lift_at(to)
+			_high.lift = lift
+		if lift.is_empty():
+			_high.i += 1
+			return
+		var inside := Vector2(at.x, at.z).distance_to(lift.at) < 0.3
+		if not inside:
+			if absf(lift.y - to.y) > 0.05:
+				_all().ways.call_lift(lift, to.y)
+				_m.cat.speed = 0.0
+				_spot = Vector3(lift.at.x, lift.y, lift.at.y)
+				return
+		else:
+			lift.waits = 0.0 # it doesn't go anywhere else now
+			_m.cat.level = lift.y
+			_m.cat.speed = 0.0
+			var last: int = _high.i # as far as it goes in one ride
+			while last + 1 < path.size() and path[last + 1][1]:
+				last += 1
+			if absf(lift.y - path[last][0].y) > 0.05:
+				_all().ways.call_lift(lift, path[last][0].y)
+				return
+			_high.i = last + 1
+			_high.lift = {}
+			return
+	var left := to - at
+	var step: float = delta * (1.5 if _his() else 1.35) * _m._look.walk
+	if left.length() <= step:
+		at = to
+		if not path[_high.i][1]:
+			_high.i += 1
+	else:
+		at += left.normalized() * step
+	_m.cat.position.x = at.x
+	_m.cat.position.z = at.z
+	_m.cat.level = at.y
+	_m.cat.speed = 1.0
+	_spot = at + left.normalized() * 6.0 + Vector3(0, 1.0, 0)
+	if Vector2(left.x, left.z).length() > 0.05:
+		_m.cat.rotation.y = lerp_angle(_m.cat.rotation.y, atan2(-left.x, -left.z), 1.0 - exp(-6.0 * delta))
+	if f.age - _since.get("way_up", -1e5) > 45.0 and at.y > 12.0 and _m._rng.randf() < delta * 0.05:
+		_since.way_up = f.age
+		f.say("it's windy up here.|don't look down. i looked down.|the computer is so small." if not _his() else "mind the edge. i put it there.|every step the same. i checked.|you can see my other ones from here.", "idea", 0.7)
+
+
+func _look_down() -> void:
+	var f := _f()
+	var out := _m.cat.position - Vector3(_area().get_center().x, 0, _area().get_center().y)
+	_spot = Vector3(_m.cat.position.x + out.x, 0.0, _m.cat.position.z + out.z)
+	var steps := roundi(_m.cat.level / 0.7)
+	var says := ("\"%s\", %d steps up. The computer is a small light and everything I made is a crumb. I love my crumbs.|I sat at the edge of \"%s\", %d steps up. The air is thicker here. I think it's made of far away.|From \"%s\", %d steps up, I can see where every way goes. Down there they look like they don't know." if not _his() else "\"%s\", %d steps up. It sways exactly as much as I told it to.|I stood on \"%s\", %d steps up, and looked at my whole city. One roof is crooked. I'll never tell which.|\"%s\", %d steps up. Somebody small could live here and never know how much is holding them.") % [_b.name, steps, _b.name, steps, _b.name, steps]
+	f.feel("it looked down from very high up", {"calm": 0.2, "interest": 0.2, "joy": 0.12, "pride": 0.12 if _his() else 0.0}, says if _m.senses.ready_for("looked down from up there", 500.0) else "")
+	counts.high = counts.get("high", 0) + 1
+
+
 func _down_again() -> void:
 	_m.cat.level = 0.0
+	_high = {}
 	counts.climbed = counts.get("climbed", 0) + 1
 	var free := _m._world.ground.nearest_free(_m._here())
 	_m.cat.position.x = free.x
@@ -1686,7 +1929,7 @@ func _to_a_good_view() -> void:
 	var a := _area()
 	var c := a.get_center()
 	var way := (_m._here() - c).normalized().rotated(_m._rng.randf_range(-0.7, 0.7))
-	_go("look_on_go", c + way * (a.size.length() * 0.5 + 2.6))
+	_go("look_on_go", c + way * (a.size.length() * 0.5 + 2.6 if _plan().kind != "mega" else a.size.x * 0.5 + 6.0))
 
 
 func _watched() -> void:
@@ -1778,7 +2021,15 @@ func _seen_enough() -> void:
 
 func tick(delta: float) -> void:
 	if _m.cat.level > 0.0 and _m.doing != "up":
-		_m.cat.level = maxf(_m.cat.level - delta * 3.0, 0.0)
+		if _m.cat.level > 4.0 and _drops <= 0.0: # something more important down there: it jumps. They land on their feet
+			_f().say("wheee!", "happy", 1.0)
+		_drops = minf(_drops + delta * 9.81, 16.0) if _m.cat.level > 4.0 or _drops > 3.0 else 3.0
+		_m.cat.level = maxf(_m.cat.level - delta * _drops, 0.0)
+		if _m.cat.level <= 0.0:
+			if _drops > 8.0:
+				_m.cat.hop = 1.0
+				_m._world.sounds.cube(_m.cat.position)
+			_drops = 0.0
 		if _m.cat.level <= 0.0 and not _m._world.ground.is_walkable(_m._here()):
 			var free := _m._world.ground.nearest_free(_m._here())
 			_m.cat.position.x = free.x
@@ -1827,7 +2078,7 @@ func look_at() -> Vector3:
 		"stand_back", "tea", "ribbon", "clear":
 			if not _b.is_empty():
 				var c := _area().get_center()
-				return Vector3(c.x, 1.8, c.y)
+				return Vector3(c.x, 1.8 if _plan().kind != "mega" else Blueprint.height_of(_plan()) * 0.4, c.y)
 		"look_on":
 			var o := _m._world.other_of(_m.whose)
 			if o and Architect.STATES.has(o.doing) and fposmod(_f().age, 9.0) < 5.0: # him, then what he makes
@@ -1844,7 +2095,7 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "since": _since.duplicate(), "built": built}
+	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "since": _since.duplicate(), "built": built}
 
 
 func from_data(d: Variant) -> void:
@@ -1861,6 +2112,10 @@ func from_data(d: Variant) -> void:
 				whole.merge(w, true)
 				if Monument.is_sound(whole):
 					works.append(w)
+	if d.get("understands") is Array:
+		for u: Variant in d.understands:
+			if Mega.is_understood(u) and u.get("liking") is float and understands.size() < KEEPS:
+				understands.append(u)
 	if d.get("learned") is Array:
 		for m: Variant in d.learned:
 			if m is Dictionary and m.get("name") is String and m.get("why") is Dictionary and _can_be_used(m):

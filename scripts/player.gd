@@ -118,7 +118,8 @@ func _process(delta: float) -> void:
 	move_and_slide()
 	_on_something = up < 0.0 and position.y > 0.001 and position.y > before + up * delta * 0.4
 	if level > 0.0 or (floors.is_valid() and position.y > 0.05):
-		level = floors.call(position)
+		var now: float = floors.call(position)
+		level = now if now > level or position.y >= level or floors.call(Vector3(position.x, maxf(before, level), position.z)) < level - 0.7 else level # however fast you fall, you land
 		if level > 0.0 and up <= 0.0 and position.y < level + 0.25:
 			position.y = move_toward(position.y, level, delta * 9.0) if position.y > level else level
 			_on_something = true
