@@ -274,6 +274,8 @@ static func blocks(plan: Dictionary) -> Array:
 	_finish(out, plan, half, high, colors, rng)
 	_greenery(out, plan, half, high, colors, rng)
 	_top(out, plan, half, high, colors)
+	if plan.has("front"):
+		Front.blocks(out, plan, half, high, colors, rng)
 	return _in_order(out)
 
 
@@ -565,8 +567,9 @@ static func _roof(out: Array, plan: Dictionary, half: Vector2, high: float, colo
 	var e: float = m.eaves if not m.roof in ["dome", "barrel"] else minf(m.eaves, 0.22)
 	var tint: Color = colors[2]
 	var ridge := int(plan.get("ridge", 0)) % 2 # 0: the strips run along x
+	var under: bool = plan.get("front", {}).get("mass", "") == "stacked" # another house stands on it
 	var beam_side := 0
-	if m.roof == "open" or m.roof == "flat":
+	if m.roof == "open" or m.roof == "flat" or under:
 		var n := roundi((half.y if ridge == 0 else half.x) * 2.0 / (1.15 if m.roof == "open" else 1.7))
 		for i in n:
 			var p := ((i + 0.5) / n - 0.5) * 2.0
@@ -574,9 +577,9 @@ static func _roof(out: Array, plan: Dictionary, half: Vector2, high: float, colo
 				var q := ((k + 0.5) / 4.0 - 0.5) * 2.0
 				var a := Vector2(q * (half.x + e * 0.5), p * half.y) if ridge == 0 else Vector2(p * half.x, q * (half.y + e * 0.5))
 				var len := (half.x if ridge == 0 else half.y) * 0.5 + e * 0.25
-				if m.roof == "open":
+				if m.roof == "open" and not under:
 					_add(out, 5, Vector3(a.x, high + 0.12, a.y), Vector3(len, 0.24, 0.16) if ridge == 0 else Vector3(0.16, 0.24, len), tint, 0.8, 0.0, true, 0.0, i)
-				elif not (n > 4 and absf(p) < 0.34 and (k == 1 or k == 2)): # with a hole for the sky
+				elif under or not (n > 4 and absf(p) < 0.34 and (k == 1 or k == 2)): # with a hole for the sky
 					var s := Vector2(len, half.y * 2.0 / n) if ridge == 0 else Vector2(half.x * 2.0 / n, len)
 					_add(out, 5, Vector3(a.x, high + 0.1, a.y), Vector3(s.x, 0.2, s.y), tint, 0.66 + 0.08 * ((i + k) % 2), 0.0, true, 0.0, i)
 		return
@@ -606,7 +609,7 @@ static func _roof(out: Array, plan: Dictionary, half: Vector2, high: float, colo
 					var d := out_of(side) * ((x if side % 2 == 0 else z) - wide * 0.5) + along(side) * q
 					_add(out, 5, Vector3(d.x, y + tall * 0.5, d.y), _wide(side, wide, tall, reach * 2.0 / pieces), tint.lerp(colors[0], 0.12 * ((i + k) % 2)), 0.62 + 0.03 * i, 0.0, true, 0.0, i)
 		if m.crown != "none":
-			_add(out, 5, Vector3(0, high + rise + 0.45, 0), Vector3(0.3, 0.7, 0.3), colors[1], 0.9, 0.0, true, 0.0, 99)
+			_add(out, 5, Vector3(0, high + rise * 0.85 + 0.4, 0), Vector3(0.3, 0.8 + rise * 0.3, 0.3), colors[1], 0.9, 0.0, true, 0.0, 99)
 		return
 	var n := clampi(roundi((span + e) * 2.0 / 0.55), 12, 24)
 	var long := (half.x if ridge == 0 else half.y) + e
@@ -644,7 +647,7 @@ static func _finish(out: Array, plan: Dictionary, half: Vector2, high: float, co
 	var door := side_of(area_of(plan), Vector2(plan.openings[0][0], plan.openings[0][1]))
 	var c := area_of(plan).get_center()
 	var t := (Vector2(plan.openings[0][0], plan.openings[0][1]) - c).dot(along(door))
-	if m.crown == "battlements" and m.roof in ["flat", "open"] or plan.sort == "court" and m.crown != "none":
+	if m.crown == "battlements" and plan.get("front", {}).get("mass", "") != "stacked" and m.roof in ["flat", "open"] or plan.sort == "court" and m.crown != "none":
 		for side in 4:
 			var long := _long(half, side)
 			var n := roundi(long * 2.0 / 1.1)
@@ -669,7 +672,7 @@ static func _finish(out: Array, plan: Dictionary, half: Vector2, high: float, co
 				_add(out, 6, Vector3(0, high - 0.05, 0), Vector3(half.x * 2.0 - 0.5 if a.x > 0 else 0.14, 0.14, half.y * 2.0 - 0.5 if a.y > 0 else 0.14), colors[1], 0.55, 0.0, true, 0.0, 4)
 	for s: float in [-1.0, 1.0]:
 		_add(out, 6, _at(half, door, t + s * (DOOR * 0.5 + 0.35), 2.0, 0.22), Vector3(0.2, 0.28, 0.2), GLOW, 1.0, 1.0, false, 0.0, 4)
-		if m.eaves > 0.3 or rng.randf() < 0.5: # something green beside the door
+		if (m.eaves > 0.3 or rng.randf() < 0.5) and plan.get("front", {}).get("door", "") != "portal": # something green beside the door
 			var box := _at(half, door, t + s * (DOOR * 0.5 + 1.15), 0.16, 0.36)
 			_add(out, 6, box, _wide(door, 0.34, 0.32, 1.1), colors[2], 0.6, 0.0, false, 0.0, 5)
 			for i in 3:
@@ -717,7 +720,7 @@ static func _greenery(out: Array, plan: Dictionary, half: Vector2, high: float, 
 			while y < high * lerpf(0.4, 1.0, much):
 				_add(out, 6, _at(half, side, from + into * rng.randf_range(0.0, 0.5), y, THICK * 0.5 + 0.06), _wide(side, 0.1, 0.36, rng.randf_range(0.35, 0.85)), leaf.darkened(0.08), 0.7 + 0.12 * rng.randf(), 0.0, false, 0.0, 34 + side)
 				y += 0.34
-	if plan.manner.roof == "flat" and much > 0.4 and plan.sort in ["house", "studio"] and plan.get("top", "") != "clock":
+	if plan.manner.roof == "flat" and plan.get("front", {}).get("mass", "") != "stacked" and much > 0.4 and plan.sort in ["house", "studio"] and plan.get("top", "") != "clock":
 		for x: float in [-1.0, 1.0]: # around the hole for the sky
 			_add(out, 6, Vector3(x * half.x * 0.72, high + 0.25, 0), Vector3(half.x * 0.46, 0.12, half.y * 1.8), leaf, 0.78, 0.0, true, 0.0, 40)
 			for z: float in [-0.6, 0.05, 0.6]:
@@ -911,6 +914,8 @@ static func is_sound(p: Variant) -> bool:
 	p.rise = clampi(int(p.rise), 0, 3) if p.get("rise") is float or p.get("rise") is int else 0
 	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
 		return false
+	if p.has("front") and not (Front.can_have(p) and Front.is_sound(p.front)):
+		p.erase("front")
 	var loft: Variant = p.get("loft", {})
 	if not loft is Dictionary or (not loft.is_empty() and not (loft.has_all(["side", "stair"]) and int(loft.side) in [0, 1, 2, 3] and int(loft.stair) in [0, 1, 2, 3] and (int(loft.side) + int(loft.stair)) % 2 == 1)):
 		return false

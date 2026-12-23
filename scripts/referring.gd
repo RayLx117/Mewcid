@@ -651,6 +651,12 @@ func neighbor(item: Dictionary) -> Dictionary:
 ## A question or a word about one of the things here: {"says", "tone", "item", "about", "ask": items to choose from}, or {}.
 func asks(said: String) -> Dictionary:
 	said = said.strip_edges().rstrip("?!., ")
+	var floor_moves := _m.architect.riding.asks(said)
+	if not floor_moves.is_empty():
+		return floor_moves
+	var looks := _asks_of_the_front(said)
+	if not looks.is_empty():
+		return looks
 	said = RegEx.create_from_string("^(?:(?:i (?:really |just |kind of )*(?:think|guess|feel like|bet|have to say|must say|know|see)|honestly|actually|well|you know|to be honest|tbh|no offense(?: but)?|maybe|hey|hm+|um+)(?: that)?,? )+(?=(?:the|that|this|your|it|it's|that's) ?)").sub(said, "")
 	var before := YourWords._has("^(.*\\b(?:the|that|this|your|my) [a-z' -]{3,40}?)[,.;:!?] *(?=.*\\b(?:it|that|he|she|they|them)\\b)(.{4,})$", said) # "the pointy one, who built it"
 	if before:
@@ -814,6 +820,41 @@ func _of_another_sort(said: String) -> bool:
 	if noun in ["food", "color", "colour", "animal", "song", "game", "movie", "book", "number", "word", "day", "season", "snack", "drink", "music", "weather", "sound", "smell"] and YourWords._has("\\b(?:you|your|u|ur)\\b", said) and not YourWords._has("\\b(?:here|made|built|this)\\b", said):
 		return true
 	return not YourWords._has(A_THING, noun) and not YourWords._has(A_PICTURE, noun) and not noun in ["you", "that", "in", "of", "here", "work", "creation", "piece", "ever", "and", "or", "right", "now", "at", "for", "is", "have"] and not things().any(func(i: Dictionary) -> bool: return _named(i, noun) > 0.5)
+
+
+## "Why does it have a tower?" "What's with the window that sticks out?" "Why does it look like that?" "What was your idea here?"
+func _asks_of_the_front(said: String) -> Dictionary:
+	var about_all := YourWords._has("\\bwhy (?:does|did|is|do|would)\\b.{0,40}\\b(?:look|looks|looking|shaped?|built) (?:like (?:that|this)|so|that way|this way)\\b|\\b(?:what|how) (?:was|were|is|did)\\b.{0,24}\\b(?:idea|thinking|design|plan|concept|come up)\\b.{0,24}\\b(?:here|this|that|it|house|building|place)\\b|\\b(?:explain|tell me about) (?:the |this |your )?(?:design|front|facade|architecture)\\b", said)
+	var asks := about_all or YourWords._has("\\b(?:why|what(?:'s| is|s| are)|how come|what for|explain|tell me about|who thought of)\\b", said)
+	if not asks:
+		return {}
+	var b := _world().buildings.around(CatMind._flat(_m._player.position))
+	if b.is_empty():
+		b = _building_spoken_of()
+	var near := 26.0
+	if b.is_empty() or Buildings.plan_of(b).get("front", {}).is_empty(): # whatever you're standing in front of
+		b = {}
+		for one in _world().buildings.done():
+			var far: float = Blueprint.area_of(Buildings.plan_of(one)).get_center().distance_to(CatMind._flat(_m._player.position))
+			if far < near and not Buildings.plan_of(one).get("front", {}).is_empty():
+				near = far
+				b = one
+	if b.is_empty():
+		return {}
+	var plan := Buildings.plan_of(b)
+	var says := ""
+	if about_all:
+		var all: Array = plan.front.says
+		says = all[_m._rng.randi() % maxi(all.size() - 1, 1)] if _m.whose == "raccoon" else "i asked him once. he said: \"%s\"" % all[0]
+	else:
+		if YourWords._has("\\b(?:build|make|made of|big|high|tall|old|color)\\b", said):
+			return {}
+		says = Front.why(plan, said, _m.whose == "cat")
+	if says == "":
+		return {}
+	last_b = b.id
+	last = -1
+	return {"what": "design", "about": b.name, "says": says, "tone": "idea", "item": {}, "ask": []}
 
 
 ## "What's the biggest building?" "What's the coolest thing you ever built?" (he builds houses) "What style is this?"

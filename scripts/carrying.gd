@@ -288,7 +288,10 @@ func planned() -> Dictionary:
 	var up_there := _planned_on_top(item, eye.global_position, along)
 	if not up_there.is_empty():
 		return up_there
-	if along.y > -0.1:
+	var high := _planned_on_a_way(item, eye.global_position, along)
+	if not high.is_empty():
+		return high
+	if along.y > -0.1 or eye.global_position.y > 6.0:
 		return {}
 	var you := Vector2(eye.global_position.x, eye.global_position.z)
 	var flat := Vector2(along.x, along.z)
@@ -297,6 +300,24 @@ func planned() -> Dictionary:
 	var spot := (you + flat.normalized() * ahead).snappedf(0.1)
 	var turn := posmod(World.turn_toward(spot, you) + turned, 4)
 	return {"spot": spot, "turn": turn, "ok": _can_stand(item, spot, turn)}
+
+
+## On a ramp or a bridge of his. That's a floor, too.
+func _planned_on_a_way(item: Dictionary, from: Vector3, along: Vector3) -> Dictionary:
+	var riders: Riders = main.world.riders
+	var there := riders.looked_at(from, along, FAR)
+	if there.is_empty():
+		return {}
+	var you := Vector2(from.x, from.z)
+	var size := World.size_of(item)
+	var flat := Vector2(along.x, along.z).normalized()
+	var spot: Vector2 = (you + flat * clampf(you.distance_to(there.spot), maxf(size.x, size.y) * 0.5 + 0.5, FAR)).snappedf(0.1)
+	there = riders.place_on(spot, there.up)
+	if there.is_empty():
+		return {}
+	there.turn = posmod(World.turn_toward(spot, you) + turned, 4)
+	there.ok = riders.can_stand(item, spot, there.turn, there.up)
+	return there
 
 
 ## If you look at the top of something: up there.
@@ -336,7 +357,7 @@ func _can_stand(item: Dictionary, spot: Vector2, turn: int) -> bool:
 	copy.turn = turn
 	var area := World.area_of(copy)
 	var you := Vector2(main.player.position.x, main.player.position.z)
-	var ok: bool = world.ground.is_free(area, Ground.GAP) and not (world.walkers() + [you]).any(func(p: Vector2) -> bool: return area.grow(0.3).has_point(p)) and world.ground.keeps_ways_open(area)
+	var ok: bool = world.ground.is_bare(area) and not (world.walkers() + [you]).any(func(p: Vector2) -> bool: return area.grow(0.3).has_point(p)) and world.ground.keeps_ways_open(area)
 	_checked = {"spot": spot, "turn": turn, "id": int(item.id), "at": now, "ok": ok}
 	return ok
 
@@ -345,7 +366,7 @@ func put_down() -> bool:
 	var to := planned()
 	var item := held()
 	_checked = {}
-	if to.is_empty() or not (planned().ok if to.has("on") else _can_stand(item, to.spot, to.turn)):
+	if to.is_empty() or not (planned().ok if to.has("on") or to.has("way") else _can_stand(item, to.spot, to.turn)):
 		return false
 	_have_it_in_hand()
 	var from := _in_hand()
@@ -376,6 +397,8 @@ func _show_plan(delta: float) -> void:
 			main.world.add_child(_holo)
 		_holo.mesh = _ghost_of(item)
 	var to := Transform3D(Basis(Vector3.UP, plan.turn * PI * 0.5), Vector3(plan.spot.x, plan.get("up", 0.0) + item.get("podium", 0.0) + 0.01, plan.spot.y))
+	if plan.has("lean"):
+		to.basis = Basis(Quaternion(Vector3.UP, Vector3(plan.lean[0], plan.lean[1], plan.lean[2]).normalized())) * to.basis
 	var mat: ShaderMaterial = _holo.material_override
 	if not _holo.visible:
 		_holo.transform = to
@@ -515,7 +538,13 @@ func _watch_loose(delta: float) -> void:
 		var here := Vector2(one.item.at[0], one.item.at[1])
 		var you := Vector2(main.player.position.x, main.player.position.z)
 		var on: Dictionary = main.world.stacks.below(one.item, here, World.turn_toward(here, you), body.global_position.y - World.design_of(one.item.recipe).height() * 0.5) if body.global_position.y > 0.3 else {}
-		var spot: Vector2 = on.at if not on.is_empty() else main.world.room_for(one.item, here)
+		var spot: Vector2 = on.at if not on.is_empty() else here
+		if on.is_empty() and body.global_position.y > 0.6: # on one of his ways
+			var way: Dictionary = main.world.riders.place_on(here, body.global_position.y - 0.3)
+			if not way.is_empty() and main.world.riders.can_stand(one.item, here, World.turn_toward(here, you), way.up):
+				on = way
+		if on.is_empty():
+			spot = main.world.room_for(one.item, here, true)
 		if not spot.is_finite(): # nowhere at all: back to you
 			var place: int = main.world.pocket.find_custom(func(p: Dictionary) -> bool: return p.is_empty())
 			if place >= 0:

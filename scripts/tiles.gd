@@ -76,6 +76,11 @@ func refresh(item: Dictionary) -> void:
 		_start(int(item.id), {"item": item, "again": true}, _world.preparation(item))
 
 
+## It stands somewhere else in its tile than when that was drawn from far away.
+func moved(item: Dictionary) -> void:
+	_stale[at(World.spot_of(item))] = true
+
+
 func node_of(item: Dictionary) -> Node3D:
 	return _nodes.get(int(item.id))
 

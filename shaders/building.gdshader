@@ -20,6 +20,14 @@ varying flat vec4 about; // shade, lamp, cover, seed
 varying flat vec3 tint;
 
 void vertex() {
+	if (INSTANCE_CUSTOM.z > 3.5) {
+		// A wheel: it turns around its own middle, all of its parts together.
+		vec2 wide = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+		float turned = TIME * INSTANCE_CUSTOM.w;
+		mat2 turn = mat2(vec2(cos(turned), sin(turned)), vec2(-sin(turned), cos(turned)));
+		VERTEX.xy = turn * (VERTEX.xy * wide) / wide;
+		NORMAL.xy = turn * NORMAL.xy;
+	}
 	half_size = 0.5 * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	local_pos = VERTEX * 2.0 * half_size;
 	local_normal = NORMAL;
@@ -43,7 +51,23 @@ void fragment() {
 	light += grand * 0.1 * dot(n, vec3(-0.55, 0.0, 0.83)); // its sides are as different as day and evening, so one sees its shape
 	vec3 col = tint * mix(0.5, 1.12, about.x);
 	col = turn_hue(col, (hash12(vec2(about.w, 3.0)) - 0.5) * 0.16) * (0.965 + 0.07 * hash12(vec2(about.w, 9.0)));
-	if (about.z > 1.5) {
+	if (about.z > 2.5 && about.z < 3.5) {
+		// A floor that moves: slats, and arrows that say which way.
+		col *= light;
+		if (a.y > 0.5) {
+			float many = max(floor(half_size.z * 2.0 / 0.85 + 0.5), 1.0);
+			float along = (local_pos.z / half_size.z * 0.5 + 0.5) * many - TIME * about.w * many / (half_size.z * 2.0);
+			float across = abs(local_pos.x) / half_size.x;
+			float near = smoothstep(26.0, 8.0, view_dist);
+			float slat = abs(fract(along * 4.0) - 0.5);
+			col *= 1.0 - 0.2 * near * smoothstep(0.36, 0.46, slat);
+			float arrow = abs(fract(along + across * 0.42) - 0.5);
+			float soft = fwidth(along) + 0.02;
+			float on = (1.0 - smoothstep(0.1, 0.1 + soft, arrow)) * (1.0 - smoothstep(0.6, 0.66, across)) * smoothstep(0.7, 0.2, soft);
+			col = mix(col, vec3(1.0, 0.86, 0.62), on * 0.62);
+			about_lamp = on * 0.6;
+		}
+	} else if (about.z > 1.5 && about.z < 2.5) {
 		// Small windows all over it, in rows as high as somebody is. Nobody made them one by one.
 		vec2 on = a.x > 0.5 ? local_pos.zy : local_pos.xy;
 		vec2 room = a.x > 0.5 ? half_size.zy : half_size.xy;

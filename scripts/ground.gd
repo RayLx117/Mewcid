@@ -20,6 +20,7 @@ var _tiles := {}               # Vector2i -> plots touching it: [area, walk over
 var _worn := {}
 var _paved := {}               # Vector2i cells with a path on them
 var _carpets := {}             # and with a carpet: how many
+var _moving := {}              # cells of floor that moves: nobody just walks along there, see Movers.quicker
 var _closed := {}              # corners nobody could get out of again: how many times closed
 
 
@@ -40,6 +41,9 @@ func _rebuild() -> void:
 	for c: Vector2i in _paved.keys() + _carpets.keys():
 		if _grid.region.has_point(c):
 			_grid.set_point_weight_scale(c, 1.0)
+	for c: Vector2i in _moving:
+		if _grid.region.has_point(c):
+			_grid.set_point_weight_scale(c, 1.6)
 	for plot: Array in all_plots():
 		if not plot[1]:
 			_grid.fill_solid_region(_cells(plot[0].grow(BODY)), true)
@@ -166,6 +170,13 @@ func is_free(area: Rect2, less := 0.0) -> bool:
 	return true
 
 
+## True if nothing stands there. Streets, carpets and lawns are floor: they only keep their own things off those, you don't have to.
+func is_bare(area: Rect2, gap := 0.0) -> bool:
+	if not Rect2(-extent, -extent, extent * 2, extent * 2).grow(-2.0).encloses(area):
+		return false
+	return not plots_near(area.grow(gap)).any(func(plot: Array) -> bool: return not plot[1])
+
+
 ## True if building here leaves every way through open. If you can still get from any place
 ## next to the new thing to any other place next to it, then nobody is cut off. detour: how many cells the way about it may take.
 func keeps_ways_open(area: Rect2, detour := 12) -> bool:
@@ -191,6 +202,17 @@ func reachable(from: Vector2) -> int:
 	return _flood(_cell(nearest_free(from)), Rect2i(), _grid.region).size()
 
 
+## In the middle of a path, a street or a floor that moves. Things of theirs are better off beside it.
+func is_on_a_way(area: Rect2) -> bool:
+	var r := _cells(area)
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			var c := Vector2i(x, y)
+			if _paved.has(c) or _moving.has(c):
+				return true
+	return false
+
+
 ## A free spot of this size, as near to a place as possible. Vector2.INF if there is none.
 func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomNumberGenerator) -> Vector2:
 	for ring in 26:
@@ -199,7 +221,7 @@ func find_plot(size: Vector2, near: Vector2, avoid: Array[Vector2], rng: RandomN
 			var spot := near + Vector2.from_angle(rng.randf() * TAU) * reach * rng.randf_range(0.6, 1.1)
 			spot = spot.snappedf(0.25)
 			var area := Rect2(spot - size * 0.5, size)
-			if not is_free(area) or Town.LOBBY.intersects(area):
+			if not is_free(area) or ring < 18 and is_on_a_way(area) or Town.LOBBY.intersects(area):
 				continue
 			var crowded := false
 			for p in avoid:
@@ -399,7 +421,25 @@ func carpet(area: Rect2, there: bool) -> void:
 			_carpets[c] = _carpets.get(c, 0) + (1 if there else -1)
 			if _carpets[c] <= 0:
 				_carpets.erase(c)
-			_grid.set_point_weight_scale(c, 1.0 if _paved.has(c) or _carpets.has(c) else (1.12 if _worn.has(c) else 1.35))
+			_weigh(c)
+
+
+func _weigh(c: Vector2i) -> void:
+	if _grid.region.has_point(c):
+		_grid.set_point_weight_scale(c, 1.6 if _moving.has(c) else 1.0 if _paved.has(c) or _carpets.has(c) else (1.12 if _worn.has(c) else 1.35))
+
+
+## The floor moves there, or not any more.
+func moves(area: Rect2, there: bool) -> void:
+	var r := _cells(area)
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			var c := Vector2i(x, y)
+			if there:
+				_moving[c] = true
+			else:
+				_moving.erase(c)
+			_weigh(c)
 
 
 func is_carpet(c: Vector2i) -> bool:
@@ -418,7 +458,7 @@ func paved() -> Array:
 func like_walking(c: Vector2i) -> void:
 	_worn[c] = true
 	if _grid.region.has_point(c) and not _paved.has(c):
-		_grid.set_point_weight_scale(c, 1.12)
+		_weigh(c)
 
 
 ## A stone of path. Nothing gets built on it.
@@ -426,8 +466,7 @@ func pave(c: Vector2i) -> void:
 	if _paved.has(c):
 		return
 	_paved[c] = true
-	if _grid.region.has_point(c):
-		_grid.set_point_weight_scale(c, 1.0)
+	_weigh(c)
 	add(Rect2(Vector2(c) * CELL, Vector2.ZERO).grow(CELL * 0.5), true, 0.7)
 
 

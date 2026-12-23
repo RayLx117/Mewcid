@@ -622,7 +622,14 @@ world turns out different and none gets stuck.
     **"I want a whoa effect"** (your message of December 23). These mega structures should go crazy. He may take inspiration from the internet, but he never pastes it: he understands *why* something is
     impressive (what holds it up, what makes it look so big, where the eye goes) and makes something of his own out of several ideas. So every mega structure starts with an idea of his that he can
     explain, and every part of it can tell what it is there for. He still makes normal buildings; the big ones carry them.
-    **In since December 23** (`mega.gd`): he thinks of them himself, or you ask ("build me something huge", "build a mega structure"). Still to do: ways that cars and other things can use.
+    **In since December 23** (`mega.gd`): he thinks of them himself, or you ask ("build me something huge", "build a mega structure").
+    **Ways that move** (your messages of December 23; `movers.gd`, `riding.gd`, `riders.gd`): moving walkways in the long streets and up the ramps of his big ones. You are faster with them and slower
+    against them. The animals find out what they do (look, tap, hop on), use them when it's quicker, and can tell you why they're there. Every way is a floor like any other: you can put things down on it and
+    pick them up; on a belt they ride along. The cat keeps its own things off. Whatever the creator adds (a car, say) can drive on all of them (`kit.drive`, in the creator's guide).
+    **Normal houses are designed** (`front.gd`): he draws 26 of each and judges them: can you tell it from far away, does one thing lead, do the walls have depth, is there a beat, does it hold the balance. One part leads
+    (a tower, a small house on top, a gable, a big entrance, a window that leans out, the roof), and never the same one twice in a row. Ask him "why does it have a tower?" He hears "tiny" and "huge", too.
+    *More of the same kind, still to do:* lifts, turntables, slides, springs, a wheel that turns in the wind and drives the belts, drawbridges, doors that open by themselves, lamps that follow you; found on
+    pages about how machines work, understood, put together in new ways. Rooms designed from the inside the way the fronts are now. Terraces you can get up to.
 
 **Right after, or in between where it fits**
 

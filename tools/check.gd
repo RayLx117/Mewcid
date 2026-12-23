@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "walls" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -86,6 +86,8 @@ func _run() -> void:
 	if part in ["", "builds"]:
 		_check_blueprints(number)
 		await _check_building(number)
+	if part in ["", "belts"]:
+		await _check_belts(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "megas"]:
 		await _check_mega(number)
 	if part in ["", "walls"]:
@@ -5218,6 +5220,7 @@ func _check_blueprints(number: int) -> void:
 	rng.seed = number
 	var bad := []
 	var most := 0
+	var leads := {}
 	for i in 240:
 		var m := Manner.born(rng)
 		m.roof = Manner.ROOFS[i % Manner.ROOFS.size()]
@@ -5226,13 +5229,23 @@ func _check_blueprints(number: int) -> void:
 		var size := Vector2(rng.randi_range(6, 9), rng.randi_range(6, 9)) * Halls.TILE
 		var plan := {"kind": "house", "area": [3.0, -8.0, size.x, size.y], "seed": rng.randi() % 99999, "manner": m, "openings": [[3.0 + size.x * 0.5, -8.0 + size.y + 0.5]], "gaps": [], "sort": Blueprint.SORTS[i % 4],
 			"loft": {"side": 1, "stair": 2} if i % 3 == 0 else {}, "quirks": [Blueprint.QUIRKS[i % Blueprint.QUIRKS.size()]], "ridge": i % 2}
+		if i % 5 == 0:
+			plan.rise = 1 + i % 3
+		if i % 16 == 5:
+			plan.top = ["clock", "turrets"][int(i / 16.0) % 2]
+		var front := Front.think(plan, rng, "owl", Front.LEADS[int(i / 4.0) % Front.LEADS.size()] if int(i / 24.0) % 2 == 0 else "")
+		if not front.is_empty():
+			plan.front = front
+			leads[front.lead] = leads.get(front.lead, 0) + 1
+			if not Blueprint.is_sound(JSON.parse_string(JSON.stringify(plan))) or not JSON.parse_string(JSON.stringify(plan)).has("front"):
+				bad.append("its front doesn't survive a save")
 		if not Blueprint.is_sound(plan):
 			bad.append("unsound %s" % m.roof)
 			continue
 		var blocks := Blueprint.blocks(plan)
 		most = maxi(most, blocks.size())
 		var again := Blueprint.blocks(plan.duplicate(true))
-		if blocks.size() < 40 or blocks.size() > 2600 or again.size() != blocks.size():
+		if blocks.size() < 40 or blocks.size() > 3200 or again.size() != blocks.size():
 			bad.append("%s has %d blocks, then %d" % [m.roof, blocks.size(), again.size()])
 		var door := AABB(Vector3(3.0 + size.x * 0.5 - 0.6, 0.3, -8.0 + size.y - 0.6), Vector3(1.2, 1.35, 1.2))
 		var middle := Vector3(3.0 + size.x * 0.5, 0, -8.0 + size.y * 0.5)
@@ -5245,6 +5258,24 @@ func _check_blueprints(number: int) -> void:
 			if door.intersects(AABB(at + middle - by * 0.5, by)):
 				bad.append("%s %s: something in the doorway at %s" % [m.roof, m.opening, at])
 				break
+		if plan.has("front") and i % 4 == 0: # everything up there rests on something
+			var boxes := blocks.map(func(b: Array) -> AABB: return AABB(b[Blueprint.AT] - b[Blueprint.SIZE] * 0.5, b[Blueprint.SIZE]).grow(0.06))
+			var held := {}
+			var next := []
+			for k in boxes.size():
+				if boxes[k].position.y < 0.1:
+					held[k] = true
+					next.append(k)
+			while not next.is_empty():
+				var k: int = next.pop_back()
+				for o in boxes.size():
+					if not held.has(o) and boxes[k].intersects(boxes[o]):
+						held[o] = true
+						next.append(o)
+			for k in boxes.size():
+				if not held.has(k) and blocks[k][Blueprint.SIDE] >= Front.HIGH:
+					bad.append("%s, %s: something floats at %s" % [m.roof, plan.front.lead, blocks[k][Blueprint.AT]])
+					break
 		if i % 3 == 0:
 			var way := Blueprint.way_up(plan)
 			for k in range(1, way.size()):
@@ -5252,6 +5283,8 @@ func _check_blueprints(number: int) -> void:
 					bad.append("the stairs are at %.2f where the way up is at %.2f" % [Blueprint.floor_at(plan, way[k]), way[k].y])
 					break
 	_check(bad.is_empty(), "240 houses hold together, with a free doorway (up to %d blocks) %s" % [most, str(bad.slice(0, 4))])
+	_check(leads.size() == Front.LEADS.size() and leads.values().min() > 6, "and every kind of front comes up: %s" % str(leads))
+	_check(Architect.size_in("tiny tea house") == -2 and Architect.size_in("room for a huge dog") == 0 and Front.wish("make it without a tower and with a bay window") == {"lead": "oriel", "not": "tower"}, "he hears how big it should be, and what goes on it")
 	_check_names()
 	_check_gardens(rng)
 	var temple := Manner.read("The temple has a pagoda roof with curved eaves. The timber walls are red.", "A temple")
@@ -5499,6 +5532,118 @@ func _check_gardens(rng: RandomNumberGenerator) -> void:
 
 
 ## Something enormous: ordered in the chat, thought of, built up to the end, talked about, and still there after loading.
+## Floors that move: he lays them, everybody finds out what they're for, and things of yours go along.
+func _check_belts(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	mind.with_pictures = false
+	if world.friend == null:
+		world.arrive()
+	var his := world.friend
+	for m in world.minds():
+		m.set_process(false)
+		m.with_pictures = false
+		m.use_rng_seed(number + (3 if m == his else 0))
+	var all := world.buildings
+	var moving := all.moving
+	main.player.position = Vector3(0, 0, 60)
+	for i in 5:
+		var next := Streets.missing(world)
+		if next.is_empty() or next.has("change"):
+			break
+		all.complete(all.begin(Streets.plan_for(world, next, Manner.born(rng), rng), {"name": next.key, "why": "street"}))
+	for said: String in ["make the street move", "can you build a moving walkway", "i want an escalator on the tower", "make the ramps on the tower move"]:
+		_check(his.talking.understand(said).get("building", "") == "moving walkway", "\"%s\" is an order for one" % said)
+	for said: String in ["don't make the floor move", "how do moving walkways work", "make the street wider", "let's move on"]:
+		_check(his.talking.understand(said).get("building", "") != "moving walkway", "\"%s\" isn't" % said)
+	his.talking.hear("make the east street move")
+	var has := func(b: Dictionary) -> bool: return b.phase == "done" and not b.plan.get("belts", []).is_empty()
+	var hours := _live(world, mind, func() -> bool: return all.list.any(has), 3600.0)
+	var streets := all.list.filter(has)
+	_check(not streets.is_empty() and moving.lines.size() >= 2, "he laid a floor that moves after %d minutes" % roundi(hours / 60.0))
+	if streets.is_empty():
+		await _close_world(main)
+		return
+	hours = _live(world, mind, func() -> bool: return his.architect.riding.knows and mind.architect.riding.knows, 5400.0)
+	_check(his.architect.riding.knows and mind.architect.riding.knows, "both know what it's for after %d minutes: he %s, the cat %s" % [roundi(hours / 60.0), his.architect.riding.knows, mind.architect.riding.knows])
+	for m in world.minds():
+		m._rest()
+		m.cat.position = Vector3(3, 0, 3 if m == his else 5)
+	var line: Dictionary = moving.lines[0]
+	var from: Vector2 = line.a - line.dir * 2.0
+	var to: Vector2 = line.b + line.dir * 1.5
+	var foot := world.ground.path(from, to)
+	var quick := moving.quicker(foot, from, to, CatMind.SPEED)
+	_check(quick != foot and quick.has(line.a - line.dir * 0.5), "they take it when that's quicker")
+	_check(moving.push(Vector3(line.a.x, 0, line.a.y) + Vector3(line.dir.x, 0, line.dir.y) * 4.0).length() > 2.0, "it's fast in the middle")
+	_check(moving.lines.any(func(l: Dictionary) -> bool: return l.dir.dot(line.dir) < -0.9), "and one comes back")
+	# What you put on it goes along, and you can take it off again.
+	var item := {"id": 900001, "type": "piece", "name": "test", "recipe": StarterDesigns.varied(rng, []), "seed": 3, "care": 1.0, "fondness": 0.5, "placed": 1, "podium": 0.0, "turn": 0, "at": [0.0, 0.0], "colors": ["c4523f", "3f8ac4", "e8c547", "5fae6b", "9a5fc4", "f0f0f0"]}
+	world.settle_in(item, line.a + line.dir * 1.8, 0)
+	for i in 600:
+		world.riders.live(0.05)
+	var went: float = (World.spot_of(item) - line.a).dot(line.dir)
+	_check(went > 5.0 and moving.push(Vector3(item.at[0], 0, item.at[1])) != Vector3.ZERO, "a thing goes along until the end: %.1f of %.1f m" % [went, line.long])
+	_check(not world.ground.is_bare(World.area_of(item).grow(-0.1)), "and stands there")
+	var spot := World.spot_of(item)
+	world.pocket_it(item, 0)
+	_check(world.ground.is_bare(Rect2(spot, Vector2.ZERO).grow(0.05)) and world.riders.going.is_empty(), "until you take it")
+	var beside := world.room_for(item, line.a + line.dir * 5.0)
+	_check(beside.is_finite() and not world.ground.is_on_a_way(Rect2(beside - World.size_of(item) * 0.5, World.size_of(item))), "they put their own things beside a street")
+	# High up it's a floor, too.
+	var ideas := Mega.think(rng, Mega.any_line(rng), "", {})
+	var plan := Mega.made(ideas[0][1], Vector2(110, -90), Manner.born(rng))
+	plan.moving = true
+	var big := all.begin(plan, {"name": "big"})
+	all.complete(big)
+	await _frames(2)
+	_check(all.ways.has_moving(), "the ways up a big one move")
+	for o in all.ways._big:
+		for way: Dictionary in o.form.ways:
+			if way.get("belt", 0.0) <= 0.0 or item.has("way"):
+				continue
+			for i in range(6, way.pts.size() - 8):
+				if Movers.moves(way, i) and Movers.moves(way, i + 6):
+					var along: Vector3 = ((way.pts[i + 1] - way.pts[i]) * Vector3(1, 0, 1)).normalized()
+					var at: Vector3 = way.pts[i] + o.at + along.cross(Vector3.UP) * way.belt * 0.5
+					var there := world.riders.place_on(Vector2(at.x, at.z), at.y)
+					_check(not there.is_empty() and world.riders.can_stand(item, there.spot, 0, there.up), "there's room on the ramp")
+					world.pocket[0] = {}
+					world.settle_in(item, there.spot, 0, there)
+					var before: float = item.up
+					for k in 100:
+						world.riders.live(0.05)
+					_check(item.has("way") and item.up > before + 0.3 and World.is_sound(item.duplicate(true)), "it rides up the ramp: %.1f to %.1f" % [before, item.get("up", 0.0)])
+					break
+	world.save()
+	var up: float = item.get("up", 0.0)
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	var again := world.by_id(900001)
+	_check(not again.is_empty() and absf(again.get("up", 0.0) - up) < 0.6 and again.has("way"), "and is still up there after loading: %s" % [again.get("up")])
+	_check(world.buildings.moving.lines.size() >= 2 and world.minds().all(func(m: CatMind) -> bool: return m.architect.riding.knows), "the belts still go, and nobody forgot what they are for")
+	for b in world.buildings.list.duplicate():
+		if b.name == "big":
+			world.buildings.give_up(b)
+	await _frames(3)
+	_check(not world.by_id(900001).has("way"), "when the big one is gone, it comes down")
+	# A car of yours, made by the creator.
+	var kit := Kit.new()
+	kit._world = world
+	var l: Dictionary = world.buildings.moving.lines[0]
+	var on := kit.drive(Vector3(l.a.x, 0, l.a.y) + Vector3(l.dir.x, 0, l.dir.y) * 4.0, atan2(-l.dir.x, -l.dir.y), 4.0, 0.1, 0.4)
+	_check(on.spot.distance_to(Vector3(l.a.x, 0, l.a.y)) > 4.55, "something on wheels goes along with it, and faster: %s" % [on])
+	await _close_world(main)
+	print("ok    floors that move")
+
+
 func _check_mega(number: int) -> void:
 	VoxelPiece.skip_meshes = true
 	var main := _open_world()

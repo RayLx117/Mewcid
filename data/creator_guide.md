@@ -74,7 +74,7 @@ Always end with `kit.done()` in some way: it's true when the animal had enough o
 
 ## The world
 
-Metres, y is up, the floor is flat at y = 0. Angle 0 looks to -Z; angles grow to the left. The cat is about 1.8 m tall and 2 m long, its back at 1.3 m. Things are 0.5 to 3 m, made of 10 cm cubes, and stand 1.5 m or more apart. **Anything goes.** This world is complete chaos, and scary, violent or strange is as welcome as sweet. What holds it together is the look (soft blocks, slowly shifting colors) and the animals. Whoever goes down can get up again, nobody is gone for good. No real money; no text on screen, it can't be read in this look.
+Metres, y is up, the ground is flat at y = 0, and his ramps and bridges go up from it (see Roads). Angle 0 looks to -Z; angles grow to the left. The cat is about 1.8 m tall and 2 m long, its back at 1.3 m. Things are 0.5 to 3 m, made of 10 cm cubes, and stand 1.5 m or more apart. **Anything goes.** This world is complete chaos, and scary, violent or strange is as welcome as sweet. What holds it together is the look (soft blocks, slowly shifting colors) and the animals. Whoever goes down can get up again, nobody is gone for good. No real money; no text on screen, it can't be read in this look.
 
 `thing` below is a number: above 0 for things in the world, below 0 for parts you made. 0 is nothing. The one doing it can be the cat, the raccoon **or the player**, and the same script serves all three.
 
@@ -100,6 +100,13 @@ Things
 - `where(thing) -> Vector3` (middle of its underside; for blocks and loose parts their middle), `turned(thing) -> float`, `size(thing) -> Vector3` width, height, length, `name_of(thing) -> String`
 - `take(thing) -> bool` first, then `move(thing, spot, angle, tilt := Vector2.ZERO)` every frame. `put_down(thing, spot)`
 - `blocked(spot, around := 0.5) -> bool` is something standing there? `free_spot(near, around := 1.0) -> Vector3`
+
+Roads, ramps, bridges (the raccoon builds them, many go high up; everything on wheels, runners or feet belongs on them)
+- `drive(spot, angle, speed, delta, around := 0.8) -> Dictionary` one step on: `{"spot", "tilt", "stuck"}`. It follows ramps up and down, goes along with floors that move, stops before things, walls and edges. Every frame: `var on := kit.drive(spot, angle, speed, delta)`, `spot = on.spot`, `kit.move(car, spot, angle, on.tilt)`, `kit.place(spot + Vector3(0, seat, 0), angle)`
+- `floor_at(spot) -> float` how high the floor is there. `moving(spot) -> Vector3` where a moving walkway carries whatever stands there, metres a second
+- `way(spot) -> Dictionary` `on` ("ground" "street" "ramp" "bridge" "ring" "link" "floor" "lift"), `along` Vector3, `wide`, `left`, `right` (metres to the edges), `steep`, `grip`, `strong` (tons), `air` (room above), `carries` (["drive", "rail", ...]), `ahead` [Vector3] its middle from here on. `can_use(spot, "drive", wide := 0.0, tons := 0.0) -> bool`
+- `way_to(from, to) -> Array` of Vector3 over streets, ramps and bridges
+- What the player drove somewhere stays where they left it
 
 Making (at most 220 at once)
 - `block(size, color, solid := false, shine := 0.0) -> int` a smooth box for walls, roofs, roads, water; solid can't be walked through; shine 1.0 is a lamp. Then `move()` it: it starts at the one doing it

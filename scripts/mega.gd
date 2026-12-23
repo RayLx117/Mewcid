@@ -36,6 +36,7 @@ const PANES := 2.0             # as cover: small windows all over, see building.
 ## Everything the idea comes to, in metres around its middle.
 class Form:
 	var idea: Dictionary
+	var plan := {}                     # what it belongs to
 	var rng := RandomNumberGenerator.new()
 	var hubs: Array[Dictionary] = []   # {"at": Vector2, "a0", "a1": how thick, "high", "dir", "start", "coil": bool, "hold", "columns": first angle, "count"}
 	var decks: Array[Dictionary] = []  # {"hub", "y", "in", "out", "off": Vector2, "wave", "waves", "turn", "land": angle, "cut": [middle, half], "hall": bool, "green"}
@@ -958,6 +959,7 @@ static func form_of(plan: Dictionary) -> Form:
 		if _known.size() > 5:
 			_known.erase(_known.keys()[0])
 		_known[key] = Form.new(plan.idea)
+	_known[key].plan = plan
 	return _known[key]
 
 
@@ -1050,6 +1052,8 @@ static func made(idea: Dictionary, at: Vector2, manner: Dictionary) -> Dictionar
 
 static func is_sound(p: Dictionary) -> bool:
 	var i: Variant = p.get("idea")
+	if p.has("moving") and not p.moving is bool:
+		return false
 	if not i is Dictionary or not i.has_all(["seed", "wide", "steep", "line", "line_of", "crown", "hubs", "moves"]) or not CROWNS.has(i.crown) or not i.line_of is String:
 		return false
 	var number := func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)
@@ -1268,6 +1272,11 @@ static func _road(out: Array, rails: Array, f: Form, w: Dictionary, tone: Callab
 			continue
 		if w.get("street", false) and i % 2 == 0: # the road in the middle of a street
 			_put(out, 3, mid + turned_as.y * 0.012, Vector3(0.14, 0.02, long * 0.7), Blueprint.GLOW, 0.9, 0.5, 0.0, turned_as)
+		var belt: float = Movers.lanes(f.plan, w)
+		if belt > 0.0 and Movers.moves(w, i): # keep right: one goes there, one comes back
+			for s: float in [1.0, -1.0]:
+				_put(out, 3, mid - turned_as.x * s * (belt * 0.5 + 0.05) + turned_as.y * 0.014, Vector3(belt - 0.04, 0.03, long - 0.1), Color("3d3f4a").lerp(stone, 0.22), 0.8, 0.0, Movers.ALONG, _along((b - a) * s))
+				out[-1].append(Movers.UP)
 		var hub: Vector2 = f.hubs[w.get("hub", 0)].at
 		if w.kind == "bridge" and (_inside(f, a) or _inside(f, b)): # it's on a floor already
 			continue

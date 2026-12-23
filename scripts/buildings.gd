@@ -14,6 +14,7 @@ var list: Array[Dictionary] = []
 var requests: Array[Dictionary] = [] # {"for", "by", "at"}
 
 var ways := Skyways.new()
+var moving := Movers.new()
 
 var _world: World
 var _shown := {}               # id -> Shown
@@ -23,6 +24,7 @@ var _of_part := {}             # id of a place -> building
 func setup(world: World) -> void:
 	_world = world
 	ways.setup(world)
+	moving.setup(world)
 
 
 func by_id(id: int) -> Dictionary:
@@ -310,6 +312,7 @@ func change(b: Dictionary, plan: Dictionary) -> void:
 	b.step = 0
 	b.phase = "drawing"
 	_show(b)
+	moving.renew()
 
 
 func _note(b: Dictionary) -> void:
@@ -345,6 +348,7 @@ func complete(b: Dictionary) -> void:
 	b.step = 0
 	b.phase = "done"
 	_show(b)
+	moving.renew()
 
 
 ## Not built after all, or the place is gone.
@@ -358,10 +362,12 @@ func give_up(b: Dictionary) -> void:
 		b.erase("next")
 		b.phase = "done"
 		_show(b)
+		moving.renew()
 		return
 	if b.has("part"):
 		_of_part.erase(int(b.part))
 	list.erase(b)
+	moving.renew()
 
 
 func forget_place(part: int) -> void:
@@ -376,12 +382,13 @@ func _process(delta: float) -> void:
 	for s: Shown in _shown.values():
 		s.live(delta, from)
 	ways.live(delta)
+	moving.live(delta)
 
 
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"list": list.duplicate(true), "requests": requests.duplicate(true)}
+	return {"list": list.duplicate(true), "requests": requests.duplicate(true), "walked": moving.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -420,6 +427,8 @@ func from_data(d: Variant) -> void:
 		list.append(b)
 		_note(b)
 		_show(b)
+	moving.from_data(d.get("walked"))
+	moving.renew()
 
 
 # --- What one sees of it -------------------------------------------------------------------
@@ -510,6 +519,8 @@ class Shown extends Node3D:
 		add_child(i)
 		return i
 
+	const RUNS := Mega.BASIS + 1   # how fast it moves by itself, see Movers
+
 	static func _multimesh(blocks: Array) -> MultiMesh:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -521,7 +532,7 @@ class Shown extends Node3D:
 			var k: Array = blocks[i]
 			mm.set_instance_transform(i, rest(k))
 			mm.set_instance_color(i, k[Blueprint.COLOR])
-			mm.set_instance_custom_data(i, Color(minf(k[Blueprint.SHADE], 1.2), k[Blueprint.LAMP], float(k[Blueprint.COVER]), fposmod(hash(k[Blueprint.AT]) * 0.001, 90.0)))
+			mm.set_instance_custom_data(i, Color(minf(k[Blueprint.SHADE], 1.2), k[Blueprint.LAMP], float(k[Blueprint.COVER]), k[RUNS] if k.size() > RUNS else fposmod(hash(k[Blueprint.AT]) * 0.001, 90.0)))
 		return mm
 
 	static func rest(k: Array) -> Transform3D:

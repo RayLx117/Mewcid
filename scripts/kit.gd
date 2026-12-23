@@ -6,7 +6,7 @@ extends RefCounted
 ## Things of this world have numbers above 0, parts an ability made itself have numbers below 0.
 
 const MOST_PARTS := 220         # that one ability may have around at once
-const REACH := 40.0             # metres from where it started
+const REACH := 400.0            # metres from where it started. His roads are long, and they go up
 const SAID := 3                 # sentences written down in one go
 
 var _world: World
@@ -54,7 +54,7 @@ func who() -> String:
 
 ## Where the one doing it is. y is how high.
 func me() -> Vector3:
-	return Vector3(_body.position.x, _lift, _body.position.z)
+	return Vector3(_body.position.x, _body.position.y if _who == "you" and not _carried else _lift, _body.position.z)
 
 
 ## Which way they look. 0 is -Z.
@@ -113,7 +113,7 @@ func place(spot: Vector3, angle: float) -> void:
 		return
 	_deeds += 1
 	_goal = Vector3.INF
-	_lift = clampf(spot.y, 0.0, 30.0)
+	_lift = clampf(spot.y, 0.0, 300.0)
 	if _who == "you":
 		_body.position = Vector3(spot.x, _lift, spot.z)
 		if _carried: # your eyes go along, and can still look around
@@ -331,7 +331,7 @@ func take(id: int) -> bool:
 				shape.disabled = true
 	for body in node.find_children("*", "StaticBody3D", true, false): # nobody gets pushed around by it
 		body.collision_layer = 0
-	node.position.y = 0.0
+	node.position.y = float(_homes[id].up) if _homes[id].has("way") else 0.0
 	_held[id] = node
 	return true
 
@@ -352,7 +352,7 @@ func move(id: int, spot: Vector3, angle: float, tilt := Vector2.ZERO) -> void:
 ## Puts something it took down at a place. If there's no room, it goes close to it.
 func put_down(id: int, spot: Vector3) -> void:
 	if _held.has(id):
-		_homes[id].at = Vector2(spot.x, spot.z)
+		_parks(id, spot)
 		_put_back(id)
 
 
@@ -362,7 +362,74 @@ func blocked(spot: Vector3, around := 0.5) -> bool:
 	if not is_finite(spot.x) or not is_finite(spot.z):
 		return true
 	var p := Vector2(spot.x, spot.z)
-	return not _world.ground.is_free(Rect2(p, Vector2.ZERO).grow(clampf(around, 0.05, 10.0)), Ground.GAP)
+	around = clampf(around, 0.05, 10.0)
+	var high := floor_at(spot)
+	if high > 0.3: # up on one of his ways: over the edge there's nothing
+		for i in 8:
+			var out := Vector2.from_angle(i * TAU / 8.0) * minf(around, 1.6)
+			if absf(floor_at(Vector3(p.x + out.x, high + 0.2, p.y + out.y)) - high) > 0.6:
+				return true
+		return _world.riders._is_taken({}, Rect2(p, Vector2.ZERO).grow(around), high)
+	return not _world.ground.is_bare(Rect2(p, Vector2.ZERO).grow(around))
+
+
+## How high the floor is there: 0 on the ground, more on a ramp, a bridge or a floor of his. A bit over the spot doesn't matter.
+func floor_at(spot: Vector3) -> float:
+	return maxf(_world.buildings.floor_at(spot + Vector3(0, 0.15, 0)), 0.0) if spot.is_finite() else 0.0
+
+
+## What kind of way that is: {"on": "ground", "street", "ramp", "bridge", "ring", "link", "floor" or "lift", "along": which way it
+## goes, "wide", "left", "right": metres to its edges, "steep", "grip", "strong": tons, "air": metres of room over it,
+## "carries": what may use it, "ahead": [Vector3] its middle from here on, "push": see moving(), "name"}
+func way(spot: Vector3) -> Dictionary:
+	return _world.buildings.ways.at(spot) if spot.is_finite() else {}
+
+
+## Good for "drive", "race", "rail", "roll", "ride", "pull", "slide", "land"...? wide: metres it needs, tons: what it weighs.
+func can_use(spot: Vector3, use: String, wide := 0.0, tons := 0.0) -> bool:
+	return spot.is_finite() and _world.buildings.ways.can(spot, use, wide, tons)
+
+
+## A way from here to there over streets, ramps and bridges, in points. Empty if there is none.
+func way_to(from: Vector3, to: Vector3) -> Array:
+	if not from.is_finite() or not to.is_finite():
+		return []
+	return _world.buildings.ways.route(from, to, false).map(func(row: Array) -> Vector3: return row[0])
+
+
+## Where the floor carries whatever stands there, in metres a second. Nothing on a floor that stands still.
+func moving(spot: Vector3) -> Vector3:
+	return _world.buildings.moving.push(spot) if spot.is_finite() else Vector3.ZERO
+
+
+## For everything with wheels, runners or feet: goes on from a spot, this far a second, the way it looks. It follows the slope, goes
+## along with a floor that moves, and stops before a wall, a thing and an edge: {"spot", "tilt": for move(), "stuck"}
+func drive(spot: Vector3, angle: float, speed: float, delta: float, around := 0.8) -> Dictionary:
+	var out := {"spot": spot, "tilt": Vector2.ZERO, "stuck": false}
+	if not spot.is_finite() or not is_finite(angle) or not is_finite(speed) or not is_finite(delta):
+		return out
+	var by := ahead(angle) * speed * delta + moving(spot) * delta
+	for step: Vector3 in [by, Vector3(by.x, 0, 0), Vector3(0, 0, by.z)]: # along the edge, if it can't go straight on
+		if step.length() < 0.0001:
+			continue
+		var to := spot + step
+		# What it stands in already doesn't hold it.
+		if not blocked(to, around) or blocked(spot, around) and not blocked(to + step.normalized() * around * 0.5, around * 0.5):
+			to.y = floor_at(to)
+			if absf(to.y - spot.y) < 0.75:
+				out.spot = to
+				break
+	out.stuck = by.length() > 0.0001 and out.spot == spot
+	var there: Vector3 = out.spot
+	var nose := floor_at(there + ahead(angle) * 0.5)
+	var tail := floor_at(there - ahead(angle) * 0.5)
+	var side := ahead(angle - PI * 0.5) * 0.4
+	if absf(nose - tail) < 0.6:
+		out.tilt.x = atan2(nose - tail, 1.0)
+	var lean := floor_at(there + side) - floor_at(there - side)
+	if absf(lean) < 0.5:
+		out.tilt.y = atan2(lean, 0.8)
+	return out
 
 
 ## A free place near there.
@@ -678,6 +745,17 @@ func _own_way() -> Vector2:
 	return Vector2(clampf(-best * 1.7, -1.0, 1.0), clampf(1.1 - 0.3 * absf(best), 0.4, 1.0))
 
 
+## Where it stands from now on.
+func _parks(id: int, spot: Vector3) -> void:
+	_homes[id].at = Vector2(spot.x, spot.z)
+	for key: String in ["way", "up", "on"]:
+		_homes[id].erase(key)
+	var high := _world.riders.place_on(_homes[id].at, spot.y) if spot.y > 0.25 else {}
+	if not high.is_empty():
+		_homes[id].way = high.way
+		_homes[id].up = high.up
+
+
 # --- Behind it -------------------------------------------------------------------------------
 
 ## Put into every loop by guard.gd: nothing may go round and round forever.
@@ -691,7 +769,7 @@ func _part(id: int) -> Node3D:
 
 
 func _is_fine(spot: Vector3) -> bool:
-	return spot.is_finite() and Vector2(spot.x - _from.x, spot.z - _from.z).length() < REACH and absf(spot.y) < 40.0
+	return spot.is_finite() and Vector2(spot.x - _from.x, spot.z - _from.z).length() < REACH and absf(spot.y) < 320.0
 
 
 func _recipe(name: String, parts: Array, colors: Array, loose_one := false) -> Dictionary:
@@ -759,7 +837,10 @@ func _put_back(id: int) -> void:
 	var spot: Vector2 = home.at
 	var size_now := World.size_of(item)
 	var up_there := _world.stacks.still_goes(item, home) # on top of something
-	if not up_there and (not _world.ground.is_free(Rect2(spot - size_now * 0.5, size_now), Ground.GAP - 0.4) or _is_somebody_at(spot, size_now)):
+	if home.has("way"): # on one of his
+		var there := _world.riders.place_on(spot, home.up)
+		up_there = not there.is_empty() and _world.riders.can_stand(item, spot, int(home.turn), there.up)
+	if not up_there and (not (_world.ground.is_bare(Rect2(spot - size_now * 0.5, size_now)) if _who == "you" else _world.ground.is_free(Rect2(spot - size_now * 0.5, size_now), Ground.GAP - 0.4)) or _is_somebody_at(spot, size_now)):
 		spot = _world.ground.find_plot(size_now, spot, _world.walkers(), _world.rng)
 		if not spot.is_finite():
 			spot = home.at
@@ -783,6 +864,10 @@ func _is_somebody_at(spot: Vector2, size_now: Vector2) -> bool:
 func _tidy_up() -> void:
 	_leave()
 	for id: int in _held.keys():
+		var stands: Node3D = _held[id]
+		if _who == "you" and is_instance_valid(stands) and Vector2(stands.position.x, stands.position.z).distance_to(_homes[id].at) > 1.0 and absf(stands.position.y - floor_at(stands.position)) < 0.4:
+			_homes[id].turn = posmod(roundi(stands.rotation.y / (PI * 0.5)), 4) # you parked it there
+			_parks(id, stands.position)
 		_put_back(id)
 	for node: Node3D in _parts.values():
 		if is_instance_valid(node):
@@ -796,5 +881,6 @@ func _tidy_up() -> void:
 			_body.position = Vector3(free.x, 0, free.y)
 	else:
 		_body.carried = false
-		if _carried and not _world.ground.is_walkable(Vector2(_body.position.x, _body.position.z)):
+		_carried = false
+		if _body.position.y < 1.0 and not _world.ground.is_walkable(Vector2(_body.position.x, _body.position.z)):
 			_body.position = Vector3(free.x, 0, free.y)

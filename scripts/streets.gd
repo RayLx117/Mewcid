@@ -4,7 +4,7 @@ extends RefCounted
 ## Four long streets run out of it, as far as anything stands beside them. From every door a side street leads to the next street
 ## there is. Beside them stand lamps and trees, where there is room. How they are paved is up to him.
 ## A plan: {"kind": "street", "area": around all of it, "seed", "manner", "runs": [[x, y, w, h], ...], "posts": [[x, y, see POSTS], ...], "key": which one it is,
-##   "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one}
+##   "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one, "belts" and "drives": see Movers}
 
 const T := Halls.TILE
 const SIDE := 3.4              # metres, a side street
@@ -194,6 +194,9 @@ static func plan_for(world: World, about: Dictionary, manner: Dictionary, rng: R
 	elif about.key.begins_with("long"):
 		plan.middle = before.get("middle", 1.0 if rng.randf() < 0.25 else 0.0)
 	plan.posts = before.get("posts", []) + posts_for(world, about, plan.manner, rng)
+	if not before.get("belts", []).is_empty(): # and what moves in it gets longer, too
+		plan.drives = before.get("drives", []).duplicate(true)
+		plan = Movers.into(world, plan) if not Movers.belts_for(world, plan).is_empty() else plan
 	return plan
 
 
@@ -201,6 +204,7 @@ static func solids(plan: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for p: Array in plan.posts:
 		out.append(Rect2(p[0], p[1], 0, 0).grow([0.17, 0.17, 0.4, 0.55, 0.4][int(p[2])]))
+	out.append_array(Movers.solids(plan))
 	return out
 
 
@@ -278,6 +282,8 @@ static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
 			elif lanes == 3 and i % 3 == 1:
 				Blueprint._add(out, 0, Vector3(mid.x, 0.014, mid.y), Vector3(absf(d.x) * 0.8 + e.x * 0.14, 0.008, absf(d.y) * 0.8 + e.y * 0.14), Blueprint.GLOW, 0.9, 0.55, false, 0.0, n + i)
 		n += steps
+	if plan.has("belts"):
+		Movers.blocks(out, plan, colors)
 	for i in plan.posts.size():
 		var p := Vector2(plan.posts[i][0], plan.posts[i][1]) - c
 		var from := out.size()
@@ -307,4 +313,4 @@ static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
 
 static func is_sound(p: Dictionary) -> bool:
 	var rows := func(list: Variant, n: int) -> bool: return list is Array and list.size() < 200 and list.all(func(r: Variant) -> bool: return r is Array and r.size() == n and r.all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)))
-	return p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and r[2] < 5.0) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)
+	return Movers.is_sound(p) and p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and r[2] < 5.0) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)

@@ -18,6 +18,8 @@ var can := {"walk": CAN.walk[0], "run": CAN.run[0], "jump": CAN.jump[0]}
 var runs := 0.0               # 0 to 1
 var up := 0.0                 # how fast you're going up, or down
 var floors: Callable          # how high the floor is at a spot, see buildings.gd
+var belts: Callable           # where the floor carries you, in metres a second, see movers.gd
+var _taken := Vector3.ZERO
 var field: LawField           # where you are now, things may move differently
 var pitch := 0.0:
 	set(value):
@@ -112,6 +114,9 @@ func _process(delta: float) -> void:
 			up = 0.0
 	velocity.y = up
 	var walked := velocity
+	var along: Vector3 = belts.call(position) if stands and belts.is_valid() and is_inside_tree() else Vector3.ZERO
+	_taken = _taken.lerp(along, 1.0 - exp(-7.0 * delta)) if stands else _taken # it takes you along, and you keep that when you jump
+	velocity += _taken
 	if law.has("wind"):
 		velocity += field.wind() * (0.55 if stands else 1.6)
 	var before := position.y

@@ -11,9 +11,9 @@ extends RefCounted
 
 const HIS := ["build", "study", "pedestal", "upstairs", "water", "model", "stroll"]
 const ITS := ["ask_room", "ask_home", "look_on", "look_in", "upstairs", "stroll"]
-const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "ask_walls", "look_on", "look_in", "water", "model", "stroll"]
-const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll"]
-const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_on_go", "look_in_go", "water_go", "model_go", "stroll_go"]
+const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "ask_walls", "look_on", "look_in", "water", "model", "stroll", "ride"]
+const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll", "ride_look", "ride", "ride_against"]
+const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_on_go", "look_in_go", "water_go", "model_go", "stroll_go", "ride_go", "ride_to", "ride_back"]
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
@@ -59,10 +59,12 @@ var _flaw := -1
 var _tries := 0
 var _street := {}             # the one that is missing, and when he last looked
 var _street_at := -1e5
+var riding: Riding             # floors that move, see there
 
 
 func _init(mind: CatMind) -> void:
 	_m = mind
+	riding = Riding.new(mind)
 
 
 func _f() -> Feelings:
@@ -95,6 +97,7 @@ func _wake() -> void:
 
 func wish(w: Dictionary) -> void:
 	var f := _f()
+	riding.wish(w)
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	if _his():
 		_wake()
@@ -145,6 +148,7 @@ func start(what: String) -> bool:
 	var ok := false
 	match what:
 		"build": ok = _go_on()
+		"ride": ok = riding.start()
 		"study":
 			_m.go_surfing(to_look_up())
 			ok = true
@@ -387,11 +391,14 @@ func _next_job(only_look := false) -> Dictionary:
 		_street_at = _f().age
 		_street = Streets.missing(world)
 	if only_look:
-		if not _street.is_empty():
+		if not _street.is_empty() or not _all().moving.wanted().is_empty() and _ago("belts") > 600.0:
 			return {"what": "?"}
 		if wants_green or wants_great or wants_work or wants_mega:
 			return {"what": "?"}
 		return {"what": "?"} if not bare.is_empty() or not plain.is_empty() or not _could_have_loft().is_empty() else {}
+	var belt := _all().moving.wanted()
+	if not belt.is_empty() and _ago("belts") > 600.0 and _m._rng.randf() < 0.6: # everybody walks there
+		return {"what": "belts", "b": belt}
 	if not _street.is_empty() and (_street.key == "lobby" or _street.key.begins_with("long")) and _m._rng.randf() < 0.75: # what everything else hangs on
 		return {"what": "street"}
 	bare.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
@@ -542,12 +549,15 @@ func _begin(job: Dictionary) -> bool:
 				_stop_wanting.call_deferred()
 			if Mega.is_order(r.get("building", "")) and _new_mega(r):
 				return true
+			if Movers.is_order(r.get("building", "")):
+				return _new_belts(_street_for(r), r.by, YourWords._has("\\b(?:all|every|everywhere|each)\\b", r.words) != null)
 			if Monument.ORDERS.has(r.get("building", "")):
 				return _new_work(r)
 			if GREENS.has(r.get("building", "")):
 				var asked := Manner.read(r.words, r.building)
 				return _new_garden(asked.get("garden", GREENS[r.building]), r.for if r.for != r.building else "", r.by)
 			var grand: Array = GRAND.get(r.get("building", ""), [])
+			var size := size_in(r.get("words", ""))
 			if r.has("home"):
 				var home := world.order.start_home(r.home, rng)
 				if home.is_empty():
@@ -556,8 +566,12 @@ func _begin(job: Dictionary) -> bool:
 				_b = _new_house(home, "", r.by)
 				_ordered = {}
 				return not _b.is_empty()
-			var p := order.start_room(r.for, rng, Vector2i(grand[0], grand[1]) if not grand.is_empty() else Vector2i.ZERO)
-			if p.is_empty() and not grand.is_empty(): # no room for that much of it
+			var tiles := _tiles_for(size, grand)
+			var p := order.start_room(r.for, rng, tiles)
+			while p.is_empty() and tiles.x > 6 and size > 0: # as big as there is room for
+				tiles -= Vector2i(1, 1)
+				p = order.start_room(r.for, rng, tiles)
+			if p.is_empty() and (not grand.is_empty() or size != 0): # no room for that much of it
 				p = order.start_room(r.for, rng)
 			if p.is_empty():
 				return false
@@ -601,6 +615,7 @@ func _begin(job: Dictionary) -> bool:
 			_b.phase = "drawing"
 			f.feel("he plans a street", {"interest": 0.2, "calm": 0.05}, "Around the computer nobody builds anything. That's where everybody arrives. Only ways, and one or two nice things. I'm very strict about it." if about.key == "lobby" else "A city without streets is just things standing around. This one goes %d steps, straight as a tail in winter.|Every door looks at something. \"%s\" should look at a street." % [roundi(maxf(plan.area[2], plan.area[3]) / 0.7), about.part.name if about.has("part") else "The middle"])
 			return true
+		"belts": return _new_belts(job.b, "")
 		"great": return _new_great_one()
 		"mega": return _new_mega({})
 		"work": return _new_work({})
@@ -648,6 +663,74 @@ func _begin(job: Dictionary) -> bool:
 			f.feel("everybody walks there", {"interest": 0.2}, "I counted. Everybody walks to %s this way. A street like that needs %s." % [world.halls.goes_to(h), {"trees": "trees on both sides", "lamps": "lamps"}.get(line, "arches")])
 			return true
 	return false
+
+
+## The long street that somebody means: by its name, by where they stand, or the one everybody walks along.
+func _street_for(r: Dictionary) -> Dictionary:
+	var could := _all().done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "street" and b.plan.key.begins_with("long") and b.plan.get("belts", []).is_empty() and not Movers.belts_for(_m._world, b.plan).is_empty())
+	var tall := _all().done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "mega" and not b.plan.get("moving", false))
+	for b: Dictionary in tall:
+		if YourWords._has("\\b(?:ramps?|spirals?|bridges?|towers?|mega ?(?:structures?|buildings?)?|up there|going up|way up)\\b", r.words) or r.words.to_lower().contains(str(b.name).to_lower()):
+			return b
+	if could.is_empty():
+		return tall[0] if not tall.is_empty() else {}
+	for i in 4:
+		if YourWords._has("\\b%s\\b" % ["east", "south", "west", "north"][i], r.words):
+			for b: Dictionary in could:
+				if b.plan.key == "long %d" % i:
+					return b
+	var at := Vector2(r.near[0], r.near[1]) if r.has("near") else CatMind._flat(_m._world.player.position)
+	var worth := func(b: Dictionary) -> float: # near you, and walked a lot
+		var a := Blueprint.area_of(b.plan)
+		return _all().moving.walked.get(b.plan.key, 0.0) * 0.05 - at.distance_to(at.clamp(a.position, a.end))
+	could.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return worth.call(a) > worth.call(b))
+	return could[0]
+
+
+## A floor that moves, in a street that is there. all: one after the other, until every long street has some.
+func _new_belts(b: Dictionary, by: String, all := false) -> bool:
+	var f := _f()
+	_since.belts = f.age
+	if b.is_empty():
+		if by != "":
+			var has := _all().done().any(func(o: Dictionary) -> bool: return not o.plan.get("belts", []).is_empty())
+			f.write("Somebody wants a floor that moves, but %s" % ("every long street has one already. I went and looked at them all. They go." if has else "there's no street here that is long enough. It would be over before it begins. Streets first."))
+			f.say("they all move already.|every long street has one. go ride." if has else "too short here. a belt needs a long street.", "idea", 1.0)
+		return false
+	if b.plan.kind == "mega":
+		return _moves_it(b, by)
+	var plan := Movers.into(_m._world, b.plan)
+	if plan.is_empty():
+		return false
+	var before: bool = not b.plan.get("belts", []).is_empty()
+	_b = b
+	_b.changed = f.age
+	_b.why = "belts"
+	if by != "":
+		_b.wished = by
+	_all().change(_b, plan)
+	if all and _all().requests.size() < 5:
+		_all().requests.append({"for": "moving walkway", "by": by, "at": f.age, "words": "all of them", "building": "moving walkway"})
+	var steps := roundi(_all().moving.walked.get(plan.key, 0.0) / 0.7)
+	f.feel("he lays a floor that moves", {"interest": 0.3, "joy": 0.15}, "There's something in the way of the belt in \"%s\". The belt is wrong, then. I'll cut it so everybody can get across." % _b.name if before else
+		("I counted. %d steps in \"%s\", and every one of them by foot. That's enough walking. The floor can do some of it. One side goes out, one side comes home, and in front of the doors it stands still." % [steps, _b.name] if by == "" or steps > 200 else
+		"A floor that moves, in \"%s\". It begins slowly so nobody falls over, then it's fast, then it's slow again. One side goes out and the other one comes home. In front of the doors it stands still." % _b.name))
+	return true
+
+
+## The ways up one of his very big ones start to move.
+func _moves_it(b: Dictionary, by: String) -> bool:
+	var f := _f()
+	var plan: Dictionary = b.plan.duplicate(true)
+	plan.moving = true
+	_b = b
+	_b.changed = f.age
+	_b.why = "belts"
+	if by != "":
+		_b.wished = by
+	_all().change(_b, plan)
+	f.feel("he lays a floor that moves", {"interest": 0.3, "joy": 0.15}, "\"%s\" is high, and everybody has only so many legs. So now the road goes up by itself. Right side up, left side down. Past the floors it stands still, so one can get off." % _b.name)
+	return true
 
 
 ## Open ground turns into a garden, where one is missing or where somebody wants one.
@@ -826,6 +909,7 @@ func _new_mega(request: Dictionary) -> bool:
 		_since.no_mega = f.age
 		return false
 	var plan := Mega.made(idea, at, _manner_for(about))
+	plan.moving = riding.knows or rng.randf() < 0.35 or Movers.is_in(request.get("words", "")) # nobody wants to walk up all that
 	if not Mega.is_sound(plan) or not _all().could_stand(plan, []):
 		_since.no_mega = f.age
 		return false
@@ -938,6 +1022,13 @@ func redraw(b: Dictionary, words: String) -> bool:
 		if asked.is_empty() and plan == old: # he heard that you want something, but not what
 			plan.manner = _manner_for(b.get("for", ""))
 			plan.manner.high = high
+		if YourWords._has("\\b(?:smaller|lower|shorter|less (?:tall|high|big))\\b", words):
+			plan.rise = maxi(int(plan.get("rise", 0)) - 1, 0)
+		var lead: String = old.get("front", {}).get("lead", "")
+		var wish := Front.wish(words)
+		_think_about(plan, b.get("for", ""), words)
+		if wish.lead == "" and wish.not == "" and lead != "" and not asked.is_empty() and Front.can_have(plan): # that part stays, if nobody said anything about it
+			plan.front = Front.think(plan, rng, b.get("for", ""), lead, {lead: 3.0})
 	if plan.is_empty() or not all.could_stand(plan, []) and b.plan.is_empty():
 		return false
 	b.words = (str(b.get("words", "")) + " " + words).strip_edges().right(200)
@@ -994,6 +1085,7 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 			m.high = clampf(maxf(m.high, _ordered.high), Manner.RANGES.high[0], Manner.RANGES.high[1])
 		var plan := all.plan_house(p, m, rng, "house" if (high or not _ordered.is_empty()) and i < 3 else ("pavilion" if i == 3 else ""), quirks)
 		var grand: Array = _ordered.get("grand", GRAND.get(_ordered.get("building", ""), []))
+		var size := size_in(_ordered.get("words", ""))
 		if not grand.is_empty() and plan.sort == "house":
 			plan.rise = grand[2]
 			plan.top = grand[3]
@@ -1001,7 +1093,9 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 				plan.manner.roof = "gable"
 		elif plan.sort == "house" and plan.area[2] > 9.0 and rng.randf() < 0.06:
 			plan.top = "turrets"
-		if (high or rng.randf() < 0.35) and plan.sort in ["house", "studio"] and i < 3:
+		if size != 0 and plan.sort == "house":
+			plan.rise = clampi(int(plan.get("rise", 0)) + (1 if size > 1 else (-2 if size < 0 else 0)), 0, 3)
+		if size > -2 and (high or rng.randf() < 0.35) and plan.sort in ["house", "studio"] and i < 3:
 			all.add_loft(plan, p, rng)
 		if not all.could_stand(plan, old):
 			continue
@@ -1011,13 +1105,56 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 			if not colors.is_empty():
 				Blueprint.picture(plan, recipe, colors)
 				plan.thing = about
+		_think_about(plan, about, _ordered.get("words", ""))
 		return plan
 	return {}
+
+
+## How it looks from outside. He thinks about what he read, about what you said, and about what stands here already.
+func _think_about(plan: Dictionary, about: String, words: String) -> void:
+	plan.erase("front")
+	var likes := {}
+	for m: Dictionary in learned:
+		if m.get("front") is String:
+			likes[m.front] = minf(likes.get(m.front, 0.0) + 0.12, 0.5)
+	var before := _all().list.filter(func(b: Dictionary) -> bool: return not Buildings.plan_of(b).get("front", {}).is_empty() and Buildings.plan_of(b).get("seed") != plan.get("seed"))
+	for i in before.size(): # not the same again, and the ones he just built least of all
+		var lead: String = Buildings.plan_of(before[i]).front.lead
+		likes[lead] = likes.get(lead, 0.0) - (0.9 if i >= before.size() - 2 else (0.3 if i >= before.size() - 5 else 0.0))
+	var wish := Front.wish(words)
+	if wish.not != "":
+		likes[wish.not] = -9.0
+	var front := Front.think(plan, _m._rng, about, wish.lead, likes)
+	if not front.is_empty():
+		plan.front = front
+
+
+## How big somebody wants it: -2 tiny, -1 small, 0 they didn't say, 1 big, 2 huge. Only what they say about the building counts, not about who it's for.
+static func size_in(words: String) -> int:
+	var cut := YourWords._has("^(.*?)(?:\\b(?:for|about|with|where|that|full of)\\b|$)", words)
+	var mine := cut.get_string(1) if cut else words
+	for row: Array in [["tiny|teeny|itty|mini|miniature|micro|minuscule|smallest|teensy|weensy|wee", -2], ["huge|giant|enormous|gigantic|massive|colossal|humongous|immense|biggest|ginormous|monster|mega", 2],
+			["small|little|cozy|cosy|compact|smaller|modest", -1], ["big|large|spacious|bigger|roomy|grand|great", 1]]:
+		if YourWords._has("\\b(?:%s)\\b" % row[0], mine):
+			return row[1]
+	return 0
+
+
+## In tiles. grand: a line of GRAND, or [].
+func _tiles_for(size: int, grand: Array) -> Vector2i:
+	if size == 0:
+		return Vector2i(grand[0], grand[1]) if not grand.is_empty() else Vector2i.ZERO
+	var t := Vector2(grand[0], grand[1]) if not grand.is_empty() else Vector2(_m._rng.randf_range(5.6, 7.2), _m._rng.randf_range(5.6, 7.2))
+	t *= {-2: 0.62, -1: 0.8, 1: 1.25, 2: 1.65}[size]
+	return Vector2i(clampi(roundi(t.x), 4, 13), clampi(roundi(t.y), 4, 13))
 
 
 # --- Step by step --------------------------------------------------------------------------
 
 func next(doing: String) -> void:
+	if doing.begins_with("ride"):
+		riding.next(doing)
+		return
 	match doing:
 		"measure_out": _m._be("measure", _m._rng.randf_range(1.2, 2.2))
 		"measure": _put_a_stake()
@@ -1495,6 +1632,8 @@ func _is_finished() -> void:
 			if o:
 				o.feelings.feel("it saw how high that is", {"interest": 0.35, "joy": 0.15, "them.liking": 0.08}, "I looked up at \"%s\" and kept looking up. There are little houses on it. He made a place where the sky was." % _b.name)
 				o.architect._since.erase("upstairs")
+		if plan.has("front") and not plan.front.says.is_empty():
+			f.write("\"%s\" has %s. %s" % [_b.name, Front.told(plan.front), Exchange.first_part(plan.front.says[0]).left(1).to_upper() + Exchange.first_part(plan.front.says[0]).substr(1)])
 		if not plan.quirks.is_empty():
 			var q: String = plan.quirks[0]
 			f.write({"crooked window": "One window hangs a little. I saw it. It stays. It's looking at something.", "odd block": "There's one block in there that doesn't belong. That's how it knows it's mine.", "mouse door": "I made a small door as well. Nobody asked. Somebody small will be glad.",
@@ -1513,8 +1652,16 @@ func _is_finished() -> void:
 			world.mind.feelings.feel("it got the room it asked for", {"joy": 0.4, "them.liking": 0.15, "them.trust": 0.12, "safety": 0.15}, "He built it. A whole room for %s. Everything about %s can live there now." % [_b.for, _b.for])
 			world.mind.feelings.say("it has a room now.", "happy", 0.95)
 	else:
-		f.feel("he changed a building", {"pride": 0.2, "joy": 0.12}, {"doorway": "\"%s\" has another door now. The way goes right through.", "longer": "\"%s\" got longer. Everything ends where I stop. That's a lot to be in charge of.", "better": "\"%s\" looks like I meant it now.", "loft": "\"%s\" has an upstairs now. Everything looks smaller from there, even the cat."}.get(_b.get("why", ""), "\"%s\" is different now. Better different.") % _b.name if _b.get("why", "") != "arches" else "")
+		f.feel("he changed a building", {"pride": 0.2, "joy": 0.12}, {"doorway": "\"%s\" has another door now. The way goes right through.", "belts": "The floor in \"%s\" walks by itself now. I only had to explain it to the motor once.", "longer": "\"%s\" got longer. Everything ends where I stop. That's a lot to be in charge of.", "better": "\"%s\" looks like I meant it now.", "loft": "\"%s\" has an upstairs now. Everything looks smaller from there, even the cat."}.get(_b.get("why", ""), "\"%s\" is different now. Better different.") % _b.name if _b.get("why", "") != "arches" else "")
 	_since.build = f.age
+	if not first and _b.get("why", "") == "belts": # whoever builds it tries it first
+		_b.wished = ""
+		_since.erase("ride")
+		var o := world.other_of(_m.whose)
+		if o:
+			o.architect._since.erase("ride")
+		if riding.start():
+			return
 	_m._rest()
 
 
@@ -2054,6 +2201,7 @@ func tick(delta: float) -> void:
 	if _his():
 		_look_for_guests()
 	match _m.doing:
+		"ride", "ride_look", "ride_against": riding.tick(delta)
 		"raise": _raise(delta)
 		"up": _on_the_stairs(delta)
 		"sketch":
@@ -2089,6 +2237,7 @@ func _look_for_guests() -> void:
 
 func look_at() -> Vector3:
 	match _m.doing:
+		"ride", "ride_look", "ride_against": return riding.look_at()
 		"permit", "ask_room":
 			var o := _m._world.other_of(_m.whose)
 			return o.cat.position + Vector3(0, 1.0, 0) if o else Vector3.INF
@@ -2112,7 +2261,7 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "since": _since.duplicate(), "built": built}
+	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -2141,6 +2290,7 @@ func from_data(d: Variant) -> void:
 		for kind: String in d.since:
 			if d.since[kind] is float and is_finite(d.since[kind]):
 				_since[kind] = d.since[kind]
+	riding.from_data(d.get("rides"))
 	built = int(d.built) if d.get("built") is float or d.get("built") is int else 0
 
 

@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ##   {"on": "ground" | "street" | "ramp" | "bridge" | "ring" | "link" | "floor" | "lift", "y": how high, "up": which way is up there,
 ##    "along": which way it runs, "wide": metres, "left", "right": metres to each edge, "steep": rise for each metre, "grip": 0 to 1,
-##    "carries": what may use it (see USES), "air": metres of room above it, "strong": tons it holds, "ahead": the way from here on, "name"}
+##    "push": where it carries whoever stands there, in metres a second (see Movers), "carries": what may use it (see USES), "air": metres of room above it, "strong": tons it holds, "ahead": the way from here on, "name"}
 ##
 ## Ways are always wide enough, never steep, never blocked and always lead somewhere: Mega takes care of that when it draws them.
 
@@ -30,9 +30,21 @@ var changes := 0
 
 var _world: World
 var _big: Array[Dictionary] = []   # {"b", "form", "at": Vector3, "area": Rect2, "cells": {Vector2i: [[way, index], ...]}}
-var _net := AStar3D.new()
+var _net := Net.new()
 var _kind := {}                    # point of the net -> "lift" for the ones one is carried between
 var _ends: Array[int] = []         # points on the ground
+
+
+## Along a belt one is quicker. Straight ahead is never shorter than this thinks, so it always finds the best way.
+class Net extends AStar3D:
+	var quick := {}                # points on a belt -> how many times as fast one is there
+
+	func _compute_cost(a: int, b: int) -> float:
+		var far := get_point_position(a).distance_to(get_point_position(b))
+		return far / quick[a] if quick.has(a) and quick.has(b) else far
+
+	func _estimate_cost(a: int, b: int) -> float:
+		return get_point_position(a).distance_to(get_point_position(b)) * (0.35 if not quick.is_empty() else 1.0)
 
 
 func setup(world: World) -> void:
@@ -46,6 +58,7 @@ func add(b: Dictionary) -> void:
 	var c := Blueprint.area_of(b.plan).get_center()
 	var one := {"b": b, "form": f, "at": Vector3(c.x, 0, c.y), "area": Blueprint.area_of(b.plan), "cells": {}}
 	for w in f.ways:
+		w.belt = Movers.lanes(b.plan, w)
 		var n: int = w.pts.size()
 		for i in (n if w.get("ring", false) else n - 1):
 			var p: Vector3 = w.pts[i]
@@ -119,6 +132,48 @@ func _under(o: Dictionary, p: Vector3) -> Dictionary:
 	return best
 
 
+## Which of his big ones that is there, how high, and which way is up: {"of", "y", "up"}, or nothing.
+func whose(p: Vector3) -> Dictionary:
+	for o in _big:
+		if o.area.has_point(Vector2(p.x, p.z)):
+			var hit := _under(o, p)
+			if not hit.is_empty():
+				var up := Vector3.UP
+				if hit.has("way"):
+					var a: Vector3 = hit.way.pts[hit.i]
+					var along: Vector3 = (hit.way.pts[(hit.i + 1) % hit.way.pts.size()] - a).normalized()
+					up = along.cross(Vector3.UP).cross(along).normalized()
+				return {"of": int(o.b.id), "y": hit.y, "up": up}
+	return {}
+
+
+func has_moving() -> bool:
+	return not _net.quick.is_empty()
+
+
+## The belts up there, see Movers.push.
+func push(p: Vector3) -> Vector3:
+	if _net.quick.is_empty():
+		return Vector3.ZERO
+	for o in _big:
+		if o.area.has_point(Vector2(p.x, p.z)):
+			var hit := _under(o, p)
+			if hit.has("way") and p.y - hit.y < 0.7:
+				return _belt(hit)
+	return Vector3.ZERO
+
+
+static func _belt(hit: Dictionary) -> Vector3:
+	var w: Dictionary = hit.way
+	if w.get("belt", 0.0) <= 0.0 or not Movers.moves(w, hit.i) or absf(hit.side) < 0.03 or absf(hit.side) > w.belt + 0.05:
+		return Vector3.ZERO
+	var along: Vector3 = w.pts[hit.i + 1] - w.pts[hit.i]
+	var d := Vector2(along.x, along.z).normalized()
+	var mid: float = w.belt * (0.5 if hit.side > 0.0 else -0.5) # it goes round the bend, so it holds you in the middle a little
+	var to := d * Movers.UP * (1.0 if hit.side < 0.0 else -1.0) + d.orthogonal() * clampf((mid - hit.side) * 0.5, -0.4, 0.4) # keep right
+	return Vector3(to.x, 0, to.y)
+
+
 # --- What it is made for --------------------------------------------------------------------
 
 ## Everything there is to know about the ground at a spot, see above. far: how many metres of "ahead".
@@ -153,7 +208,9 @@ func at(p: Vector3, far := 12.0) -> Dictionary:
 			i += 1
 			if i > hit.i + n:
 				break
-		return _told(w.kind, hit.y, (b - a).normalized(), w.wide, Vector2(w.wide * 0.5 + hit.side, w.wide * 0.5 - hit.side), (b.y - a.y) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.01), ahead, o.b.name)
+		var told := _told(w.kind, hit.y, (b - a).normalized(), w.wide, Vector2(w.wide * 0.5 + hit.side, w.wide * 0.5 - hit.side), (b.y - a.y) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.01), ahead, o.b.name)
+		told.push = _belt(hit)
+		return told
 	var here := Vector2(p.x, p.z)
 	for r in Streets.all(_world):
 		if r.has_point(here) and p.y < 1.0:
@@ -166,14 +223,16 @@ func at(p: Vector3, far := 12.0) -> Dictionary:
 					ahead.append(Vector3(q, 0, r.get_center().y) if long else Vector3(r.get_center().x, 0, q))
 			var side: float = (here - r.get_center()).y if long else -(here - r.get_center()).x
 			var wide: float = minf(r.size.x, r.size.y)
-			return _told("street", 0.0, Vector3.RIGHT if long else Vector3.BACK, wide, Vector2(wide * 0.5 + side, wide * 0.5 - side), 0.0, ahead, "a street")
+			var told := _told("street", 0.0, Vector3.RIGHT if long else Vector3.BACK, wide, Vector2(wide * 0.5 + side, wide * 0.5 - side), 0.0, ahead, "a street")
+			told.push = _world.buildings.moving.push(p)
+			return told
 	return _told("ground", 0.0, Vector3.FORWARD, 100.0, Vector2(50, 50), 0.0, [], "the floor")
 
 
 func _told(on: String, y: float, along: Vector3, wide: float, edges: Vector2, steep: float, ahead: Array, called: String) -> Dictionary:
 	var kind: Dictionary = USES[on]
 	return {"on": on, "y": y, "along": along, "up": along.cross(Vector3.UP).cross(along).normalized(), "wide": wide, "left": edges.x, "right": edges.y, "steep": steep, "grip": kind.grip, "strong": kind.strong,
-		"carries": kind.carries.filter(func(u: String) -> bool: return wide >= NEEDS.get(u, 0.0)), "air": Mega.HEAD if on in ["ramp", "link", "lift"] else 6.0, "ahead": ahead, "name": called}
+		"carries": kind.carries.filter(func(u: String) -> bool: return wide >= NEEDS.get(u, 0.0)), "air": Mega.HEAD if on in ["ramp", "link", "lift"] else 6.0, "ahead": ahead, "name": called, "push": Vector3.ZERO}
 
 
 ## Could something of this kind use it? For a word nobody has thought of yet it depends on the room, the weight and how steep it is.
@@ -191,6 +250,7 @@ func can(p: Vector3, use: String, wide := 0.0, tons := 0.0) -> bool:
 func _connect() -> void:
 	changes += 1
 	_net.clear()
+	_net.quick.clear()
 	_kind.clear()
 	_ends.clear()
 	var id := 0
@@ -217,6 +277,8 @@ func _connect() -> void:
 				if w.pts.size() > 40 and i % 2 == 1 and i < w.pts.size() - 1 and not w.get("ring", false):
 					continue
 				_net.add_point(id, w.pts[i] + o.at)
+				if w.get("belt", 0.0) > 0.0 and Movers.moves(w, i):
+					_net.quick[id] = 1.0 + Movers.UP / 1.4
 				if not ids.is_empty():
 					_net.connect_points(ids[-1], id)
 				ids.append(id)
@@ -306,7 +368,11 @@ func route(from: Vector3, to: Vector3, lift := true) -> Array:
 	var out := []
 	var ids := _net.get_id_path(a, b)
 	for i in ids.size():
-		out.append([_net.get_point_position(ids[i]), _kind.has(ids[i])])
+		var p := _net.get_point_position(ids[i])
+		if _net.quick.has(ids[i]): # keep right, that's the side that goes there
+			var way := _net.get_point_position(ids[mini(i + 1, ids.size() - 1)]) - _net.get_point_position(ids[maxi(i - 1, 0)])
+			p += Vector3(way.x, 0, way.z).normalized().cross(Vector3.UP) * 0.8
+		out.append([p, _kind.has(ids[i])])
 	return out
 
 

@@ -11,7 +11,7 @@ extends RefCounted
 ## Who finds the words: the big mind you linked (far_mind.gd) for what is hard, the small model on this computer (brain.gd)
 ## for the rest, and its instinct if there is neither. What really happens goes through deeds.gd in all three cases.
 
-const BUILDINGS := Mega.ORDERS + "|house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|restaurant|bakery|arcade|stadium|hotel|zoo|hospital|aquarium|cinema|movie theater|police station|fire station|supermarket|planetarium|bathhouse|tavern|clubhouse|bookstore|laboratory|farm|post office|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
+const BUILDINGS := Mega.ORDERS + "|" + Movers.ORDERS + "|house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|restaurant|bakery|arcade|stadium|hotel|zoo|hospital|aquarium|cinema|movie theater|police station|fire station|supermarket|planetarium|bathhouse|tavern|clubhouse|bookstore|laboratory|farm|post office|meadow|pond|fountain|statue|sculpture|monument|colossus|memorial|obelisk|totem pole|column|arch"
 const LOOKS := "big|bigger|huge|giant|small|smaller|little|tiny|tall|taller|high|higher|low|lower|shorter|wide|wider|narrow|narrower|long|longer|round|rounder|darker|brighter|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
 const DEEDS := ["nothing", "come", "follow", "leave", "play", "sleep", "look", "make", "draw", "act", "look up"] # what the small model may choose
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
@@ -158,6 +158,8 @@ func understand(text: String) -> Dictionary:
 			return {"kind": "build", "about": "bridge", "building": "bridge", "words": Gate.cut(Gate.plain(spans.get_string(1) + spans.get_string(2)), 160)}
 		if any:
 			return {"kind": "build", "about": "tower", "building": "tower", "words": Gate.cut(Gate.plain(any.get_string(1)), 160)}
+	if Movers.wished(said):
+		return {"kind": "build", "about": "moving walkway", "building": "moving walkway", "words": Gate.cut(Gate.plain(said), 160)}
 	for t: Array in _tests:
 		var hit: RegExMatch = (t[1] as RegEx).search(said)
 		if hit and t[0] == "sweet" and _is_about_others(said):

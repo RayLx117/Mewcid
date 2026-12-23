@@ -47,6 +47,9 @@ const WORDS := [
 	["green roof|roof garden|living wall|vertical garden|ivy|climbing plants?|vines?|overgrown|sustainable|biophilic", {"green": 1.0}],
 	["formal garden|parterre|topiary|versailles|knot garden|baroque garden|hedges", {"garden": "parterre"}],
 	["landscape garden|english garden|park|parkland|meadow|woodland|lake|wildflowers?", {"garden": "wild", "green": 0.7}],
+	["(?:bell |clock |corner |church |round )?towers?|turrets?|campanile|minarets?|steeples?|spires?", {"front": "tower"}], ["penthouses?|set-?backs?|stepped|tiered|roof terraces?|ziggurats?", {"front": "stacked"}],
+	["gable front|gabled facade|pediments?|dutch gables?|stepped gables?", {"front": "gable"}], ["porticos?|portals?|grand entrance|propylaea|main entrance", {"front": "portal"}],
+	["bay windows?|oriels?|oriel windows?|bow windows?|mashrabiya|balcon(?:y|ies)", {"front": "oriel"}], ["dormers?|cupolas?|roof lanterns?|skylights?|mansard", {"front": "roof"}],
 	["zen garden|rock garden|dry landscape|karesansui|raked|moss garden|japanese garden", {"garden": "zen", "tree": "cloud"}],
 	["pond", {"garden": "wild"}],
 	["orchard|fruit trees?|cherry blossoms?|apple trees?", {"garden": "orchard", "tree": "blossom"}],
@@ -118,7 +121,7 @@ static func read(text: String, title: String) -> Dictionary:
 	if high > 1.5 and wide > 1.5:
 		out.high = clampf(10.0 * high / wide, RANGES.high[0], RANGES.high[1])
 		why.high = "%s metres high, %s metres wide" % [String.num(high, 1), String.num(wide, 1)]
-	if out.is_empty():
+	if out.is_empty() or out.size() == 1 and out.has("front"): # a tower alone can be anything
 		return {}
 	out.name = Gate.cut(title, 40)
 	out.why = why

@@ -370,6 +370,7 @@ func tick(delta: float) -> void:
 	_settling.tick(delta)
 	counting.tick(delta)
 	architect.tick(delta)
+	cat.speed = maxf(cat.speed, architect.riding.carried(delta))
 	_hosting.tick(delta)
 	_wanting.tick(delta)
 	balance.tick(delta)
@@ -3145,14 +3146,14 @@ func _mind_the_new_things() -> void:
 			from = p
 		if free:
 			return
-	var other := _world.ground.path(_here(), _goal)
+	var other := architect.riding.way(_world.ground.path(_here(), _goal), _here(), _goal)
 	if not other.is_empty():
 		_route = other
 
 
 func _start_walk(around := Vector2.INF) -> void:
 	_changes = _world.ground.changes
-	_route = _world.ground.path(_here(), _goal, around)
+	_route = architect.riding.way(_world.ground.path(_here(), _goal, around), _here(), _goal)
 	_walking = true
 	_waited = 0.0
 	_check_timer = 0.0

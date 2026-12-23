@@ -21,6 +21,7 @@ var halls := Halls.new()   # the ways between places, and what lies on them
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
 var stacks := Stacking.new(self) # what stands on something else
+var riders := Riders.new(self) # and what stands on his ways, see there
 var ambience := Ambience.new()
 var floors := Flooring.new() # what they laid on the ground
 var strain := Strain.new()
@@ -136,6 +137,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(buildings)
 	if "floors" in player:
 		player.floors = buildings.floor_at
+		player.belts = buildings.moving.push
 	add_child(mailbox)
 	add_child(presents)
 	if not _load():
@@ -168,6 +170,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 func _process(delta: float) -> void:
 	floors.update(delta)
 	stacks.ride()
+	riders.live(delta)
 	web.game_volume = sounds.volume
 	if computer:
 		web.sounds_from = computer.position + Vector3(0, 2.0, 0)
@@ -387,7 +390,10 @@ static func spot_of(item: Dictionary) -> Vector2:
 ## Where its node is when nothing moves it.
 static func rest_of(item: Dictionary) -> Transform3D:
 	var up: float = item.get("up", 0.0) + (item.podium if item.type == "piece" else (CanvasBoard.up_of(CanvasBoard.big_of(item)) if item.type == "drawing" else 0.0))
-	return Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], up, item.at[1]))
+	var turned := Basis(Vector3.UP, int(item.turn) * PI * 0.5)
+	if item.has("lean"): # on a slope, see Riders
+		turned = Basis(Quaternion(Vector3.UP, Vector3(item.lean[0], item.lean[1], item.lean[2]).normalized())) * turned
+	return Transform3D(turned, Vector3(item.at[0], up, item.at[1]))
 
 
 ## The middle of it, for whoever looks at it.
@@ -401,6 +407,8 @@ static func place_of(item: Dictionary) -> Dictionary:
 	var out := {"at": spot_of(item), "turn": int(item.turn), "part": int(item.get("part", -1))}
 	if item.has("on"):
 		out.merge({"on": int(item.on), "up": float(item.up)})
+	elif item.has("way"):
+		out.merge({"way": int(item.way), "up": float(item.up)})
 	return out
 
 
@@ -411,7 +419,7 @@ static func turn_toward(at: Vector2, point: Vector2) -> int:
 
 
 func reserve(item: Dictionary) -> void:
-	if item.has("on"): # that takes no ground
+	if item.has("on") or item.has("way"): # that takes no ground
 		return
 	ground.add(area_of(item), item.type == "furniture" and item.kind == "rug")
 
@@ -525,8 +533,9 @@ func forget(item: Dictionary, keep_node := false) -> Node3D:
 	Stacking.still(node)
 	if item.has("on"):
 		stacks.off(item)
-	elif not item.has("lifted"):
+	elif not item.has("lifted") and not item.has("way") and not riders.goes(item):
 		ground.remove(area_of(item))
+	riders.let_go(item)
 	_by_id.erase(int(item.id))
 	for i in items.size():
 		if is_same(items[i], item):
@@ -548,8 +557,9 @@ func keep_in_mind(item: Dictionary) -> void:
 func lift(item: Dictionary) -> Node3D:
 	if item.has("on"):
 		stacks.off(item)
-	else:
+	elif not item.has("way") and not riders.goes(item):
 		ground.remove(area_of(item))
+	riders.let_go(item)
 	var node := tiles.remove(item, true)
 	Stacking.still(node)
 	stacks.clear(item)
@@ -561,9 +571,13 @@ func put_down(item: Dictionary, node: Node3D, where: Dictionary) -> void:
 	item.at = [where.at.x, where.at.y]
 	item.turn = where.turn
 	item.part = where.part
-	if stacks.still_goes(item, where):
+	stands_low(item)
+	var high := riders.place_on(where.at, where.up) if where.has("way") else {}
+	if not high.is_empty() and riders.can_stand(item, where.at, int(where.turn), high.up):
+		Riders._stand(item, high)
+	elif stacks.still_goes(item, where):
 		stacks.put(item, int(where.on), where.up)
-	elif not ground.is_free(area_of(item).grow(-0.05), Ground.GAP): # you put something there while it was up
+	elif not ground.is_bare(area_of(item).grow(-0.05)): # you put something there while it was up
 		var spot := room_for(item, where.at)
 		if spot.is_finite():
 			item.at = [spot.x, spot.y]
@@ -571,6 +585,14 @@ func put_down(item: Dictionary, node: Node3D, where: Dictionary) -> void:
 	reserve(item)
 	node.transform = rest_of(item)
 	tiles.add(item, node)
+	riders.look_at(item)
+
+
+## It isn't up on one of his ways any more.
+static func stands_low(item: Dictionary) -> void:
+	if item.has("way"):
+		for key: String in ["way", "up", "lean"]:
+			item.erase(key)
 
 
 # --- What you carry ------------------------------------------------------------------------
@@ -609,6 +631,7 @@ func pocket_it(item: Dictionary, place: int) -> Node3D:
 	life.changed(item)
 	var node := forget(item, true)
 	item.erase("lifted")
+	stands_low(item)
 	off_its_podium(item, node)
 	pocket[place] = item
 	return node
@@ -627,14 +650,21 @@ static func off_its_podium(item: Dictionary, node: Node3D) -> void:
 			child.free()
 
 
-## Where something you hold would stand, close to a point, or INF.
-func room_for(item: Dictionary, at: Vector2) -> Vector2:
+## Where something you hold would stand, close to a point, or INF. yours: also in the middle of a street. They don't do that.
+func room_for(item: Dictionary, at: Vector2, yours := false) -> Vector2:
 	var size := size_of(item)
+	if not yours: # beside it, then, if there's room
+		for ring in 16:
+			for i in 1 if ring == 0 else 12:
+				var beside := (at + Vector2.from_angle(i * TAU / 12.0) * ring * 0.3).snappedf(0.05)
+				var there := Rect2(beside - size * 0.5, size)
+				if not ground.is_on_a_way(there) and ground.is_free(there, Ground.GAP - 0.2) and not walkers().any(func(p: Vector2) -> bool: return there.grow(0.36).has_point(p)) and ground.keeps_ways_open(there):
+					return beside
 	for ring in 14:
 		for i in 1 if ring == 0 else 12:
 			var spot := (at + Vector2.from_angle(i * TAU / 12.0) * ring * 0.25).snappedf(0.05)
 			var area := Rect2(spot - size * 0.5, size)
-			if ground.is_free(area, Ground.GAP - 0.2) and not walkers().any(func(p: Vector2) -> bool: return area.grow(0.36).has_point(p)) and ground.keeps_ways_open(area):
+			if (ground.is_bare(area, 0.2) if yours else ground.is_free(area, Ground.GAP - 0.2)) and not walkers().any(func(p: Vector2) -> bool: return area.grow(0.36).has_point(p)) and ground.keeps_ways_open(area):
 				return spot
 	return ground.find_plot(size, at, walkers(), rng)
 
@@ -660,10 +690,13 @@ func settle_in(item: Dictionary, spot: Vector2, turn: int, on := {}, node: Node3
 	_take_in(item)
 	if on.has("on"):
 		stacks.put(item, int(on.on), on.up)
+	elif on.has("way"):
+		Riders._stand(item, on)
 	reserve(item)
 	if node == null:
 		node = spawn(item)
 	tiles.add(item, node)
+	riders.look_at(item)
 	var hall := halls.by_id(int(item.hall)) if item.has("hall") else {}
 	if item.has("hall") and (hall.is_empty() or not halls.beside(hall).has(item)):
 		item.erase("hall")
@@ -1169,11 +1202,11 @@ func _load() -> bool:
 		for item: Variant in data.items:
 			if item is Dictionary:
 				item.erase("lifted") # it was in the air when the world was saved
-				if item.erase("flew") and is_sound(item) and not ground.is_free(area_of(item)): # you threw it. It comes down where there's room
+				if item.erase("flew") and is_sound(item) and not ground.is_bare(area_of(item)): # you threw it. It comes down where there's room
 					var spot := ground.find_plot(area_of(item).size, spot_of(item), [], rng)
 					if spot.is_finite():
 						item.at = [spot.x, spot.y]
-			if is_sound(item) and (item.has("on") or _has_room(item)):
+			if is_sound(item) and (item.has("on") or item.has("way") or _has_room(item)):
 				reserve(item)
 				_take_in(item)
 				tiles.add(item)
@@ -1202,6 +1235,7 @@ func _load() -> bool:
 		if data.get("raccoon") is Dictionary:
 			arrive(data.raccoon)
 		stacks.begin()
+		riders.begin()
 		presents.from_data(data.get("presents"), minds())
 		return true
 	return false
@@ -1248,7 +1282,12 @@ static func is_sound(item: Variant) -> bool:
 	for key: String in ["turn", "care", "fondness", "placed"]:
 		if not (item.get(key) is float or item.get(key) is int):
 			return false
-	if item.has("on") and not (item.on is float or item.on is int) or item.has("on") != item.has("up") or item.has("up") and not (item.up is float and item.up >= 0.0 and item.up < 9.0):
+	if item.has("way") and (item.has("on") or not (item.way is float or item.way is int) or not (item.get("up") is float) or not is_finite(item.up) or item.up < 0.0 or item.up > 400.0):
+		for key: String in ["way", "up", "lean"]:
+			item.erase(key)
+	if item.has("lean") and not (item.has("way") and item.lean is Array and item.lean.size() == 3 and item.lean.all(func(v: Variant) -> bool: return v is float and absf(v) <= 1.0) and item.lean[1] > 0.5):
+		item.erase("lean")
+	if not item.has("way") and (item.has("on") and not (item.on is float or item.on is int) or item.has("on") != item.has("up") or item.has("up") and not (item.up is float and item.up >= 0.0 and item.up < 9.0)):
 		item.erase("on")
 		item.erase("up")
 	if item.has("life") and not Life.is_sound(item.life):
