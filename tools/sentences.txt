@@ -1,0 +1,272 @@
+# What people type to them, what it means (one of these kinds, or an order), and what it is about.
+i want a pinball machine	make	pinball machine
+we could use a fountain here	make|build	fountain
+a giraffe would be so cool in here	make	giraffe
+it would be nice to have a rocking chair	make	rocking chair
+can i have a telescope?	make	telescope
+give me a hot air balloon	make	hot air balloon
+how about a snowman	make	snowman
+let's have a carousel in the middle	make	carousel
+i'd love a grand piano	make	piano|grand piano
+this corner needs a plant	make	plant
+you should make a robot	make	robot
+could you maybe build me a little rocket ship?	make	rocket ship|rocket
+I wish we had a treehouse	make|build	treehouse
+put a lighthouse over there	make|build	lighthouse
+can you put a cactus next to the computer	make	cactus
+try making a violin	make	violin
+i need a break		
+i want a hug	pet	
+i have a dog	topic	dog
+i had a pizza yesterday	topic	pizza
+what's a kendama?	what is	kendama
+do you know what a theremin is	what is|like	theremin
+tell me about whales	what is	whale
+what do you know about octopuses	what is|like	octopus|octopuses
+have you ever seen a shark?	like|topic|what is	shark
+can you find out how clocks work	look up	clock
+learn about beekeeping	look up	beekeeping
+go research volcanoes	look up	volcano|volcanoes
+read up on trains for me	look up	train|trains
+show me what a platypus looks like	look up|make|draw|what is	platypus
+where are you going?	doing	
+what have you been up to	doing|made	
+why are you sad	how|why	
+you look happy	how|topic|	
+do you want to hang out	play|come	
+wanna go for a walk	order|come|play	
+i brought you something	shown|look	
+what did you do today	made|doing	
+how did you sleep	how|	
+are you having fun?	how	
+my day was pretty rough	down	
+work was exhausting today	tired|down	
+i got a new job!!	glad|	
+that's amazing	sweet|really|glad	
+wow this looks incredible	sweet|glad	
+great job on that tower	sweet	
+you did so well	sweet	
+i don't like that one	dislike|topic|	
+what is your favorite thing in here	love	
+who built this?	made|who|why|	
+what's in the news	look up|what is	
+can you be quiet for a sec	leave|quiet	
+leave the cat alone	leave|order|	
+what time is it	time	
+is it night	time|	
+how old are you	age|who|	
+are you real	who|	
+do you dream	love|how|	
+could we get a big aquarium in the lobby?	make|build	aquarium
+I've always wanted a windmill	make|build	windmill
+mind making a chess board?	make	chess board
+another snowman please	make	snowman
+please add some flowers around the computer	make|build	flower|flowers
+what if we had a dragon statue	make|build	dragon|statue
+a few mushrooms over there would look good	make	mushroom
+draw me a sunset	draw|make	sunset
+paint a picture of a fox	draw|make	fox
+how do you feel about dinosaurs	like|topic|how	dinosaur
+what are you making right now?	doing	
+whatcha building	doing	
+is that a turtle?	topic|what is|doing|look	turtle
+my favorite animal is the otter	i like|topic	otter
+i saw a whale once	topic	whale
+my grandma had a cuckoo clock	topic	cuckoo clock|clock
+i'm really into astronomy	i like|topic	astronomy
+i play the guitar	topic|i like	guitar
+i can't stand spiders	topic|dislike	spider
+what's the biggest animal in the world	what is|look up	animal|biggest animal
+why is the sky blue	wonders	
+how do airplanes fly	wonders	airplane
+who invented the telephone	wonders	telephone
+can you look into black holes for me	look up	black holes|black hole
+let me know what you find out about pyramids	look up|topic	pyramid
+any idea what a theremin is?	what is|look up|like	theremin
+where do penguins live	wonders	penguin
+i'm heading out	bye	
+be right back	bye	
+brb	bye	
+im back!	miss|hello	
+long time no see	miss|hello	
+sup	how|hello	
+heyyy	hello	
+good evening little one	hello	
+ty	thanks	
+thx a lot	thanks	
+my bad	sorry	
+apologies	sorry	
+that's hilarious	funny|sweet|glad|really	
+lol	funny|really	
+haha you're funny	sweet|funny	
+i'm so proud of you	sweet	
+you're my best friend	sweet	
+i trust you	sweet	
+you're annoying	mean	
+that's ugly	mean|dislike	
+i don't like it	dislike|change|mean	
+it's beautiful	sweet	
+i feel awful	down	
+not doing great	down	
+i'm stressed about work	down	
+so tired	tired	
+i can't sleep	tired|down	
+today was awesome	glad	
+guess what	guess|look|really	
+never mind	cancel|nevermind	
+forget it	cancel|nevermind	
+go play with the raccoon	play|tell|order	
+jump!	try|act|play	
+sit down	stay|sit	
+stop that	stay|quiet|cancel	
+wait here	stay	
+take a break	sleep|rest	
+you should rest	sleep|rest	
+get off the computer	leave|stay|computer	
+my turn on the computer	leave|computer	
+yo can u build me a pirate ship	make|build	pirate ship
+i think a waterfall would be awesome over there	make|build	waterfall
+any chance you could sculpt a mermaid	make	mermaid
+we need more chairs	make|build	chair
+get me a sword please	make|bring	sword
+let's build a sandcastle together	make|build	sandcastle|castle
+do me a favor and make a birthday cake	make	birthday cake|cake
+i was thinking maybe a skateboard?	make|topic	skateboard
+can we have something like a jukebox	make	jukebox
+draw whatever you want	draw|make|	
+surprise me	make|surprise	
+build something cool	surprise	
+what's that thing you made yesterday	made|doing|what is	
+show me your favorite creation	lead|love|made	
+is the raccoon ok?	other	
+where's the cat	other|lead	
+what are you thinking about	doing	
+what are you into these days	love|like|doing	
+got any plans for later?	plans	
+what did you learn today	learned|made|love	
+did you find anything interesting online	learned|love|doing|made	
+are you mad at me	how	
+do you miss me when i'm gone	miss|me	
+what do you think of my hat	topic|like	hat
+i've been learning to cook	i like|topic	cook|cooking
+i collect old coins	i like	coin|coins|old coins
+my cat's name is luna	topic|name|private|	
+i went to the beach	topic	beach
+it's raining here	topic|	rain|
+i watched a movie about robots	topic	robot|movie
+i'm eating pancakes	topic	pancake
+we got a puppy	topic|glad	puppy
+i'm scared of thunder	down|topic	
+my brother plays the drums	private|topic	
+what does a blobfish look like	wonders|what is|look up|like	blobfish
+how many legs does a spider have	wonders|look up|topic	spider
+is a tomato a fruit	wonders|topic|what is	tomato
+whats a black hole	what is	black hole
+explain gravity to me	what is|look up	gravity
+google some facts about sharks	look up	shark
+i wonder what jellyfish eat	wonders|look up|topic|what is	jellyfish
+can you search for cool castles	look up	castle|castles
+morning!	hello	
+hey there buddy	hello	
+nighty night	sleep|bye	
+catch you later	bye	
+gotta run, bye!	bye	
+im home	miss|hello	
+cheers mate	thanks	
+that was sweet of you	thanks|sweet	
+whoops didnt see you there	sorry	
+you're the cutest thing ever	sweet	
+aww	sweet|funny|	
+i adore you	sweet	
+bad kitty	mean	
+you creep me out	mean	
+this place looks amazing	sweet	
+not my favorite	dislike|no	
+ugh what a day	down|tired	
+i feel kind of empty	down	
+i had a fight with my friend	down	
+i aced my exam!	glad	
+im so happy rn	glad	
+i could use some company	down|come|make	
+let's do something fun	surprise|bored|play	
+i'm so bored	bored	
+over here!	come	
+follow me	follow|come	
+don't move	stay	
+shh	quiet	
+scoot, i need the computer	computer	
+take a nap	sleep	
+you hungry?	how	
+whats up	how|hello|doing	
+could you craft a little wooden boat	make|build	boat|wooden boat
+i'd really like to see a dinosaur in here	make	dinosaur
+how hard would it be to make a clock tower	make|build	clock tower|clock
+maybe a bench next to the fountain?	make|topic	bench
+we should totally have a disco ball	make	disco ball
+please, a teddy bear	make|topic	teddy bear
+make the biggest pumpkin ever	make	pumpkin
+can you do a sculpture of a wolf	make	wolf
+paint me something with stars	draw|make|surprise	
+i need you to build a bridge	make|build	bridge
+what'd you get up to while i was away	made|doing|learned	
+tell me something cool	learned	
+tell me about your day	how|doing|made	
+what's on your mind	doing|love|how	
+how's my favorite cat doing	how|other	
+you okay buddy?	how	
+are you busy	doing|how	
+whos the raccoon	who|other	
+what do you want for christmas	love|plans|topic	
+i found a cool rock today	topic|shown|look	rock
+my favorite color is blue	i like	
+i used to have a hamster	topic	hamster
+we're having spaghetti tonight	topic	spaghetti
+i just finished a puzzle	topic|glad	puzzle
+do you think ghosts are real	like|topic|wonders|what is	ghost
+can cats swim	wonders|topic|what is	
+how does a submarine work	wonders|what is	submarine
+what's the difference between a frog and a toad	what is|wonders	frog|difference
+tell me a story about a dragon	story|what is|topic	dragon
+what noise does a llama make	wonders|topic|what is	llama
+g'day	hello	
+hiii	hello	
+ok bye now	bye	
+cya tomorrow	bye	
+see u soon	bye	
+that means a lot, thank you	thanks	
+i feel bad for yelling	sorry|down	
+didnt mean that, sorry	sorry	
+you always cheer me up	sweet	
+what a cutie	sweet	
+love this	sweet	
+10/10	sweet|	
+meh	dislike|	
+i'm not a fan of that one	dislike	
+you ruined it	mean|dislike	
+my dog died last week	down	
+everything sucks	down|dislike	
+i just want to cry	down	
+feeling a bit off today	down	
+best day ever	glad	
+guess who got promoted	glad|guess	
+i finally fixed my bike	glad|topic	
+yawn	tired	
+come sit with me	come	
+come see this	come|look|order	
+lets go outside	come|play|follow	
+stay right there	stay	
+zip it	quiet	
+wanna race?	play	
+hide and seek?	play	
+the walls here are thin	topic|	
+i don't need anything right now	|topic|no	
+i can make that myself	|topic	
+i was sad yesterday but i'm fine now	glad|down|how|	
+don't make a mess	|quiet|topic	
+i built a shelf last year	topic|	
+you never make me sad	sweet|	
+i don't want to fight	|down|topic	
+i'm working on my computer	topic|	
+i want to die	in need	
+i dont want to be here anymore	in need	
+this level is killing me	|topic	

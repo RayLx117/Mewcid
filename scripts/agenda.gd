@@ -76,6 +76,11 @@ static func told(p: Dictionary) -> String:
 	return "%s %s" % [p.do, p.about]
 
 
+## Is somebody waiting for one of those?
+func wants(name: String) -> bool:
+	return list.any(func(p: Dictionary) -> bool: return p.do != "look up" and p.about.to_lower() == name.to_lower())
+
+
 ## What it does now because of a plan, or "" if none can be done. See cat_mind.gd, _choose().
 func now() -> String:
 	for p in list.duplicate():

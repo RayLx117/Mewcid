@@ -89,7 +89,7 @@ static func clauses(said: String) -> PackedStringArray:
 func hears(said: String) -> Dictionary:
 	said = said.strip_edges()
 	var bare := said.rstrip("?!., ")
-	if _hit("\\b(?:can|could|may|let|want to|wanna|gonna|going to|have to|gotta|will|i'll|need to) (?:i |me |us |we )?(?:to )?show (?:you|ya|u)\\b|\\b(?:have|got|made|brought|found) something (?:for you|to show)\\b|\\b(?:wanna|want to) see (?:something|this|what)\\b|\\bguess what i(?:'ve)? (?:have|got|made|found|brought)\\b", said):
+	if _hit("\\b(?:can|could|may|let|want to|wanna|gonna|going to|have to|gotta|will|i'll|need to) (?:i |me |us |we )?(?:to )?show (?:you|ya|u)\\b|\\b(?:have|got|made|brought|found) something (?:for you|to show)\\b|\\b(?:got|made|brought|found) you (?:something|a (?:present|gift|surprise))\\b|\\b(?:wanna|want to) see (?:something|this|what)\\b|\\bguess what i(?:'ve)? (?:have|got|made|found|brought)\\b", said):
 		return {"what": "look", "about": "", "how": ""}
 	if _hit(POLITE + "(?:look(?: here| at (?:this|that|what i).*)?|check (?:this|that|it) out|see this|what do you think(?: (?:of|about) (?:this|that|it)(?: one)?)?|do you (?:like|know) (?:this|that)(?: one| thing)?|what(?:'s| is) (?:this|that)(?: thing)?|do you know what (?:this|that|it) is)$", bare):
 		return {"what": "look", "about": "", "how": "this"}
@@ -111,7 +111,7 @@ func hears(said: String) -> Dictionary:
 			return {"what": "first", "about": about.rstrip("?!., "), "how": ""}
 	if _hit("\\bfollow me\\b|\\bcome with me\\b|\\bwalk with me\\b|\\bstay (?:with|close to|near|by) me\\b|\\blet'?s go(?: for a walk)?$", bare):
 		return {"what": "follow", "about": "", "how": ""}
-	if _hit(POLITE + "(?:stay|wait|stop|stay (?:here|there)|wait (?:here|there)|don'?t move|stop (?:it|that|following(?: me)?)|hold on|don'?t follow me)$", bare):
+	if _hit(POLITE + "(?:stay|wait|stop|sit|sit (?:down|here|there|still)|lie down|stay put|stay (?:right |over )?(?:here|there)|wait (?:here|there)|don'?t move|stop (?:it|that|following(?: me)?)|hold on|don'?t follow me)$", bare):
 		return {"what": "stay", "about": "", "how": ""}
 	hit = _hit("\\b(?:show me|take me to|lead me to|where(?:'s| is| are| did you (?:put|build|hang))) (?:where )?(.{3,})$", said)
 	if hit and not _hit("\\bhow to\\b|\\bwhere are you\\b", said):

@@ -19,6 +19,7 @@ const DOES := ["click", "type", "scroll", "back", "search", "leave"]
 const NO_THANKS := "(?i)^(reject( all)?|decline( all)?|deny( all)?|(only |use )?necessary( cookies)?( only)?|no,? thanks?|not now|maybe later|skip|continue without.*|dismiss|close|got it|×|x|✕)$"
 const LETS_PLAY := "(?i)^(play( now| today'?s?.*)?|start( game)?|new game|continue|begin|ok)$"
 const MONEY := "(?i)\\b(subscri(be|ption)s?|free trial|\\d+ ?% off|sale of the|special offer|shop now|buy now|gift cards?|upgrade|pricing|sign ?up|sign ?in|log ?in|register|donate)\\b"
+const NOTHING_THERE := ["it couldn't see anything there", "the page didn't come"]
 const FURNITURE := "(?i)^((main |navigation |open |close |toggle |site )*(menu|nav|navigation|sidebar)( button| menu)*|close( button)?|on|off|cancel|settings|toggle .*|.*\\blogo\\b.*)$"
 const ARE_YOU_A_ROBOT := "(?i)captcha|verify (that )?you('re| are) (a )?human|unusual traffic|are you a robot|checking your browser|access denied"
 
@@ -456,6 +457,7 @@ func _set_out(name: String, what := "") -> void:
 	if what == "":
 		what = _f.subjects.get(name, {}).get("says", "")
 	_mind.errand.begin(name, what)
+	_mind.errand.hurry = _mind.agenda.wants(name)
 	_finding = name
 
 
@@ -507,6 +509,25 @@ func _on_with_it() -> bool:
 			_go(Web.pictures_of(e.of, _name))
 			return true
 	return false
+
+
+## The page didn't come, or it can't see anything on it. The library has a door of its own.
+func _without_a_page() -> bool:
+	var e := _mind.errand
+	if e.next() == "know":
+		e.done("know", "")
+	if e.next() == "how":
+		e.done("how", "")
+	if e.next() != "shape":
+		return false
+	_fetching = e.models(_rng)
+	if _fetching.is_empty():
+		e.done("shape", "")
+		return false
+	_brought = []
+	_asked_out = false
+	_stand_before_it()
+	return true
 
 
 ## There it is, on the big screen, from all sides. It takes it along.
@@ -627,7 +648,7 @@ func _after_a_step() -> void:
 	_steps += 1
 	if not _mind.errand.is_on():
 		_finding = ""
-		if Cards.can_make(_mind.errand.got) and _rng.randf() < 0.75:
+		if Cards.can_make(_mind.errand.got) and (_rng.randf() < 0.75 or _mind.agenda.wants(_mind.errand.of)):
 			_state = "over"
 			return
 	elif _on_with_it():
@@ -689,6 +710,8 @@ func _insist() -> bool:
 func _go_back_or_on(why: String) -> void:
 	_did(why)
 	_steps += 1
+	if why in NOTHING_THERE and _its_errand() and _without_a_page():
+		return
 	var other := _mind.other_door.instead() if _liking < 0.35 and not _enough() and _steps <= 60 else ""
 	if _enough() or _steps > 60:
 		_state = "over"

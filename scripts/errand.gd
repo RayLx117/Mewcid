@@ -26,6 +26,7 @@ var kind := "thing"
 var said := ""                # what it read about it
 var came := {}                # step -> what came of it, "" for nothing
 var tried := {}               # step -> pages so far
+var hurry := false            # somebody is waiting for it, so one page has to do
 var sat := 0                  # how often it sat down for this again
 var parts: Array = []         # what it takes, for something people do: names it can build
 var got := ""                 # the name it can be made by now
@@ -98,7 +99,7 @@ func turned_a_page(step: String) -> void:
 	tried[step] = int(tried.get(step, 0)) + 1
 	if step == "know" and knows_enough():
 		came.know = Gate.cut(what if what != "" else "what it is", 90)
-	if tried[step] >= TIMES.get(step, 1) and not came.has(step):
+	if (tried[step] >= TIMES.get(step, 1) or hurry) and not came.has(step):
 		came[step] = "a little" if said.length() > 120 else ""
 
 

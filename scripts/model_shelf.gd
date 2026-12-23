@@ -176,6 +176,15 @@ static func _off(asked: Array, its: Array) -> float:
 	return off
 
 
+## Is that what people call a thing, word for word? "Hot air balloon" is, "big red balloon" isn't.
+static func is_called(name: String) -> bool:
+	_open()
+	var asked := words_of(name)
+	if asked.size() < 2 or _how.has(asked[0]):
+		return false
+	return Array(_by_word.get(asked[-1], PackedInt32Array())).any(func(at: int) -> bool: return _all[at][4].slice(-asked.size()) == asked and _all[at][4].slice(0, -asked.size()).all(func(w: String) -> bool: return _how.has(w)))
+
+
 ## It isn't there under its name. But a beagle is a dog, and what a page says first about it says so.
 static func find_like(name: String, what: String, rng: RandomNumberGenerator = null) -> Dictionary:
 	_open()

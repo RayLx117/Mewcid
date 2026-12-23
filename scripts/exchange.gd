@@ -74,7 +74,7 @@ static func _is(pattern: String, text: String) -> bool:
 func belongs(text: String, meant: Dictionary) -> Dictionary:
 	var said := text.to_lower().replace("’", "'").strip_edges()
 	var bare := said.rstrip("?!., ")
-	if meant.kind in ["private", "name", "mean", "sorry", "thanks", "sweet", "leave"]:
+	if meant.kind in ["private", "name", "mean", "sorry", "thanks", "sweet", "leave", "in need", "down", "surprise", "learned", "computer", "time"]:
 		return meant
 	if _is(WHY, said): # that can always be asked
 		return {"kind": "why", "about": meant.about if meant.about != "" and _m.feelings.subjects.has(meant.about) else (about if is_open() else "")}

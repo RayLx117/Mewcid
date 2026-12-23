@@ -158,6 +158,11 @@ func _check_designs(number: int) -> void:
 
 # --- Your hands, and what you say ------------------------------------------------------------
 
+## Those need somebody standing there with things around.
+static func _is_a_change(said: String) -> bool:
+	return RegEx.create_from_string("\\b(?:change|instead|make it|paint)\\b").search(said) != null
+
+
 func _check_understanding() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -171,6 +176,20 @@ func _check_understanding() -> void:
 			["good night", "sleep", ""], ["you're stupid", "mean", ""], ["that owl over there", "topic", "owl"], ["asdf", "", ""], ["flurbish grompf", "", "flurbish"], ["", "", ""], ["????", "", ""], ["yes", "yes", ""]]:
 		var got: Dictionary = mind.talking.understand(row[0])
 		_check(got.kind == row[1] and got.about == row[2], "understands \"%s\": %s" % [row[0], got], true)
+	var got_it := 0
+	var all := 0
+	for line in FileAccess.get_file_as_string("res://tools/sentences.txt").split("\n", false):
+		var row := line.split("\t")
+		if line.begins_with("#") or row.size() < 3:
+			continue
+		var got: Dictionary = mind.talking.understand(row[0])
+		var order: String = "" if got.kind != "" else mind.deeds.hears(row[0].to_lower()).get("what", "") if not _is_a_change(row[0]) else ""
+		var right: bool = (got.kind in row[1].split("|") or (order != "" and order in row[1].split("|"))) and (row[2] == "" or got.about in row[2].split("|"))
+		all += 1
+		got_it += int(right)
+		if not right:
+			print("      \"%s\" is %s about \"%s\", not %s %s" % [row[0], got.kind, got.about, row[1], row[2]])
+	_check(got_it >= all * 0.96, "understands %d of %d things people type" % [got_it, all], true)
 	for text: String in ["<b>hi</b>", "x".repeat(4000), "make a gun", "make me a bomb now", "\u0000\u202e"]:
 		var got: Dictionary = mind.talking.understand(text)
 		_check(got.about.length() < 40 and not got.about in ["gun", "bomb"], "strange words do nothing", true)
@@ -2250,6 +2269,23 @@ func _check_errands(number: int) -> void:
 	_check(mind.errand.past.size() >= 10 and mind.errand.kind != "" and not mind.errand.told().is_empty(), "it knows how each went: %s" % mind.errand.told()[0])
 	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with(ModelShelf.PAGES)) and not asked.is_empty(), "it stood in front of the models themselves, and took %d of them along" % asked.size())
 	_check(not StandInBrowser.visits.any(func(u: String) -> bool: return Useful.is_waste(u)), "and never went into a shop")
+	# You ask for things nobody here has ever heard of.
+	var wishes := {"can you make me a hot air balloon?": "hot air balloon", "build me a giraffe please": "giraffe", "i want a pinball machine": "pinball machine"}
+	for text: String in wishes:
+		var name: String = wishes[text]
+		StandInBrowser.more = {name: ["Thing people know", "A %s is a thing that many people know. It has many colors. It is very big." % name]}
+		mind.talking.hear(text)
+		var is_there := func() -> bool: return world.items.any(func(i: Dictionary) -> bool: return i.type == "piece" and World.name_of(i) == Cards.named(name) and Cards.named(name) != "" and not i.has("making") and not i.has("unfinished"))
+		var took := 0.0
+		while took < 5400.0 and not is_there.call():
+			if name != "giraffe": # there the pages never open. It gets one all the same
+				world.web._process(CatMind.STEP)
+			mind.tick(CatMind.STEP)
+			if world.friend:
+				world.friend.tick(CatMind.STEP)
+			took += CatMind.STEP
+		_check(is_there.call() and Cards.of(Cards.named(name)).has("vision"), "\"%s\": it stands there after %.0f minutes, and it's made after a real one (%s)" % [text, took / 60.0, mind.doing])
+	StandInBrowser.more = {}
 	var kept := mind.errand.to_data()
 	var again := Errand.new()
 	again.from_data(JSON.parse_string(JSON.stringify(kept)))
