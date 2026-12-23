@@ -304,7 +304,7 @@ func asks_about(s: Dictionary) -> String:
 			_she = s.she
 			_on = 0
 			_at = _m.feelings.age
-			return Feelings._freshest(filled(t.later[_m.whose], s.who, s.she), _m.feelings.said)
+			return _m.feelings.pick(filled(t.later[_m.whose], s.who, s.she))
 	return ""
 
 

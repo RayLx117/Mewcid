@@ -14,6 +14,7 @@ const MOVES := {
 }
 const FORGETS := 240.0          # seconds "again" still means something
 
+const CAPITALS := {"france": "paris", "germany": "berlin", "italy": "rome", "spain": "madrid", "portugal": "lisbon", "england": "london", "the uk": "london", "uk": "london", "united kingdom": "london", "scotland": "edinburgh", "wales": "cardiff", "ireland": "dublin", "usa": "washington", "us": "washington", "united states": "washington", "america": "washington", "canada": "ottawa", "mexico": "mexico city", "brazil": "brasilia", "argentina": "buenos aires", "chile": "santiago", "peru": "lima", "colombia": "bogota", "cuba": "havana", "japan": "tokyo", "china": "beijing", "south korea": "seoul", "north korea": "pyongyang", "india": "new delhi", "pakistan": "islamabad", "thailand": "bangkok", "vietnam": "hanoi", "indonesia": "jakarta", "philippines": "manila", "australia": "canberra", "new zealand": "wellington", "egypt": "cairo", "morocco": "rabat", "kenya": "nairobi", "nigeria": "abuja", "ethiopia": "addis ababa", "ghana": "accra", "russia": "moscow", "ukraine": "kyiv", "poland": "warsaw", "austria": "vienna", "switzerland": "bern", "netherlands": "amsterdam", "belgium": "brussels", "denmark": "copenhagen", "sweden": "stockholm", "norway": "oslo", "finland": "helsinki", "iceland": "reykjavik", "greece": "athens", "turkey": "ankara", "hungary": "budapest", "czechia": "prague", "czech republic": "prague", "romania": "bucharest", "croatia": "zagreb", "serbia": "belgrade", "israel": "jerusalem", "iran": "tehran", "iraq": "baghdad", "saudi arabia": "riyadh", "mongolia": "ulaanbaatar", "nepal": "kathmandu"}
 var last_deed := ""
 var other_until := -1.0         # until then "he" or "it" is the other one
 var _at := -1e6
@@ -36,7 +37,9 @@ func hears(said: String, names: Dictionary) -> Dictionary:
 	if not of_it.is_empty():
 		return of_it
 	if _f().age < other_until: # "tell the cat i said hi" "what did it say?"
-		said = RegEx.create_from_string("\\b(?:he|him|she|her%s)\\b" % ("|it" if _m.whose == "raccoon" else "")).sub(said, "the " + _m.refer.other_name(), true)
+		var of_other := RegEx.create_from_string("\\b(?:he|him|she|her%s)\\b" % ("|it" if _m.whose == "raccoon" else "")).sub(said, "the " + _m.refer.other_name(), true)
+		if of_other != said and Ear.hears(said, _m.whose, names).get("score", 0.0) < 0.9 and Ear.hears(of_other, _m.whose, names).get("score", 0.0) > Ear.hears(said, _m.whose, names).get("score", 0.0): # "it's a secret" isn't about the cat
+			said = of_other
 	var here := _right_now(said)
 	if not here.is_empty():
 		return here
@@ -122,6 +125,12 @@ func _right_now(said: String) -> Dictionary:
 		var out: Dictionary = row.call("%s. i counted it on my paws." % sum, "idea")
 		out.raccoon = "%s. next time i charge for that.|%s. easy." % [sum, sum]
 		return out
+	var city := YourWords._has("^(?:do you know |can you tell me )?(?:what(?:'s| is|s)? )?(?:the )?capital(?: city)? of (?:the )?([a-z ]{3,20})$", bare.to_lower())
+	if city and CAPITALS.has(city.get_string(1)):
+		var it: String = CAPITALS[city.get_string(1)]
+		var out: Dictionary = row.call("%s. i like how that sounds. i'd go there on a quiet day.|%s, i think. i saw it on a map once." % [it, it], "idea")
+		out.raccoon = "%s. great bins, i hear.|%s! ask me a hard one." % [it, it]
+		return out
 	var spell := YourWords._has("^(?:how (?:do|would|can) (?:you|i|we) spell|can you spell|spell) (?:the word )?\"?([a-z]{2,18})\"?$", bare.to_lower())
 	if spell:
 		return row.call("%s. %s." % ["-".join(spell.get_string(1).split("")), spell.get_string(1)], "idea")
@@ -145,6 +154,16 @@ func _right_now(said: String) -> Dictionary:
 ## "What's 12 times 3?" -> "36", or "".
 static func _sum(said: String) -> String:
 	var bare := RegEx.create_from_string("^(?:hey |so |ok |okay |and |do you know |can you tell me |tell me |quick,? )*(?:what(?:'s| is|s)|how much is|calculate|solve)?\\s*").sub(said.to_lower(), "").rstrip("=? ")
+	var part := YourWords._has("^(\\d{1,3}) ?(?:%|percent) of (\\d{1,9})$", bare)
+	if part:
+		return str(snappedf(part.get_string(1).to_float() * part.get_string(2).to_float() / 100.0, 0.01)).trim_suffix(".0")
+	var root := YourWords._has("^(?:the )?square root of (\\d{1,9})$", bare)
+	if root:
+		return str(snappedf(sqrt(root.get_string(1).to_float()), 0.01)).trim_suffix(".0")
+	var twice := YourWords._has("^(\\d{1,5})(?: squared|\\^2)$|^half of (\\d{1,9})$|^(?:twice|double) (\\d{1,9})$", bare)
+	if twice:
+		var n := (twice.get_string(1) + twice.get_string(2) + twice.get_string(3)).to_float()
+		return str(snappedf(n * n if twice.get_string(1) != "" else (n * 0.5 if twice.get_string(2) != "" else n * 2.0), 0.01)).trim_suffix(".0")
 	for w: Array in [["\\bplus\\b", "+"], ["\\bminus\\b", "-"], ["\\b(?:times|multiplied by|x)\\b", "*"], ["\\b(?:divided by|over)\\b", "/"], ["×", "*"], ["÷", "/"], ["(?<=\\d)x(?=\\d)", "*"]]:
 		bare = RegEx.create_from_string(w[0]).sub(bare, w[1], true)
 	var small := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
@@ -176,11 +195,13 @@ func answer(saying: Dictionary) -> Array:
 	if saying.kind == "story":
 		return [_m.tales.begins(), "idea", ""]
 	if saying.kind == "your name" and _m.given != "":
-		return [Feelings._freshest(("%s. you gave it to me. i turn around when you say it.|%s. i was cat before. that still works, too." if _m.whose == "cat" else "%s. it's on the door. or it will be.|%s! and don't wear it out.").replace("%s", _m.given), _f().said), "happy", ""]
+		return [_f().pick(("%s. you gave it to me. i turn around when you say it.|%s. i was cat before. that still works, too." if _m.whose == "cat" else "%s. it's on the door. or it will be.|%s! and don't wear it out.").replace("%s", _m.given)), "happy", ""]
 	var ways: String = saying.cat if _m.whose == "cat" else saying.raccoon
+	if ways.contains("{doing}") and _m.talking.doing_now() == "nothing much":
+		ways = Talking.IDLE[_m.whose]
 	if ways.contains("{fact}") and ways.contains("|") and not _f().subjects.keys().any(func(n: String) -> bool: return Cards.fact_of(n) != ""):
 		ways = "|".join(PackedStringArray(Array(ways.split("|")).filter(func(w: String) -> bool: return not w.contains("{fact}"))))
-	var says := Feelings._freshest(filled(ways), _f().said)
+	var says := _f().pick(filled(ways))
 	return [Talking.sayable(says) if not WithYou.can_be_said(says) else says, saying.tone, saying.deed]
 
 
@@ -205,8 +226,6 @@ func _now(what: String) -> String:
 		"next":
 			var plans := _m.talking._my_plans()
 			return ("%s. i can see it already." if cat else "%s! it's all in here.") % plans if plans != "" and plans.length() < 56 else ("i don't know yet. something that isn't here." if cat else "something nobody asked for. yet.")
-		"want":
-			return ("a bit more %s." if cat else "more %s. always.") % Cards.plural(f.favorite()) if f.favorite() != "" and f.favorite().length() < 24 else ("one more warm spot." if cat else "a bigger roof. and a second one for the first one.")
 		"myname": return ("you're %s. you told me." if cat else "%s. i don't forget who feeds me.") % heard.called if heard.called != "" else ("you never told me. what is it?" if cat else "you never said. what do i call you?")
 		"days":
 			var hours := int(f.age / 3600.0)
@@ -414,7 +433,7 @@ func by_form(said: String, about := "") -> Array:
 	var many := Cards.plural(word) if word != "" and Kinds.is_a_thing(word) else word
 	var is_ := func(pattern: String) -> bool: return YourWords._has(pattern, said) != null
 	var row := func(as_cat: String, as_raccoon: String, tone := "plain", deed := "nothing") -> Array:
-		return [Feelings._freshest(as_cat if cat else as_raccoon, _f().said), tone, deed, x]
+		return [_f().pick(as_cat if cat else as_raccoon), tone, deed, x]
 	var choice := YourWords._has("^(?:would you rather |do you (?:like|want|prefer) |which is better,? |what(?:'s| is) better,? |should i (?:get |take |do |make |have )?)?(?:have |be |be able to )?(?:an? |the )?([a-z' -]{2,28}?),? or (?:an? |the |be )?([a-z' -]{2,28})$", said)
 	if choice and not YourWords._has("\\bor (?:what|not|something|no)$", said) and (asks or choice.get_string(1).split(" ").size() < 4):
 		var two := [choice.get_string(1).strip_edges(), choice.get_string(2).strip_edges()]
@@ -513,6 +532,14 @@ func by_form(said: String, about := "") -> Array:
 		return row.call("that's all right. you don't have to.|me neither, some days.|hm. is it heavy? you can put it down here.", "so what? you have other talents.|happens to the best. to me, twice.|forget it, then. more for the others.", "plain")
 	if is_.call("^i(?:'m| am| want| started|'ve been| have been| am trying|'m trying)? (?:learning|to learn)\\b|^i(?:'m| am) (?:practicing|studying|teaching myself)\\b"):
 		return row.call("learning is the best part. show me when it wobbles, too.|slowly is fine. slowly is how it stays.|oh. teach me the first bit?", "ha, good. i learned everything by doing it wrong first.|show me what you've got so far. no laughing. promise.|practice on me. i'm a great audience.", "happy")
+	var back := said_back(said)
+	if back != "":
+		x = ""
+		var it := back.trim_suffix("?")
+		match how_it_is(said):
+			"bad": return row.call("%s? oh no. how is it now?|%s. oh. that's a heavy one. sit with me.|%s? that isn't nice at all." % [it, it, it], "%s? ouch. who do i talk to about that?|%s?! no. unacceptable. sit down.|%s. rough. want a snack or revenge?" % [it, it, it], "sad")
+			"good": return row.call("%s? oh! say it again, slower.|%s. that's a good one. i'll think of it later, too.|%s? then today was worth getting up for." % [it, it, it], "%s? look at you!|%s! and you say that so calmly?|%s? ha! i knew it was a good day." % [it, it, it], "happy")
+		return row.call("%s? and how was that?|%s. hm. and then?|%s? i want to know how that felt.|%s? just like that?" % [it, it, it, it], "%s? huh. and then what?|%s? i need the long version.|%s. as one does. and?|%s? you're full of surprises." % [it, it, it, it], "idea")
 	var take := Takes.on(Takes.about_in(said), _m.whose)
 	if take != "":
 		x = Takes.about_in(said)
@@ -548,6 +575,32 @@ func by_form(said: String, about := "") -> Array:
 	if said.split(" ", false).size() <= 2:
 		return row.call("mhm. yes.|okay. i like that.|yes. that.", "ha. yes.|you said it.|sure. why not.", "plain")
 	return row.call("i'm listening. tell me more.|oh. and then?|i'll keep that in my head for later.", "go on, i'm listening.|ha. and then what?|now that's a sentence. keep going.", "idea")
+
+
+## "He broke my controller" -> "he broke your controller": who hears it like that knows it was heard. "" if it's too long or too muddled.
+static func said_back(said: String) -> String:
+	said = said.to_lower().strip_edges().rstrip("?!., ")
+	said = RegEx.create_from_string("^(?:(?:so|well|and|but|also|like|basically|anyway|today|yesterday|this morning|last night|because|cause|cuz|then|plus|apparently|honestly|i mean|i think|i guess|you know|turns out)[, ]+)+").sub(said, "")
+	said = RegEx.create_from_string("[, ]+(?:tho|though|today|lol|again|now|right now|yesterday|last night|this morning|already|and everything|or something|you know|too|as well|actually|for some reason|i guess|i think)$").sub(said, "", true)
+	said = RegEx.create_from_string("[,.;!?].*$").sub(said, "").strip_edges()
+	var words := said.split(" ", false).size()
+	if words < 3 or words > 9 or YourWords._has("\\b(?:you|your|you're|yours|u|and|because|but|if|what|why|how|really really)\\b", said):
+		return ""
+	if YourWords._has("^(?:i|we|he|she|they|it|somebody|someone|nobody|no one|everybody|everyone|people|my [a-z]+(?: [a-z]+)?|the [a-z]+(?: [a-z]+)?|our [a-z]+)(?:'(?:m|ve|s|re|d|ll))? (?:just |never |always |almost |finally |already |even |only |really |kind of |totally |accidentally )*(?:[a-z]+ed|am|is|are|was|were|has|have|had|got|went|made|took|came|said|told|broke|ate|lost|won|found|left|forgot|fell|bought|sold|quit|ran|saw|read|wrote|threw|hit|cut|put|let|gave|kept|keeps|keep|wants|likes|hates|thinks|says|stole|spent|slept|woke|met|did|does|don't|doesn't|didn't|can't|couldn't|won't|wouldn't|isn't|aren't|wasn't|weren't|haven't|hasn't|hadn't|gets|makes|goes|going|gonna|[a-z]+ing)\\b", said) == null or YourWords._has("^i (?:think|guess|feel|believe|wonder|hope|know|bet|wish|am|have to|have)\\b|^i'm (?:going|gonna|about|trying)\\b", said):
+		return ""
+	for swap: Array in [["\\b(?:i am|i'm|we are|we're)\\b", "@re"], ["\\b(?:i was|we were)\\b", "@ were"], ["\\b(?:i've|we've)\\b", "@ve"], ["\\b(?:i'd|we'd)\\b", "@d"], ["\\b(?:i'll|we'll)\\b", "@ll"], ["\\b(?:i|me|we|us)\\b", "@"], ["\\b(?:my|our)\\b", "your"], ["\\b(?:mine|ours)\\b", "yours"], ["\\b(?:myself|ourselves)\\b", "yourself"]]:
+		said = RegEx.create_from_string(swap[0]).sub(said, swap[1], true)
+	said = said.replace("@re", "you're").replace("@ve", "you've").replace("@d", "you'd").replace("@ll", "you'll").replace("@", "you")
+	return said if said.length() <= 46 and Talking.sayable(said) == said and not YourWords.is_rude(said) else ""
+
+
+## Is that something bad or something good that somebody tells? "" if one can't say.
+static func how_it_is(said: String) -> String:
+	if Gist._is("\\b(?:reject\\w*|br[eo]ke?n?|lost|lose|losing|hurts?|destroy\\w*|died|dead|dying|dies|fight\\w*|fought|fired|fail\\w*|sick|alone|ignor\\w*|yell\\w*|scream\\w*|hates?|annoy\\w*|sad|cry\\w*|cried|stole\\w*|stealing|robb\\w*|cheat\\w*|lied|lying|lies|angry|mad|scared|scary|missed|forgot\\w*|ruin\\w*|ugly|spill\\w*|crash\\w*|burn\\w*|kick\\w*|hit|dump\\w*|block\\w*|ghosted|hungover|pain|worse|worst|awful|terrible|horrible|rude|mean|stuck|late|too much|bullied|laugh\\w* at|grounded|tired|exhausted|nightmare|cancel\\w*|expensive|debt|injur\\w*|bleed\\w*|threw up|allergic|never (?:calls?|texts?|listens?|answers?)|doesn't (?:care|listen|like)|don't (?:care|listen|like)|nobody|no one)\\b", said):
+		return "bad"
+	if Gist._is("\\b(?:got into|got in|won|finally|loves?|loved|promot\\w*|accept\\w*|adopt\\w*|quit smoking|finish\\w*|passed|married|engaged|vacation|holiday|birthday|party|graduat\\w*|better|best|happy|proud|free|healthy|sober|hugged|kissed|said yes|a raise|first place|record|miles|marathon|saved|fixed|solved|surpris\\w*|gave me|bought me|made me (?:dinner|breakfast|lunch|a))\\b", said):
+		return "good"
+	return ""
 
 
 ## The word in it that it could be about: something one can see or touch rather than anything else.

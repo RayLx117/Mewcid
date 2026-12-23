@@ -26,6 +26,11 @@ static func _is(pattern: String, said: String) -> bool:
 	return YourWords._has(pattern, said) != null
 
 
+## A question, even if the mark is missing.
+static func asks(said: String) -> bool:
+	return _is("^(?:(?:hey|so|ok|okay|and|but|well|wait|hm+|um+|yo)[, ]+)*(?:who|whose|what(?!'?s? (?:a|an) )|where|when|why|how(?! (?:cool|nice|sweet|cute|lovely|pretty|funny|sad|awful|beautiful|great|awesome|adorable|weird)\\b)|which|is|are|was|were|do|does|did|can|could|will|would|should|have|has|am)\\b", said)
+
+
 static func is_a_feeling(word: String) -> bool:
 	return _is("^(?:" + SAD.trim_prefix("\\b").trim_suffix("\\b") + "|" + GLAD.trim_prefix("\\b").trim_suffix("\\b") + "|" + NICE.trim_prefix("\\b").trim_suffix("\\b") + ")$", word)
 
@@ -51,7 +56,7 @@ static func of(said: String) -> String:
 	var no := _is(NOT, said)
 	var you := _is("\\b(?:you|your|you're)\\b", said)
 	var me := _is("\\b(?:i|i'm|i've|my|we|our)\\b", said)
-	if said.ends_with("?"):
+	if said.ends_with("?") or asks(said):
 		return ""
 	if no and _is("\\b(?:fan of|into|feeling|liking) (?:it|this|that|these|those)\\b", said):
 		return "dislike"

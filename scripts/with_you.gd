@@ -330,13 +330,13 @@ func _tell_you() -> void:
 		var says := heard.telling(n)
 		_m._think_of([_m._shape(Cards.recipe(n.word)) if Cards.can_make(n.word) else _m._sign("you")])
 		t.speak(says[0], "idea")
-		t._later(Feelings._freshest(says[1], f.said), "idea" if n.found else "surprise", "nothing", n.word, 2.6, {"kind": "told"})
+		t._later(f.pick(says[1]), "idea" if n.found else "surprise", "nothing", n.word, 2.6, {"kind": "told"})
 		heard.has_told(n)
 	elif not _recall.is_empty():
 		_m._think_of([_m._shape(Cards.recipe(_recall.about)) if Cards.can_make(_recall.about) else _m._sign("?")])
 		heard.began_about(_recall.about)
 		f.feel("it asked about something from before", {"company": 0.1, "you.curiosity": 0.1}, "%s and I talked about %s %s. I asked again. I wanted to know what happened to it." % [Senses._first(f.your_name()), Cards.plural(_recall.about), YourWords.day_words(int(heard.talks[_recall.about].day)) if heard.talks.has(_recall.about) else "before"])
-		t._later(Feelings._freshest(_recall.says, f.said), "idea", "nothing", _recall.about, 0.2, {"kind": "recall"}, "still")
+		t._later(f.pick(_recall.says), "idea", "nothing", _recall.about, 0.2, {"kind": "recall"}, "still")
 	_recall = {}
 	_m._be("tell", _m._rng.randf_range(11.0, 18.0)) # long enough for an answer
 

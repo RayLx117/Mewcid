@@ -663,7 +663,7 @@ starts \b(?:my |a )(?<who>friend|best friend|brother|sister|mom|dad|roommate|cou
 ~ so, you and your {who}. peace yet?|did {she} say sorry? did you?
 
 [moving] idea
-starts \b(?:i|we)(?:'m| am|'re| are| just| 've)* (?:moving|moved)(?: in| out)?(?: to| into| away| house| soon| next)\b|\b(?:i|we) (?:just |finally )*(?:bought|got|found|rented|are buying|am buying) (?:a |an |our |my )?(?:new |first )*(?:house|apartment|place|flat|home)\b
+starts \b(?:i|we)(?:'m| am|'re| are| just| 've)* (?:moving|moved)(?: in| out)?(?: to| into| away| house| soon| next)\b|\b(?:i|we) (?:just |finally )*(?:bought|got|found|rented|are buying|am buying) (?:a |an |our |my )(?:new |first )*(?:house|apartment|place|flat|home)\b
 = oh. does the new place have a good corner? you need one good corner.|all your things in boxes. do they know where they're going?
 ~ a new place?! how high are the ceilings? tell me everything.|moving! measure the doors before the couch. always.
 - \b(?:big|small|tiny|huge|rooms?|floors?|window\w*|garden|balcony|kitchen)\b

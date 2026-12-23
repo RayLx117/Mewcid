@@ -62,6 +62,7 @@ var reasons: Array = []
 var notes: Array = []
 var age := 0.0 # seconds lived
 var said: Array = [] # its latest words, not saved
+var spoken := {}     # everything it said -> when, so that it doesn't tell you the same again soon
 var _spoke_at := -99.0
 var asleep := false
 
@@ -520,6 +521,33 @@ func settle(about: String, step := -1) -> Dictionary:
 # --- Words ---------------------------------------------------------------------------------
 
 ## "|" separates ways of saying it; this picks the one it hasn't used for longest.
+## One way to say it ("|" between the ways): one it never said before, or the one it said longest ago. not_this: said in the same breath.
+func pick(text: String, not_this := "") -> String:
+	var ways := Array(Phrases.of(text, "cat" if kin == "raccoon" else "raccoon"))
+	if ways.size() == 1:
+		return ways[0]
+	var new := ways.filter(func(w: String) -> bool: return not spoken.has(w) and not said.has(w) and w != not_this)
+	if new.is_empty():
+		ways.sort_custom(func(a: String, b: String) -> bool: return float(spoken.get(a, -1.0)) < float(spoken.get(b, -1.0)))
+		return ways[0]
+	var begins := said.slice(-6).map(func(w: String) -> String: return " ".join(w.split(" ", false).slice(0, 2)))
+	var other := new.filter(func(w: String) -> bool: return not begins.has(" ".join(w.split(" ", false).slice(0, 2)))) # not again "yes. i ..."
+	new = other if not other.is_empty() else new
+	return new[absi(hash("%s %.1f %d" % [text, age, said.size()])) % new.size()]
+
+
+## It said this just now, and won't say it again soon.
+func it_said(text: String) -> void:
+	said.append(text)
+	if said.size() > 60:
+		said.pop_front()
+	spoken.erase(text)
+	spoken[text] = age
+	if spoken.size() > 700:
+		for old: String in spoken.keys().slice(0, 100):
+			spoken.erase(old)
+
+
 static func _freshest(text: String, used: Array) -> String:
 	var ways := text.split("|")
 	var best := ways[0]
@@ -543,13 +571,11 @@ func say(text: String, tone: String, urge: float) -> void:
 	var bar: float = 0.68 - 0.1 * who.open + 0.22 * exp(-(age - _spoke_at) / 240.0)
 	if urge < bar:
 		return
-	text = _freshest(text, said)
+	text = pick(text)
 	if said.slice(-8).has(text):
 		return # it said that already
 	_spoke_at = age
-	said.append(text)
-	if said.size() > 60:
-		said.pop_front()
+	it_said(text)
 	spoke.emit(text, tone)
 
 
@@ -609,7 +635,7 @@ static func plural(name: String) -> String:
 
 # --- Saving --------------------------------------------------------------------------------
 
-const _SAVED := ["obsession", "now", "who", "you", "them", "subjects", "taste", "habits", "practice", "craft", "wonders", "reasons", "notes", "age"]
+const _SAVED := ["obsession", "now", "who", "you", "them", "subjects", "taste", "habits", "practice", "craft", "wonders", "reasons", "notes", "age", "spoken"]
 
 
 func to_data() -> Dictionary:
@@ -639,6 +665,10 @@ func from_data(d: Variant) -> void:
 		for k: Variant in d.craft:
 			if d.craft[k] is float and is_finite(d.craft[k]):
 				craft[str(k)] = clampf(d.craft[k], 0.0, 1e6)
+	if d.get("spoken") is Dictionary:
+		for line: Variant in d.spoken:
+			if d.spoken[line] is float and is_finite(d.spoken[line]):
+				spoken[str(line)] = d.spoken[line]
 	if d.get("subjects") is Dictionary:
 		for name: Variant in d.subjects:
 			var s: Variant = d.subjects[name]

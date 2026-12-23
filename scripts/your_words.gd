@@ -78,6 +78,10 @@ static func is_rude(text: String) -> bool:
 ## Your name, if you just said it, or "".
 static func name_in(text: String) -> String:
 	var hit := _has(NAMED, text)
+	if hit == null: # "i'm alex"
+		var plain := _has("^(?:(?:hi|hello|hey|yo|oh|well|btw|and)[,!. ]+)*(?:i'?m|i am|this is|it'?s|its|name'?s|the name'?s) ([a-z]{2,14})(?: by the way| btw)?[ .!]*$", text.to_lower())
+		if plain and Names.is_one(plain.get_string(1)):
+			return plain.get_string(1)
 	return YourHands.clean_word(hit.get_string(1)) if hit and not is_rude(text) and not Talking.LITTLE.has(hit.get_string(1).to_lower()) else ""
 
 
@@ -200,7 +204,7 @@ func flavored(says: String, tone: String, about: String) -> String:
 	if yours.is_empty() or says == "" or says.contains("?") or says.length() > 52 or tone in ["sad", "angry", "scared"] or _f().age - _used_at < 150.0 or _m._rng.randf() > 0.3:
 		return says
 	var word := one(HOWS, about)
-	if word == "":
+	if word == "" or Spelling.is_common(word, 1) or word.contains("'") or yours[word].how == "thing" and not Kinds.is_a_thing(word):
 		return says
 	_use(word)
 	return says + " " + in_a_line(word)

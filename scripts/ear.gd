@@ -10,9 +10,9 @@ const LIKELY := 0.56            # it's that, if nothing else fits
 const FULL := {"i'm": "i am", "you're": "you are", "he's": "he is", "she's": "she is", "it's": "it is", "that's": "that is", "what's": "what is", "who's": "who is", "where's": "where is", "how's": "how is", "when's": "when is", "why's": "why is", "there's": "there is", "here's": "here is",
 	"we're": "we are", "they're": "they are", "let's": "let us", "i'll": "i will", "you'll": "you will", "it'll": "it will", "we'll": "we will", "i've": "i have", "you've": "you have", "we've": "we have", "i'd": "i would", "you'd": "you would", "don't": "do not", "doesn't": "does not", "didn't": "did not",
 	"can't": "can not", "cannot": "can not", "won't": "will not", "isn't": "is not", "aren't": "are not", "wasn't": "was not", "weren't": "were not", "couldn't": "could not", "wouldn't": "would not", "shouldn't": "should not", "haven't": "have not", "hasn't": "has not", "what're": "what are", "how're": "how are",
-	"gonna": "going to", "wanna": "want to", "gotta": "have to", "gimme": "give me", "lemme": "let me", "okay": "ok", "alright": "ok", "yeah": "yes", "yep": "yes", "yup": "yes", "nope": "no", "nah": "no", "favourite": "favorite", "colour": "color", "everything's": "everything is", "ur": "your"}
+	"gonna": "going to", "wanna": "want to", "gotta": "have to", "gimme": "give me", "lemme": "let me", "okay": "ok", "alright": "ok", "yeah": "yes", "yep": "yes", "yup": "yes", "nope": "no", "nah": "no", "favourite": "favorite", "colour": "color", "everything's": "everything is", "ur": "your", "she'll": "she will", "he'll": "he will", "they'll": "they will", "that'll": "that will", "they've": "they have", "she'd": "she would", "he'd": "he would", "they'd": "they would", "how'd": "how did", "where'd": "where did", "what'd": "what did", "who'd": "who would", "y'all": "you", "yall": "you", "ain't": "is not", "kinda": "kind of", "sorta": "kind of", "dunno": "do not know", "cuz": "because", "bout": "about", "imma": "i am going to", "finna": "going to", "tryna": "trying to", "tho": "though", "u": "you", "r": "are", "ya": "you", "em": "them", "'em": "them", "outta": "out of", "lotta": "lot of", "coulda": "could have", "shoulda": "should have", "woulda": "would have"}
 ## Said without meaning much by it.
-const SOFT := ["hey", "so", "well", "oh", "um", "uh", "please", "just", "really", "very", "like", "kind", "of", "a", "an", "the", "ok", "and", "but", "now", "actually", "maybe", "little", "bit", "lol", "haha", "then", "even", "ever", "too", "pretty", "some", "right", "there", "ah", "hm", "buddy", "friend", "dude", "bro", "man", "honestly", "literally", "still", "again", "ooh", "aw", "aww", "my", "dear", "sweetie", "today", "all", "any"]
+const SOFT := ["though", "ngl", "tbh", "rn", "fr", "lowkey", "highkey", "btw", "hey", "so", "well", "oh", "um", "uh", "please", "just", "really", "very", "like", "kind", "of", "a", "an", "the", "ok", "and", "but", "now", "actually", "maybe", "little", "bit", "lol", "haha", "then", "even", "ever", "too", "pretty", "some", "right", "there", "ah", "hm", "buddy", "friend", "dude", "bro", "man", "honestly", "literally", "still", "again", "ooh", "aw", "aww", "my", "dear", "sweetie", "today", "all", "any"]
 const SAME := {"larger": "bigger", "huge": "big", "large": "big", "giant": "big", "tiny": "small", "building": "build", "made": "make", "making": "make", "built": "build", "create": "make", "created": "make", "creating": "make", "constructed": "build", "crafted": "make", "did": "do", "done": "do", "doing": "do", "does": "do",
 	"was": "is", "were": "are", "am": "is", "went": "go", "going": "go", "goes": "go", "gone": "go", "got": "get", "has": "have", "had": "have", "having": "have", "said": "say", "saying": "say", "told": "tell", "telling": "tell", "slept": "sleep", "dreamed": "dream", "dreamt": "dream", "ate": "eat", "thought": "think", "felt": "feel",
 	"angry": "mad", "upset": "mad", "pissed": "mad", "furious": "mad", "afraid": "scared", "frightened": "scared", "terrified": "scared", "glad": "happy", "unhappy": "sad", "favorites": "favorite", "best": "favorite", "lovely": "cute", "adorable": "cute", "gorgeous": "pretty", "beautiful": "pretty", "chat": "talk", "speak": "talk", "silent": "quiet",
@@ -38,8 +38,10 @@ static func sayings() -> Array:
 			if line.begins_with("["):
 				var head := line.trim_prefix("[").split("]")
 				var more := head[1].split(" ", false)
-				one = {"kind": head[0], "tone": more[0] if more.size() > 0 and not more[0][0] in [">", "<"] else "plain", "deed": "", "asked": [], "cat": "", "raccoon": "", "question": ""}
+				one = {"kind": head[0], "tone": more[0] if more.size() > 0 and not more[0][0] in [">", "<", "!"] else "plain", "deed": "", "asked": [], "cat": "", "raccoon": "", "question": ""}
 				for i in more.size():
+					if more[i] == "!": # said just like that it's never about one of the things here
+						one.firm = true
 					if more[i].begins_with(">"):
 						one.deed = more[i].trim_prefix(">")
 					elif more[i].begins_with("<"): # only right after these: "<story,story more"
@@ -194,7 +196,7 @@ static func _nearest(words: PackedStringArray) -> Dictionary:
 	var best := {}
 	var whole := " ".join(words)
 	if _exact.has(whole):
-		best = _all[_exact[whole]].duplicate()
+		best = _all[_exact[whole][0]].duplicate()
 		best.score = 1.0
 		return best
 	var mine := {}

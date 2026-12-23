@@ -164,7 +164,7 @@ func sees(item: Dictionary) -> void:
 		var its_tone: String = answer.tone if answer.get("tone") in Talking.TONES else tone
 		if asks == "what is this" and not own.contains("?"):
 			own = ""
-		_m.talking.shown(own if own != "" else Feelings._freshest(says, f.said), its_tone, "" if asks == "what is this" else name, asks)
+		_m.talking.shown(own if own != "" else f.pick(says), its_tone, "" if asks == "what is this" else name, asks)
 	var brain: Brain = _m._world.brain
 	if not brain.is_there():
 		on.call({})

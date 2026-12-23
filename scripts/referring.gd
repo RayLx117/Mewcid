@@ -1165,6 +1165,8 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 		"maker":
 			if maker == "you":
 				return out.call("you did. don't you remember?|you. with those big hands.", "happy", item)
+			if YourWords._has("\\bwhose\\b", said):
+				return out.call(("mine. i made it, so it knows me.|mine. you can use it, too." if cat else "mine! says so on the inside.|mine. but i share. a bit.") if mine else ("his. but everybody's allowed in.|his. i sit in it when he isn't looking." if cat else "the cat's. it pretends it doesn't care."), "happy" if mine else "plain", item)
 			return out.call(("me. i %s it." % verb if cat else "me. who else has paws like that?") if mine else ("he did. he's proud of it." if cat else "the cat. it took its time."), "happy" if mine else "plain", item)
 		"is yours":
 			if maker == "you":
