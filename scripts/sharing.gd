@@ -103,6 +103,7 @@ func tick(delta: float) -> void:
 
 
 func you_put(item: Dictionary) -> void:
+	item.moved = "you"
 	_m.showing.you_gave(item)
 	var f := _f()
 	var name := World.name_of(item)

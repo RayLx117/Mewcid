@@ -21,7 +21,7 @@ const MEANT := [
 	["nevermind", "^(?:oh |ok |okay |well |ah )*(?:never ?mind(?: that| it| about (?:it|that))?|forget (?:it|about it|that)|nvm|(?:it )?doesn'?t matter|it'?s nothing)$"],
 	["guess", "^(?:hey |ok |okay |so )*guess what$|^you know what$|\\byou(?:'ll| will) never guess\\b"],
 	["surprise", "^(?:please )?surprise me\\b|\\b(?:make|build|draw|create|paint) (?:me |us )?(?:something|anything|whatever|what you (?:want|like))\\b(?! (?:like|about|with|for|to|that))"],
-	["learned", "\\bwhat (?:did|have|'?ve) you (?:just |recently )?(?:learn(?:ed|t)?|read|see|seen|find|found|discover(?:ed)?)\\b|\\bdid you (?:find|learn|read|see|discover) (?:out )?(?:something|anything)\\b|\\btell me something\\b|\\b(?:anything|something) (?:new|interesting)\\b"],
+	["learned", "\\bwhat(?:'s| is| was) the (?:coolest|best|weirdest|strangest|craziest|funniest|most [a-z]+|last|newest|biggest) thing (?:that )?you(?:'ve| have)? (?:ever |just )?(?:found|find|saw|seen|read|learned|looked up)\\b|\\bwhat (?:did|have|'?ve) you (?:just |recently )?(?:learn(?:ed|t)?|read|see|seen|find|found|discover(?:ed)?)\\b|\\bdid you (?:find|learn|read|see|discover) (?:out )?(?:something|anything)\\b|\\btell me something\\b|\\b(?:anything|something) (?:new|interesting)\\b"],
 	["computer", "\\b(?:get|move|come|step) (?:off|away from) (?:of )?(?:the|that|your) (?:computer|screens?|keyboard)\\b|\\bmy turn\\b.{0,12}\\b(?:computer|screens?|browser)\\b|\\b(?:let me|can i|may i|could i|i want to|i need to) (?:please )?(?:use|have|get on|go on|try) the (?:computer|browser)\\b|\\bi need the (?:computer|browser)\\b"],
 	["funny", "\\b(?:hilarious|lmao|lmfao|rofl)\\b|^(?:lol|(?:ha){2,}|hehe\\w*|hihi\\w*)\\b|\\b(?:that|this|it|you)(?:'?s| is| was| are|'re) (?:so |really |very |too |pretty )*funny\\b|\\byou (?:made|make) me laugh\\b"],
 	["quiet", "\\b(?:be|stay|keep) (?:quiet|silent)\\b|\\bhush\\b|\\b(?:stop|quit) talking\\b|\\bnot so loud\\b"],
@@ -695,6 +695,62 @@ func _in_other_words(said: String) -> String:
 			_picked_at = f.age
 			var verb := "draw" if YourWords._has("\\b(?:draw|paint)\\b", bare) else "make"
 			return "%s %s%s" % [verb, "a %s " % color.get_string() if color else "", Cards.a(one) if color == null else one]
+	# what the place itself would have to do: that's for the creator
+	var sky := YourWords._has("^(?:hey |ok |please |can you |could you |can we |let's |i want you to |just )*((?:make it (?:rain|snow|night(?: ?time)?|day(?: ?time)?|dark(?:er)?(?: (?:in here|outside|here))?|sunny|foggy|storm(?:y)?|warmer|colder|windy|thunder|bright(?:er)? (?:in here|outside|here)|winter|summer|spring|autumn|halloween))|turn (?:off|on|down|up) (?:all )?the (?:lights?|sun|gravity|rain|snow)|turn the (?:lights?|sun|gravity|rain|snow) (?:off|on|down|up)|add (?:some )?(?:rain|snow|weather|fog|a day and night|gravity|multiplayer))(?: please| now)*$", bare)
+	if sky:
+		return "ask the creator to " + sky.get_string(1)
+	# "go get him"
+	if YourWords._has("^(?:hey |ok |please |can you |could you |then |and |well )*(?:go )?(?:and )?(?:get|fetch|call|find|bring) (?:him|%s|the %s)(?: here| over here| for me| please| over)*$" % [_m.refer.other_name(), _m.refer.other_name()], bare) or _m.whose == "raccoon" and YourWords._has("^(?:please |can you )*go (?:and )?(?:get|fetch|call|find) (?:it|her)$", bare) and now.about in ["cat", "the cat"]:
+		return "tell the %s to come here" % _m.refer.other_name()
+	# "and hang it in the library", said about a picture
+	if not _m.refer.waited_for().is_empty():
+		var hang := YourWords._has("^(?:and |then |please |maybe |you can |can you |could you )*(?:hang|stick|pin|mount) (?:it|that|this)(?: up)? ((?:in|on|over|next to|by|near|behind|above|at|here|there)\\b.{0,36})$", bare)
+		if hang:
+			return "put it " + hang.get_string(1).replace("above", "over")
+		var as_me := YourWords._has("^(?:and |but |please |then )*make me (?:look )?([a-z][a-z' -]{2,24})$", bare)
+		if as_me and str(_m.refer.waited_for().about).contains("portrait"):
+			return "make it " + as_me.get_string(1)
+	# "i want a pet", "a dragon"
+	if _m.smalltalk.last_kind in ["get a pet", "want to build", "no idea what", "what to do", "did that already"]:
+		var that := YourWords._has("^(?:um+ |hm+ |like |maybe |how about |what about |ok |then |i want |just )*(an? (?!bit|little|lot|joke|game|walk|break|hug|story|race|riddle|song)[a-z][a-z' -]{2,30})$", bare)
+		if that and _thing_in(that.get_string(1)) != "":
+			return "%s me %s" % ["build" if _m.whose == "raccoon" and YourWords._has("\\b(?:" + BUILDINGS + ")\\b", that.get_string(1)) else "make", that.get_string(1)]
+	# "put something here", "it needs a door", "can we move it closer to the computer"
+	if YourWords._has("^(?:hey |ok |so |and |please |maybe |we should |you should |you could |can you |could you |let's )*(?:put|place|make|build|add) (?:something|anything)(?: nice| cool| cute| new| pretty| else)? ((?:right |over )?(?:here|there)|in this (?:corner|spot|room|place)|on this spot)(?: please)?$", bare):
+		var fond_of: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.can_make(n) or not ModelShelf.find(n).is_empty())
+		var one := Something.like("cute" if f.subjects.is_empty() else "nice", fond_of, _m._rng) if fond_of.is_empty() or _m._rng.randf() < 0.3 else str(fond_of[_m._rng.randi() % fond_of.size()])
+		one = one if one != "" else Something.like("cozy", [], _m._rng)
+		if one != "" and Gate.kind_words(one):
+			_picked = one
+			_picked_at = f.age
+			return "make %s and put it %s" % [Cards.a(one), "over there" if bare.contains("there") else "here"]
+	var needs := YourWords._has("^(?:i think |maybe |but |and |hm+ |honestly |ok )*(it|that|this|the [a-z ]{2,24}?|that [a-z ]{2,24}?) (?:needs|need|could use|is missing|should get|still needs|just needs|only needs|wants) ((?:an? |some |more |two |three |bigger |smaller |longer |another )[a-z' -]{2,30})(?: i think| though| maybe)?$", bare)
+	if needs and not YourWords._has("\\b(?:time|help|love|break|nap|rest|hug|snack|name|friend|work|moment|minute|day|space|room|color|colors|look|lot)\\b", needs.get_string(2)):
+		var to_it := _m.refer.now_it()
+		if not needs.get_string(1) in ["it", "that", "this"]:
+			return "make %s with %s" % [needs.get_string(1).replace("that ", "the "), needs.get_string(2)]
+		if to_it != "" or not _m.refer.waited_for().is_empty():
+			return "make it with " + needs.get_string(2)
+		var seen := _m.refer.looked_at()
+		if not seen.is_empty():
+			return "make %s with %s" % [Referring.called(seen), needs.get_string(2)]
+	var closer := YourWords._has("^(?:hey |ok |so |and |but |maybe )*(?:can|could|should|shall|let's|may) ?(?:we|you|i|us)?(?: maybe| please| just)? (?:move|put|carry|bring|push|place) (it|that|this|the [a-z ]{2,24}?) ((?:a bit |a little |much )?(?:closer to|further from|nearer to|away from|next to|near|by|beside|behind|in front of|into|inside|on top of|over to|to) (?:the |that |you|me|your |my )?.{0,30})(?: please| maybe)*$", bare)
+	if closer:
+		return "move %s %s" % [closer.get_string(1), RegEx.create_from_string("^(?:a bit |a little |much )?(?:closer to|nearer to|over to|to)(?= )").sub(closer.get_string(2), "next to")]
+	# "i want to build something", "something big", "you choose"
+	if YourWords._has("^(?:it |that )?(?:doesn't|does not|don't|needn't) (?:really |even )?have to be (?:an? |the )?[a-z ]{3,24}(?: though| tho)?$", bare):
+		return "it can be something else"
+	if _m.smalltalk.last_kind in ["want to build", "no idea what", "what to do", "did that already"] or _m.smalltalk.last_kind == "" and _m.smalltalk.kinds.slice(-2).any(func(k: String) -> bool: return k in ["want to build", "no idea what"]):
+		var kind_of := YourWords._has("^(?:um+ |hm+ |like |maybe |idk |just |how about |what about |i want )*(?:something|anything) ([a-z' -]{3,30})$", bare)
+		if kind_of and not kind_of.get_string(1) in ["else", "fun", "to do"] or YourWords._has("^(?:um+ |hm+ |idk |then |ok |just |no )*(?:you (?:choose|pick|decide|tell me)|surprise me|up to you|(?:it's |it is )?your choice|whatever(?: you (?:want|like))?|anything|dealer's choice|i don't care)$", bare):
+			var them: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.can_make(n) or not ModelShelf.find(n).is_empty())
+			if _m.whose == "raccoon" and (kind_of == null or YourWords._has("\\b(?:big|huge|tall|giant|crazy|epic|high|large|cool|awesome)\\b", kind_of.get_string(1))):
+				return "build me a %s" % ["tower", "bridge", "castle", "lighthouse", "temple", "windmill"][_m._rng.randi() % 6]
+			var it := Something.like(Something.asked("something " + kind_of.get_string(1)) if kind_of else "cute", them, _m._rng)
+			if it != "" and Gate.kind_words(it):
+				_picked = it
+				_picked_at = f.age
+				return "make " + Cards.a(it)
 	var where := YourWords._has("^(?:no+,? |wait,? |actually,? |sorry,? |hm+,? |um+,? |maybe,? |ok,? |just |how about |what about |put it |then |i think |i meant? |not there,? )*((?:right |just |over )?(?:%s) (?:the |that |this |your |my |me\\b|here\\b|there\\b).{0,40}?|(?:over |right )?(?:here|there))(?: maybe| please| i think| then| instead| would be (?:nice|good|cool))*$" % AT, bare)
 	if where and not _wants_place.is_empty() and f.age < float(_wants_place.until):
 		var what := str(_wants_place.what)
@@ -921,7 +977,7 @@ func hear(text: String, the_rest := false) -> void:
 		meant.ones = _what_you_want(said, meant, search)
 	if told.is_empty() and meant.ones.is_empty() and not meant.has("shown"):
 		_listen(said, meant, alone)
-		if meant.kind in ["talk", "", "topic", "glad", "down", "tired", "private", "i like", "dislike", "bye"] and not meant.has("shown"):
+		if meant.kind in ["talk", "", "topic", "glad", "down", "tired", "private", "i like", "dislike", "bye"] and not meant.has("shown") and not meant.get("saying", {}).get("firm", false):
 			_m.telling.opens(said)
 	heard.hear(right, meant)
 	meant.text = text
@@ -1712,7 +1768,16 @@ func _by_instinct(meant: Dictionary) -> void:
 			facts.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
 			facts = facts.slice(0, 5)
 			about = facts[_m._rng.randi() % facts.size()] if not facts.is_empty() else ""
-			says = YourWords.in_its_words(Cards.fact_of(about), about) if about != "" else ("not much yet. the web is big.|i'm still looking." if cat else "still digging.|ask me after my next round on the web.")
+			if about != "":
+				says = YourWords.in_its_words(Cards.fact_of(about), about)
+			else:
+				var likes: Array = f.subjects.keys().filter(func(n: String) -> bool: return Kinds.is_a_thing(n) and f.subjects[n].interest > 0.2)
+				likes.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest > f.subjects[b].interest)
+				about = likes[_m._rng.randi() % mini(likes.size(), 4)] if not likes.is_empty() else ""
+				var them := Cards.plural(about) if about != "" else ""
+				says = "not much yet. the web is big.|i'm still looking." if cat else "still digging.|ask me after my next round on the web."
+				if them != "":
+					says = ("that there's more about %s than fits in one evening.|i only looked at %s so far. for long. it was worth it.|that %s look different from behind. nobody says that." if cat else "that people argue about %s. online. for years.|i got stuck on %s. ask me tomorrow, i'll be unbearable.|that %s are way more complicated than they look.").replace("%s", them)
 			tone = "idea"
 		"nevermind": says = "okay. it's gone.|all right. another time." if cat else "never minded.|okay. your loss."
 		"guess":

@@ -93,6 +93,13 @@ func _going_on(said: String) -> Dictionary:
 	if not now.is_open():
 		return {}
 	var bare := said.strip_edges().rstrip("?!., ")
+	if last_kind in ["gift", "its for you", "guess it"]: # "it's a fish"
+		var that := YourWords._has("^(?:well |okay |ok |no |nope |so |ta-?da )*(?:it's|it is|its|this is|that's) (?:just |only |actually |really )*((?:an?|some|my) [a-z][a-z' -]{2,26})$", bare)
+		if that and Talking.sayable(that.get_string(1)) != "":
+			var it := Talking.sayable(that.get_string(1))
+			var of_it := it.trim_prefix("a ").trim_prefix("an ").trim_prefix("some ").trim_prefix("my ")
+			return {"kind": "gift told", "tone": "happy", "deed": "", "question": "", "score": 1.0, "firm": true, "about": of_it,
+				"cat": "%s? for me? i'll put it where i see it first in the morning.|oh. %s. nobody ever gave me that before.|%s. i hold it with both paws. so nothing happens to it." .replace("%s", it), "raccoon": "%s?! how did you know?|%s! that goes on my best shelf. i have to build a shelf.|for me? %s? okay, now i need a present for you. don't move.".replace("%s", it)}
 	if last_kind != "":
 		var on := Ear.goes_on(bare, last_kind)
 		if on.is_empty() and bare.contains(" "): # or what you two said just before
@@ -119,6 +126,23 @@ func _going_on(said: String) -> Dictionary:
 	if YourWords._has("^(?:so |and |but |hey )*(?:do|would) you (?:want|like|need|have) (?:to have )?(?:one|some|it|that|any)(?: too)?$", bare):
 		return row.call("goes on", "%s? yes. i know a corner for that.|yes, i think. a small one." % one, "%s? always. in a big size.|yes. two, if they're cheap." % one, "happy")
 	return {}
+
+
+## "I like pizza more than pasta", "cats are better than dogs".
+func _prefers(bare: String) -> Dictionary:
+	var hit := YourWords._has("^(?:honestly |well |but |and |ok |i think |personally )*(?:i (?:really |just |always |still |kinda )*(?:like|love|enjoy|prefer|want) ([a-z][a-z' -]{1,22}?) (?:(?:a lot |way |much |so much )?(?:more|better)(?: than)?|over|to) ([a-z][a-z' -]{1,22})|([a-z][a-z' -]{1,22}?) (?:are|is) (?:way |much |a lot |so much |even )*(?:better|cooler|cuter|nicer|more fun|funnier|tastier) than ([a-z][a-z' -]{1,22}))$", bare)
+	if hit == null:
+		return {}
+	var one := hit.get_string(1) + hit.get_string(3)
+	var two := hit.get_string(2) + hit.get_string(4)
+	if YourWords._has("\\b(?:you|me|him|her|cat|kitty|raccoon|it|that|this|these|those|them|my|your|to|be)\\b", one + " " + two):
+		return {}
+	if _m.refer.pick(one, [], false).named and _m.refer.pick(two, [], false).named: # two that stand here
+		return {}
+	var picked: String = [one, two][_m._rng.randi() % 2]
+	return {"kind": "prefers", "tone": "idea", "deed": "", "question": "", "score": 1.0, "firm": true, "about": one,
+		"cat": "%s before %s. okay. i'll put them in that order.|%s? me, too, i think. but don't tell the other one.|hm. i'd go with %s. but only on a quiet day.|then you get all the %s, and i sit with the rest." % [one, two, one, two, one],
+		"raccoon": "%s over %s? correct. next question.|bold. some people would fight you for that. i'd hold your coat.|both! why does nobody ever say both?|%s? on a roof? unbeatable." % [one, two, picked]}
 
 
 ## "Did you know octopuses have three hearts?" "Honey never goes bad." Something about the world: it's amazed, and thinks on.
@@ -161,6 +185,9 @@ func _right_now(said: String) -> Dictionary:
 			return row.call("%s who?" % Talking.sayable(bare), "idea")
 		if _m.talking.now.says.ends_with(" who?"):
 			return row.call("oh. oh! i get it. ... no. now i get it." if _m.whose == "cat" else "ha! terrible. tell it to the cat. tell it right now.")
+	var rather := _prefers(bare)
+	if not rather.is_empty():
+		return rather
 	var fact := _a_fact(bare)
 	if not fact.is_empty():
 		return fact

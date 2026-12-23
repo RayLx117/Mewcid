@@ -127,6 +127,7 @@ func knows(item: Dictionary) -> bool:
 func sees(item: Dictionary) -> void:
 	thing = item
 	shown += 1
+	_m.refer.last = int(item.get("id", -1))
 	_seen[int(item.get("id", -1))] = true
 	if _seen.size() > 200:
 		_seen.erase(_seen.keys()[0])

@@ -899,10 +899,15 @@ const ASKS := [ # what, and how one says it. The first that fits something here 
 	["any", "^(?:is|are) there (?:an?|any|some) " + X + "(?: (?:here|in here|around|around here|somewhere|anywhere))?$|^do you have (?:an?|any|some) " + X + "$|^have you (?:got|made|built|seen) (?:an?|any) " + X + "(?: yet)?$"],
 	["count", "\\bhow many " + X + " (?:are|do|did|have|does)\\b.*$|\\bis there (?:only )?(?:more than )?one " + X + "$|^count " + X + "$"],
 	["old", "\\b(?:when|how long ago) (?:did you|was|were) (?:make |build |draw |paint )?" + X + "(?: (?:made|built|finished|painted|drawn))?$|\\bhow old (?:is|are) " + X + "$|\\bhow long did " + X + " take(?: you)?(?: to (?:make|build|finish))?$|\\bhow long did (?:it|you) take (?:you )?(?:to|for) (?:make|build|draw|paint|finish) " + X + "$"],
+	["moved", "^(?:hey |so |and |wait |ok )*(?:who(?:'s|'d| has| is)? (?:been )?(?:just )?(?:moved|moving|took|taken|touched|touching|stole|stolen|broke|broken|hid|hidden|pushed|knocked over|turned|put)|(?:did|have) (?:you|he|the cat|the raccoon|somebody|someone|anybody|anyone) (?:just )?(?:move|moved|take|taken|touch|touched|steal|stolen|hide|hidden|push|pushed|turn|turned)) " + X + "(?: away| here| there| around| over here| over there)*$"],
+	["new", "^(?:hey |oh |wait |wow |hm+ |and |so )*(?:(?:is|are) " + X + " (?:brand |all )?new(?: here)?|(?:i(?:'ve| have)?(?: never| not| haven't)?|i haven't|never|haven't) (?:even |ever )?(?:seen|noticed|saw) " + X + " (?:one )?(?:before|yet|until now)|since when (?:is|are|do (?:we|you) have) " + X + "(?: here| there)?|was " + X + " (?:always )?(?:here|there)(?: before| yesterday| all along)?|when did " + X + " (?:get here|show up|appear)|did you just (?:make|build|finish|put up) " + X + ")$"],
+	["does", "^(?:hey |so |and |but |ok |wait )*(?:(?:does|can|will) " + X + " (?:do (?:anything|something|stuff|tricks)|work|move|open|make (?:a )?(?:sound|noise)s?|light up|have a (?:function|use|purpose))|what (?:does|can|will) " + X + " (?:even |actually )?do|what can (?:i|you|we) do with " + X + "|(?:is|are) " + X + " (?:useful|good for (?:anything|something)))$"],
+	["better", "^(?:wow |and |but |so )*" + X + " (?:is|are|looks|look|seems|turned out) (?:so |way |much |a lot |a bit |even |kind of )*(bigger|taller|smaller|shorter|older|newer|larger|wider|nicer|better|prettier|cooler|cuter|uglier|worse|funnier|scarier) than (.+)$|^(?:and |but |so )*i (?:really |think i |kind of )?(?:like|love|prefer) " + X + " (more|better|over)(?: than)? (.+)$"],
+	["lost in", "^(?:and |so |help |haha |wow )*i(?:'m| am| got| was| keep getting| almost got| just got) (?:a bit |totally |so )?lost in " + X + "$"],
 	["why", "\\bwhy (?:did|do|have) you (?:" + MADE + "|put up|want) " + X + "$|\\bwhy (?:is|are) " + X + " (?:here|there|so [a-z]+|like that|" + COLOR_WORDS + ")$|\\bwhy did you (?:put|place|leave|move|set) " + X + " (?:here|there|down|away|over there|over here|next to .+|in .+|on .+)$|\\bwhat(?:'s| is) " + X + " (?:for|good for|about)$|\\bwhat(?:'s| is) the (?:point|meaning|purpose|story|idea) (?:of|with|behind) " + X + "$|\\bwhat does " + X + " (?:mean|stand for|do)(?: to you)?$|\\bwhere did you get the idea for " + X + "$|\\bwhat inspired " + X + "$|\\bwhat made you (?:make|build|draw|paint) " + X + "$"],
-	["where", "\\b(?:where(?:'s| is| are|'re| did (?:you|he|the raccoon|the cat) (?:put|move|take|leave)| did) |what happened to |have you seen |do you know where |i can(?:'t| not) find )" + X + "(?: go| is| gone| now| at)*$"],
+	["where", "\\b(?:where(?:'s| is| are|'re| did (?:you|he|the raccoon|the cat) (?:put|move|take|leave)| did) |what happened to |have you seen |do you know where |i can(?:'t| not) find |i(?:'m| am) looking for |help me find )" + X + "(?: go| is| gone| now| at)*$"],
 	["beside", "\\bwhat(?:'s| is| do you have| stands) (?:standing |sitting )?(?:next to|beside|near|by|behind|on top of|on|in front of|under) " + X + "$"],
-	["inside", "\\bwhat(?:'s| is| do you (?:keep|have)| can i find|(?: all)? is there)(?: all)? (?:in|inside|inside of) " + X + "$|\\bwhat " + X + " (?:is|are) in (?:the|your) .+$|\\bis there anything in " + X + "$"],
+	["inside", "\\bwhat(?:'s| is| do you (?:keep|have)| can i find|(?: all)? is there)(?: all)? (?:in|inside|inside of) " + X + "$|\\bwhat " + X + " (?:is|are) in (?:the|your) .+$|\\bis there anything in " + X + "$|^(?:so |and |ok |hey )*what(?:'s| is) inside()$"],
 	["lives", "\\bwho (?:lives|sleeps|is|works|stays) (?:in|inside) " + X + "$|\\bwho(?:'s| is) " + X + " for$"],
 	["like it", "\\b(?:do|did) you (?:still |really |actually |even )?(?:like|love|hate|enjoy|care about) " + X + "$|\\bwhat do you think (?:about|of) " + X + "$|\\bhow do you feel about " + X + "$|\\bare you (?:happy|proud|satisfied) (?:with|of|about) " + X + "$|\\bhow do you like " + X + "$"],
 	["done", "^(?:is|are) " + X + " (?:done|finished|ready|complete|broken|okay|good|real|alive|heavy|soft|hard)(?: yet| already| now)?$|^did you (?:finish|complete) " + X + "$|^how(?:'s| is) " + X + " (?:coming along|going|doing)$|^when (?:will|is|are) (?:you (?:finish|be done with) )?" + X + "(?: (?:be |going to be )?(?:done|finished|ready|complete))?$|^(?:is|are) (?:you |he )?(?:done|finished) (?:with )?" + X + "$"],
@@ -1017,7 +1022,7 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 	if what == "points" and pick(x, [], false).missing != "":
 		return {}
 	if w.has("ask"):
-		if what in ["where", "why", "like it", "praise", "unkind", "done", "how made", "old", "is so", "feels", "name", "looks like", "is a", "not one", "points"]: # the likeliest. Only an order is worth asking back
+		if what in ["where", "why", "like it", "praise", "unkind", "done", "how made", "old", "is so", "feels", "name", "looks like", "is a", "not one", "points", "moved", "new", "does", "better", "lost in"]: # the likeliest. Only an order is worth asking back
 			w = {"item": w.ask[0]}
 		elif what in ["what"] and w.ask.size() > 1:
 			return out.call("there are %d. %s" % [w.ask.size(), " and ".join(PackedStringArray(apart(w.ask).slice(0, 3)))], "idea").merged({"ask": w.ask}, true)
@@ -1135,6 +1140,17 @@ func _tell_building(what: String, b: Dictionary, out: Callable, hit: RegExMatch)
 			return out.call("yes. you can go in." if b.phase == "done" else ("not yet. he's still at it." if cat else "nearly. mind the wet parts."), "plain")
 		"what", "looks like":
 			return out.call(("that's %s. there's %s in it." if cat else "%s. my work. with %s inside.") % [name, "%d things" % inside.size() if inside.size() != 1 else "one thing"], "idea")
+		"lost in":
+			return out.call("oh. then you've seen the parts nobody sees. was it nice there?|follow the light next time. or call. i hear you through walls." if cat else "that's a compliment! only big places can lose people.|i'll put up signs. 'out: this way.' no promises.", "happy")
+		"new":
+			var last_one: bool = _world().buildings.list.all(func(o: Dictionary) -> bool: return int(o.get("id", 0)) <= int(b.get("id", 0)))
+			return out.call(("yes. he just finished it. go in, it's still quiet." if cat else "newest one we've got! you can still smell the plans.") if last_one else ("no. it was here before. it only looks different when the light turns." if cat else "that? a classic. it's been here for ages."), "happy")
+		"does":
+			return out.call("it keeps the inside in. and it's nice when it rains somewhere." if cat else "it stands. all by itself. do you know how hard that is?", "idea")
+		"better":
+			return out.call("i'll tell him. he'll walk on his toes all day." if cat else "say that again. slowly. i want to remember every word.", "happy")
+		"moved":
+			return out.call("houses don't move. i watched one for a whole night." if cat else "a building? moved? i'm good, but not that good. yet.", "idea")
 		"where":
 			return out.call("come. it's this way." if cat else "follow the tail. it's a good one.", "happy").merged({"lead": {"name": b.name, "at": _world().ground.nearest_free(area.get_center()), "b": b}})
 	return {}
@@ -1213,6 +1229,47 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 			if not mine:
 				return out.call(("ask him. i think he just wanted to see it." if cat else "ask the cat. it won't tell you, but ask.") if why == "" else why, "idea", item)
 			return out.call(why if why != "" else ("i wanted to see it from the back, too.|it was in my head. now it isn't alone." if cat else "somebody had to. and i do it best.|why not? it's a good %s." % name), "idea", item)
+		"moved":
+			var by := str(item.get("moved", ""))
+			if by == "":
+				return out.call("nobody. it stands where it always stood. maybe you're the one who moved.|not me. it looks at me like before." if cat else "nobody touched it. i'd know, i've got chalk marks.|not guilty. for once.", "plain", item)
+			if by == "you":
+				return out.call("you did. i saw it. it was all right.|you. with your big hands. it held on." if cat else "you! caught you! ... it's fine there, though.|you did. nice try, detective.", "happy", item)
+			return out.call(("me. it wanted to see something else.|i did. carefully. do you miss it there?" if cat else "me. it was in the way of an idea.|guilty. it looks better there, admit it.") if by == _m.whose else ("he did. he measured first, i heard it.|him. he can't leave a thing standing." if cat else "the cat. it carries things around like kittens.|ask the cat. look at that innocent face."), "idea", item)
+		"new":
+			var newer_ones := things().filter(func(i: Dictionary) -> bool: return _when(i) > _when(item)).size()
+			if maker == "you":
+				return out.call("you made it. you must know how new it is." if cat else "you tell me! that's your work.", "happy", item)
+			if newer_ones <= 1:
+				return out.call(("yes. it's still a bit surprised to be here.|yes! you saw it. %s only just started standing." if mine else "yes. he only just put it down. walk around it.|new, yes. it still smells of him.").replace("%s", it) if cat else ("fresh from the bench! what do you think?|brand new. careful, it still has that new-block smell." if mine else "new, yes. the cat's been grinning all day about it.|just in. the cat did that one."), "happy", item)
+			return out.call("no. it stood here the whole time, very quietly.|not so new. but if you see it now, it's new for you." if cat else "that? old news. where were you looking?|nope. been here a while. it's good at hiding in plain sight.", "idea", item)
+		"does":
+			var way := YourWords._has("\\b(work|move|open|sound|noise|light up)\\b", said)
+			var asks_how: String = way.get_string(1) if way else ""
+			if asks_how in ["move", "open"]:
+				return out.call("%s? not by itself. i can carry it, if you say where.|no. it only looks like it could. that's enough for me." % it if cat else "%s? only if i push. say where to.|no hinges, no wheels. i could make one that does, though." % it, "idea", item)
+			return out.call("it stands there, and then one feels better. that's what it does.|it holds the corner together. go away from it, and you'll feel it.|you can pick it up, and turn it, and give it to somebody." if cat else "it looks good and asks for nothing. i wish everybody was like that.|you can carry it, throw it, or look at it. please look at it.|it fills a hole you didn't know was there.", "idea", item)
+		"better":
+			var than := hit.get_string(3) + hit.get_string(6)
+			var how := YourWords._has("\\b(bigger|taller|smaller|shorter|older|newer|larger|wider|nicer|better|prettier|cooler|cuter|uglier|worse|funnier|scarier|more|over)\\b", said).get_string(1)
+			var o := pick(than, [], false)
+			if o.items.is_empty() or is_same(o.items[0], item):
+				return {}
+			var other_one: Dictionary = o.items[0]
+			var that := called(other_one)
+			var most: String = {"bigger": "big", "larger": "big", "wider": "big", "taller": "tall", "smaller": "small", "shorter": "low", "older": "old", "newer": "new"}.get(how, "loved")
+			if most != "loved":
+				return out.call(("yes. you've got good eyes. %s only pretends." % that if cat else "yep. measured it myself. %s is still growing. in its head." % that) if _measure(item, most) > _measure(other_one, most) else ("it looks like that from here. but %s is the %s one. i measured with my tail." % [that, how] if cat else "nope! %s is %s. want to see the tape?" % [that, how]), "idea", item)
+			var that_mine := World.maker_of(other_one) == _m.whose
+			if how in ["uglier", "worse"]:
+				return out.call("don't say it so loud. it stands right there.|hm. then i'll look at it again tomorrow. with your eyes." if cat else "ouch. okay. fair. which part?|worse? it's 'different'. that's the word we use.", "idea", item)
+			if mine and that_mine:
+				return out.call(("%s? yes? i like both, but i'll tell it. quietly.|then %s must not hear that. come over here." % [it, that]) if cat else ("%s wins! sorry, %s. better luck next life.|both mine, so i win either way." % [it, that]), "happy", item)
+			if mine:
+				return out.call("really? but don't tell him. ... you can tell him a little.|oh. i'll look at it with your eyes for a while." if cat else "ha! did the cat hear that? say it again, louder.|you've got taste. i'm framing that sentence.", "happy", item)
+			return out.call("he'd like to hear that. tell him, he grows a bit when you do.|yes. i think so, too. his has more roof." if cat else "than mine? ... i'm not hurt. i'm just looking over there for a while.|fine. the cat's good. i taught it nothing.", "idea", item)
+		"lost in":
+			return {}
 		"where":
 			var at := _where_short(item)
 			if at == "right next to you":

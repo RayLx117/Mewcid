@@ -117,7 +117,7 @@ func hears(said: String) -> Dictionary:
 		var which_one := hit.get_string(1).rstrip("?!., ")
 		if not which(said, plans()).is_empty() or (which_one == "" or _hit("^(?:it|that|this|them)\\b", which_one)) and not _of_late().is_empty():
 			return {"what": "cancel", "about": which_one, "how": ""}
-	hit = _hit(POLITE + "(?:take apart|tear down|destroy|remove|get rid of|demolish|knock down|dismantle|delete) (.{2,})$", said)
+	hit = _hit(POLITE + "(?:take apart|tear down|destroy|remove|get rid of|demolish|knock down|dismantle|delete|trash|bin|throw away|throw out|toss|toss out|throw|smash|break|blow up|burn|burn down|crush) (.{2,}?)(?: away| out| in the (?:trash|bin|garbage))?$", said)
 	if hit:
 		return {"what": "apart", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
 	hit = _hit("\\b(?:do|build|make|finish|draw) (.{2,40}?) first\\b|\\b(.{2,40}?) (?:is|are) (?:way |much )?more important\\b|\\bprioriti[sz]e (.{2,40})|\\bhurry(?: up)? with (.{2,40})", said)
@@ -558,6 +558,7 @@ func lead_to(target: Dictionary) -> void:
 ## It put a thing where you wanted it.
 func stands_there() -> void:
 	var item: Dictionary = _m._hold.item
+	item.moved = _m.whose
 	item.was_at = _m._hold.from.at if _m._hold.from.get("at") is Array else [_m._hold.from.at.x, _m._hold.from.at.y]
 	var stayed: bool = _m._hold.get("stayed", false)
 	_m._update_name(_m._order.part(int(_m._hold.from.part)))
@@ -641,7 +642,7 @@ func says(one: Dictionary) -> Array:
 		"stay": return ["okay. i'll be here.|i'm staying." if cat else "fine. i'll wait. a bit.", "plain"]
 		"draw": return ["%s. on paper. okay." % Cards.a(one.about) if cat else "%s? hand me the good colors." % Cards.a(one.about), "idea"]
 		"act": return ["%s. i know how they move.|i can be %s." % [Cards.a(one.about), Cards.a(one.about)] if cat else "watch this. %s." % Cards.a(one.about), "happy"]
-		"change" when _hit("^(?:next to|beside|near|by|behind|in front of|between|over here|over there|here|there|close to)\\b", one.get("how", "")):
+		"change" when _hit("^(?:next to|beside|near|by|behind|in front of|between|in the|inside|on the|under|at the|over the|over here|over there|here|there|close to)\\b", one.get("how", "")):
 			var spot: String = Gate.cut(Talking.sayable(one.how), 34)
 			return ["%s. okay. that's where it goes.|%s. i'll remember the spot." % [spot, spot] if cat else "%s. good spot. i'll clear it.|%s? noted. with a little arrow." % [spot, spot], "idea"]
 		"change":

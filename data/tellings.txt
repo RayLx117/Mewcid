@@ -1613,6 +1613,9 @@ starts ^(?:so |ok |well |guess what,? |and |oh |hey |today |yesterday |honestly 
 ~ so what's the new chapter? last time was good.
 
 [any] plain
+- \b(?:broke|breaks|breaking|melted|melts) my heart\b
+= oh. where did it break? i'll hold that side.|then it was in use. that's what it's there for.
+~ hearts are like roofs. they leak, you patch, they're better.|who do i send the bill to?
 - ^(?:and |but |so |well |honestly |idk |i mean )*i (?:really |just |still )?(?:don't|do not) (?:really |even |quite )?know (?:what|how|why|if|when|who|where)\b
 = that's okay. not knowing yet is a place, too. stay there a bit with me.|then don't decide it now. let it lie next to you for a night.|maybe you know it tomorrow. i often know things tomorrow.
 ~ nobody does at first. guess, and fix it later.|then flip a coin. while it's in the air, you'll know what you want.|join the club. we have chairs.

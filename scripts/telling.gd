@@ -92,11 +92,15 @@ func _theme() -> Dictionary:
 func hears(said: String, meant: Dictionary) -> Dictionary:
 	said = said.strip_edges()
 	var bare := RegEx.create_from_string("(?:[, ]+(?:you know|u know|ya know|(?<!best )man|dude|bro|buddy|lol|haha\\w*|though|tho|anyway)|, *right)$").sub(said.rstrip("?!., "), "")
+	bare = RegEx.create_from_string("^(?:(?:hey|um+|uh+)[, ]+)+(?=\\S)").sub(bare, "")
 	if bare == "" or YourWords._has("^(?:ok |okay |well |so |anyway,? |sorry,? |alright,? |i think )*(?:bye|goodbye|good night|gn|cya|see (?:you|ya)|(?:i )?(?:gotta|got to|have to|need to|should|must) (?:go|leave|run|head)\\b|i'm (?:off|leaving now|heading out)|talk later|later)", bare):
 		return {}
 	if _waits() and not (_m.talking.now.asked == "own" or _m.games.is_on()): # it asked something of its own
 		return {}
 	if what in ["", "my day"] and YourWords._has("\\b(?:the|that|your) [a-z]", bare) and YourWords._has("\\b(?:like|love|hate|nice|ugly|pretty|cool|cute|weird|big|small|good|bad|best|worst|beautiful|great|amazing|favorite|prefer|better)\\b", bare) and _m.refer.pick(said, [], false).named: # "i don't like the tree": the one that stands here
+		what = ""
+		return {}
+	if what in ["", "my day"] and YourWords._has("\\b(?:can't find|cannot find|can not find|lost in|lost|looking for) (?:the|your|that) [a-z]", bare) and _m.refer.asks(said).get("what", "") in ["where", "lost in"]:
 		what = ""
 		return {}
 	var on := is_on()
@@ -125,7 +129,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 			return _says(_theme(), its)
 	if _is_about_us(said):
 		return {}
-	var known := Ear.hears(said, _m.whose, {})
+	var known := Ear.hears(bare, _m.whose, {})
 	var sure: bool = known.get("score", 0.0) >= 0.97
 	var starts := {}
 	var hit: RegExMatch

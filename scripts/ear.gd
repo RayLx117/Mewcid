@@ -186,6 +186,7 @@ static func hears(said: String, who := "cat", things := {}) -> Dictionary:
 	text = RegEx.create_from_string("[, ]+(?:%s|little one|little guy|buddy|please|lol|haha)[!?.]*$" % ("cat|kitty" if who == "cat" else "raccoon")).sub(text, "") if text.split(" ", false).size() > 2 else text
 	var me := RegEx.create_from_string("\\b(?<!my |a )(?:the |that )(?:%s)\\b" % ("cat|kitty|kitten" if who == "cat" else "raccoon")).sub(text, "you", true) # "i like the cat more", said to the cat
 	if me != text:
+		me = me.replace("is you", "are you").replace("you is", "you are").replace("was you", "were you").replace("you was", "you were").replace("does you", "do you").replace("you does", "you do").replace("has you", "have you").replace("you has", "you have")
 		var as_you := hears(me, who, things)
 		if as_you.get("score", 0.0) >= 0.9:
 			return as_you

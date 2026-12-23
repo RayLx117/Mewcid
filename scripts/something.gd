@@ -16,7 +16,7 @@ const LIKE := [
 	["(?:to )?drink", "drink beverage cup bottle", "\\bbeverage\\b"],
 	["(?:to |i can |we can )?(?:drive|ride)(?: on| in)?|fast|speedy|wheels", "vehicle car motorcycle bicycle truck racer", "\\b(?:vehicle|wheeled)\\b"],
 	["round", "ball fruit wheel globe balloon", "\\b(?:round|spherical|ball)\\b"],
-	["tall|high|long", "tower tree lamp giraffe ladder structure", "\\btall\\b"],
+	["tall|high|long|big|huge|giant|large|massive|enormous|gigantic", "whale elephant dinosaur ship tower tree lamp giraffe ladder structure", "\\btall\\b"],
 	["(?:to |i can |we can )?play(?: with)?|fun|kids|toys?|playful", "toy ball game plaything puzzle", "\\b(?:toy|plaything)\\b"],
 	["music\\w*|noise|noisy|loud|sounds?|plays music", "instrument drum guitar piano horn bell", "\\b(?:musical instrument|percussion)\\b"],
 	["grows?|green|garden\\w*|smells(?: nice| good)?|natural?", "flower plant tree shrub herb", "\\b(?:flowers|leaves|blossoms|shrub)\\b"],
