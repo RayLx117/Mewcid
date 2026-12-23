@@ -74,6 +74,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	Web.stand_in = func() -> Control: return StandInBrowser.new()
+	Roller.pretend = StandInBrowser.rolled
 	if OS.has_environment("MEWCID_PAGE"):
 		StandInBrowser.looks = ImageTexture.create_from_image(Image.load_from_file(OS.get_environment("MEWCID_PAGE")))
 	var names: Array = args.slice(1) if args.size() > 1 else SHOTS.keys()

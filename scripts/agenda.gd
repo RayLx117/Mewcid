@@ -1,0 +1,108 @@
+class_name Agenda
+extends RefCounted
+## What an animal means to do, one after the other. You can say it, write it into its app on the computer, or it thinks of
+## it itself. It can be read, changed and crossed out until it's done. If it doesn't know the thing yet, it looks it up first.
+##   {"do": one of DOES, "about", "by": "you" or whose own idea, "born", "tries", "words"}
+
+const DOES := ["make", "draw", "act", "look up", "build"]
+const MOST := 12
+const GIVES_UP := 4
+
+var list: Array[Dictionary] = []
+
+var _m: CatMind
+
+
+func _init(mind: CatMind) -> void:
+	_m = mind
+
+
+## Returns the new one, or {} if there is nothing to do in it.
+func add(what: String, about: String, by: String, words := "") -> Dictionary:
+	about = Gate.cut(Gate.plain(about).strip_edges(), 60)
+	if not DOES.has(what) or about.length() < 2 or not Gate.kind_words(about):
+		return {}
+	for p in list:
+		if p.do == what and p.about == about:
+			p.by = by if by == "you" else p.by
+			return p
+	var one := {"do": what, "about": about, "by": by, "born": _m.feelings.age, "tries": 0, "words": words.left(200)}
+	list.append(one)
+	if list.size() > MOST: # yours stay the longest
+		for i in list.size():
+			if list[i].by != "you" or i == list.size() - 1:
+				list.remove_at(i)
+				break
+	return one if list.has(one) else {}
+
+
+## "draw a whale", "look up volcanoes". Anything else is something to look up.
+static func read(words: String) -> Array:
+	var said := Gate.plain(words).strip_edges().to_lower().trim_suffix(".")
+	for row: Array in [["look up", "look up |search for |search |read about |find out about |learn about |google "], ["draw", "draw |paint |sketch "], ["act", "act out |act like |pretend to be |be "], ["build", "build me |build "], ["make", "make me |make |sculpt |create "]]:
+		for start: String in row[1].split("|"):
+			if said.begins_with(start):
+				var about := RegEx.create_from_string("^(?:an? |the |some )").sub(said.substr(start.length()).strip_edges(), "")
+				var what: String = row[0]
+				if what == "build" and Buildings.kind_in(about) == "":
+					what = "make"
+				return [what, about]
+	return ["look up", said]
+
+
+static func told(p: Dictionary) -> String:
+	return "%s %s" % [p.do, p.about]
+
+
+## What it does now because of a plan, or "" if none can be done. See cat_mind.gd, _choose().
+func now() -> String:
+	for p in list.duplicate():
+		if p.by != "you" and _m._rng.randf() < 0.5:
+			continue
+		var full: bool = _m._world.strain.is_full and _m._made_room <= 0
+		match p.do:
+			"build":
+				var o := _m if _m.whose == "raccoon" else _m._world.friend
+				if o == null:
+					continue
+				var kind := Buildings.kind_in(p.about)
+				var about: String = p.about.trim_suffix(kind).strip_edges() if kind != "" else p.about
+				if o.architect.request(about if about != "" else kind, p.by, p.words, kind):
+					list.erase(p)
+				continue
+			"look up":
+				if _m._can_surf():
+					list.erase(p)
+					_m._errand = p.about
+					return "browse"
+				continue
+		var name := Cards.named(p.about)
+		if name == "" and p.about.ends_with("s"):
+			name = Cards.named(p.about.trim_suffix("s"))
+		if name != "":
+			if full and p.do == "make" or p.do == "draw" and _m._easel_is_taken():
+				continue
+			list.erase(p)
+			_m._about = name
+			return {"make": "piece", "draw": "drawing", "act": "act"}[p.do]
+		p.tries = int(p.tries) + 1
+		if p.tries > GIVES_UP:
+			list.erase(p)
+			_m.feelings.write("I looked for \"%s\" everywhere. I still don't know what it looks like. I crossed it out." % p.about)
+		elif _m._can_surf(): # it has to know what that is first
+			_m._errand = p.about
+			return "browse"
+		elif p.tries == 1 and Show.get_to_know(p.about):
+			continue
+	return ""
+
+
+func to_data() -> Array:
+	return list.duplicate(true)
+
+
+func from_data(d: Variant) -> void:
+	list = []
+	for p: Variant in d if d is Array else []:
+		if p is Dictionary and p.get("do") in DOES and p.get("about") is String and p.about.length() in range(2, 61) and Gate.kind_words(p.about) and p.get("by") is String and Quirks.number(p, "born") and Quirks.number(p, "tries") and list.size() < MOST:
+			list.append({"do": p.do, "about": p.about, "by": p.by.left(12), "born": p.born, "tries": int(p.tries), "words": str(p.get("words", "")).left(200)})

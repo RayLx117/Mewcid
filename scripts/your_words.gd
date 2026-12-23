@@ -435,7 +435,7 @@ func read(page: Page, said: String) -> void:
 				continue
 			if not Gate.kind_words(line) or is_rude(line) or Talking.sayable(line) == "" or line.contains(":"):
 				continue
-			_lines[line] = strikes(line)
+			_lines[line] = strikes(line) + 0.5 * float(Senses.has_word(line, _on)) + 0.3 * float(page.answer.contains(line)) # best what is really about it
 
 
 ## How much a sentence strikes this one. Rare words, what is on its mind, and what it is by nature: the cat hears numbers

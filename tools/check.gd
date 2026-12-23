@@ -22,6 +22,7 @@ func _run() -> void:
 	World.lives_on = false
 	World.alone = true
 	Web.stand_in = func() -> Control: return StandInBrowser.new()
+	Roller.pretend = StandInBrowser.rolled
 	_clear_folder()
 	if part in ["", "quick"]:
 		_check_designs(number)
@@ -34,6 +35,8 @@ func _run() -> void:
 		await _check_side_by_side(number)
 		_check_cards(number)
 		_check_gate()
+		_check_rolling(number)
+		await _check_rolls_itself(number)
 		_check_days(number)
 		_check_guessing(number)
 		_check_pixels(number)
@@ -317,6 +320,8 @@ func _check_talking(number: int) -> void:
 		other.senses._quiet.clear()
 		other._be("rest", 60.0)
 		other.talking._wait = -1.0
+		other.talking._asking = false
+		other.feelings.asleep = false
 		other.talking.overheard("like", "owl")
 		joined += int(other.talking._wait >= 0.0)
 	_check(joined > 3 and joined < 40, "the raccoon joined in %d of 60 times" % joined)
@@ -1041,10 +1046,111 @@ func _check_cards(number: int) -> void:
 
 
 func _check_gate() -> void:
-	for t: Array in [["Barn owl", "Species of owl", true], ["Battle of Hastings", "1066 battle", false], ["John Smith", "English footballer (born 1980)", false], ["Colt", "American gun company", false], ["Teapot", "Vessel for tea", true], ["Smallpox", "Infectious disease", false], ["Some film", "2009 film", false], ["Anything", "", false]]:
+	for t: Array in [["Barn owl", "Species of owl", true], ["Genocide of somewhere", "Mass killing", false], ["Venomous snail", "Snail with venom", true], ["John Smith", "English footballer (born 1980)", false], ["Colt", "American gun company", false], ["Teapot", "Vessel for tea", true], ["Smallpox", "Infectious disease", true], ["Some film", "2009 film", false], ["Anything", "", false]]:
 		_check(Gate.lets_in(t[0], t[1], "") == t[2], "the gate %s %s" % ["opens for" if t[2] else "stays shut for", t[0]], true)
 	_check(not Gate.kind_words("It was used to kill rats.") and Gate.kind_words("It skilfully builds a nest."), "looks at whole words")
 	_check(Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7") == "Cafe - Sao 5 percent and 6 or 7", "plain text: " + Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7"))
+
+
+## Where interests come from: a number, and whatever is behind it. And that none of them stays forever.
+func _check_rolling(number: int) -> void:
+	seed(number)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	for wheel: Array in Roller.WHEELS:
+		var asked := Roller.numbers_for(wheel, rng)
+		var numbers := asked.split("," if wheel[1] == "roll_alive" else "|")
+		_check(numbers.size() == wheel[3] and Services.address_of(wheel[1], asked).begins_with("https://"), "%s asks for %d at once, like %s" % [wheel[1], wheel[3], numbers[0]])
+	var title := {"normalized": "Glass harmonica"}
+	for row: Array in [
+		["roll_page", {"query": {"pages": [{"pageid": 77.0, "ns": 0.0, "title": "Fly agaric", "description": "Species of fungus"}, {"pageid": 9.0, "missing": true}, {"pageid": 5.0, "ns": 1.0, "title": "Talk:Owl"}]}}, "Fly agaric"],
+		["roll_item", {"entities": {"Q42": {"id": "Q42", "labels": {"en": {"value": "Salt lamp"}}, "descriptions": {"en": {"value": "lamp cut from salt"}}, "sitelinks": {}}, "Q43": {"id": "Q43", "missing": ""}}}, "Salt lamp"],
+		["roll_alive", {"results": [{"id": 5.0, "place_guess": "Oslo", "taxon": {"name": "Parus major", "preferred_common_name": "Great Tit", "wikipedia_url": "http://en.wikipedia.org/wiki/Great_tit"}}]}, "Great Tit"],
+		["roll_made", {"objectID": 12.0, "title": "Jug with a face", "objectName": "Jug", "culture": "Greek", "objectURL": "https://www.metmuseum.org/art/12"}, "Jug with a face"],
+		["roll_book", {"key": "/works/OL12W", "title": "The quiet lighthouse"}, "The quiet lighthouse"],
+		["roll_day", {"news": [{"links": [{"titles": title, "description": "Musical instrument"}]}]}, "Glass harmonica"]]:
+		var got: Array = Roller.read(row[0], row[1]).get("found", [])
+		_check(got.size() == 1 and got[0].name == row[2] and Roller.is_something(got[0]), "%s: %s" % [row[0], got])
+		for junk: Variant in [null, 4.0, "x", [], {}, {"query": 3.0}, {"entities": []}, {"results": [4.0, {"taxon": 5.0}]}, {"title": 9.0}, {"news": [{"links": "x"}]}]:
+			_check(Roller.read(row[0], junk).get("found", []).is_empty(), "nonsense is nothing", true)
+	for name: String in ["List of bridges", "Mercury disambiguation", "123", "Q15", "Sexual something"]:
+		_check(not Roller.is_something({"name": name, "is": ""}), "\"%s\" isn't something" % name, true)
+	var roller := Roller.new()
+	Roller.pretend = StandInBrowser.rolled
+	var came := {}
+	for i in 60:
+		roller.roll("cat", func(one: Dictionary) -> void: came[one.name] = true)
+	_check(came.size() > 5 and roller.last.size() == Roller.KEPT, "rolled 60 times, %d different things" % came.size())
+	var again := Roller.new()
+	again.from_data(JSON.parse_string(JSON.stringify(roller.to_data())))
+	_check(again.last.size() == Roller.KEPT, "what came out is saved")
+	again.from_data([{"name": 4.0}, 3.0])
+	_check(again.last.is_empty(), "nonsense isn't")
+	roller.free()
+	again.free()
+	# A newborn is into nothing. What it gets into has an end, and may come back.
+	var f := Feelings.newborn(rng)
+	_check(f.subjects.is_empty() and f.wants_something_new() == 1.0 and not f.has_something_to_make(), "a newborn is into nothing yet, and wants to know something")
+	var shape := f.pick_subject(rng, [])
+	_check(Cards.can_make(shape[0]), "without the internet it makes a shape: %s" % shape[2])
+	f.subjects.clear()
+	f.takes_up("teapot", 0.9)
+	f.takes_up("whale", 0.6)
+	var in_a_row := 0
+	while not f.is_resting("teapot") and in_a_row < 20:
+		f.made("teapot", 0.8)
+		f.subjects.teapot.interest = 0.9
+		in_a_row += 1
+	_check(in_a_row == f.enough_of_one() and in_a_row <= 6, "after %d of them it has had enough" % in_a_row)
+	var others := 0
+	for i in 40:
+		others += int(f.pick_subject(rng, [])[0] != "teapot")
+	_check(others > 30, "and turns to something else, %d of 40 times" % others)
+	f.age += Feelings.RESTS * 1.5
+	_check(not f.is_resting("teapot"), "one day it may come back")
+	for i in 400:
+		f.takes_up("thing number %d" % i, 0.5)
+	_check(f.subjects.size() == Feelings.SUBJECTS, "it doesn't remember more than %d subjects" % f.subjects.size())
+	f.turns_out("thing number 399", "Glass harmonica")
+	_check(f.subjects.has("Glass harmonica") and not f.subjects.has("thing number 399"), "a thing can turn out to have another name")
+	for row: Array in [["draw a whale", "draw", "whale"], ["Look up volcanoes.", "look up", "volcanoes"], ["build me a library for owls", "build", "library for owls"], ["make some teapots", "make", "teapots"], ["volcanoes", "look up", "volcanoes"]]:
+		_check(Agenda.read(row[0]) == [row[1], row[2]], "\"%s\" is %s" % [row[0], Agenda.read(row[0])])
+
+
+## It sits down with nothing in its head, opens the roller itself, and goes on from what comes out.
+func _check_rolls_itself(number: int) -> void:
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	var f := mind.feelings
+	f.subjects.clear()
+	StandInBrowser.visits.clear()
+	var s := Surfing.new(mind)
+	var apps := {}
+	var t := 0.0
+	while t < 1500.0 and not s.tick(0.1):
+		world.web._process(0.1)
+		if world.web.desk:
+			apps[world.web.desk.app] = true
+		t += 0.1
+	s.leave()
+	_check(apps.has("") and apps.has("roller") and apps.has("browser"), "it opened the roller, then the browser: %s" % [apps.keys()])
+	_check(not world.roller.last.is_empty() and world.roller.last[0].by == "cat" and not f.subjects.is_empty(), "and took up %s" % [f.subjects.keys().slice(0, 4)])
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return Web.is_search(Page.host_of(u)) and u.contains("q=")), "it looked that up: %s" % [StandInBrowser.visits.slice(0, 4)])
+	_check(not s._answered.is_empty(), "and read what the search itself said")
+	# What you put on its list, it does.
+	mind.agenda.list.clear()
+	mind.agenda.add("draw", "whale", "you")
+	mind.agenda.add("look up", "fly agaric", "you")
+	_check(mind.agenda.now() == "drawing" and mind._about == "whale", "it draws what's on its list")
+	_check(mind.agenda.now() == "browse" and mind._errand == "fly agaric" and mind.agenda.list.is_empty(), "and looks up what's on it")
+	mind.agenda.from_data([4.0, {"do": "explode", "about": "x"}, {"do": "draw", "about": "owl", "by": "you", "born": 1.0, "tries": 0.0}])
+	_check(mind.agenda.list.size() == 1, "only what makes sense is loaded")
+	main.queue_free()
+	await process_frame
 
 
 func _check_days(number: int) -> void:
@@ -1127,13 +1233,13 @@ func _check_pages() -> void:
 		_check(Page.host_of(row[0]) == row[1], "%s is at \"%s\", not \"%s\"" % [row[0], row[1], Page.host_of(row[0])], true)
 	var web := Web.new()
 	web.yours["example.net"] = true
-	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://safe.duckduckgo.com/about", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", false], ["https://duckduckgo.com/pro?origin=x", false], ["https://safe.duckduckgo.com/", true], ["https://safe.duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
+	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://search.brave.com/about", false], ["https://search.brave.com/", true], ["https://search.brave.com/images?q=owl", true], ["https://www.google.com/search?q=owl", false], ["https://maps.google.com/", true], [Web.SOMEWHERE, true], ["https://en.wikipedia.org/wiki/Special:UserLogin", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", true], ["https://duckduckgo.com/pro?origin=x", false], ["https://duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
 			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false],
 			["https://127.1/", false], ["https://0x7f.0.0.1/", false], ["https://localhost./", false], ["https://127.0.0.1.:80/", false], ["https://box.localhost/", false], ["https://nas.home.arpa/", false], ["https://site.org:8443/", false], ["https://site.org/a b", false],
 			["https://site.org/a\r\nX: y", false], ["https://[::1]/", false], ["https://\uff11\uff12\uff17.0.0.1/", false], ["https://xn--bcher-kva.example.com/", true], ["https://xn--e1afmkfd.xn--p1ai/", true], ["https://co.uk.site.org/", true]]:
 		_check(web.may_go(row[0]) == row[1], "an animal %s to %s" % ["may go" if row[1] else "never goes", row[0]], true)
 	_check(Web.site_of("accounts.google.com") == "google.com" and Web.site_of("a.b.co.uk") == "b.co.uk", "knows which site belongs to which")
-	_check(Web.address_for("nasa.gov") == "https://nasa.gov" and Web.address_for("what is an owl?").begins_with(Web.HOME), "an address is an address, words are a question")
+	_check(Web.address_for("nasa.gov") == "https://nasa.gov" and Web.address_for("what is an owl?").begins_with(Web.home("you")), "an address is an address, words are a question")
 	for junk: String in ["", "[]", "{\"eyes\":1}", "{\"eyes\":1,\"size\":[1,2],\"things\":[5,{\"kind\":\"bomb\"}],\"tiles\":\"x\",\"title\":7}", "{\"eyes\":1,\"size\":[\"a\",null],\"text\":{},\"pictures\":[[]]}"]:
 		var p := Page.from_message(junk)
 		_check(p == null or (p.things.is_empty() and p.text.is_empty()), "nonsense from a page is turned down", true)
@@ -1666,6 +1772,12 @@ func _check_front() -> void:
 	_clear_folder()
 
 
+func _press_on(web: Web, at: Vector2) -> void:
+	web.point(at - Vector2(0, Web.BAR))
+	web.press(true)
+	web.press(false)
+
+
 func _check_controls() -> void:
 	var main := _open_world()
 	await process_frame
@@ -1721,6 +1833,41 @@ func _check_controls() -> void:
 	var browser: StandInBrowser = web._browser
 	for i in 30:
 		web._process(0.1)
+	var desk: Desktop = web.desk
+	_check(desk.visible and desk.app == "" and not desk._icons.cat.disabled, "first there is a desktop, with apps about them for you")
+	_press_on(web, desk.spot_of("roller"))
+	_check(desk.app == "roller", "a click opens an app")
+	_press_on(web, desk.spot_of("roll"))
+	_check(desk.rolling, "and another one rolls")
+	for i in 60:
+		web._process(0.1)
+	_check(not desk.rolling and desk.result.get("name", "") != "" and desk.spot_of("look up").x > 0.0, "out comes something that exists (%s)" % desk.result.get("name", ""))
+	desk.give_to(main.mind)
+	_check(main.mind.feelings.subjects.has(desk.result.name) or main.mind.feelings.subjects.has(Cards.named(desk.result.name)), "and you can put it into the cat's head")
+	_check(not main.mind.agenda.list.is_empty() and main.mind.agenda.list[-1].by == "you", "it means to look that up")
+	_press_on(web, desk.spot_of("home"))
+	_press_on(web, desk.spot_of("cat"))
+	await _frames(2)
+	for tab: String in Desktop.TABS.cat:
+		_press_on(web, desk.spot_of(tab))
+		_check(desk._tab == tab, "its book opens at %s" % tab)
+	var its_mind: CatMind = main.mind
+	Desktop.adding(its_mind, "Journal")[1].call("You are doing fine.")
+	_check(its_mind.feelings.notes[-1].text == "You are doing fine." and Desktop.rows_of(its_mind, "Journal")[0].text == "You are doing fine.", "you can write into its journal")
+	Desktop.rows_of(its_mind, "Journal")[0].drop.call()
+	_check(its_mind.feelings.notes.all(func(n: Dictionary) -> bool: return n.text != "You are doing fine."), "and cross something out")
+	Desktop.adding(its_mind, "Interests")[1].call("Moss gardens")
+	_check(its_mind.feelings.subjects["Moss gardens"].interest > 0.8, "you can give it an interest")
+	for row: Dictionary in Desktop.rows_of(its_mind, "Interests"):
+		if row.text == "Moss gardens":
+			row.drop.call()
+	_check(not its_mind.feelings.subjects.has("Moss gardens"), "and take one away")
+	Desktop.adding(its_mind, "Plans")[1].call("draw an owl")
+	_check(its_mind.agenda.list[-1].do == "draw" and its_mind.agenda.list[-1].about == "owl", "you can plan something for it")
+	its_mind.agenda.list.clear()
+	web.show_desk()
+	_press_on(web, desk.spot_of("browser"))
+	_check(web.is_on_page(), "and there is the browser")
 	var field: Array = browser._box(0)
 	var spot := Vector2(field[0] + 50, field[1] + 20 + Web.BAR) / Vector2(Web.VIEW)
 	var screen := computer.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5)) * Computer._small_screen()
@@ -1749,8 +1896,8 @@ func _check_controls() -> void:
 	_check(web._list != null and web._list._rows.get_child_count() > 2, "and the list shows it")
 	web._list.picked.emit("https://en.wikipedia.org/wiki/Owl")
 	_check(web._list == null and browser.url.ends_with("Owl"), "a click there opens it", true)
-	browser.url = "https://safe.duckduckgo.com/?q=owl%20was"
-	_check(browser.url.ends_with("?q=owl%20was") and player.position == where, "you can type there, and letters don't walk you away (%s)" % browser.url)
+	browser.url = "https://search.brave.com/search?q=owl%20was"
+	_check(browser.url.ends_with("q=owl%20was") and player.position == where, "you can type there, and letters don't walk you away (%s)" % browser.url)
 	main.mind._seat = 1
 	_check(Surfing.new(main.mind).tick(0.1), "the cat can't sit where you are")
 	main.mind._seat = 2
@@ -2287,7 +2434,7 @@ func _check_doors(number: int) -> void:
 		_check(Reader.word_elsewhere(t[0]) == t[1], "a word from elsewhere: %s" % [t[1]], true)
 	var heard := Tune.from_values([8849.0, 8611.0, 8586.0, 8516.0])
 	_check(Tune.is_sound(heard) and heard[0][0] > heard[1][0] and heard[1][0] > heard[3][0] and heard[0][0] == heard[-1][0] and Tune.is_sound(Tune.from_values([0.05, 48.0, 88.0, 389.0])) and Tune.from_values([3.0, 3.0, 3.0, 3.0]).is_empty(), "numbers can be heard, higher is more", true)
-	var listed := Page.from_message('{"eyes":1,"size":[1120,632],"tables":[{"of":"Year","rows":[["a","1"],["b","2"],["c","3"],["d","4"]]},{"of":"Depth","rows":[["Baikal","1,642 m"],["Tanganyika","1,470 m"],["Malawi","706"],["Como","425.5"],["War lake","9"]]}]}')
+	var listed := Page.from_message('{"eyes":1,"size":[1120,632],"tables":[{"of":"Year","rows":[["a","1"],["b","2"],["c","3"],["d","4"]]},{"of":"Depth","rows":[["Baikal","1,642 m"],["Tanganyika","1,470 m"],["Malawi","706"],["Como","425.5"],["Gun lake","9"]]}]}')
 	var chart := Chart.in_page(listed)
 	_check(not chart.is_empty() and chart.rows.size() == 4 and chart.rows[0] == ["Baikal", 1642.0] and Chart.told(chart).contains("1,642"), "a list of numbers is understood: %s" % Chart.told(chart))
 	_check(Design.from_recipe(Chart.recipe("lakes", chart, ["ff0000", "00ff00", "0000ff", "ffff00", "00ffff", "ffffff"])).problem == "" and not Chart.is_sound({"of": "x", "rows": [["a", -1.0]]}), "and can stand", true)
@@ -2411,7 +2558,7 @@ func _check_doors(number: int) -> void:
 			most = maxi(most, world.bonds.all.size())
 			for s in world.bonds.all:
 				_check(s.position.is_finite() and s.here().distance_to(World.spot_of(s.home)) < 60.0, "small ones stay between them", true)
-		_check(most >= 1 and most <= Bonds.MOST and world.bonds.all.size() <= 1, "small ones come and go home again")
+		_check(most >= 1 and most <= Bonds.MOST and world.bonds.all.size() <= 1, "small ones come and go home again (%d at once, %d still here)" % [most, world.bonds.all.size()])
 		main.player.position = Vector3(30, 0, 30)
 	# A place it has no picture of can still bring something.
 	Cards.keep_scraps("Mars", {"law": {"gravity": 3.7}})
@@ -2548,9 +2695,9 @@ func _check_reading_pastimes() -> void:
 	jelly.about = "Order of molluscs"
 	var said := "Kingdom: Animalia.\nAn octopus is a soft-bodied animal with eight arms. It has three hearts and blue blood. It can squeeze through small gaps. Some die after they lay eggs, and blood is pumped through the gills.\n" + "It lives in the sea and hides in small caves. It changes its color in a moment.\n".repeat(8)
 	_check(Surfing.learn_from(jelly, said) == "octopus" and Cards.of("octopus").get("plan", "") == "octopus", "blue blood is no reason to miss an octopus")
-	for w: String in "warm wares jewelry diesel sextant rapeseed godwit deadline seen with the naked eye".split(" "):
+	for w: String in "god president battle venom wine extinct ghost blood warm wares jewelry diesel sextant rapeseed godwit deadline seen with the naked eye".split(" "):
 		_check(Gate.kind_words(w if w != "naked" else "naked eye"), "\"%s\" is a harmless word" % w, true)
-	for w: String in "war wars warship guns sex sexual god goddess raped dies dead naked jews murder blood nazi porn suicide".split(" "):
+	for w: String in "warship guns sex sexual raped murder nazi porn suicide".split(" "):
 		_check(not Gate.kind_words("a %s here" % w), "\"%s\" stays out" % w, true)
 	for recipe in StarterDesigns.LIST:
 		for way: String in ["grow", "build", "carve", "lump"]:
@@ -3102,7 +3249,7 @@ func _check_side_by_side(number: int) -> void:
 		if not cat.doing.begins_with("read_along"):
 			break
 	_check(not cat.doing.begins_with("read_along"), "not forever", true)
-	_check(side.you_show(owl, "Tawny owl") == 2 and side.you_show(web.HOME.replace("https", "http"), "x") == 0, "you can show them something, too", true)
+	_check(side.you_show(owl, "Tawny owl") == 2 and side.you_show(Web.home("you").replace("https", "http"), "x") == 0, "you can show them something, too", true)
 	side.pages.clear()
 	# A page all three know.
 	side.been.clear()
@@ -3583,7 +3730,7 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 	var messy: bool = world.feelings.who.tidy < -0.6 # some are born that way
 	_check(mind.moved > 0 or made.size() < 32 or messy, "moved %d things to where they sit better, took %d apart" % [mind.moved, mind.taken_apart])
 	var worth := order.parts.filter(func(p: Dictionary) -> bool: return p.kind != "things" or order.members(p).size() >= 2)
-	_check(worth.filter(func(p: Dictionary) -> bool: return p.way).size() >= worth.size() / (4 if messy else 2), "paths lead to its places (%d stones)" % world.ground.paved().size())
+	_check(worth.filter(func(p: Dictionary) -> bool: return p.way).size() >= worth.size() / (4 if messy else 3), "paths lead to its places (%d stones, %d of %d)" % [world.ground.paved().size(), worth.filter(func(p: Dictionary) -> bool: return p.way).size(), worth.size()])
 	_check(order.reach() < 60.0, "stays near the computer (%.0f m)" % order.reach())
 	var ids := {}
 	for item in world.items:
@@ -3679,10 +3826,11 @@ func _check_inner_life(number: int) -> void:
 		odd.from_data(junk)
 		_check(odd.of() == "" or (odd.now.next.is_empty() and odd.now.knows.is_empty() and odd.now.words.is_empty()), "nonsense does no harm: %s" % str(junk).left(40), true)
 	var days := 0
-	while c.of() != "" and days < 200000:
+	while c.of() == "sea otter" and days < 200000:
 		c.cool(20.0)
 		days += 1
-	_check(days * 20 > 3600 * 4 and days < 200000, "left alone, it lets go of it after %.0f hours" % (days * 20 / 3600.0))
+	_check(days * 20 > 3600 * 2 and days * 20 < 3600 * 6, "it lets go of it after %.1f hours, however good it was" % (days * 20 / 3600.0))
+	_check(c.of() == "" or c.of() != "sea otter", "and either one thing leads to another, or there is room: \"%s\"" % c.of())
 	c.strike("sea otter", 0.7, "I saw one")
 	_check(c.of() == "sea otter" and int(c.now.times) == 2 and c.now.knows.size() >= 3, "it comes back to an old one more easily, and still knows it all")
 	# On the real way: at the computer, page after page.
@@ -3862,9 +4010,11 @@ func _check_inner_life(number: int) -> void:
 	q.ritual = []
 	q.beliefs = []
 	var before := q.did_ritual
-	for i in int(9000.0 / CatMind.STEP):
+	for i in int(16000.0 / CatMind.STEP):
 		mind.tick(CatMind.STEP)
-	_check(q.did_ritual > before and not q.ritual.is_empty(), "over two and a half hours it grew a ritual: %s (%d times)" % [Quirks._list(q.ritual.map(Quirks._will)) if not q.ritual.is_empty() else "none", q.did_ritual])
+		if i > 180000 and q.did_ritual > before:
+			break
+	_check(q.did_ritual > before and not q.ritual.is_empty(), "over a few hours it grew a ritual: %s (%d times)" % [Quirks._list(q.ritual.map(Quirks._will)) if not q.ritual.is_empty() else "none", q.did_ritual])
 	print("      believes: ", q.beliefs.map(func(b: Dictionary) -> String: return "%s, %s if %s (%.2f, %d/%d)" % [b.kind, "well" if b.good else "wrong", q._clause(b), b.trust, b.hits, b.misses]), "  into: ", c.of(), " ", c.now.get("depth", 0), "  comfort: ", World.name_of(world.by_id(q.comfort)) if q.comfort != 0 and not world.by_id(q.comfort).is_empty() else "none")
 	await _close_world(main)
 

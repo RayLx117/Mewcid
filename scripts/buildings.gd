@@ -57,6 +57,12 @@ func done() -> Array[Dictionary]:
 	return list.filter(func(b: Dictionary) -> bool: return b.phase == "done")
 
 
+## The word for a building in what somebody said, or "".
+static func kind_in(words: String) -> String:
+	var hit := Pastime._match("(?i)\\b(?:" + Talking.BUILDINGS + ")\\b").search_all(words)
+	return hit[-1].get_string().to_lower() if not hit.is_empty() else ""
+
+
 ## Whose roof is over that spot, or nothing.
 func around(p: Vector2) -> Dictionary:
 	for b in list:

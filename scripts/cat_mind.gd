@@ -131,6 +131,7 @@ var quirks := Quirks.new(self)    # what it believes, does every time, and goes 
 var counting := Counting.new(self)    # whether what it made has as many legs as it read
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
+var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
@@ -141,6 +142,7 @@ var tended := 0
 var _found := ""           # a picture it saw and wants to make its own, see World.finds
 var pages_read := 0
 var _surfed := 0.0           # when it last came from the computer
+var _looked := 0             # how often it went to the computer without coming back with anything
 var puzzles := 0
 var _from_seat := Transform3D.IDENTITY
 var _dream := []
@@ -593,6 +595,13 @@ func _decide() -> void:
 func _choose() -> String:
 	if architect.is_eager(): # nothing stands yet, or somebody is waiting for it
 		return "build"
+	if _rng.randf() < 0.85:
+		var plan := agenda.now()
+		if plan != "":
+			return plan
+	if not feelings.has_something_to_make() and _can_surf() and _looked < 5: # it doesn't know what to want yet
+		_looked += 1
+		return "browse"
 	if mine().is_empty():
 		return "piece"
 	if not _presents.is_empty():
@@ -862,6 +871,20 @@ func _can_surf() -> bool:
 	return not _world.away and _world.web.has_room(whose)
 
 
+## You crossed it out, so it's gone from its head.
+func forgets(name: String) -> void:
+	feelings.subjects.erase(name)
+	if feelings.obsession == name:
+		feelings.obsession = ""
+	if craze.of() == name:
+		craze.now = {}
+		craze.seeking = ""
+		feelings.into = ""
+		feelings.into_says = ""
+	craze.struck.erase(name)
+	craze.old = craze.old.filter(func(o: Dictionary) -> bool: return o.of != name)
+
+
 ## errand: an address, or words to look up, or nothing.
 func go_surfing(errand := "") -> void:
 	_errand = errand
@@ -925,6 +948,8 @@ func _get_down() -> void:
 
 ## It was somewhere, and saw things. The best of them it may take with it, and do something about.
 func _came_away_with(s: Surfing) -> void:
+	if feelings.has_something_to_make():
+		_looked = 0
 	pages_read += s.pages
 	_surfed = feelings.age
 	puzzles += int(s.solved != 0)

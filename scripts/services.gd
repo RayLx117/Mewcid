@@ -33,6 +33,12 @@ const LINES := {
 	"recording": ["https://api.openverse.org/v1/audio/?license=cc0,by,by-sa&page_size=12&q={0}", 30.0],
 	"model": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=filetype%3A3d%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"model_too": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch={0}%20stl&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
+	"roll_page": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=info%7Cdescription%7Cpageprops&ppprop=disambiguation&pageids={0}", 0.0],
+	"roll_item": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels%7Cdescriptions%7Csitelinks%2Furls&languages=en&sitefilter=enwiki&ids={0}", 0.0],
+	"roll_alive": ["https://api.inaturalist.org/v1/observations?per_page=30&id={0}", 0.0],
+	"roll_made": ["https://collectionapi.metmuseum.org/public/collection/v1/objects/{0}", 0.0],
+	"roll_book": ["https://openlibrary.org/works/OL{0}W.json", 0.0],
+	"roll_day": ["https://en.wikipedia.org/api/rest_v1/feed/featured/{0}", 0.0],
 	"tunes": ["https://thesession.org/tunes/search?format=json&q={0}", 30.0],
 	"tune": ["https://thesession.org/tunes/{0}?format=json", 30.0],
 }
@@ -137,6 +143,8 @@ static func address_of(need: String, about: String) -> String:
 		if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
 			return ""
 		return out.replace("{0}", parts[0]).replace("{1}", parts[1])
+	if need.begins_with("roll_"): # numbers, see roller.gd
+		return out.replace("{0}", about.left(700).uri_encode().replace("%2F", "/"))
 	return out.replace("{0}", about.left(80).uri_encode())
 
 
@@ -286,6 +294,8 @@ static func _list(v: Variant, key: String) -> Array:
 
 static func read(need: String, said: Variant) -> Dictionary:
 	var out := {}
+	if need.begins_with("roll_"):
+		return Roller.read(need, said)
 	match need:
 		"weather", "sea":
 			var now := _dict(said, "current")

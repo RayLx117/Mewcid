@@ -7,6 +7,7 @@ extends RefCounted
 
 const LASTS := {"cat": 18000.0, "raccoon": 1500.0}   # seconds until it's half as strong
 const TAKES := {"cat": 1.0, "raccoon": 0.6}          # how much has to happen until something gets hold of it
+const MOST := {"cat": 10800.0, "raccoon": 2700.0}    # and seconds until it comes up for air
 const KNOWS := {"cat": 24, "raccoon": 7}             # sentences it keeps
 const FORGETS := 2400.0                              # seconds until something is only half as striking
 const LINKS := 12
@@ -84,6 +85,7 @@ func _begin(name: String, why: String) -> void:
 		now = old[before]
 		old.remove_at(before)
 		now.heat = 0.8
+		now.age = 0.0
 		now.times = int(now.times) + 1
 		f.feel("an old interest came back", {"joy": 0.2, "calm": 0.12, "interest": 0.2}, "%s again. I still know %s. It's like somebody came home." % [Senses._first(all), "all of it" if now.knows.size() > 2 else "it"] if _m.whose == "cat" else "%s! I forgot about %s. Hello again." % [Senses._first(all), all])
 	else:
@@ -107,6 +109,26 @@ func _let_go() -> void:
 	_tell_its_head()
 
 
+## Something that came up while it read about this, for the next one. Now and then there is none, and the dice decide.
+func _next_door() -> String:
+	if _m._rng.randf() < 0.45:
+		return ""
+	for l: Array in now.next:
+		var words: String = l[1].strip_edges()
+		if words.length() > 3 and words.length() < 40 and not is_about_it(words) and Gate.kind_words(words) and not Surfing._word_in(BORING, words) and not _f().is_resting(words):
+			return words
+	return ""
+
+
+## Somebody told it something about it.
+func hears(about: String, said: String) -> void:
+	if now.is_empty() or not (is_about_it(about) or now.of.containsn(about)):
+		return
+	if not _keep_what_it_says(now.of, said).is_empty():
+		now.heat = minf(now.heat + 0.08, 1.0)
+		_tell_its_head()
+
+
 ## So the thinking model knows, too.
 func _tell_its_head() -> void:
 	_f().into = of()
@@ -118,6 +140,17 @@ func cool(delta: float) -> void:
 	if now.is_empty():
 		return
 	now.heat *= pow(0.5, delta / LASTS[_m.whose])
+	now.age = now.get("age", 0.0) + delta
+	if now.age > MOST[_m.whose] * (1.0 + 0.4 * _f().who.patient): # nobody stays in one hole forever
+		var last: String = now.of
+		_f().write("I came out of %s today. It was dark and full of things. I know %d of them.|I know where %s is now. I can always go back." % [Feelings.plural(last), now.knows.size(), Feelings.plural(last)])
+		var on := _next_door()
+		_let_go()
+		_f().has_enough(last)
+		if on != "": # one thing leads to another
+			_f().takes_up(on, 0.75)
+			strike(on, 0.7, "I read about %s, and there it was" % Feelings.plural(last))
+		return
 	var s := _f()._meet(now.of)
 	s.interest = maxf(s.interest, 0.3 + 0.35 * now.heat)
 	if now.heat < 0.2:
@@ -396,7 +429,7 @@ static func _sound(c: Variant) -> Dictionary:
 	if not c is Dictionary or not c.get("of") is String or c.of.length() < 3 or c.of.length() > 44 or not Gate.kind_words(c.of) or not Quirks.number(c, "heat"):
 		return {}
 	var out := {"of": c.of, "why": str(c.get("why", "")).left(160), "heat": clampf(c.heat, 0.0, 1.0), "knows": [], "next": [], "read": [], "words": {}, "asked": []}
-	for key: String in ["since", "depth", "times"]:
+	for key: String in ["since", "depth", "times", "age"]:
 		out[key] = maxf(c[key], 0.0) if Quirks.number(c, key) else 0.0
 	if c.get("knows") is Array:
 		for k: Variant in c.knows.slice(-24):

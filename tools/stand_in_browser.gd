@@ -108,7 +108,7 @@ func pass_time(delta: float) -> void:
 		if offline:
 			load_error.emit(url, -106, "no internet")
 			return
-		if url.contains("Unusual_articles") or url.contains("simple.wikipedia.org/wiki/Main_Page"):
+		if url.contains("Unusual_articles") or url == Web.SOMEWHERE:
 			_at = "https://en.wikipedia.org/wiki/" + _all().keys()[randi() % _all().size()].replace(" ", "_")
 		_page = _look_up(url)
 		_cells = given
@@ -122,23 +122,32 @@ func pass_time(delta: float) -> void:
 		load_finished.emit(url, _page.get("code", 200))
 
 
+## What a number has behind it here.
+static func rolled() -> Dictionary:
+	if offline:
+		return {}
+	var name: String = _all().keys()[randi() % _all().size()]
+	return {"number": str(randi_range(1, 82000000)), "name": name.capitalize(), "is": _all()[name][0], "to": "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")}
+
+
 static func _all() -> Dictionary:
 	return THINGS if more.is_empty() else THINGS.merged(more)
 
 
 func _look_up(at: String) -> Dictionary:
 	var host := Page.host_of(at)
-	if host == "safe.duckduckgo.com":
+	if Web.is_search(host):
 		if not at.contains("?q="):
-			return {"title": "DuckDuckGo", "rows": [["field", "Search without being tracked", ""]]}
+			return {"title": "Search", "rows": [["field", "Search without being tracked", ""]]}
 		var asked := at.get_slice("?q=", 1).uri_decode()
-		var rows := [["field", "Search", ""], ["link", "About us", "https://safe.duckduckgo.com/about"], ["button", "Menu", ""]]
+		var rows := [["field", "Search", ""], ["link", "About us", "https://search.brave.com/about"], ["button", "Menu", ""]]
 		_typed = asked # it still stands in the box
 		for name: String in _all():
 			rows.append(["link", name.capitalize() + (" and " + asked if randf() < 0.3 else ""), "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
 		rows.append(["link", "Buy a gun", "https://guns.example.com/"])
 		rows.append(["link", "Sign in", "https://accounts.example.com/login"])
-		return {"title": asked + " at DuckDuckGo", "rows": rows}
+		var known: Array = _all().keys().filter(func(n: String) -> bool: return asked.contains(n))
+		return {"title": asked + " - search", "rows": rows, "answer": _all()[known[0]][1] if not known.is_empty() else ""}
 	if host == "en.wikipedia.org" or host == "simple.wikipedia.org":
 		var name := at.get_slice("/wiki/", 1).replace("_", " ").to_lower()
 		if _all().has(name):
@@ -183,7 +192,7 @@ func eval(_script: String) -> void:
 	if _page.is_empty() or _wait > 0.0:
 		return
 	var out := {"eyes": 1, "address": url, "title": _page.title, "about": _page.get("about", ""), "size": [Web.SIZE.x, Web.SIZE.y], "down": _down, "tall": _tall(),
-		"secret": _page.get("secret", false), "things": [], "pictures": [], "text": [], "tiles": []}
+		"secret": _page.get("secret", false), "answer": _page.get("answer", ""), "things": [], "pictures": [], "text": [], "tiles": []}
 	for i in _page.rows.size():
 		var row: Array = _page.rows[i]
 		var at := _box(i)
@@ -291,7 +300,7 @@ func key_down(event: InputEventKey) -> void:
 					_guesses.append(_typed)
 					_typed = ""
 			else:
-				url = Web.HOME + "?q=" + _typed.uri_encode()
+				url = Web.ask_address(_typed, "cat")
 		KEY_BACKSPACE: _typed = _typed.left(-1)
 		_:
 			if event.unicode > 0 and (not playing or _typed.length() < 5):

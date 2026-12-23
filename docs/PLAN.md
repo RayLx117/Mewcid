@@ -572,16 +572,16 @@ world turns out different and none gets stuck.
 3. **A bare start.** Only the computer, the cat and the raccoon. The raccoon builds the middle first, then the paths and what else holds the place
    together, and only then buildings. The cat asks him for its home and says how it should be. Until then it surfs and makes things out in the open.
    When it has an idea or an interest, his building for it comes first; it waits near him and watches.
-4. **Interests.** A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
+4. **Interests.** *(First version built: `roller.gd`, `agenda.gd`, `feelings.gd`, `craze.gd`.)* A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
    creator. A limit on how much is made about one thing, then something else; it may come back to it once in a while. Rabbit holes along related things, but
    now and then something random again. News as one of the sources.
    **Never a list that was made beforehand** (your rule): a big random number is rolled, and it lands on whatever page of the internet has that number. Every
    page of Wikipedia has one, up to about 80 million; other sources that can deal a random page come beside it. The things they could picture from
    the start (mushroom, lighthouse...) are no interests any more, only shapes for when there is no internet.
-5. **Browser.** Not the strict search any more. Results with an AI answer at the top that they can read from. "I'm feeling lucky", only more random, and they
+5. **Browser.** *(First version built; whether they really read the AI answers has to be seen on your PC. They search with Brave, or DuckDuckGo; Google does not allow programs to search there, so Google is only for you. All of it can be chosen in the settings.)* Not the strict search any more. Results with an AI answer at the top that they can read from. "I'm feeling lucky", only more random, and they
    needn't take the first thing they land on. Search is for digging deeper. You see them go from page to page. More time at the computer, more reasons to be there.
    They look at pictures. Bookmarks that are easy for you, too.
-6. **The computer's desktop.** Not straight into the browser: a cute, very simple desktop with a few apps, and room for more later.
+6. **The computer's desktop.** *(First version built: `desktop.gd`.)* Not straight into the browser: a cute, very simple desktop with a few apps, and room for more later.
    - *Browser*, for everybody.
    - *Roller*: deals a random subject from out there, almost like a seed to the internet. They roll one, then look it up in the browser. This is where interests come from.
    - *Cat* and *Raccoon*, only for you: their journal, what they're into, what they plan (and how a building should be). You can change, add and take away there.

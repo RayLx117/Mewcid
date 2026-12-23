@@ -14,7 +14,15 @@ signal you_see(page: Page, is_new: bool)      # a page of yours, never a private
 const VIEW := Vector2i(1120, 672)               # all of it
 const BAR := 40                                  # the address bar on top
 const SIZE := Vector2i(1120, 632)               # the page. Places on it are counted from its own corner
-const HOME := "https://safe.duckduckgo.com/"    # a search engine that keeps no profile, always in its strict mode
+## Search engines: [where they are, how to ask right away]. The first two answer in words as well, above what they found. The last
+## one doesn't want programs to search there, so only you do.
+const SEARCH := {
+	"Brave": ["https://search.brave.com/", "https://search.brave.com/search?q="],
+	"DuckDuckGo": ["https://duckduckgo.com/", "https://duckduckgo.com/?q="],
+	"Google": ["https://www.google.com/", "https://www.google.com/search?q="],
+}
+const THEIRS := ["Brave", "DuckDuckGo"]
+const SOMEWHERE := "https://en.wikipedia.org/wiki/Special:Random"       # its own dice, when ours can't ask
 const MOST := 3                                  # pages at once: you, the cat and the raccoon
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
@@ -25,6 +33,8 @@ const OUT_THERE := "^(?!.*(?:^|\\.)(?:local|localhost|localdomain|internal|intra
 ## Automatic checks put something else in the browser's place.
 static var stand_in: Callable
 
+static var theirs := "Brave"        # where the animals search
+static var yours_is := "Google"     # and where you do
 static var _private: RegEx
 static var _name: RegEx
 
@@ -59,6 +69,7 @@ var _star: Button
 var _loud: Button
 var _lines: Button
 var _list: ShelfList
+var desk: Desktop               # what is in front of the page: the desktop with its apps
 var _title := ""                # of the page you're on, as far as it's known
 var _noted := ""                # the last address of yours that was written down
 var _refused := ""              # it's already on its way back from there
@@ -160,8 +171,28 @@ func take(who: String) -> bool:
 	in_use = who
 	_last = who
 	_wake()
-	_browser.grab_focus()
+	desk.go_home()
 	return true
+
+
+## The browser in front, and the keys go to the page.
+func show_page() -> void:
+	if _browser:
+		_browser.grab_focus()
+
+
+func show_desk() -> void:
+	if desk:
+		if _list:
+			show_list()
+		var had := _view.gui_get_focus_owner()
+		if had:
+			had.release_focus()
+		desk.go_home()
+
+
+func is_on_page() -> bool:
+	return desk != null and not desk.visible
 
 
 func give_back(who: String) -> void:
@@ -202,7 +233,7 @@ func _wake() -> void:
 		_script = FileAccess.get_file_as_string("res://web/eyes.js")
 		_lay_out_the_rules()
 		_browser = stand_in.call() if stand_in.is_valid() else ClassDB.instantiate("CefTexture")
-		_browser.set("url", _left.get(in_use, HOME))
+		_browser.set("url", _left.get(in_use, home(in_use)))
 		_browser.set("background_color", Color("f4f1ea"))
 		_browser.set("popup_policy", 2)          # a new window opens here instead, if someone clicked for it
 		_browser.set("permission_policy", 0)     # no camera, no microphone, no place, nothing
@@ -231,6 +262,8 @@ func _wake() -> void:
 		# Downloads only happen if someone answers "download_requested". Nobody does.
 		_view.add_child(_browser)
 		_build_bar()
+		desk = Desktop.new(self)
+		_view.add_child(desk)
 	_browser.set("browser_hidden", false)
 	_browser.call("set_audio_muted", in_use != "you")
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -248,7 +281,7 @@ func _build_bar() -> void:
 	_bar.size = Vector2(VIEW.x, BAR)
 	_view.add_child(_bar)
 	var x := 8.0
-	for b: Array in [["<", func() -> void: back()], [">", func() -> void: _browser.call("go_forward")], ["o", func() -> void: _browser.call("reload")]]:
+	for b: Array in [["_", show_desk], ["<", func() -> void: back()], [">", func() -> void: _browser.call("go_forward")], ["o", func() -> void: _browser.call("reload")]]:
 		var button := Button.new()
 		button.text = b[0]
 		button.flat = true
@@ -272,7 +305,7 @@ func _build_bar() -> void:
 	_address.add_theme_stylebox_override("focus", paper)
 	_address.text_submitted.connect(func(words: String) -> void:
 		_browser.grab_focus()
-		open(address_for(words)))
+		open(address_for(words, in_use)))
 	_bar.add_child(_address)
 	var right := VIEW.x - 124.0
 	for b: Array in [["!", show_them], ["+", keep_or_not], ["=", show_list]]:
@@ -341,19 +374,49 @@ func show_list() -> void:
 
 
 ## What someone typed: an address, or words to search for.
-static func address_for(words: String) -> String:
+static func address_for(words: String, who := "you") -> String:
 	words = words.strip_edges()
 	if words.begins_with("https://") or words.begins_with("http://"):
 		return words
 	if words.contains(".") and not words.contains(" ") and not words.ends_with(".") and not words.contains(":"):
 		return "https://" + words
-	return HOME + "?q=" + words.uri_encode()
+	return ask_address(words, who)
+
+
+static func home(who: String) -> String:
+	return SEARCH[yours_is if who == "you" else theirs][0]
+
+
+static func ask_address(words: String, who: String) -> String:
+	return SEARCH[yours_is if who == "you" else theirs][1] + words.uri_encode()
+
+
+static func pictures_of(words: String, who: String) -> String:
+	if (yours_is if who == "you" else theirs) == "Brave":
+		return SEARCH.Brave[0] + "images?q=" + words.uri_encode()
+	return ask_address(words, who) + "&iax=images&ia=images"
+
+
+static func shows_pictures(address: String) -> bool:
+	return address.contains("/images?q=") or address.contains("ia=images")
+
+
+## Is that one of the search engines? Not everything that belongs to one, only the searching.
+static func is_search(host: String) -> bool:
+	return SEARCH.keys().any(func(name: String) -> bool: return Page.host_of(SEARCH[name][0]) == host)
+
+
+## One of them asked if it's a robot. Then the other one, for as long as this goes on. It never argues.
+static func try_another() -> void:
+	theirs = THEIRS[(THEIRS.find(theirs) + 1) % THEIRS.size()]
 
 
 func _process(delta: float) -> void:
 	for w in _others:
 		w._process(delta)
 	_clock += delta
+	if desk and in_use != "":
+		desk.pass_time(delta)
 	if stand_in.is_valid() and _browser:
 		_browser.call("pass_time", delta)
 	if in_use == "you" and ready_at > 0.0: # only to notice where you fill in something private
@@ -374,6 +437,7 @@ func _process(delta: float) -> void:
 
 func _drop() -> void:
 	_list = null
+	desk = null
 	_star = null
 	_loud = null
 	_lines = null
@@ -412,11 +476,15 @@ func may_go(url: String) -> bool:
 	var host := Page.host_of(url)
 	if _name.search(host) == null or yours.has(site_of(host)) or not _is_plain(url):
 		return false
-	if site_of(host) == site_of(Page.host_of(HOME)) and (host != Page.host_of(HOME) or not url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/") == host):
-		return false # of the search engine only the searching, in its strict mode. Nothing about itself
+	for name: String in SEARCH: # of a search engine only the searching, nothing about itself
+		var its := Page.host_of(SEARCH[name][0])
+		if site_of(host) == site_of(its) and (name == "Google" and (host == its or host == "google.com") or name != "Google"):
+			var there := url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/")
+			if name == "Google" or host != its or not there in [its, its + "/images", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
+				return false
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
 		return false
-	if url.contains("action=edit") or url.contains("Special:"): # it reads, it doesn't write into other people's books
+	if url.contains("action=edit") or url.contains("Special:") and url != SOMEWHERE: # it reads, it doesn't write into other people's books
 		return false
 	var file := url.get_slice("?", 0).get_extension().to_lower()
 	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:
@@ -449,7 +517,7 @@ func _not_there(url: String) -> bool:
 	if in_use == "you" or in_use == "" or not url.begins_with("http") or may_go(url):
 		return false
 	if not back():
-		_browser.set("url", HOME)
+		_browser.set("url", home(in_use))
 	return true
 
 
@@ -520,7 +588,7 @@ func piece(at: Rect2) -> Image:
 
 ## Move the pointer. The same as your mouse, also for the page.
 func point(at: Vector2) -> void:
-	at = at.clamp(Vector2.ZERO, Vector2(SIZE) - Vector2.ONE)
+	at = at.clamp(Vector2(0, 0 if is_on_page() else -BAR), Vector2(SIZE) - Vector2.ONE)
 	var e := InputEventMouseMotion.new()
 	e.position = at + Vector2(0, BAR)
 	e.global_position = e.position
@@ -590,7 +658,7 @@ func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
 
 
 func _send(event: InputEvent) -> void:
-	if stand_in.is_valid() and event is InputEventKey and not _address.has_focus():
+	if stand_in.is_valid() and event is InputEventKey and not _address.has_focus() and is_on_page():
 		_browser.call("key_down", event)
 	elif _view:
 		_view.push_input(event, true)

@@ -21,6 +21,7 @@ var fours: Array[Dictionary] = []      # words of which four each belong togethe
 
 var place: Array = []                  # [latitude, longitude], if it's about a place on Earth
 var feeds: Array[String] = []          # where it tells what's new
+var answer := ""          # what a search engine itself had to say about what was asked
 var tables := []           # lists of numbers: {"of", "rows": [[name, number as written]]}
 var numbers: Array[Dictionary] = []    # {"label", "value"}: numbers that stand for something, see threads.gd
 var files: Array[Dictionary] = []      # {"kind": shape|sound, "to", "words"}
@@ -41,6 +42,7 @@ static func from_message(message: String) -> Page:
 	p.size = Vector2(_number(d.size[0]), _number(d.size[1])).clamp(Vector2(100, 100), Vector2(8000, 8000))
 	p.down = maxf(_number(d.get("down")), 0.0)
 	p.tall = maxf(_number(d.get("tall")), p.size.y)
+	p.answer = _words(d.get("answer"), 2600)
 	p.secret = d.get("secret") == true
 	p.writing = d.get("writing") == true
 	for t: Dictionary in _list(d, "things", 90):

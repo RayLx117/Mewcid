@@ -28,6 +28,9 @@ const USED_AFTER := 1200.0       # seconds until it is halfway used to a feeling
 const LONG_AGO := 1500.0         # seconds after which it starts to miss doing something
 const REASONS_KEPT := 60
 const NOTES_KEPT := 120
+const SUBJECTS := 160
+const RESTS := 7200.0            # about how long it leaves a subject alone once it had enough
+const HOLDS := 4500.0            # seconds it can think of nothing but one thing
 
 var now := {}
 var who := {}
@@ -85,9 +88,7 @@ static func newborn(rng: RandomNumberGenerator) -> Feelings:
 	f.now.energy = 0.8
 	f.you.trust = 0.25 + 0.1 * f.who.open
 	f.you.curiosity = 0.5
-	for recipe in StarterDesigns.LIST:
-		f._meet(recipe.name, rng.randf_range(0.15, 0.95))
-	return f
+	return f # and nothing it is into yet. That comes from out there, see roller.gd
 
 
 # --- Feeling -------------------------------------------------------------------------------
@@ -276,7 +277,7 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array, settled := "") -> A
 		if not Cards.can_make(name):
 			continue # not something it can picture
 		var s: Dictionary = subjects[name]
-		var pull: float = (s.interest + 0.25 * s.fondness) * rng.randf_range(0.6, 1.4) * (0.15 if recent.has(name) else 1.0)
+		var pull: float = (s.interest + 0.25 * s.fondness) * rng.randf_range(0.6, 1.4) * (0.15 if recent.has(name) else 1.0) * (0.05 if is_resting(name) else 1.0)
 		if pull > top:
 			next = top
 			second = best
@@ -289,6 +290,10 @@ func pick_subject(rng: RandomNumberGenerator, recent: Array, settled := "") -> A
 		second = best if best != settled else second
 		best = settled
 		_meet(settled)
+	if best == "": # nothing is on its mind yet, and nobody out there could be asked. A shape will do
+		best = StarterDesigns.LIST[rng.randi() % StarterDesigns.LIST.size()].name
+		_meet(best, 0.2)
+		return [best, "", "Nothing was on my mind. So I made a shape."]
 	var s: Dictionary = subjects[best]
 	var why := "I felt like it."
 	if s.has("wanted"):
@@ -362,15 +367,92 @@ func has_built(kind: String, much: float) -> void:
 			feel("its paws know how that goes now", {"pride": 0.15, "calm": 0.05}, "That was number %d in \"%s\". My paws do it by themselves now.|\"%s\" is easy by now. I noticed I was humming." % [int(step), kind, kind] if step != 4.0 else "I'm getting faster at \"%s\"." % kind)
 
 
+# --- What it is into -----------------------------------------------------------------------
+
+## Something new to care about, or something it already knew that matters again. one: what the roller said about it.
+func takes_up(name: String, much: float, one := {}) -> void:
+	name = Gate.cut(name.strip_edges(), 60)
+	if name.length() < 2 or not Gate.kind_words(name):
+		return
+	if Cards.named(name) != "":
+		name = Cards.named(name)
+	var s := _meet(name, 0.35)
+	s.interest = clampf(maxf(s.interest, much), 0.0, 1.0)
+	s.lately = 0
+	s.erase("rests")
+	if one.get("number", "") != "":
+		s.number = one.number
+		s.says = one.get("is", "")
+	while subjects.size() > SUBJECTS: # what it hardly ever thinks about goes
+		var least := ""
+		for n: String in subjects:
+			if n != name and n != obsession and n != into and (least == "" or subjects[n].interest + subjects[n].base + 0.2 * float(subjects[n].made) < subjects[least].interest + subjects[least].base + 0.2 * float(subjects[least].made)):
+				least = n
+		subjects.erase(least)
+
+
+## It has another name than it thought.
+func turns_out(old: String, new: String) -> void:
+	new = Gate.cut(new.strip_edges(), 60)
+	if not subjects.has(old) or new == old or new.length() < 2 or not Gate.kind_words(new):
+		return
+	var s: Dictionary = subjects[old]
+	subjects.erase(old)
+	if subjects.has(new):
+		s = s.merged(subjects[new])
+		s.interest = maxf(s.interest, subjects[new].interest)
+	subjects[new] = s
+	if obsession == old:
+		obsession = new
+
+
+## How many things in a row it makes of one subject, at most.
+func enough_of_one() -> int:
+	return clampi(roundi((4.0 if kin == "raccoon" else 2.5) + 1.5 * who.patient), 2, 6)
+
+
+func is_resting(name: String) -> bool:
+	return subjects.has(name) and subjects[name].get("rests", 0.0) > age
+
+
+## That's it with this one, for a good while. Something else gets its turn, and one day it comes back.
+func has_enough(name: String, rng_seed := 0) -> void:
+	var s := _meet(name)
+	s.lately = 0
+	s.rests = age + RESTS * (0.6 + 0.8 * float(hash(name + str(int(age)) + str(rng_seed)) % 100) * 0.01)
+	s.interest = minf(s.interest, 0.2)
+	s.base = minf(s.base, 0.45)
+	if obsession == name:
+		obsession = ""
+
+
+## 0 to 1: how much it needs something it never heard of.
+func wants_something_new() -> float:
+	var many := 0
+	for name: String in subjects:
+		many += int(subjects[name].interest > 0.4 and not is_resting(name))
+	return [1.0, 0.65, 0.4, 0.25][many] if many < 4 else clampf(0.12 + 0.08 * who.open + 0.2 * maxf(-now.interest, 0.0), 0.05, 0.35)
+
+
+## Is there anything on its mind that it could make?
+func has_something_to_make() -> bool:
+	return subjects.keys().any(func(n: String) -> bool: return Cards.can_make(n) and not is_resting(n))
+
+
 ## Making something uses up the wish to make it, and wakes the wish for what goes with it.
 func made(subject: String, score: float) -> String:
 	var s := _meet(subject)
 	s.made = int(s.made) + 1
+	s.lately = int(s.get("lately", 0)) + 1
+	var enough: bool = s.lately >= enough_of_one()
 	s.interest *= 0.25
 	s.erase("from")
 	s.erase("wanted")
 	s.fondness = clampf(s.fondness + (score - 0.45) * 0.5, -1.0, 1.0)
 	s.base = clampf(s.base + (score - 0.5) * 0.15, 0.05, 1.0)
+	if enough:
+		has_enough(subject)
+		write("That's enough %s for now. My paws want something else.|I looked at all my %s. I'll leave them alone for a while." % [plural(subject), plural(subject)])
 	return spark(subject, 0.2 + 0.3 * score)
 
 
@@ -390,6 +472,11 @@ func spark(subject: String, amount: float) -> String:
 
 ## The one thing it can't leave alone, if there is one. It lasts until there's nothing left to try or it wears off.
 func obsess(left_to_try: Callable) -> void:
+	if obsession != "" and subjects.has(obsession) and age - subjects[obsession].get("held", age) > HOLDS * (1.0 + 0.5 * who.patient) * (0.4 if kin == "cat" else 1.0): # kin is the other one
+		var was := obsession
+		has_enough(was)
+		write("%s. I did nothing else for so long. Now there's room in my head again." % (plural(was).left(1).to_upper() + plural(was).substr(1)))
+		return
 	if obsession != "" and (not subjects.has(obsession) or subjects[obsession].interest < 0.3 or not left_to_try.call(obsession)):
 		write("I think I'm done with %s for now." % plural(obsession))
 		obsession = ""
@@ -397,8 +484,9 @@ func obsess(left_to_try: Callable) -> void:
 		subjects[obsession].interest = maxf(subjects[obsession].interest, 0.55 * subjects[obsession].interest + 0.3)
 		return
 	for name: String in subjects:
-		if subjects[name].interest > 0.8 and left_to_try.call(name):
+		if subjects[name].interest > 0.8 and not is_resting(name) and left_to_try.call(name):
 			obsession = name
+			subjects[name].held = age
 			feel("it can't stop thinking about %s" % plural(name), {"interest": 0.25}, "%s. %s. I can't think about anything else.|I keep thinking about %s. What else can it do?" % [plural(name).left(1).to_upper() + plural(name).substr(1), plural(name).left(1).to_upper() + plural(name).substr(1), a(name)])
 			return
 

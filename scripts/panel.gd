@@ -426,6 +426,9 @@ func _animals_page(box: VBoxContainer) -> void:
 	_slider(box, "Their pace", 0.25, 12.0, func() -> float: return main.settings.pace, func(v: float) -> void: _put("pace", v), _times)
 	_gap(box)
 	var web := _tick(box, "Internet", func() -> bool: return main.world.web.on, func(on: bool) -> void: main.world.web.on = on, "They surf the real web on the big computer")
+	_search_row(box, "They search with", "their_search", Web.THEIRS)
+	_search_row(box, "You search with", "your_search", Web.SEARCH.keys())
+	_gap(box)
 	var how := _tick(box, "Thinking model", func() -> bool: return main.world.brain.on, func(on: bool) -> void:
 		main.world.brain.on = on
 		if on:
@@ -556,6 +559,24 @@ func _new_page() -> void:
 		if name.text == "" and not name.has_focus():
 			name.text = "World %d" % (World.earlier_ones().size() + (2 if main.world.entered else 1))
 		make.text = "One moment..." if main.world.creator.is_asking("hello") else "Create this world")
+
+
+func _search_row(box: Node, text: String, key: String, names: Array) -> void:
+	var row := _row(box)
+	row.add_theme_constant_override("separation", 8)
+	_label(row, text).custom_minimum_size.x = 230
+	var all: Array[Item] = []
+	for n in names.size():
+		var i := Item.new(names[n], 20)
+		i.chosen.connect(func() -> void:
+			_put(key, float(n))
+			_bring_up_to_date())
+		i.pointed.connect(func() -> void: i.lit = true)
+		row.add_child(i)
+		all.append(i)
+	_wakes.append(func() -> void:
+		for n in all.size():
+			all[n].here = n == int(main.settings[key]))
 
 
 func _sizes(box: Node, now: Callable, then: Callable) -> void:

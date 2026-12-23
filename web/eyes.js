@@ -194,11 +194,25 @@
     const kind = /\.(glb|stl|obj)$/.test(end) ? 'shape' : /\.(ogg|oga|mp3|wav)$/.test(end) ? 'sound' : '';
     if (kind && !end.includes('/wiki/')) files.push({ kind, to: to.slice(0, 500), words: clean(el.innerText || el.title, 80) });
   }
+  // A search engine that answers in words, above what it found. The words on top of it say so, or the name of the block does.
+  let answer = '';
+  if (/(^|\.)(brave|duckduckgo|bing|google)\.[a-z.]+$/.test(location.hostname)) {
+    const long = el => clean(el?.innerText, 2600);
+    const named = [...document.querySelectorAll('[id*="chatllm" i],[class*="chatllm" i],[class*="llm-output" i],[data-testid*="assist" i],[data-testid*="duckassist" i],[class*="ai-answer" i],[data-attrid*="AIOverview" i],[data-type="llm"]')].map(long);
+    const said = [];
+    for (const el of all) {
+      if (el.childElementCount > 3 || !/^(ai[- ](answers?|overview|generated)|answers? (with|by|from) ai|search assist|assist|quick answer|leo)\b/i.test((el.textContent || '').trim().slice(0, 40))) continue;
+      let up = el;
+      for (let i = 0; i < 6 && up && long(up).length < 160; i++) up = up.parentElement;
+      if (up && up !== document.body && up.innerText.length < 6000) said.push(long(up));
+    }
+    answer = [...named, ...said].filter(s => s.length > 80).sort((a, b) => b.length - a.length)[0] || '';
+  }
   const code = [...document.querySelectorAll('pre,textarea[readonly],.rle code')].filter(el => onScreen(box(el))).slice(0, 3).map(el => (el.value || el.innerText || '').slice(0, 5000));
   window.sendIpcMessage(JSON.stringify({
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles, grid, fours, tables, numbers, place, feeds, files, code
+    things, pictures, text, tiles, grid, fours, tables, numbers, place, feeds, files, code, answer
   }));
 })();

@@ -107,7 +107,16 @@ func _candidate() -> Dictionary:
 			if cares > most:
 				most = cares
 				best = w
-	return best
+	if not best.is_empty():
+		return best
+	# Or it is full of something it can neither build nor draw. There has to be some way to have that here.
+	var into: String = _m.craze.of()
+	if into == "" or Cards.can_make(into) or _m.craze.heat() < 0.6 or _m.craze.now.knows.size() < 3 or Abilities.sayable(into) != into.to_lower() or into.length() > Abilities.DOING_WORDS - 16:
+		return {}
+	var doing := "something with " + into.to_lower()
+	if _m._world.creator.asks.any(func(a: Dictionary) -> bool: return a.doing == doing):
+		return {}
+	return {"doing": doing, "on": "", "how": _m.craze.now.knows.slice(-3).map(func(k: Dictionary) -> String: return k.says), "from": into}
 
 
 ## Something new came down. Whatever it was doing can wait.

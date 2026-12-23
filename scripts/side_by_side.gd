@@ -186,7 +186,7 @@ func _compare(who: String, mine: int, other: String, theirs: int, name: String) 
 
 func was_at(who: String, address: String, title: String) -> void:
 	var key := Surfing.page_key(address)
-	if ours.has(key) or not NAMES.has(who) or Page.host_of(address) == Page.host_of(Web.HOME) or not _world.web.may_go(address):
+	if ours.has(key) or not NAMES.has(who) or Web.is_search(Page.host_of(address)) or not _world.web.may_go(address):
 		return
 	var there: Dictionary = been.get_or_add(key, {})
 	there[who] = true

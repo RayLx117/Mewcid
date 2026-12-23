@@ -80,7 +80,7 @@ func for_someone(who: String, web: Web, warmth: float) -> Array:
 			out.append([m.address, (3.0 + 3.0 * clampf(warmth, -0.6, 1.0) if m.by == "you" else 1.4) / sqrt(fresh), m.by, true])
 	var trail := 0
 	for v in lately:
-		if v.by != who and trail < 4 and Page.host_of(v.address) != Page.host_of(Web.HOME) and web.may_go(v.address) and find(v.address).is_empty():
+		if v.by != who and trail < 4 and not Web.is_search(Page.host_of(v.address)) and web.may_go(v.address) and find(v.address).is_empty():
 			trail += 1
 			out.append([v.address, 0.35, v.by, false])
 	return out
