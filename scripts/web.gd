@@ -69,6 +69,9 @@ var _star: Button
 var _loud: Button
 var _lines: Button
 var _list: ShelfList
+var speaker: Speaker              # what it sounds like
+var sounds_from := Vector3(0, 2.0, 0) # where the computer is
+var game_volume := 0.7           # how loud everything is
 var desk: Desktop               # what is in front of the page: the desktop with its apps
 var _title := ""                # of the page you're on, as far as it's known
 var _noted := ""                # the last address of yours that was written down
@@ -264,8 +267,9 @@ func _wake() -> void:
 		_build_bar()
 		desk = Desktop.new(self)
 		_view.add_child(desk)
+		speaker = Speaker.new(_browser)
+		add_child(speaker)
 	_browser.set("browser_hidden", false)
-	_browser.call("set_audio_muted", in_use != "you")
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
@@ -397,6 +401,16 @@ static func pictures_of(words: String, who: String) -> String:
 	return ask_address(words, who) + "&iax=images&ia=images"
 
 
+static func videos_of(words: String, who: String) -> String:
+	if (yours_is if who == "you" else theirs) == "Brave":
+		return SEARCH.Brave[0] + "videos?q=" + words.uri_encode()
+	return ask_address(words, who) + "&iax=videos&ia=videos"
+
+
+static func shows_videos(address: String) -> bool:
+	return address.contains("/videos?q=") or address.contains("ia=videos")
+
+
 static func shows_pictures(address: String) -> bool:
 	return address.contains("/images?q=") or address.contains("ia=images")
 
@@ -419,6 +433,10 @@ func _process(delta: float) -> void:
 		desk.pass_time(delta)
 	if stand_in.is_valid() and _browser:
 		_browser.call("pass_time", delta)
+	if speaker:
+		var top := first if first else self
+		speaker.position = top.sounds_from + Basis(Vector3.UP, maxi(side, 0) * PI * 0.5) * Vector3(0, 0, 1.6)
+		speaker.pass_time(delta, in_use != "", top.game_volume)
 	if in_use == "you" and ready_at > 0.0: # only to notice where you fill in something private
 		_peek -= delta
 		if _peek <= 0.0:
@@ -430,12 +448,14 @@ func _process(delta: float) -> void:
 	if _view.render_target_update_mode != SubViewport.UPDATE_DISABLED:
 		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_browser.set("browser_hidden", true)
-		_browser.call("set_audio_muted", true)
 	if _idle > SLEEPS_AFTER: # give the memory back
 		_drop()
 
 
 func _drop() -> void:
+	if speaker:
+		speaker.queue_free()
+		speaker = null
 	_list = null
 	desk = null
 	_star = null
@@ -480,7 +500,7 @@ func may_go(url: String) -> bool:
 		var its := Page.host_of(SEARCH[name][0])
 		if site_of(host) == site_of(its) and (name == "Google" and (host == its or host == "google.com") or name != "Google"):
 			var there := url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/")
-			if name == "Google" or host != its or not there in [its, its + "/images", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
+			if name == "Google" or host != its or not there in [its, its + "/images", its + "/videos", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
 				return false
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
 		return false

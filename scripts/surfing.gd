@@ -98,6 +98,10 @@ var _blinds := 0
 var _blind := false               # it let the big book roll, so the page itself is what came out
 var _judging := 0
 var _saw_pictures := false
+var _saw_videos := false
+var _last_host := ""
+var _piece: Image                 # the picture it kept last, as it is on the page
+var _films := {}                  # videos, by page: 1 when it pressed play, 2 when it has watched
 var _seeking := ""               # it asked for this and hasn't seen what was found yet. It doesn't wander off before that
 var _asked_for_it := 0           # how often it has tried
 var _answered := {}               # what the search engine said itself, once each
@@ -169,6 +173,9 @@ func tick(delta: float) -> bool:
 		"staring":
 			if _timer <= 0.0:
 				_stare_on()
+		"watching":
+			if _timer <= 0.0:
+				_watched_it()
 		"thinking":
 			if _timer <= 0.0:
 				_do(instinct())
@@ -342,7 +349,7 @@ func _begin() -> void:
 			return
 	if _rng.randf() < 0.3:
 		var other := _mind.other_door.still_wondering()
-		if other != "":
+		if other != "" and _fresh(other) > 0.3:
 			_go(other)
 			return
 	if _world.wonder_about != "": # where that small visitor came from
@@ -360,7 +367,7 @@ func _begin() -> void:
 	var doors := []
 	var today := _world.visited_today(_name)
 	for d: Dictionary in _world.loved_places(12, _name):
-		doors.append([d.address, 1.4 * World.liking_of(d, _name) ** 2])
+		doors.append([d.address, 1.4 * World.liking_of(d, _name) ** 2 * _fresh(d.address) / (1.0 + 0.3 * float(d.visits))])
 	for address: String in _world.live.to_visit(): # something here hangs on a number there
 		if _web.may_go(address):
 			doors.append([address, 2.0])
@@ -372,7 +379,7 @@ func _begin() -> void:
 	var whose := {}
 	for row: Array in _web.shelf.for_someone(_name, _web, _f.you.warmth):
 		if not today.has(page_key(row[0])):
-			doors.append([row[0], row[1]])
+			doors.append([row[0], row[1] * (1.0 if row[2] == "you" else _fresh(row[0]))])
 			whose[row[0]] = row[2] if row[3] else ""
 	var on_mind := something_on_its_mind()
 	if on_mind == "":
@@ -415,7 +422,7 @@ func something_on_its_mind() -> String:
 	var name := ""
 	var pull := 0.25
 	for n: String in _f.subjects:
-		var p: float = _f.subjects[n].interest * _rng.randf_range(0.3, 1.2) * (1.8 if n == _f.obsession else 1.0)
+		var p: float = _f.subjects[n].interest * _rng.randf_range(0.3, 1.2) * (1.8 if n == _f.obsession else 1.0) * (0.25 + 0.75 * _world.trodden.fresh_words(n, _world.days.today))
 		if p > pull and not path.has(n):
 			pull = p
 			name = n
@@ -426,6 +433,11 @@ func something_on_its_mind() -> String:
 func _word_it_read() -> String:
 	var words: Array = _world.words_read.keys().filter(func(w: String) -> bool: return w.length() > 4)
 	return words[_rng.randi() % words.size()] if not words.is_empty() else ""
+
+
+## How little the place it belongs to has been walked over lately, 0 to 1.
+func _fresh(address: String) -> float:
+	return _world.trodden.fresh(address, _world.days.today)
 
 
 func _go(address: String) -> void:
@@ -459,6 +471,7 @@ func _search(words: String) -> void:
 	_looked_up[_words] = true
 	if words != _seeking:
 		_asked_for_it = 0
+		_world.trodden.asked(words, _world.days.today)
 	_seeking = words
 	_go(Web.home(_name))
 
@@ -615,6 +628,39 @@ func _on_arrived(page: Page) -> void:
 	_line = 0
 	_timer = 0.0
 	_state = "reading"
+	_watch()
+
+
+## A video. It presses play if nobody did, and then it sits there and watches.
+func _watch() -> void:
+	var key := page_key(_page.address)
+	if _page.film.is_empty() or _films.get(key, 0) == 2 or Web.is_search(_page.host()) or _page.film.left < 3.0:
+		return
+	if not _page.film.runs:
+		if _films.has(key):
+			return # then it doesn't
+		_films[key] = 1
+		_did("pressed play")
+		_choice = {"do": "click"}
+		_aim(_page.film.at, "press")
+		return
+	_films[key] = 2
+	_did("watched a video")
+	var long := minf(_page.film.left, _rng.randf_range(25.0, 70.0) * (0.5 + 1.3 * _liking) * (1.0 + 0.3 * _f.who.patient))
+	_left = maxf(_left, long + 40.0)
+	_state = "watching"
+	_timer = long
+	if _liking > 0.45 and _mind.senses.ready_for("video", 400.0):
+		_f.say("shh. it's moving.|i'm watching.|look, it does something.|wait. i want to see how it ends.", "idea", 0.6)
+
+
+func _watched_it() -> void:
+	_liking = clampf(_liking + _rng.randfn(0.06, 0.12), 0.03, 1.0)
+	var title := short_title(_page.title)
+	if title.length() > 2 and Gate.kind_words(title):
+		_f.feel("it watched a video", {"interest": 0.12 * _liking, "joy": 0.08 * _liking, "calm": 0.05}, "I watched \"%s\" in the tower. %s" % [title, "I'd watch it again." if _liking > 0.6 else ("It went on for a while." if _liking > 0.35 else "I didn't understand why somebody filmed that.")])
+	_state = "reading"
+	_timer = 0.0
 
 
 ## Hardly anything there yet: only what stands on top of every page of that place.
@@ -654,7 +700,11 @@ func _first_look() -> void:
 	_times[page_key(_page.address)] = _times.get(page_key(_page.address), 0) + 1
 	_mind.other_door.was_at(_page.address)
 	var words := _page.title + " " + _page.about
+	var worn := _fresh(_page.address)
 	if not Web.is_search(_page.host()):
+		if path.is_empty() or Web.site_of(_last_host) != Web.site_of(_page.host()): # from one page of it to the next is one visit
+			_world.trodden.walked(_page.address, _world.days.today)
+		_last_host = _page.host()
 		path.append(short_title(_page.title))
 		_web.shelf.was_at(_page.address, _page.title, _name)
 		_world.beside.was_at(_name, _page.address, _page.title)
@@ -667,6 +717,7 @@ func _first_look() -> void:
 	_liking = clampf(0.3 + 0.35 * near + 0.05 * mini(_page.pictures.size(), 4) + 0.3 * (World.liking_of(known, _name) if not known.is_empty() else 0.0) + _rng.randfn(0.0, 0.16), 0.03, 1.0)
 	var all := _page.all_text()
 	_liking = minf(_liking + _use_of(all) + _mind.craze.likes(_page), 1.0)
+	_liking *= 0.6 + 0.4 * worn
 	if _kept_by != "" and pages == 1: # somebody thought this was worth keeping
 		_liking = clampf(_liking + 0.12 + 0.15 * (_f.you.warmth if _kept_by == "you" else _f.them.liking), 0.03, 1.0)
 	_world.read_words(all)
@@ -786,7 +837,10 @@ func options() -> Array[Dictionary]:
 		if t.kind == "field" and not _word_in("(?i)search|find|look|explore|type|guess|word", t.words) and not Web.is_search(_page.host()):
 			continue
 		out.append(t)
-	return out
+	# Where they always end up isn't offered again, as long as there is something else.
+	var here := Web.site_of(_page.host())
+	var new := out.filter(func(t: Dictionary) -> bool: return t.kind != "link" or Web.site_of(Page.host_of(t.to)) == here or _fresh(t.to) > 0.3)
+	return new if new.any(func(t: Dictionary) -> bool: return t.kind == "link") else out
 
 
 static func key_of(t: Dictionary) -> String:
@@ -846,11 +900,11 @@ func _decide() -> void:
 		_state = "start"
 		_timer = 0.6
 		return
+	if _look_at_pictures():
+		return
 	_state = "thinking"
 	if not _world.brain.is_there():
 		_timer = _rng.randf_range(0.6, 1.6)
-		return
-	if _look_at_pictures():
 		return
 	var play := _waiting_game(options())
 	if not play.is_empty() and pages <= 1:
@@ -915,11 +969,11 @@ func checked(answer: Dictionary, can: Array[Dictionary]) -> Dictionary:
 		thought_up = Gate.plain(idea).left(60)
 	var out := {"do": answer.do, "why": Gate.plain(str(answer.get("why", ""))).left(90)}
 	var words := _fit_to_type(str(answer.get("words", "")))
-	if answer.do in ["back", "search", "type"]:
+	if answer.do in ["back", "search", "type", "leave"]:
 		var found := _one_it_found(can)
 		if not found.is_empty():
 			return found
-	if answer.do == "search" and _looked_up.has(words): # it knows that already
+	if answer.do == "search" and (_looked_up.has(words) or _world.trodden.fresh_words(words, _world.days.today) < 0.2): # it knows that already
 		return instinct()
 	match answer.do:
 		"click", "type":
@@ -956,6 +1010,13 @@ func _look_at_pictures() -> bool:
 		_keep_picture(_goal if Cards.can_make(_goal) else "", _goal if _goal != "" else _looked_up.keys()[-1])
 		_go_back_or_on("looked at pictures")
 		return true
+	if Web.shows_videos(_page.address):
+		return false # it takes one of those
+	if not _saw_videos and (_goal == "" or pages > 0) and _rng.randf() < 0.22: # what it came to find out gets read first
+		_saw_videos = true
+		_did("wanted to see a video about it")
+		_go(Web.videos_of(_looked_up.keys()[-1], _name))
+		return true
 	if _saw_pictures or _rng.randf() > 0.25:
 		return false
 	_saw_pictures = true
@@ -985,6 +1046,8 @@ func _hear_the_answer() -> void:
 		Cards.gather(name, p, _page.answer)
 		var s := _f._meet(name, 0.4)
 		s.interest = clampf(s.interest + 0.15, 0.0, 1.0)
+	elif _f.subjects.get(asked, {}).get("interest", 0.0) > 0.45:
+		_try_to_shape(asked, p.about if p.about != "" else meaning(Gate.plain(_page.answer), asked), _page.answer, _f.subjects[asked].interest)
 	_mind.craze.hears(asked, _page.answer)
 	_mind._practice.read(p, _page.answer, 0.5)
 	var says := ""
@@ -1007,10 +1070,30 @@ func _waiting_game(can: Array[Dictionary]) -> Dictionary:
 func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 	if not Web.is_search(_page.host()) or not _tried.is_empty():
 		return {}
-	var found := can.filter(func(t: Dictionary) -> bool: return t.kind == "link").slice(0, 8)
+	var found := can.filter(func(t: Dictionary) -> bool: return t.kind == "link").slice(0, 10)
 	if found.is_empty():
 		return {}
-	return {"do": "click", "thing": found[mini(_rng.randi() % found.size(), _rng.randi() % found.size())]}
+	# What stands further up, what has the words in it, and places it hasn't been to all the time.
+	var asked: String = _looked_up.keys()[-1] if not _looked_up.is_empty() else _goal
+	var words := Array(asked.to_lower().split(" ", false)).filter(func(w: String) -> bool: return w.length() > 3)
+	var films := Web.shows_videos(_page.address)
+	var sum := 0.0
+	var pulls := []
+	for i in found.size():
+		var t: Dictionary = found[i]
+		var pull := _fresh(t.to) / (1.0 + 0.3 * i)
+		if not words.is_empty() and not words.any(func(w: String) -> bool: return t.words.containsn(w)):
+			pull *= 0.3
+		if films and _word_in("(?i)youtube\\.com/watch|youtu\\.be/|vimeo\\.com/\\d|/videos?/", t.to):
+			pull *= 6.0
+		pulls.append(pull)
+		sum += pull
+	var r := _rng.randf() * sum
+	for i in found.size():
+		r -= pulls[i]
+		if r <= 0.0 or i == found.size() - 1:
+			return {"do": "click", "thing": found[i]}
+	return {}
 
 
 ## Without the model: what pulls it, how bored it is, and luck.
@@ -1026,8 +1109,11 @@ func instinct() -> Dictionary:
 		for t in can:
 			if t.kind == "link" and t.words.containsn(_goal) and not _seen.has(page_key(t.to)) and (there.is_empty() or (t.words.to_lower().begins_with(_goal.to_lower()) and not there.words.to_lower().begins_with(_goal.to_lower()))):
 				there = t
-		if not there.is_empty():
+		if not there.is_empty() and _fresh(there.to) > 0.3 and not Web.shows_videos(_page.address):
 			return {"do": "click", "thing": there}
+	var found := _one_it_found(can)
+	if not found.is_empty():
+		return found
 	var bored := 1.0 - _liking
 	if _rng.randf() < 0.16 * bored * bored + (0.03 * pages if best.get("liking", 0.0) > 0.7 else 0.0):
 		return {"do": "leave"}
@@ -1053,6 +1139,7 @@ func instinct() -> Dictionary:
 		pull += 0.7 * _mind.craze.heat() * float(_mind.craze.is_about_it(t.words))
 		pull += 0.9 * float(_goal != "" and pages < 4 and t.words.containsn(_goal)) # that's what it came for
 		pull -= 0.7 * float(_seen.has(page_key(t.to)))
+		pull -= 0.8 * (1.0 - _fresh(t.to)) * (1.0 if pages > 2 or Page.host_of(t.to) != _page.host() else 0.3)
 		pull -= 0.25 * float(t.words.length() < 4) + 0.2 * float(t.words.length() > 60)
 		# Links in the middle of what it's reading, and on pictures, pull more than the ones along the edge.
 		pull += 0.3 * float(_page.text.any(func(p: Dictionary) -> bool: return not p.big and p.words.length() > 60 and p.at.intersects(t.at)))
@@ -1421,7 +1508,10 @@ func _take_in() -> void:
 			Cards.keep_scraps(title, some)
 			var s := _f._meet(title, 0.3)
 			s.interest = minf(maxf(s.interest, _liking * (0.75 if not some.has("at") else 0.95)) + 0.1, 1.0) # something can be done with this
+	_piece = null
 	var find := _keep_picture(name, title) if _liking > 0.5 else ""
+	if name == "" and _liking > 0.5:
+		_try_to_shape(title, _page.about if _page.about.length() in range(1, 90) else meaning(Gate.plain(Gate.opening(title, said)), title), said, _liking, find)
 	if name != "":
 		Cards.gather(name, _page, said)
 		if not moving.is_empty() or not moves.is_empty():
@@ -1445,9 +1535,32 @@ func _take_in() -> void:
 		best = {"name": name, "find": find, "liking": _liking, "title": title, "address": _page.address}
 
 
+## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.
+func _try_to_shape(title: String, what: String, said: String, liking: float, find := "") -> void:
+	if not Sculptor.could_try(title, what):
+		return
+	var picture := _piece
+	Sculptor.attempt(_world, who_i_am(), title, what, said, picture, func(name: String) -> void:
+		if not is_instance_valid(_mind) or name == "":
+			return
+		_it_is_called(name, title)
+		var s := _f._meet(name, clampf(liking * 0.7, 0.05, 1.0))
+		s.interest = clampf(maxf(s.interest, liking * 0.95), 0.0, 1.0)
+		if picture and not Cards.scraps_of(name).has("solid"):
+			_swell(picture, name)
+		if _mind.senses.ready_for("figured out a shape", 200.0):
+			_f.feel("it worked out how to build something", {"interest": 0.12, "pride": 0.04}, "I didn't know how to build %s. Now I have an idea how it could go." % Feelings.a(name))
+		if best.get("title") == title and best.name == "":
+			best.name = name
+		if find != "" and _mind._found == find: # it was going to paint it
+			_mind._found = ""
+			_mind._about = name)
+
+
 ## The picture that pulls it most, as it remembers it. Returns the name of that memory, or "".
 func _keep_picture(name: String, title: String) -> String:
 	var find := ""
+	_piece = null
 	# The picture that pulls it most: big, near the middle.
 	var top := 0.0
 	var pick := {}
@@ -1460,6 +1573,7 @@ func _keep_picture(name: String, title: String) -> String:
 	if not pick.is_empty():
 		var piece := _web.piece(pick.at)
 		if piece:
+			_piece = piece
 			_mind._imagining.saw_scene(pick.words, _liking)
 			if not Manner.read(pick.words, title).is_empty(): # a building
 				_mind.architect.see(piece, title, _liking)

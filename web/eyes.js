@@ -52,6 +52,15 @@
     pictures.push({ words: clean(el.alt || el.getAttribute('aria-label') || el.closest('figure')?.querySelector('figcaption')?.innerText || link?.title || '', 140), at: b, to: link?.href?.slice(0, 400) || '' });
   }
 
+  // The biggest film on the screen: whether it runs, and how much of it is left.
+  let film = null;
+  for (const el of all) {
+    if (el.tagName !== 'VIDEO') continue;
+    const b = box(el);
+    if (b[2] < 260 || b[3] < 140 || !onScreen(b) || !shown(el) || film && film.at[2] * film.at[3] >= b[2] * b[3]) continue;
+    film = { at: b, runs: !el.paused && !el.ended && el.readyState > 2, left: isFinite(el.duration) ? Math.max(el.duration - el.currentTime, 0) : 600, quiet: el.muted || el.volume < 0.01 };
+  }
+
   // What can be read, top to bottom.
   const text = [];
   for (const el of document.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,figcaption,td,dd,pre')) {
@@ -213,6 +222,6 @@
     eyes: 1, address: location.href.slice(0, 600), title: clean(document.title, 160), about: clean(document.querySelector('.shortdescription')?.textContent || meta('description') || meta('og:description'), 300),
     language: (html.lang || '').slice(0, 5), size: [W, H], down: Math.round(scrollY), tall: Math.round(Math.max(html.scrollHeight, document.body?.scrollHeight || 0)),
     secret: !!document.querySelector('input[type=password],input[autocomplete^="cc-"]'), writing: !!document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName),
-    things, pictures, text, tiles, grid, fours, tables, numbers, place, feeds, files, code, answer
+    things, pictures, text, tiles, grid, fours, tables, numbers, place, feeds, files, code, answer, film
   }));
 })();

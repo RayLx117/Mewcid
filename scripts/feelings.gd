@@ -232,8 +232,8 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 	var up := func(v: float) -> float: return maxf(v, 0.0)
 	var rested := clampf(0.8 + now.energy * 0.6, 0.15, 1.3)
 	var w := {
-		"piece": 2.0 * (1.0 + 0.8 * now.interest + 0.3 * now.pride) * rested,
-		"drawing": 1.7 * (1.0 + 0.4 * now.calm + 0.7 * up.call(-now.joy)) * (0.5 + rested * 0.5),
+		"piece": 2.6 * (1.0 + 0.8 * now.interest + 0.3 * now.pride) * rested,
+		"drawing": 1.15 * (1.0 + 0.4 * now.calm + 0.7 * up.call(-now.joy)) * (0.5 + rested * 0.5),
 		"furniture": 0.8 * (1.0 + 0.8 * who.tidy + 0.3 * now.calm) * rested,
 		"play": 3.4 * (1.0 + 0.6 * who.playful + 0.6 * up.call(-now.interest) + 0.4 * now.joy) * rested,
 		"act": 2.3 * (1.0 + 0.6 * who.playful + 0.7 * now.joy) * rested,

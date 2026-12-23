@@ -84,6 +84,7 @@ security/default_permission_policy=0
 network/enable_adblock=true
 network/adblock_rules_path="res://web/no_ads.txt"
 performance/max_frame_rate=30
+audio/enable_audio_capture=true
 
 [physics]
 

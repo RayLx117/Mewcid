@@ -195,7 +195,7 @@ func _end() -> void:
 func _over() -> void:
 	_end()
 	var who := _f().your_name()
-	if _nice > 0.4:
+	if _nice > 0.12: # any real stroke counts, also one it only half likes
 		var much := clampf(_nice / 6.0, 0.3, 1.0)
 		var note := "%s petted me. I stayed.|A hand on my %s. I would do that every day.|%s has a warm hand." % [Senses._first(who), _part, Senses._first(who)]
 		_f().feel("you petted it", {"calm": 0.3 * much, "company": 0.35 * much, "joy": 0.2 * much, "safety": 0.12, "you.warmth": 0.06 * much, "you.trust": 0.035 * much, "you.hurt": -0.12 * much, "you.gratitude": 0.12 * much, "you.missing": -0.4}, note if _m.senses.ready_for("wrote about petting", 240.0) else "")

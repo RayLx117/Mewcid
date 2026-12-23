@@ -379,6 +379,8 @@ func _sound_page(box: VBoxContainer) -> void:
 		main.world.sounds.volume = v
 		main.world.sounds.cube(main.world.viewer()), _percent)
 	_slider(box, "Music", 0.0, 1.0, func() -> float: return main.world.sounds.music, func(v: float) -> void: main.world.sounds.music = v, _percent)
+	_slider(box, "The computer", 0.0, 1.0, func() -> float: return Speaker.volume, func(v: float) -> void: Speaker.volume = v, _percent)
+	_wrapped(box, "Videos and everything else they (or you) open on it. It gets quieter when you walk away.", 0.8)
 
 
 func _picture_page(box: VBoxContainer) -> void:

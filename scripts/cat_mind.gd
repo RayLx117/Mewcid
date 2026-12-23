@@ -716,7 +716,9 @@ func _what_to_do_about(name: String) -> String:
 	act *= 0.4 if doing_words.is_empty() or still.has(doing_words[0]) else 1.3
 	if full or _rng.randf() < act:
 		return "act"
-	return "drawing" if _rng.randf() < 0.4 - 0.15 * feelings.now.joy else "piece"
+	# To build it comes first. Painting is for what it has built already, or for a change.
+	var painting: float = 0.1 if feelings.subjects.get(name, {}).get("made", 0.0) < 1.0 else 0.32 - 0.12 * feelings.now.joy
+	return "drawing" if _rng.randf() < painting else "piece"
 
 
 # --- Getting ideas -------------------------------------------------------------------------
@@ -984,7 +986,7 @@ func _came_away_with(s: Surfing) -> void:
 		for one: String in [word, word.trim_suffix("s")]:
 			if Cards.can_make(one):
 				about = one
-	var by_picture: bool = s.best.find != "" and (about == "" or _rng.randf() < 0.45 or wish.contains("draw") or wish.contains("paint"))
+	var by_picture: bool = s.best.find != "" and (about == "" or _rng.randf() < (0.08 if feelings.subjects.get(about, {}).get("made", 0.0) < 1.0 else 0.25) or wish.contains("draw") or wish.contains("paint"))
 	if by_picture:
 		_found = s.best.find
 	elif about != "":

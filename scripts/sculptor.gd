@@ -1,0 +1,152 @@
+class_name Sculptor
+extends RefCounted
+## Something it likes and has no shape for. It tries to make one anyway, before it settles for a painting:
+##  1. from a picture, if the thing stands clear in it,
+##  2. from the shape it is most like, bent and added to. The small model says which (brain.gd),
+##  3. from the first word in what it read that has a shape,
+##  4. from the picture as it is, with the light parts standing out.
+## What comes out is a card like any other, so it can be built, drawn, acted and dreamed about.
+
+const TINTS := {"red": "d8504a", "orange": "e08a45", "yellow": "e6c34f", "green": "62a860", "dark green": "3c6b4a", "blue": "4f7fd0", "light blue": "8cc4e4", "purple": "8e66c4", "pink": "e69ab8", "brown": "8a6248", "tan": "cdb089", "white": "ece6da", "grey": "8f929c", "black": "34303c", "gold": "d9ae4e", "silver": "b9c1cc", "teal": "4aa39c"}
+const SHAPES := ["box", "ball", "cone", "tube"]
+const NOT_A_SHAPE := ["idea", "knot", "spiral", "blocks"]
+const REMEMBERS := 300            # of those it gave up on
+
+static var gave_up := {}          # what couldn't be made round, so it isn't tried over and over
+
+
+## Is there any sense in trying?
+static func could_try(title: String, what: String) -> bool:
+	var name := title.to_lower()
+	return title.length() in range(3, 41) and Cards.named(title) == "" and not Cards.can_make(name) and not gave_up.has(name) and Gate.kind_words(title + ". " + what) and Roller.is_something({"name": title, "is": what})
+
+
+## picture: a piece of the page, or null. done gets the name it can be made by, or "" when nothing worked.
+static func attempt(world: World, who: String, title: String, what: String, text: String, picture: Image, done: Callable) -> void:
+	var clean := Gate.plain(Gate.opening(title, text))
+	var work := func() -> Dictionary: return ShapeReader.from_picture(picture, title) if picture else {}
+	var then := func(solid: Dictionary) -> void:
+		var name := _as_card(title, what, clean, solid)
+		if name != "":
+			done.call(name)
+			return
+		world.brain.ask(who, asked(title, what, clean), form(), func(answer: Dictionary) -> void:
+			var got := _as_card(title, what, clean, from_answer(answer, title))
+			if got == "":
+				got = _as_card(title, what, clean, from_words(title, what + ". " + clean, picture))
+			if got != "" or picture == null:
+				_finish(title, got, done)
+				return
+			_aside(func() -> Dictionary: return ShapeReader.relief_of(picture, title), func(flat: Dictionary) -> void:
+				_finish(title, _as_card(title, what, clean, flat), done)))
+	_aside(work, then)
+
+
+static func _finish(title: String, name: String, done: Callable) -> void:
+	if name == "":
+		if gave_up.size() > REMEMBERS:
+			gave_up.clear()
+		gave_up[title.to_lower()] = true
+	done.call(name)
+
+
+## Takes a moment, so it's worked out on the side.
+static func _aside(work: Callable, then: Callable) -> void:
+	if Services.pretend:
+		then.call(work.call())
+	else:
+		WorkerThreadPool.add_task(func() -> void: then.bind(work.call()).call_deferred())
+
+
+static func _as_card(title: String, what: String, clean: String, solid: Dictionary) -> String:
+	if solid.is_empty():
+		return ""
+	var recipe := Design.mended(solid)
+	var d := Design.from_recipe(recipe)
+	if d.problem != "":
+		return ""
+	var colors: Array = recipe.get("colors", [])
+	var form := Design.packed(d.cells)
+	if form.length() > 19900: # too fine to be remembered
+		form = Design.packed(d.scaled(0.75))
+	if clean.contains(title.to_lower()) or (title.contains(" ") and title.substr(1) == title.substr(1).to_lower()): # Written like this on top of a page, but not a name
+		title = title.to_lower()
+	var card := Reader.card(title, solid.get("plan", "idea"), [], what, clean)
+	if colors.size() == 6:
+		card.colors = colors.duplicate()
+	card.vision = {"how": Vision.YOURS, "base": card.name, "form": form, "colors": card.colors.duplicate()}
+	if not Cards.is_sound(card) or Cards.can_make(card.name) or Design.from_recipe(Vision.build(card.vision, card.name)).problem != "":
+		return ""
+	Cards.learn(card)
+	return card.name
+
+
+# --- With the small model ------------------------------------------------------------------
+
+static func asked(title: String, what: String, clean: String) -> String:
+	return "You want to build a small statue of \"%s\"%s out of blocks, and you have never built one.\n%s\nWhich of the shapes you know comes closest to how it looks? If it can't be seen, like a feeling or an activity, take the thing people think of first. Say how it differs: taller, wider or deeper than that shape (1 is the same, 0.5 half, 2 double), its three main colors, and up to 6 parts to add. For the parts: the statue stands on the ground at x 0, y 0, z 0, it is about 16 wide and 18 tall, y goes up, the front is at z -6. \"both\" puts the part on both sides." % [title, " (%s)" % what if what != "" else "", Gate.cut(clean, 500)]
+
+
+static func form() -> Dictionary:
+	var number := func(low: float, high: float) -> Dictionary: return {"type": "integer", "minimum": low, "maximum": high}
+	var tint := {"enum": TINTS.keys()}
+	return {"type": "object", "required": ["like", "tall", "wide", "deep", "colors", "parts"], "properties": {
+		"like": {"enum": shapes()},
+		"tall": {"enum": [0.5, 0.75, 1, 1.25, 1.5, 2]}, "wide": {"enum": [0.5, 0.75, 1, 1.25, 1.5, 2]}, "deep": {"enum": [0.5, 0.75, 1, 1.25, 1.5, 2]},
+		"colors": {"type": "array", "minItems": 3, "maxItems": 3, "items": tint},
+		"parts": {"type": "array", "maxItems": 6, "items": {"type": "object", "additionalProperties": false, "required": ["shape", "x", "y", "z", "w", "h", "d", "color", "both"], "properties": {
+			"shape": {"enum": SHAPES}, "x": number.call(-12, 12), "y": number.call(0, 26), "z": number.call(-10, 10), "w": number.call(1, 16), "h": number.call(1, 16), "d": number.call(1, 16), "color": number.call(0, 5), "both": {"type": "boolean"}}}}}}
+
+
+static func shapes() -> Array:
+	return BodyPlans.PLANS.keys().filter(func(p: String) -> bool: return not p in NOT_A_SHAPE)
+
+
+## Whatever it said, only what makes sense is taken. {} if it didn't name a shape.
+static func from_answer(answer: Dictionary, title: String) -> Dictionary:
+	if not answer.get("like") is String or not BodyPlans.has(answer.like):
+		return {}
+	var tints: Array = answer.get("colors") if answer.get("colors") is Array else []
+	tints = tints.filter(func(t: Variant) -> bool: return t is String and TINTS.has(t)).map(func(t: String) -> String: return TINTS[t])
+	var colors := _six(tints, title.hash())
+	var by := Vector3(_near(answer.get("wide")), _near(answer.get("tall")), _near(answer.get("deep")))
+	var out := BodyPlans.recipe(title, answer.like, colors, by, title.hash())
+	out.plan = answer.like
+	var bare: Dictionary = out.duplicate(true)
+	if answer.get("parts") is Array:
+		for p: Variant in answer.parts.slice(0, 6):
+			if not p is Dictionary or not p.get("shape") in SHAPES or not ["x", "y", "z", "w", "h", "d"].all(func(k: String) -> bool: return (p.get(k) is float or p.get(k) is int) and is_finite(p[k])):
+				continue
+			out.parts.append({"shape": p.shape, "at": [clampi(int(p.x), -12, 12), clampi(int(p.y), 0, 26), clampi(int(p.z), -10, 10)], "size": [clampi(int(p.w), 1, 16), clampi(int(p.h), 1, 16), clampi(int(p.d), 1, 16)], "color": clampi(int(p.color), 0, 5) if p.get("color") is float or p.get("color") is int else 1, "mirror": p.get("both") == true and int(p.x) != 0})
+	var fixed := Design.mended(out)
+	return fixed if Design.from_recipe(fixed).problem == "" else bare # the parts didn't work out
+
+
+static func _near(v: Variant) -> float:
+	return clampf(float(v), 0.5, 2.0) if (v is float or v is int) and is_finite(v) else 1.0
+
+
+static func _six(tints: Array, twist: int) -> Array:
+	if tints.is_empty():
+		return Reader.colors("idea", "", twist)
+	var out := []
+	for i in 6:
+		var c := Color(str(tints[i % tints.size()]))
+		out.append((c if i < tints.size() else (c.darkened(0.22) if i % 2 else c.lightened(0.2))).to_html(false))
+	return out
+
+
+# --- Without ------------------------------------------------------------------------------
+
+## The first thing with a shape in what it read. "Bird feeding" becomes a bird, "latte art" a cup.
+static func from_words(title: String, text: String, picture: Image) -> Dictionary:
+	for from: String in [title, text.left(420)]:
+		for word in Gate.plain(from).to_lower().replace("-", " ").replace(",", " ").replace(".", " ").replace("(", " ").replace(")", " ").split(" ", false):
+			var plan: String = Reader.plan_of_word(word)
+			if plan != "" and BodyPlans.has(plan) and not plan in NOT_A_SHAPE:
+				var colors: Array = Reader.colors_of_picture(picture) if picture else Reader.colors(plan, title + " " + text.left(500), title.hash())
+				var by := Reader.stretch(plan, text.left(500), title.hash())
+				var out := BodyPlans.recipe(title, plan, colors, Vector3(by[0], by[1], by[2]), title.hash())
+				out.plan = plan
+				return out
+	return {}

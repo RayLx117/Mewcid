@@ -111,9 +111,9 @@ func wish(w: Dictionary) -> void:
 	var new := unseen()
 	if not new.is_empty():
 		w.see = 12.0 / maxf(World.spot_of(new).distance_to(_m._here()) / 26.0, 1.0) * up.call(0.5 + f.you.curiosity + 0.4 * f.you.warmth + 0.3 * f.now.interest)
-	_q_next = something_to_ask() if near and _ago("ask") > 420.0 * (1.0 + minf(ignored, 4)) else {}
+	_q_next = something_to_ask() if near and _ago("ask") > 300.0 * (1.0 + minf(ignored, 4)) else {}
 	if not _q_next.is_empty():
-		w.ask = (12.0 if _q_next.has("item") else 4.5 * clampf(_ago("ask") / 1300.0, 1.0, 4.0)) * up.call(0.12 + comfort()) * (1.0 + 0.4 * f.now.interest)
+		w.ask = (12.0 if _q_next.has("item") else 8.0 * clampf(_ago("ask") / 1300.0, 1.0, 4.0)) * up.call(0.12 + comfort()) * (1.0 + 0.4 * f.now.interest)
 	if near and _ago("bring") > 1800.0 and for_you == "" and not _m._world.strain.is_full and gift_idea() != "":
 		# Never a reward for a number of presents. A kind one gives sooner, a selfish one takes its time.
 		w.bring = 3.4 * clampf(_ago("bring") / 3600.0, 1.0, 4.0) * up.call(0.9 * f.you.gratitude + 0.5 * f.you.warmth + 0.35 * f.who.kind - 0.45 - f.you.hurt)

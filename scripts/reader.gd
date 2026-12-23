@@ -294,6 +294,15 @@ static func plan_for(title: String, description: String) -> Array:
 	return ["", []]
 
 
+## What a single word looks like, or "".
+static func plan_of_word(word: String) -> String:
+	_begin()
+	for w: String in [word, _one(word)]:
+		if _nouns.has(w):
+			return _nouns[w].get_slice("|", 0)
+	return ""
+
+
 static func _one(word: String) -> String:
 	if word.ends_with("ies"):
 		return word.left(-3) + "y"

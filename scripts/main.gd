@@ -140,6 +140,8 @@ func _remember_settings() -> void:
 		if was.get("sound") is float and was.get("music") is float: # as loud as it was, in every world
 			world.sounds.volume = was.sound
 			world.sounds.music = was.music
+		if was.get("computer_sound") is float:
+			Speaker.volume = was.computer_sound
 		if was.get("full") == true:
 			set_full(true)
 	else:
@@ -156,6 +158,7 @@ func keep_settings() -> void:
 		all.look = 2
 		all.sound = world.sounds.volume
 		all.music = world.sounds.music
+		all.computer_sound = Speaker.volume
 		file.store_string(JSON.stringify(all, "  "))
 
 

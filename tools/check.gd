@@ -1391,6 +1391,9 @@ func _check_rolls_itself(number: int) -> void:
 		it.leave()
 	StandInBrowser.deaf = false
 	StandInBrowser.boxless = false
+	_check_videos(world, mind)
+	_check_trodden(world, mind)
+	_check_sculptor(world)
 	# What you put on its list, it does.
 	mind.agenda.list.clear()
 	mind.agenda.add("draw", "whale", "you")
@@ -1930,6 +1933,136 @@ func _check_visitors(number: int) -> void:
 
 
 ## Returns how long it took, in seconds.
+## A video gets played and watched, and there is a knob for how loud it is.
+func _check_videos(world: World, mind: CatMind) -> void:
+	for gives: bool in [true, false]:
+		StandInBrowser.gives_sound = gives
+		StandInBrowser.said.clear()
+		world.web._drop()
+		var s := Surfing.new(mind, "https://www.youtube.com/watch?v=abc")
+		s._f.now.energy = 0.5
+		var long := 0.0
+		var loud := false
+		for i in 3000:
+			if s.tick(0.1):
+				break
+			world.web._process(0.1)
+			if s._state == "watching":
+				long += 0.1
+				loud = loud or (not world.web._browser.muted and (not gives or world.web.speaker._hands_over))
+		_check(long > 5.0 and loud, "it pressed play and watched for %.0f s, and it can be heard" % long)
+		if not gives:
+			_check(StandInBrowser.said.any(func(e: String) -> bool: return e.contains("e.volume = 0.500")), "the page itself is turned down, where the browser keeps its sound")
+		s.leave()
+	StandInBrowser.gives_sound = true
+	world.web._drop()
+	world.web.take("you")
+	world.web._process(0.1)
+	Speaker.volume = 1.0
+	world.web._process(0.1)
+	var full: float = world.web.speaker.volume_db
+	Speaker.volume = 0.2
+	world.web._process(0.1)
+	_check(world.web.speaker.volume_db < full - 10.0 and not world.web._browser.muted, "the knob turns it down: %.0f dB, then %.0f dB" % [full, world.web.speaker.volume_db])
+	Speaker.volume = 0.0
+	world.web._process(0.1)
+	_check(world.web._browser.muted, "and off")
+	Speaker.volume = 0.5
+	world.web.give_back("you")
+	world.web._process(0.1)
+	_check(world.web._browser.muted, "nobody there, no sound")
+	# What it looked up may be a film.
+	var it := Surfing.new(mind, "tawny owl")
+	it._saw_videos = true
+	it._looked_up["skateboard"] = true
+	it._goal = "skateboard"
+	it._seeking = ""
+	it._go(Web.videos_of("skateboard", "cat"))
+	StandInBrowser.visits.clear()
+	for i in 1500:
+		if it.tick(0.1) or StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube")):
+			break
+		world.web._process(0.1)
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")), "from the list of videos it takes one: %s" % [StandInBrowser.visits.slice(0, 3)])
+	it.leave()
+	world.web._drop()
+
+
+## Nobody ends up at the same place all the time.
+func _check_trodden(world: World, mind: CatMind) -> void:
+	var t := Trodden.new()
+	const ISLAND := "https://www.island.example.com/lighthouse"
+	_check(t.fresh(ISLAND, 5) == 1.0, "a new place is fresh", true)
+	for i in 4:
+		t.walked(ISLAND, 5)
+		t.walked("https://en.wikipedia.org/wiki/Owl", 5)
+		t.asked("Lighthouse", 5)
+	_check(t.fresh("https://island.example.com/shop", 5) < 0.2 and t.fresh("https://en.wikipedia.org/wiki/Cat", 5) == 1.0 and t.fresh_words("lighthouse ", 5) < 0.2, "a place it was at four times pulls %.2f as much" % t.fresh(ISLAND, 5))
+	_check(t.fresh(ISLAND, 12) > 0.8, "and a week later it's nearly new again: %.2f" % t.fresh(ISLAND, 12))
+	var again := Trodden.new()
+	again.from_data(JSON.parse_string(JSON.stringify(t.to_data())))
+	_check(is_equal_approx(again.fresh(ISLAND, 5), t.fresh(ISLAND, 5)), "remembered tomorrow", true)
+	for nonsense: Variant in [null, 3, {"sites": 4}, {"sites": {"a": "b", "c": [1], "d": [INF, 2]}, "words": []}]:
+		again.from_data(nonsense)
+		_check(again.sites.is_empty() and again.words.is_empty(), "nonsense isn't remembered", true)
+	# In a list of what was found, the place it always ends up at is not the one it takes.
+	var s := Surfing.new(mind, "lighthouse")
+	s._looked_up["lighthouse"] = true
+	s._page = Page.new()
+	s._page.address = Web.ask_address("lighthouse", "cat")
+	for to: String in [ISLAND, "https://one.example.com/lighthouse", "https://two.example.org/lighthouse", "https://three.example.net/x"]:
+		s._page.things.append({"kind": "link", "words": "The lighthouse", "at": Rect2(10, 10, 100, 20), "to": to, "ad": false})
+	var before := 0
+	var after := 0
+	for i in 200:
+		before += int(s._one_it_found(s.options()).thing.to == ISLAND)
+	for i in 5:
+		world.trodden.walked(ISLAND, world.days.today)
+	for i in 200:
+		after += int(s._one_it_found(s.options()).thing.to == ISLAND)
+	_check(before > 40 and after == 0, "it takes something else from what was found: %d of 200 times that one, then %d" % [before, after])
+	_check(range(50).all(func(_i: int) -> bool: return s.instinct()["do"] == "click") and s.checked({"do": "leave"}, s.options())["do"] == "click", "and it doesn't leave before it has clicked on something", true)
+	s.leave()
+
+
+## It has no shape for it, and tries all the same.
+func _check_sculptor(world: World) -> void:
+	var got := [""]
+	var done := func(name: String) -> void: got[0] = name
+	var asked: Array = []
+	Brain.pretend = func(_who: String, what: String) -> Dictionary:
+		asked.append(what)
+		return {"like": "cup", "tall": 1.5, "wide": 1.0, "deep": 1.0, "colors": ["brown", "white", "gold"], "parts": [{"shape": "ball", "x": 0.0, "y": 16.0, "z": 0.0, "w": 9.0, "h": 4.0, "d": 9.0, "color": 1.0, "both": false}, {"shape": "nonsense"}, "x"]}
+	Sculptor.attempt(world, "", "Latte art", "Pictures in coffee", "Latte art is a way of preparing coffee so that a picture appears on it.", null, done)
+	_check(got[0] == "latte art" and Cards.can_make(got[0]) and Design.from_recipe(Cards.recipe(got[0])).problem == "" and asked.size() == 1, "the model says what it's like, and it can be built: %s" % got[0])
+	_check(Cards.is_sound(JSON.parse_string(JSON.stringify(Cards.of(got[0])))), "and saved", true)
+	Brain.pretend = Callable()
+	got[0] = ""
+	Sculptor.attempt(world, "", "Bird feeding", "", "Bird feeding is when people put out seeds.", null, done)
+	_check(got[0] != "" and Design.from_recipe(Cards.recipe(got[0])).problem == "", "without it, a word in the name says something: %s, like a %s" % [got[0], Cards.of(got[0]).get("plan", "")])
+	var picture := Image.create(200, 160, false, Image.FORMAT_RGBA8)
+	picture.fill(Color.WHITE)
+	picture.fill_rect(Rect2i(70, 30, 60, 100), Color.DARK_RED)
+	got[0] = ""
+	Sculptor.attempt(world, "", "Zumblewick", "", "Nobody knows it.", picture, done)
+	_check(got[0] != "" and Design.from_recipe(Cards.recipe(got[0])).problem == "", "a thing that stands clear in a picture is made after the picture: %s" % got[0])
+	got[0] = "?"
+	Sculptor.attempt(world, "", "Quorfle", "", "Xyzzy.", null, done)
+	_check(got[0] == "" and not Sculptor.could_try("Quorfle", ""), "what can't be seen anywhere stays a painting", true)
+	# Any plan, bent in any way, with any parts, comes out as something that stands.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var stands := 0
+	var all: Array = Sculptor.shapes()
+	for i in all.size():
+		var parts := []
+		for k in 5:
+			parts.append({"shape": Sculptor.SHAPES[rng.randi() % 4], "x": rng.randi_range(-12, 12), "y": rng.randi_range(0, 26), "z": rng.randi_range(-10, 10), "w": rng.randi_range(1, 16), "h": rng.randi_range(1, 16), "d": rng.randi_range(1, 16), "color": rng.randi_range(0, 5), "both": rng.randf() < 0.5})
+		var r := Sculptor.from_answer({"like": all[i], "tall": [0.5, 1.0, 2.0][i % 3], "wide": [2.0, 1.0, 0.5][i / 3 % 3], "deep": 1.25, "colors": ["red"], "parts": parts}, "thing")
+		stands += int(Design.from_recipe(Design.mended(r)).problem == "")
+	_check(stands > all.size() * 0.95, "%d of %d shapes with odd parts still stand" % [stands, all.size()])
+
+
 func _surf(world: World, s: Surfing) -> float:
 	var t := 0.0
 	while t < 1500.0 and not s.tick(0.1):

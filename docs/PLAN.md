@@ -575,12 +575,15 @@ world turns out different and none gets stuck.
 4. **Interests.** *(First version built: `roller.gd`, `agenda.gd`, `feelings.gd`, `craze.gd`.)* A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
    creator. A limit on how much is made about one thing, then something else; it may come back to it once in a while. Rabbit holes along related things, but
    now and then something random again. News as one of the sources.
-   **Never a list that was made beforehand** (your rule): a big random number is rolled, and it lands on whatever page of the internet has that number. Every
-   page of Wikipedia has one, up to about 80 million; other sources that can deal a random page come beside it. The things they could picture from
+   **Never a list that was made beforehand** (your rule): a random number picks a page from very big drawers out there (activities, hobbies, technology,
+   art, internet trends, everyday things: many thousands of pages), and only what enough people know comes through. No obscure names or places. The things they could picture from
    the start (mushroom, lighthouse...) are no interests any more, only shapes for when there is no internet.
 5. **Browser.** *(First version built; whether they really read the AI answers has to be seen on your PC. They search with Brave, or DuckDuckGo; Google does not allow programs to search there, so Google is only for you. All of it can be chosen in the settings.)* Not the strict search any more. Results with an AI answer at the top that they can read from. "I'm feeling lucky", only more random, and they
    needn't take the first thing they land on. Search is for digging deeper. You see them go from page to page. More time at the computer, more reasons to be there.
    They look at pictures. Bookmarks that are easy for you, too.
+   Built on December 23: a search doesn't give up before it has seen results, and then one of them gets clicked. A site they were on often pulls less and less for
+   some days (`trodden.gd`). They look for videos, press play and watch. The computer has its own volume in the settings, and gets quieter with distance (`speaker.gd`).
+   Open: Google for them only works through Google's own paid search service, not through its page. Before the game is sold, YouTube's rules need a look, too.
 6. **The computer's desktop.** *(First version built: `desktop.gd`.)* Not straight into the browser: a cute, very simple desktop with a few apps, and room for more later.
    - *Browser*, for everybody.
    - *Roller*: deals a random subject from out there, almost like a seed to the internet. They roll one, then look it up in the browser. This is where interests come from.
@@ -600,7 +603,9 @@ world turns out different and none gets stuck.
 **Right after, or in between where it fits**
 
 8. **Walls and places.** Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
-9. **Paintings of any size**, up to a canvas for a whole wall, that the cat can ask a wall for.
+9. *3D first (built, `sculptor.gd`):* what they like and have no shape for, they try to build all the same: from its picture, or from the shape it's most like,
+   bent and added to. Painting it is for when that fails, or for a change.
+   **Paintings of any size**, up to a canvas for a whole wall, that the cat can ask a wall for.
 10. **Building faster**, and faster still the more often someone has built that kind of thing (their expertise is kept).
 11. **The camera.** What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
     the whole big screen above it.
