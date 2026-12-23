@@ -384,6 +384,13 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 			if _world().buildings.requests.any(func(r: Dictionary) -> bool: return r.for == one.about and r.get("building", "") == one.building):
 				return no.call("that's on the list already")
 		"change", "cancel", "first", "apart":
+			if what == "change": # "and give it a little hat" is "with a little hat"
+				one.how = RegEx.create_from_string("^(?:(?:and|then|also|ok|please|can you|could you|now) )*(?:(?:give|get|add to|put) (?:it|him|her|them|that|this) )?(?=(?:an? |some |two |three )[a-z])(?!a (?:bit|little|lot)(?: bit)? (?:more|less|[a-z]+er)\\b)").sub(str(one.how), "with ")
+				one.how = RegEx.create_from_string(" (?:instead|please|though|then|maybe)$").sub(str(one.how), "")
+				var its_part := _hit("^(?:(?:and|then|also|please|can you|could you|now|no|wait|actually),? )*(?:make|paint|colou?r) (?:the|its|his|her) (?!whole)([a-z]+) ((?:light |dark )?(?:%s))$" % Referring.COLOR_WORDS, one.how)
+				if its_part: # "make the roof blue"
+					one.how = "with %s%s %s" % ["" if its_part.get_string(1).ends_with("s") else "an " if its_part.get_string(2)[0] in "aeiou" else "a ", its_part.get_string(2), its_part.get_string(1)]
+				how = one.how
 			var among: Array = plans(what in ["change", "apart"])
 			if what == "change":
 				among += _things_near()
@@ -909,6 +916,10 @@ func _change(p: Dictionary, how: String) -> void:
 				p.ref.about = ("%s %s" % [else_what[0], else_what[1] if else_what[1] != "" else Buildings.kind_in(p.ref.about)]).strip_edges() if else_what != ["", ""] else p.ref.about
 			elif else_what[0] != "":
 				p.ref.about = else_what[0]
+			var other := _hit("^(?:(?:make|paint|colou?r|turn) (?:it|that|this|them) |in |actually |all |just )*(%s)(?: instead| please| then)?$" % Referring.COLOR_WORDS, how)
+			if other and p.ref.do != "build" and _hit("\\b(?:%s)\\b" % Referring.COLOR_WORDS, p.ref.about): # a purple frog that is to be green is a green frog
+				p.ref.about = RegEx.create_from_string("\\b(?:%s)\\b" % Referring.COLOR_WORDS).sub(p.ref.about, other.get_string(1))
+				p.ref.words = RegEx.create_from_string("\\b(?:%s)\\b" % Referring.COLOR_WORDS).sub(p.ref.words, other.get_string(1), true)
 			p.ref.words = (p.ref.words + " " + how).strip_edges().right(200)
 			p.ref.by = "you"
 			goes_there(p.ref.about, p.ref.do, how)

@@ -28,6 +28,7 @@ const TOGETHER := {
 }
 ## Or one that looks the way you built it: {"how", "base": its name, "form": cubes, "colors"}.
 const YOURS := "yours"
+const WORN := ["hat", "crown"]
 const WHENS := ["never", "always", "touch", "near", "alone", "dark", "light", "windy", "rainy", "loud"]
 const DEEDS := ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "grow", "sing", "scatter", "look", "warm"]
 
@@ -35,6 +36,8 @@ const DEEDS := ["turn", "sway", "bounce", "float", "shake", "pulse", "glow", "gr
 static func name_of(v: Dictionary) -> String:
 	if TOGETHER.has(v.how) or v.how == YOURS:
 		return v.base
+	if v.how == "on top" and Cards.of(v.get("with", "")).get("plan", "") in WORN: # a frog with a hat, not a hat frog
+		return "%s with %s" % [v.base, Cards.a(v.with)]
 	return HOWS[v.how].name.replace("%ws", several(v.get("with", ""))).replace("%w", v.get("with", "")).replace("%bs", several(v.base)).replace("%b", v.base)
 
 

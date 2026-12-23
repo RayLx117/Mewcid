@@ -492,7 +492,7 @@ func _counts(said: String) -> bool:
 		p.ref.times = _number(more.get_string(1))
 		_later(_f().pick(("%s. then none of them is alone.|%s of them. okay. each one gets its own face." if cat else "%s! now we're talking.|%s. i'll line them up like soldiers.") % [more.get_string(1), more.get_string(1)]), "happy", "nothing", "", 0.6, {"kind": "talk"})
 		return true
-	if YourWords._has("^(?:ok |oh |and |can you |could you |please |maybe |make |do |i want )*(?:make )?(?:me )?(?:another|one more|a second|yet another)(?: one)?(?: of (?:them|those|it))?(?: too| please| as well)*$", bare):
+	if not YourWords._has("^(?:joke|sing|song|stor|secret|something weird|learned|another fact|riddle|remark)", _m.smalltalk.last_kind) and YourWords._has("^(?:ok |oh |and |can you |could you |please |maybe |make |do |i want )*(?:make )?(?:me )?(?:another|one more|a second|yet another)(?: one)?(?: of (?:them|those|it))?(?: too| please| as well)*$", bare):
 		p.ref.times = mini(int(p.ref.get("times", 1)) + 1, 6)
 		_later(_f().pick("one more. then they have each other.|another one. okay. it'll be a cousin, not a twin." if cat else "one more! i like how you think.|another one. at this rate i need a shelf."), "happy", "nothing", "", 0.6, {"kind": "talk"})
 		return true
@@ -736,6 +736,9 @@ func _in_other_words(said: String) -> String:
 		for row: Array in [["joke", "tell me a joke"], ["secret", "tell me a secret"], ["sing", "sing me a song"], ["something weird", "tell me something weird"], ["learned", "tell me something weird"], ["another fact", "tell me something weird"]]: # "another one", after a joke
 			if _m.smalltalk.last_kind.begins_with(row[0]):
 				return row[1]
+	var meanwhile := YourWords._has("^(.{6,}?),? (?:while (?:we|i|you)(?:'re| are)? (?:wait|waiting|work|working|build|building|do that|are at it|at it)(?: for .*)?|in the meantime|in the meanwhile|until then|till then)[.!? ]*$", said)
+	if meanwhile and orders_in(meanwhile.get_string(1)).is_empty(): # "tell me a joke while we wait"
+		return meanwhile.get_string(1)
 	var again := _the_order_again(said)
 	if again != "":
 		return again

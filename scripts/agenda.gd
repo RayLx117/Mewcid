@@ -8,6 +8,9 @@ const DOES := ["make", "draw", "act", "look up", "build"]
 const MOST := 12
 const GIVES_UP := 4
 
+## What a thing has by itself, so it isn't something else to put on it.
+const OWN_PARTS := "^(?:eyes?|ears?|legs?|arms?|hands?|paws?|foot|feet|tails?|heads?|face|nose|mouth|smile|teeth|tooth|hair|fur|horns?|wings?|wheels?|spots|dots|stripes|patterns?|colou?rs?|details?|love|you|me|it|them|sides?|top|bottom)$"
+
 var list: Array[Dictionary] = []
 
 var _m: CatMind
@@ -60,16 +63,46 @@ static func family_in(words: String) -> String:
 func as_said(name: String, words: String) -> String:
 	if words == "":
 		return name
-	var family := family_in(words)
+	var on := put_on(name, words)
+	var family := family_in(on.rest)
 	if family != "":
 		_m._with_you.colors_next = family
 	if Vision.can_be_used(name):
-		var rest := RegEx.create_from_string("(?i)\\b%ss?\\b" % name).sub(words, "", true)
+		if on.what != "":
+			var both := Vision.learn({"base": name, "how": "all over" if on.many else "on top", "with": on.what})
+			if both != "":
+				return both
+		var rest := RegEx.create_from_string("(?i)\\b%ss?\\b" % name).sub(on.rest, "", true)
 		for how: String in Exchange.SIZES:
 			if Exchange._is(Exchange.SIZES[how], rest):
 				var other := Vision.learn({"base": name, "how": how, "with": ""})
 				return other if other != "" else name
 	return name
+
+
+## What it should have on it: {"what": something it knows, "many", "unknown": a word it doesn't know, "rest": the words without
+## that}. In "a frog with a little red hat" the frog is neither little nor red.
+static func put_on(name: String, words: String) -> Dictionary:
+	var out := {"what": "", "many": false, "unknown": "", "rest": words}
+	for hit in RegEx.create_from_string("(?i)\\b(?:with|wearing|has|having) ((?:an?|some|the|its|his|her|lots of|many|two|three|four|five) )?((?:[a-z]+ ){0,3}?)([a-z]+)(?= with\\b| and\\b| on\\b| in\\b| please\\b|[,.!?]|$)").search_all(words):
+		var what := hit.get_string(3).to_lower()
+		if Exchange._is(OWN_PARTS, what): # it knows itself how those go
+			if not Exchange._is("^(?:wings?|wheels?)$", what):
+				out.rest = out.rest.replace(hit.get_string(), "")
+			continue
+		out.rest = out.rest.replace(hit.get_string(), "")
+		var one := what.trim_suffix("s") if not what.ends_with("ss") else what
+		var known := ""
+		for word: String in [(hit.get_string(2) + what).to_lower(), what, one]:
+			known = Cards.named(word) if known == "" else known
+		for word: String in [what, one]:
+			known = word if known == "" and Show.get_to_know(word) else known
+		if known == "":
+			out.unknown = one
+		elif known != name and Vision.can_be_used(known):
+			out.what = known
+			out.many = one != what and known.to_lower() != what and not Exchange._is("^(?:an?|its|his|her) $", hit.get_string(1).to_lower())
+	return out
 
 
 static func told(p: Dictionary) -> String:
@@ -110,6 +143,11 @@ func now() -> String:
 		if name != "":
 			if full and p.do == "make" or p.do == "draw" and _m._easel_is_taken():
 				continue
+			var strange: String = put_on(name, p.words).unknown if p.by == "you" and p.do in ["make", "draw"] and not p.has("asked") else ""
+			if strange != "" and _m._can_surf() and Gate.kind_words(strange): # what's that on it?
+				p.asked = strange
+				_m._errand = strange
+				return "browse"
 			if int(p.get("times", 1)) > 1: # "make me three"
 				p.times = int(p.times) - 1
 			else:

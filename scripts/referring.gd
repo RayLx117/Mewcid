@@ -1564,6 +1564,8 @@ func _of_a_building(said: String) -> Dictionary:
 		return {}
 	var world := _world()
 	var b := building_in(said)
+	if b.is_empty() and str(waits.get("kind", "")) in ["request", "site"]: # "make the roof blue": of the one you just ordered
+		return {"what": "change", "about": str(waits.about), "how": said, "part": hit.get_string(1) + hit.get_string(2)}
 	if b.is_empty():
 		b = world.buildings.around(CatMind._flat(_m._player.position))
 	if b.is_empty():
