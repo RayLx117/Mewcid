@@ -97,6 +97,16 @@ func close_up(side: int, fov: float) -> Transform3D:
 	return Transform3D(at.basis, at.origin + at.basis.z * (SMALL.y * 0.54 / tan(deg_to_rad(fov) * 0.5)))
 
 
+## The corners of the giant screen above a side.
+func big_corners(side: int) -> PackedVector3Array:
+	var at := global_transform * Transform3D(Basis(Vector3.UP, side * PI * 0.5)) * _big_screen()
+	var out := PackedVector3Array()
+	for x: float in [-0.5, 0.5]:
+		for y: float in [-0.5, 0.5]:
+			out.append(at * Vector3(BIG.x * x, BIG.y * y, 0))
+	return out
+
+
 ## Which spot of the page a line of sight hits, from (0, 0) to (1, 1) on the small screen of a side.
 func spot_on_screen(side: int, from: Vector3, along: Vector3) -> Vector2:
 	var at := global_transform * Transform3D(Basis(Vector3.UP, side * PI * 0.5)) * _small_screen()

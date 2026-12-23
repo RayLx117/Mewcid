@@ -610,6 +610,11 @@ world turns out different and none gets stuck.
     look (pictures, then a shape after those) → out of the computer and build it. Painting comes last. Which places are a waste of time nobody tells them: they try, remember (`nose.gd`), tell each other, and smell such links from afar after a while. Measured on a stand-in web where six of ten results are useless: more than 50 of 100 clicks for nothing without that memory, 10 to 17 with it. Now and then they drift off to a video. "Search for ..." is typed exactly as you said it. Safe search is off, with a switch in the settings. What it's doing now is in its notebook.
 15. **Talking that works.** Really literate: understands what you say, works out what that means in this game, asks back, does it. Slow answers are fine, help from outside is fine.
 
+    *Going on with it (your messages of December 23, at night):* everything here has a name of its own that its maker gave it, and you can say it wrong, half, or only describe it ("the round
+    blue thing by the door"): they work out which one you mean. Every kind of everyday sentence gets an answer that makes sense, typos too. Nobody seems not to have understood.
+16. **The raccoon thinks bigger** (same message). Structures that go up very high and carry normal buildings, joined by one system of ways that always connects. His ways, floors and
+    walls know what they are (how wide, how steep, where they lead, what may use them), so whatever the creator adds later, a car for example, can use them right away.
+
 **Right after, or in between where it fits**
 
 8. **Walls and places.** *(First version built: "Places along the walls" in `order.gd`.)* Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
@@ -619,7 +624,7 @@ world turns out different and none gets stuck.
    bent and added to. Painting it is for when that fails, or for a change.
    **Paintings of any size** (built): from a small one to a canvas more than three times as big, painted where it stands, or on a wall the cat asked for.
 10. **Building faster** (twice as fast since your message), and faster still the more often someone has built that kind of thing (their expertise is kept).
-11. **The camera.** What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
+11. **The camera** (built, `watching.gd`). What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
     the whole big screen above it.
 12. **More to do** besides sculptures and paintings, mostly through the creator. *(First version of balance built: `balance.gd`.)* Their days have five sides: making, looking,
     doing, being together, and just being. What was missing for a while pulls harder. If it's "doing", they ask the internet what people do (by the weather, the day, what stands around), pick one, and call: "creator, i want to try ...".

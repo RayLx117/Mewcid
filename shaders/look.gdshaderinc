@@ -60,9 +60,14 @@ float haze(float dist) {
 	return smoothstep(22.0, 70.0, dist) * 0.9 * (1.0 - clear_air);
 }
 
-// How much of something at this spot is let through, so you still see who the camera watches: a very wide cone that
-// starts as a flat, roomy round right before them and gets wider toward the camera, so nothing in between is left, least
-// of all right in your face. Walls beside them stay. 0 is untouched. A few multiplications, nothing is sorted.
+// What is right in your face, whatever it is.
+float in_your_face(vec3 at, vec3 eye) {
+	return look_through.w <= 0.0 ? 0.0 : (1.0 - smoothstep(1.2, 2.2, length(at - vec3(eye.x, abs(eye.y), eye.z)))) * look_through.w;
+}
+
+// How much of something at this spot is let through, so you still see who the camera watches: a cone that starts as a
+// round just big enough for them and gets wider toward the camera, so nothing in between is left, least of all right in
+// your face. Walls beside them stay. 0 is untouched. A few multiplications, nothing is sorted.
 float in_the_way(vec3 at, vec3 eye, float keep) {
 	if (look_through.w <= 0.0) {
 		return 0.0;
@@ -74,7 +79,7 @@ float in_the_way(vec3 at, vec3 eye, float keep) {
 	vec3 v = at - look_through.xyz;
 	float before = dot(v, way); // metres in front of them
 	float off = length(v - way * before);
-	float wide = look_size + max(before, 0.0) * 1.5;
+	float wide = look_size + max(before, 0.0) * 0.9;
 	float open = (1.0 - smoothstep(wide, wide + 0.7, off)) * smoothstep(keep, keep + 0.45, before);
 	open = max(open, 1.0 - smoothstep(1.2, 2.2, length(at - eye)));
 	return open * look_through.w;

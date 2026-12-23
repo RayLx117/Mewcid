@@ -14,6 +14,7 @@ const FURTHEST := 17.0
 const HIGHEST := 60.0
 const LOOK_EVERY := 0.35        # how often it looks for a better place to stand
 const BETTER := 0.24            # and how much better that has to be
+const DESK := Vector2(0.16, 0.07) # at the computer: a little beside its back, looking up a little
 const JUMPS := 14.0             # further than this it doesn't fly, it's just there
 
 var on := false
@@ -36,7 +37,7 @@ var _hand := 0.0                # seconds until it takes over again
 var _look := 0.0
 var _stays := 0.0               # how long it has stood where it is: the longer, the sooner it moves
 var _seen_at := Vector3.INF     # what has to stay in view
-var _seen_wide := 2.4
+var _seen_wide := 1.5
 var _seen_keep := 1.3
 var _opened := 0.0
 var _turned := Vector2.ZERO     # through its eyes, you can look around a little
@@ -288,6 +289,8 @@ func subject(m: CatMind) -> Dictionary:
 	var ahead := -cat.global_basis.z
 	var side := cat.global_basis.x
 	var top := 2.0
+	if way == FOLLOW and at_the_computer(m):
+		return _at_work(m)
 	if m.doing == "sleep":
 		top = 1.2
 	var over := m.with_pictures and (m.thought.visible or (m.words and not m.words.lines.is_empty()))
@@ -315,6 +318,21 @@ func subject(m: CatMind) -> Dictionary:
 		for i in 8:
 			points.append(thing.box.get_endpoint(i))
 	return {"points": points, "thing": thing.box, "flat": thing.flat}
+
+
+func at_the_computer(m: CatMind) -> bool:
+	return m._seat >= 0 and m.doing in ["tap_up", "tap", "tap_down"]
+
+
+## You stand behind it: its back, its paws on the keys, and the whole big screen above.
+func _at_work(m: CatMind) -> Dictionary:
+	var points := PackedVector3Array()
+	var cat: Node3D = m.cat
+	for s: float in [-1.0, 1.0]:
+		points.append(cat.global_position + cat.global_basis.x * 0.7 * s + cat.global_basis.z * 0.9)
+		points.append(cat.global_position + cat.global_basis.x * 0.6 * s + Vector3(0, 2.0, 0))
+	points.append_array(main.world.computer.big_corners(m._seat))
+	return {"points": points, "thing": busy_with(m).box, "flat": true, "seat": m._seat}
 
 
 ## The box around whatever it has its mind on, if that is close by.
@@ -442,6 +460,10 @@ func _is_clear(from: Vector3, eye: Vector3, thing: AABB) -> bool:
 
 
 func _find_a_place(m: CatMind, seen: Dictionary, fresh := false) -> void:
+	if seen.has("seat"):
+		_goal = Vector2(_yaw + angle_difference(_yaw, seen.seat * PI * 0.5 + DESK.x), DESK.y)
+		_stays = 0.0
+		return
 	if way == ABOVE:
 		_goal = Vector2(_yaw if not fresh else roundf(_yaw / (PI * 0.5)) * PI * 0.5, -1.25)
 		return
@@ -503,14 +525,18 @@ func _open_the_view(m: CatMind, delta: float) -> void:
 	_opened = move_toward(_opened, want, delta * 1.8)
 	if m:
 		var at := _middle_of(m)
-		var wide := 2.4
+		var wide := 1.5
 		var keep := 1.3
 		var thing: AABB = subject(m).thing
 		if thing.has_volume() and way != CLOSE: # and what it's busy with
 			var to := thing.get_center().lerp(at, 0.5)
-			wide = clampf(at.distance_to(thing.get_center()) * 0.5 + 2.2, 2.4, 3.6)
+			wide = clampf(at.distance_to(thing.get_center()) * 0.5 + 1.2, 1.5, 3.0)
 			keep = maxf(keep, 0.5 * thing.size.length() + 0.5 * at.distance_to(thing.get_center()) + 0.3)
 			at = to
+		if way == FOLLOW and at_the_computer(m): # the big screen, too
+			at = _middle_of(m) + Vector3(0, 2.2, 0)
+			wide = 4.2
+			keep = 1.3
 		if way == ABOVE: # the whole room
 			wide = 4.6
 		var near := 1.0 - exp(-4.0 * delta)

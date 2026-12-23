@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (lets_through(in_the_way(world_pos, CAMERA_POSITION_WORLD, 0.9), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
+	if (lets_through(in_your_face(world_pos, CAMERA_POSITION_WORLD), FRAGCOORD.xy, CAMERA_VISIBLE_LAYERS)) {
 		discard;
 	}
 	vec3 n = normalize(world_normal);

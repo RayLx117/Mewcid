@@ -1164,7 +1164,7 @@ func _check_watching(number: int) -> void:
 		if seen.thing.has_volume():
 			both += 1
 			both_framed += int(whole)
-			covered += int(Watching.stands_before(m, seen.thing.get_center(), c._cam.global_position))
+			covered += int(not seen.has("seat") and Watching.stands_before(m, seen.thing.get_center(), c._cam.global_position))
 		if c._is_clear(m.cat.global_position + Vector3(0, 1.4, 0), c._cam.global_position, seen.thing):
 			clear += 1
 		var began := Time.get_ticks_usec()
@@ -1172,6 +1172,22 @@ func _check_watching(number: int) -> void:
 		c._process(0.1)
 		worst = maxf(worst, (Time.get_ticks_usec() - began) / 1000.0)
 	_check(not saw, "nobody sees you")
+	# At the computer: its back, and the whole big screen above.
+	c.choose(Watching.FOLLOW)
+	var there := c._mind()
+	var kept_as := [there.cat.global_transform, there._seat, there.doing]
+	for side in 4:
+		there.cat.global_transform = world.computer.seat(side)
+		there._seat = side
+		there.doing = "tap"
+		for k in 80:
+			c._process(0.1)
+		var eye := c._cam.global_position
+		_check(Array(world.computer.big_corners(side)).all(c._cam.is_position_in_frustum) and c._cam.is_position_in_frustum(there.cat.position + Vector3(0, 0.3, 0)), "at the computer the whole big screen is in the picture, and who sits there")
+		_check((eye - there.cat.position).normalized().dot(there.cat.global_basis.z) > 0.8 and c._is_clear(there.cat.position + Vector3(0, 1.4, 0), eye, AABB()), "from behind its back", true)
+	there.cat.global_transform = kept_as[0]
+	there._seat = kept_as[1]
+	there.doing = kept_as[2]
 	_check(framed > looks * 0.93, "all of it is in the picture %d of %d times" % [framed, looks])
 	_check(both > looks * 0.2 and both_framed > both * 0.9, "%d times that was it and something else, %d of them whole" % [both, both_framed])
 	_check(covered < both * 0.08, "it stands in front of it itself %d times" % covered)
