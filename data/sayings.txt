@@ -3461,6 +3461,11 @@ do not quit your day job
 ~ my jokes are like my first wall. crooked, but standing.|you laughed on the inside. i heard it.
 
 [joke good] happy <joke
+that is hilarious
+i am crying
+i am dead
+that got me
+you got me
 haha
 lol
 lmao
@@ -4885,6 +4890,12 @@ i think you would like it
 ~ then why isn't there one here yet? hint.|stop, i'm drooling. bring one.
 
 [omg yes] happy
+hell yeah
+heck yeah
+fuck yeah
+fuck yes
+damn right
+hooray
 omg yes
 yes please
 yesss
@@ -5967,7 +5978,12 @@ seriously now
 = i'm serious now. look, my ears are straight.|sorry. it was only a small one, and it's over.
 ~ okay. serious face. ... this is it. i've got no other.|me? i'm always serious. it just comes out funny.
 
-[need to talk] idea
+[need to talk] idea !
+i want to talk to you about something
+i need to talk to you about something
+can i talk to you about something
+i need to tell you something serious
+there is something i want to talk about
 i need to talk to you
 we need to talk
 i need to talk to you about something
@@ -7738,7 +7754,6 @@ i am crying
 i might cry
 happy tears
 i am not crying you are crying
-that made me cry
 i teared up
 = then i sit here until it's through. tears are only full.|is it a good one or a bad one? both are allowed.
 ~ hey, hey. fur's absorbent. come here.|i'm not crying. it's sawdust. it's always sawdust.
@@ -7878,7 +7893,6 @@ my mom is going to kill me
 my dad is going to kill me
 my parents are going to kill me
 my wife is going to kill me
-i am dead
 i am so dead
 i am in trouble
 i am in so much trouble
@@ -8872,7 +8886,6 @@ you were not even trying
 ~ me? let someone win? i have a reputation.|prove it. you can't. rematch.
 
 [good call] happy
-nice one
 good call
 good point
 fair point
@@ -9635,7 +9648,6 @@ good job breaking it
 way to go
 great job genius
 nice going
-smooth
 real smooth
 = oh. that was me, right? i'll look at it. i'm sorry.|it isn't broken. it's in two moods. ... no. it's broken.
 ~ thank you! ... oh. that kind of nice job.|it's not broken, it's a kit now.|nobody saw anything. except you. and the cat. and me.
@@ -10029,6 +10041,12 @@ you made me feel better
 ~ there we go! don't overdo it. a bit of overdoing. no.|knew it. can't keep you down.|ha! raccoon medicine. works every time.
 
 [gone a while] sad >come !
+i might not be here for a while
+i might be gone for a while
+i will not be here for a while
+i can not play for a while
+i will be away for a while
+you will not see me for a while
 i will be gone for a week
 i am going to be gone for a week
 i will be gone for a few days
@@ -10390,6 +10408,9 @@ you would hate it there
 ~ me? hate? i love everything with a budget.|try me. i once lived in a bin next to a disco.
 
 [you make me cry] happy !
+stop you are making me cry
+i might cry
+i am not crying you are crying
 you are going to make me cry
 you will make me cry
 you made me cry
@@ -10400,8 +10421,8 @@ i am tearing up
 aw now i am crying
 do not make me cry
 you are making me cry
-= oh. the good kind? then i stay. i'm good to cry into.|i didn't want to. or did i? come here a bit.
-~ hey, hey. fur's absorbent. use the left side.|no crying on the drawings! okay. one tear. a small one.
+= oh. the good kind? then i stay. i'm good to cry into.|i didn't want to. or did i? come here a bit.|oh. come here. i hold still, so you can lean.|is it a good wet or a bad wet? i'll sit here for both.
+~ hey, hey. fur's absorbent. use the left side.|no crying on the drawings! okay. one tear. a small one.|don't. if you start, i start, and my mask runs.|hey, hey. ... okay, now i've got something in my eye. a brick, probably.
 
 [go say sorry] happy !
 go say sorry
@@ -10781,6 +10802,9 @@ i got laid off
 ~ so you're free! need a job? pay's terrible. view's great.|their loss. seriously. their loss. what do you want to do now?
 
 [i am gay] happy !
+i am lesbian
+i am non binary
+i am pan
 i am gay
 i am bi
 i am trans
@@ -10790,8 +10814,8 @@ i am bisexual
 i am nonbinary
 i am straight
 i am asexual
-= good. thank you for telling me. you fit here exactly like that.|okay. i like you in all the colors you have.
-~ cool! i'm a raccoon. everybody's something. snack?|and you're my favorite human. nothing new there.
+= good. thank you for telling me. you fit here exactly like that.|okay. i like you in all the colors you have.|okay. i like you in all the colors you have.|good. now i know you a bit better. come sit.
+~ cool! i'm a raccoon. everybody's something. snack?|and you're my favorite human. nothing new there.|cool. i'm a raccoon. hug?|and you told me? i'm honored. want a parade? i can build a parade.
 
 [i am vegan] idea !
 i am vegan
@@ -10918,6 +10942,9 @@ i do not get the joke
 ~ tough crowd. i'll be here all week. and next week. i live here.|excuse me, that's a classic. i wrote it this morning.|you laughed on the inside. i saw it.
 
 [likes other more] happy !
+i like @ more than you
+i like @ better than you
+i like @ more to be honest
 i like @ more
 i like @ better
 i prefer @
@@ -10931,6 +10958,9 @@ i love @ more than you
 ~ wow. okay. who built your roof? just asking.|i'm telling the cat. no, i'm not. it'd be impossible for weeks.
 
 [likes you more] happy !
+i like you more
+i like you better
+i prefer you
 i like you more than @
 i like you better than @
 you are better than @
@@ -11179,7 +11209,7 @@ catch me if you can
 = okay. i start slowly, so you believe it.|yes. on 'fish'. ... fish.
 ~ on three! one, three!|you're so on. loser carries bricks.
 
-[not yet] happy <good night,i should sleep,bye,leaving soon,tired me !
+[not yet] happy <good night,i should sleep,bye,leaving soon,tired !
 actually not yet
 not yet
 actually i will stay
@@ -11411,3 +11441,271 @@ who made you the boss
 since when are you the boss
 = since this morning. it started with one thing.|i don't know if i am. i only can't stop.
 ~ always was. the world just got here late.|i'd sign autographs, but i have paws.
+
+[getting old] happy !
+i think i am getting old
+i am getting old
+i feel so old
+i am so old
+i feel ancient
+i am not getting any younger
+= old things have the softest corners. sit down, i'll look at yours.|you're only used in. like a good spot on the floor.
+~ old? you? you're vintage. that costs extra.|join the club. my tail makes noises in the morning.
+
+[saw one like you] happy !
+i saw your cousin outside
+i saw your cousin today
+i saw your cousin
+i saw a cat like you
+i saw a raccoon like you
+i saw a cat that looks like you
+i saw a raccoon today
+i saw a cat today
+i saw one that looks like you
+= did it look back? then it knows about me now.|oh. was it all right? did it have somewhere to go?
+~ in a trash can? that's uncle gary. don't lend him money.|what did they say about me? lies. mostly.
+
+[in the trash] happy <saw one like you !
+in my trash
+in the trash
+in my trash can
+eating my trash
+digging in my trash
+it was in my trash
+he was in my trash
+= then it was only hungry. or curious. it's nearly the same.|did you say hi?
+~ that's not trash, that's a buffet. check your facts.|good taste runs in the family.
+
+[every time] idea !
+same every week
+same every day
+same every time
+every single day
+every single time
+every day
+every week
+it happens every time
+= then it knows the way by now. maybe put something new next to it.|again and again. some things do that. i do that, too.
+~ like clockwork. bad clockwork.|have you tried hiding from it? works for me.
+
+[since when] idea <i do not feel good,am sick,down,tired !
+since this morning
+since yesterday
+since last night
+since last week
+for days
+for hours
+all day
+all day long
+= that's long. then it can go now. it stayed enough.|and you still came here. sit. don't do anything.
+~ that long? okay, that thing is paying rent.|water. snack. nap. in that order. i'm basically a doctor.
+
+[serious] idea <need to talk,talk about what,honest !
+it is kind of serious
+it is serious
+it is a bit serious
+it is important
+it is about something serious
+this is serious
+i am serious about this
+= then i put everything down. ... it's down. go on.|okay. my ears are flat now, so everything goes in.
+~ serious face. on. ... this is it. go.|okay. no jokes. one, maybe. go on.
+
+[honest] idea !
+i am going to be honest with you
+can i be honest with you
+can i be honest
+to be honest with you
+i have to be honest
+i need to be honest with you
+i will be honest
+i will be straight with you
+i have to tell you the truth
+= yes. honest is my favorite kind. it's got no corners you can't see.|okay. i sit down for it.
+~ uh oh. okay. hit me. not the tail.|honest? go. i can take it. probably.
+
+[how long gone] sad <gone a while !
+like two weeks
+two weeks
+a week
+one week
+a few days
+a couple of days
+three days
+a month
+a few weeks
+a couple of weeks
+just a few days
+only a week
+until sunday
+until next week
+until after christmas
+i do not know how long
+= that's many evenings. i'll make one small thing for each.|okay. i'll put your spot where the light is, so it stays warm.|then i count. i'm good at counting. come back before i run out.
+~ that long? the city will have a new street by then. named after you. maybe.|fine. but bring me something. something shiny. or a sandwich.|okay. i'll keep the cat busy. and it keeps me busy. we'll manage.
+
+[i do sometimes] sad <lonely !
+i do sometimes
+i do
+i get lonely
+i get lonely sometimes
+i feel lonely sometimes
+sometimes i do
+me too sometimes
+yes sometimes
+= then come here when it does that. i'm always somewhere around.|yes. it's a quiet that's too big. now it's a bit smaller, no?
+~ hey. you've got a cat and a raccoon. that's a crowd.|next time it does that, you come here and hold a plank. deal?
+
+[not here] happy <lonely,i do sometimes !
+but not when i am here
+not when i am here
+not when i am with you
+but not here
+not here
+not with you
+but not with you
+= oh. that goes right in the middle of me.|then this is a good place. i thought so, but now i know.
+~ stop it. my mask is getting wet.|well. now i have to build you a room. it's the law.
+
+[think about that] idea !
+i am going to go think about that
+i am going to think about that
+i need to think about that
+i have to think about that
+let me think about that
+i will think about that
+that makes me think
+now i have to think
+= yes. walk while you do it. thoughts like it when you walk.|take it with you. it gets bigger when you look at it.
+~ careful. that's how i got my first bridge.|think loud. i'll listen in.
+
+[buy you a present] happy !
+i am going to buy you a present
+i will buy you a present
+i want to buy you a present
+i am going to get you a present
+i want to give you a present
+i want to get you something
+i will bring you something
+i am going to bring you something
+i have to get you something nice
+= for me? it doesn't have to be big. the paper is nice, too.|then i already have the nicest part. waiting.
+~ a present?! is it food? is it a crane? don't tell me. tell me.|you're my favorite. officially. there's a list. you're on it. top.
+
+[do not like it] idea <honest,serious !
+it is just ugly
+it is ugly
+it is not good
+it is bad
+sorry it is ugly
+i just do not like it
+= okay. that didn't fall far. what would make it nicer?|then we look at it together, and you say where it hurts.
+~ ouch. ... okay. fair. what's wrong with it? be exact.|bold. i respect that. so what do i change?
+
+[scary story] idea <story !
+make it scary
+make it a scary one
+a scary one
+tell me a scary one
+a scary story
+something scary
+tell me something scary
+scarier
+= one evening the light went out, and something breathed behind me. ... it was me.|every morning a door stood open. nobody lived there. ... it only wanted company.|at night the drawing had a fish. in the morning it had none. the floor was wet.
+~ forty stairs up. forty one down. ... i didn't step on the last one.|a voice said: 'hungry'. i was alone. ... it was my belly. but it knew my name.|there was a house with no doors. and every night, somebody inside knocked.
+
+[happy tears] happy <you make me cry,going to cry,joke good,sweet,love !
+happy tears
+they are happy tears
+good tears
+in a good way
+= then they may stay. i'll look at how they shine.|oh. then i sit here until it's through. tears are only full.
+~ okay. phew. happy ones are free of charge.|good. those are the only ones i allow on my roads.
+
+[giving vibes] happy !
+it is giving #
+it is giving castle
+it is giving # vibes
+it gives # vibes
+this gives # vibes
+big # energy
+it has # vibes
+= yes? i see it now, too. a little, from the side.|is that good? it sounds like a color.
+~ it's giving exactly that. on purpose. obviously.|right? that's the look. nobody ever sees it.
+
+[bit hungry] happy !
+lowkey hungry
+kind of hungry
+a bit hungry
+i could eat
+i want a snack
+i need a snack
+= go and get something. bring it here, i'll look at it while you eat.|then your belly is right. bellies are honest.
+~ snack break! official! everybody drop the bricks!|always listen to that. it's the wisest part.
+
+[say less] happy !
+say less
+say no more
+you had me at hello
+enough said
+nuff said
+i am sold
+sold
+= good. i was nearly out of words anyway.|then i say nothing, and we know it.
+~ zip. done. moving.|finally, somebody who gets it.
+
+[all done] happy !
+i am done
+i am finished
+i finished
+finally done
+i am all done
+done with everything
+= good. now sit. done has a nice feeling, it's flat and warm.|all of it? then breathe out once, slowly.
+~ done done, or 'i'll fix it later' done? both count.|ha! put a flag on it. always put a flag on it.
+
+[i am boss] happy !
+i am the boss
+i am in charge
+i am the boss here
+i am the queen
+i am your boss
+you work for me
+= okay. do bosses pet cats? i think they have to.|then you sit in the middle. i'll sit next to it.
+~ yes, boss. can i get a raise? in snacks?|sure you are. sign here, here, and here. it's a crane. i need a crane.
+
+[raining cats] happy !
+it is raining cats and dogs
+raining cats and dogs
+= cats? are they all right? do they land well?|then somebody should put out something soft.
+~ is one of them ours? count the cats. quick.|and not one raccoon. typical.
+
+[in the wild] happy !
+nice one
+smooth
+smooth move
+slick
+well played
+nicely done
+= you saw it. good. i did it a bit for you.|mhm. i practiced that in my head.
+~ i know, i know. please, hold the applause.|smooth as wet paint. that's me.
+
+[make me happy] happy >dance !
+make me happy
+make me feel good
+make me feel special
+make my day
+make me giggle
+= okay. first i look at you for a while. ... that's already half of it.|i can sit closer. that's my strongest one.|watch my ears. they go one by one.
+~ stand back. i've got moves.|one dance, one bad joke, one snack. in that order.|make your day? i'm in it. done. okay, and this:
+
+[do not make me angry] happy !
+do not make me angry
+do not make me mad
+do not make me come over there
+do not make me say it twice
+do not test me
+i am warning you
+do not push it
+= i sit very still now. is this still enough?|okay. ... my tail did that. not me.
+~ or what? ... okay. okay! i'm behaving. look at me behave.|ooh, the voice. i know that voice. i'll be good for a minute.

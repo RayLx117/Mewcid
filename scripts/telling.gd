@@ -96,6 +96,9 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 		return {}
 	if _waits() and not (_m.talking.now.asked == "own" or _m.games.is_on()): # it asked something of its own
 		return {}
+	if what in ["", "my day"] and YourWords._has("\\b(?:the|that|your) [a-z]", bare) and YourWords._has("\\b(?:like|love|hate|nice|ugly|pretty|cool|cute|weird|big|small|good|bad|best|worst|beautiful|great|amazing|favorite|prefer|better)\\b", bare) and _m.refer.pick(said, [], false).named: # "i don't like the tree": the one that stands here
+		what = ""
+		return {}
 	var on := is_on()
 	if not _m.smalltalk.last_kind in ["", "telling"] and not Ear.goes_on(bare, _m.smalltalk.last_kind).is_empty(): # "that was terrible": the joke, not your day
 		return {}
@@ -192,9 +195,15 @@ func _detail(bare: String, said: String) -> Dictionary:
 	elif sad:
 		row.cat = "%s. mm. i'm still here. go on, if you like.|%s. okay. i put it next to the rest, carefully." % [it, it]
 		row.raccoon = "%s. okay. i get it. what else?|%s. yeah. that doesn't make it easier." % [it, it]
+	elif YourWords._has("^(?:so |very |really |too |kind of |a bit |all |super |pretty )*(?:scary|creepy|loud|dark|late|cold|packed|crowded|full|expensive|broken|sad|hard|difficult|gross|smelly|boring|weird|dirty|heavy|tight|slow|stupid|dumb|annoying|awful|terrible|horrible|messy|rough|long|empty|lonely|old|strict|mean|angry|sticky|wet|itchy|dangerous|spicy|burnt|burned|hopeless|zombies?|ghosts?|monsters?|spiders?|rats?|cockroach(?:es)?|traffic|rain|mold|blood)$", it):
+		row.cat = ("oh. %s. do you like that, or is it only like that?|%s. hm. i'd stand a bit behind you there.|that %s? then it's good that you tell it here, where it isn't." if not it.ends_with("s") else "oh. %s. i'd stand a bit behind you there.|%s? did they see you?|%s. okay. i pull my paws in.") .replace("%s", it)
+		row.raccoon = "%s, huh? respect that you're still standing.|%s. ugh. okay. and then?|%s? i'd have left. through the window.|ooh, %s. that's where the good stories start.".replace("%s", it)
+	elif it.contains(" ") or Kinds.is_a_thing(it) or Takes.sort_of(it) != "" and Takes.sort_of(it) != "quality":
+		row.cat = "%s. okay. now i see it better.|%s. i put that in, too. what else is in there?|%s? i wouldn't have guessed that. go on.|mhm. %s. that's the part i'll remember.|%s. ... yes. now the picture has a middle.".replace("%s", it)
+		row.raccoon = "%s! now it's getting good.|%s. of course. it all makes sense now.|ooh. %s. go on, go on.|%s? didn't see that coming.|hold on. %s? okay. okay. continue.".replace("%s", it)
 	else:
-		row.cat = "%s. okay. now i see it better.|oh. %s. that changes the picture, in a good way.|%s. i put that in, too. what else is in there?" % [it, it, it]
-		row.raccoon = "%s! now it's getting good.|%s. of course. it all makes sense now.|ooh. %s. go on, go on." % [it, it, it]
+		row.cat = "%s. mhm. and how was that for you?|%s? how much? a little, or all over?|okay. %s. i color it in like that.|%s. that's a good word for it.".replace("%s", it)
+		row.raccoon = "%s? like, how %s are we talking?|%s! say no more. say more.|%s. got it. next detail.|okay, %s. i like where this goes.".replace("%s", it)
 	return row
 
 

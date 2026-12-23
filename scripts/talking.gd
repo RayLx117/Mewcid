@@ -169,6 +169,8 @@ func understand(text: String) -> Dictionary:
 			continue
 		if t[0] in ["make", "build"] and YourWords._has("\\b(?:does|do|did|will|would|can|could|doesn't|don't) (?:it|he|she|they|that|this|people|cats|the [a-z]+|a [a-z]+|i) $|^(?:it|he|she|they|people|that|this|what|who|which) $|\\b(?:what|who|which) (?:would |could |might )?$", said.left(hit.get_start())):
 			continue
+		if t[0] in ["make", "build"] and YourWords._has("^(?:make|making|made) (?:me|you|us|him|her|them|people|everyone) (?:to )?(?:all |so |really |very |a bit |feel )*(?:feel|blush|laugh|cry|smile|giggle|happy|sad|mad|angry|nervous|proud|hungry|tired|sick|jealous|better|worse|dizzy|scared|sleepy|curious|crazy|famous|rich|strong|rethink|think|wonder|want|believe|forget|remember|wait|dance|jump|work|stop|special|yours|look (?:good|bad|cool|dumb|stupid)|sound)\\b", said.substr(hit.get_start())):
+			continue
 		if t[0] == "build": # a whole building: what it is for, and every word you said about it
 			if Deeds._hit("\\b(?:to|next to|near|by|beside|behind|in front of|across from|on|in|inside|at|from|around|outside) (?:(?:the|my|your|this|that|our) (?:[a-z]+ ){0,2})?$", hit.get_string(1).strip_edges() + " ") and _thing_in(hit.get_string(1)) != "" or hit.get_string(1).strip_edges() in ["to the", "to", "next to the"]:
 				continue # "a bridge to the library"
@@ -410,7 +412,7 @@ func _counts(said: String) -> bool:
 	var p := _m.refer.waited_for()
 	if p.get("kind", "") in ["plan", "request"] and _f().you.hurt <= 0.7:
 		var it := str(p.about).trim_prefix("the ")
-		var plain := YourWords._has("^(?:no+,? |ok,? |actually,? |wait,? |you know what,? |hm+,? )*(?:just|only) (?:an? |the )?(?:normal |plain |simple |regular )?%s(?: is (?:fine|enough))?(?: please)*$|^(?:no+,? |ok,? |never ?mind,? |actually,? |wait,? )*(?:keep it|make it|just make it) (?:simple|plain|normal|basic)$" % it, said.rstrip("?!., "))
+		var plain := YourWords._has("^(?:no+,? |ok,? |actually,? |wait,? |you know what,? |hm+,? )*(?:just|only) (?:an? |the )?(?:normal |plain |simple |regular )?%s(?: is (?:fine|enough))?(?: please)*$|^(?:no+,? |ok,? |(?:never ?mind|nvm),? |hm+,? |actually,? |you know what,? |wait,? )*(?:keep it|make it|just make it) (?:simple|plain|normal|basic)$" % it, said.rstrip("?!., "))
 		if plain or p.ref.has("was") and YourWords._has("^(?:no+,? |ok,? |actually,? |wait,? |hm+,? |oh,? |never ?mind,? )*(?:(?:that's|that is|it's|this is) (?:a bit |way |maybe |kinda |just )*too much|take (?:that|it) back|take that off(?: again)?|undo(?: that| it)?|not that(?: part)?|without that|leave (?:it|that) (?:how it was|off|out)|(?:put|change|make) it back|(?:it was|the old one was) better before|go back|i liked it better before)$", said.rstrip("?!., ")):
 			p.ref.words = it if plain else p.ref.was
 			p.ref.erase("was")
@@ -605,12 +607,12 @@ func _the_order_again(said: String) -> String:
 	var p := _m.refer.waited_for()
 	if p.is_empty():
 		return ""
-	const WAITS := "(?:(?:no+|wait|hold on|hm+|um+|oh|ooh|sorry|actually|scratch that|on second thought|never ?mind|i changed my mind|i mean|i meant|not that|instead|forget that|or|maybe|you know what|ok|and|but|then|also|please|can you|could you)[,. ]+)"
+	const WAITS := "(?:(?:no+|wait|hold on|hm+|um+|oh|ooh|sorry|actually|scratch that|on second thought|never ?mind|nvm|i changed my mind|i mean|i meant|not that|instead|forget that|or|maybe|you know what|ok|and|but|then|also|please|can you|could you)[,. ]+)"
 	var bare := said.rstrip("?!., ")
 	var it := str(p.about).trim_prefix("the ")
 	var verb := "build" if _m.whose == "raccoon" and _m.deeds.latest.get("what", "") == "build" else "make"
 	var other := YourWords._has("^%s*(?:make (?:me |it (?:into )?|that )?|build (?:me |it )?|do |i(?:'d| would) (?:rather|prefer|like)(?: have)? |i want |let's do |how about |what about )?((?:an?|some) (?!bit|little (?:bit|more)|lot|different (?:one|color))[a-z].{1,60}?)(?: instead| please| rather| then)*$" % WAITS, bare)
-	if other and YourWords._has("^(?:no|wait|hold|sorry|actually|scratch|on second|never|i changed|i mean|not that|instead|forget|you know what|make it)\\b| instead\\b", bare) and not YourWords._has("^(?:and|also)\\b", bare):
+	if other and YourWords._has("^(?:hm+ |um+ |oh )*(?:no|wait|hold|sorry|actually|scratch|on second|never|nvm|i changed|i mean|not that|instead|forget|you know what|make it)\\b| instead\\b", bare) and not YourWords._has("^(?:and|also)\\b", bare):
 		_lets_go_of(it)
 		return "%s me %s" % [verb, other.get_string(1)]
 	var them := YourWords._has("^%s*(?:make|paint) (?:him|her|them) ((?:%s|%s)\\b.*)$" % [WAITS, LOOKS, "|".join(PackedStringArray(Reader.COLORS.keys()))], bare) # "make him purple": the goat
@@ -1504,7 +1506,7 @@ func _by_instinct(meant: Dictionary) -> void:
 	if _m.smalltalk.last_kind != "":
 		_m.smalltalk.kinds.append(_m.smalltalk.last_kind)
 		_m.smalltalk.kinds = _m.smalltalk.kinds.slice(-3)
-	_m.smalltalk.last_kind = meant.saying.kind if meant.has("saying") else ""
+	_m.smalltalk.last_kind = meant.saying.kind if meant.has("saying") else (meant.kind if meant.kind in ["bye", "tired", "down", "glad", "sweet", "sorry", "thanks", "hello", "how", "love", "why", "sleep"] else "")
 	if meant.has("saying"):
 		var row := _m.smalltalk.answer(meant.saying)
 		if f.you.hurt > 0.5 and row[2] != "":

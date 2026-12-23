@@ -103,7 +103,9 @@ func _going_on(said: String) -> Dictionary:
 		if not on.is_empty():
 			return on.merged({"score": 1.0}, true)
 		if YourWords._has("^(?:(?:tell me |say |do |give me |got |do you have |do you know |know )?(?:another|one more|any more|more|some more)(?: one| ones| of those| please)?|again|one more time|encore|next one|next)$", bare) and Ear.sayings().any(func(s: Dictionary) -> bool: return s.kind == last_kind and s.cat.contains("|")):
-			return by_kind(last_kind)
+			var more := by_kind(last_kind)
+			if not more.is_empty():
+				return more
 	if now.about == "" or not _m.refer._spoken_of().is_empty() or Takes.sort_of(now.about) == "":
 		return {}
 	var topic := now.about
@@ -123,10 +125,10 @@ func _going_on(said: String) -> Dictionary:
 func _a_fact(bare: String) -> Dictionary:
 	if YourWords._has("\\b(?:you|your|you're|my|i'm|we|our|us|me|this|here)\\b", RegEx.create_from_string("^(?:did you know|do you know|i (?:just )?(?:read|heard|learned|found out)|guess what|you know what|fun fact)").sub(bare, "")):
 		return {}
-	var hit := YourWords._has("^(?:hey |ok |so |and |also |oh |well )*(?:(?:did|do) you know(?: that)?|fun fact|random fact|you know what|apparently|supposedly|they say(?: that)?|scientists (?:say|found(?: out)?)(?: that)?|i (?:just |once )?(?:read|heard|learned|found out)(?: somewhere| today)?(?: that)?|it turns out(?: that)?|turns out)[,:]? (?!what|how|who|where|when|why|if|any|something|somebody|about|a (?:song|noise|joke|story|book)|it$|that$)((?:[a-z0-9'-]+ ?){3,20})$", bare)
+	var hit := YourWords._has("^(?:hey |ok |so |and |also |oh |well )*(?:(?:did|do) you know(?: that)?|fun fact|random fact|you know what|apparently|supposedly|they say(?: that)?|scientists (?:say|found(?: out)?)(?: that)?|i (?:just |once )?(?:read|heard|learned|found out)(?: somewhere| today)?(?: that)?|it turns out(?: that)?|turns out)[,:]? (?!what|how|who|where|when|why|if|any|something|somebody|about|a (?:song|noise|joke|story|book)|it$|that$)([a-z0-9'-]+(?: [a-z0-9'-]+){2,19})$", bare)
 	var told := hit.get_string(1) if hit else ""
 	if hit == null:
-		var plain := YourWords._has("^(?:the |a |an )?([a-z]+)(?: [a-z]+)? (?:have|has|are|is|can|can't|never|always|only|don't|doesn't|sleeps?|eats?|lives?|live|weighs?|used to|taste|see|make|makes) (?:[a-z0-9'-]+ ?){1,12}$", bare)
+		var plain := YourWords._has("^(?:the |a |an )?([a-z]+)(?: [a-z]+)? (?:have|has|are|is|can|can't|never|always|only|don't|doesn't|sleeps?|eats?|lives?|live|weighs?|used to|taste|see|make|makes) [a-z0-9'-]+(?: [a-z0-9'-]+){0,11}$", bare)
 		if plain == null or not Kinds.is_a_thing(plain.get_string(1)) or YourWords._has("\\b(?:nice|cool|cute|pretty|ugly|good|great|bad|beautiful|awesome|amazing|boring|the best|the worst|funny|weird|soft|shiny|cold|hot|broken|gone|dead|he|she|it|so|too|very)\\b", bare) or bare.begins_with("the ") and not YourWords._has("^the (?:moon|sun|sea|ocean|sky|brain|heart|universe|earth)\\b", bare) or _m.refer.things().any(func(i: Dictionary) -> bool: return Kinds.fits(World.name_of(i), plain.get_string(1)) > 0.8):
 			return {}
 		told = bare

@@ -46,7 +46,7 @@ static func sayings() -> Array:
 					if more[i].begins_with(">"):
 						one.deed = more[i].trim_prefix(">").replace("_", " ")
 					elif more[i].begins_with("<"): # only right after these: "<story,story more"
-						one.after = " ".join(more.slice(i)).trim_prefix("<").split(",")
+						one.after = " ".join(more.slice(i)).trim_prefix("<").trim_suffix(" !").split(",")
 				_all.append(one)
 			elif line.begins_with("= "):
 				one.cat += ("|" if one.cat != "" else "") + line.substr(2)
@@ -184,6 +184,11 @@ static func hears(said: String, who := "cat", things := {}) -> Dictionary:
 	var text := RegEx.create_from_string("\\b(?<!my )(?:the |your |that )?(?<!my )(?:%s|other one|other animal)\\b" % ("raccoon" if who == "cat" else "cat|kitty|kitten")).sub(said_short(said), "@", true)
 	text = RegEx.create_from_string("^(?:hey |hi |hello |ok |okay |so )?(?:%s|little one|little guy|buddy)[, ]+(?=\\S)" % ("cat|kitty|kitten" if who == "cat" else "raccoon|rocky")).sub(text, "") # that's only calling it
 	text = RegEx.create_from_string("[, ]+(?:%s|little one|little guy|buddy|please|lol|haha)[!?.]*$" % ("cat|kitty" if who == "cat" else "raccoon")).sub(text, "") if text.split(" ", false).size() > 2 else text
+	var me := RegEx.create_from_string("\\b(?<!my |a )(?:the |that )(?:%s)\\b" % ("cat|kitty|kitten" if who == "cat" else "raccoon")).sub(text, "you", true) # "i like the cat more", said to the cat
+	if me != text:
+		var as_you := hears(me, who, things)
+		if as_you.get("score", 0.0) >= 0.9:
+			return as_you
 	var words := words_of(text)
 	if words.is_empty():
 		return {}

@@ -653,6 +653,18 @@ func says(one: Dictionary) -> Array:
 			if short:
 				var way := short.get_string(1)
 				return ["%s. okay. i can see it already.|%s? hm. yes. %s, but %s." % [way, way, name, way] if cat else "%s! good thing i use pencil.|%s. bold. new plan for %s." % [way, way, name], "idea"]
+			var bit := _hit("\\b(with|without) (.{2,40})$", one.get("how", ""))
+			if bit:
+				var what := Talking.sayable(RegEx.create_from_string(" (?:please|instead|too|though|then|maybe)$").sub(bit.get_string(2), ""))
+				var none := bit.get_string(1) == "without"
+				if none:
+					what = what.trim_prefix("the ").trim_prefix("any ")
+					return ["%s without %s. okay. then it can breathe there.|no %s. okay. i take it out, softly." % [name, what, what] if cat else "%s, minus %s. easy.|no %s. got it. crossed out twice." % [name, what, what], "idea"]
+				if _hit("^(?:an? |the |some |lots of |many |two |three |four |five |big |small |tiny |huge |long |red |blue |green |pink |golden |its |his |her )|s$", what) and not _hit("^(?:it|he|she|they) ", what):
+					return ["with %s. yes. now it has something to say.|%s? oh. that's the part it was missing.|okay. %s with %s." % [what, what, name, what] if cat else "with %s! now we're talking.|%s. sold. that's going in.|ooh, %s. my pencil's already moving." % [what, what, what], "happy"]
+				if what.split(" ").size() <= 2 and not _hit("\\b(?:stand|sit|look|hold|fly|run|dance|jump|sing|move|do|go|sleep|smile|wave|lie|float|walk|spin|glow|talk)s?\\b", what):
+					return ["%s, but %s. okay. i know which corner that starts in.|%s. yes. it wants to be that, i think.|then a %s one. i'll listen to it while i do it." % [name, what, what, what] if cat else "%s? i do %s all day. watch.|a %s one! that's a much better plan.|%s, but %s. bold. i'm in." % [what, what, what, name, what], "idea"]
+				return ["okay. i'll try it like that, and then you say if it's right.|yes. i can see how it does that." if cat else "tricky. i like tricky. give me a minute.|ha! okay. i've got just the trick for that.", "idea"]
 			return ["okay. %s, but different.|then i'll do %s that way." % [name, name] if cat else "changed. good thing i use pencil.|fine. new plan for %s." % name, "idea"]
 		"cancel": return ["okay. i'll let go of it.|then not." if cat else "crossed out.|gone. more time for me.", "plain"]
 		"first": return ["okay. that one first." if cat else "you're the boss. for now. %s first." % name, "idea"]

@@ -480,7 +480,7 @@ starts \bi(?:'ve been|'m| am| was| just| have been)* (?:played|playing|play|beat
 = you won! what do you do with a win? do you put it on a shelf?|good. did you stop for a moment to look around after?
 ~ ha! champion! did you gloat? please say you gloated.|nice. next time tell them a raccoon trained you.
 - \b(?:build|built|building|house|base|castle|farm|craft\w*|city)\b
-= what did you make there? was there a corner only for you?|a farm sounds nice. things that come up by themselves.
+= what did you make there? was there a corner only for you?|i'd like the inside most. what stands in the middle?
 ~ now we're talking. how tall? what's the roof?|show me your base and i'll tell you who you are.
 - \b(?:friends?|online|together|team|multiplayer|brother|sister)\b
 = together is better. even when nobody says anything.|do they wait for you when you fall behind? that's how you know.
@@ -809,8 +809,11 @@ starts \b(?:my |a )(?<who>friend|best friend|brother|sister|mom|dad|roommate|cou
 starts \b(?:i|we)(?:'m| am|'re| are| just| 've)* (?:moving|moved)(?: in| out)?(?: to| into| away| house| soon| next)\b|\b(?:i|we) (?:just |finally )*(?:bought|got|found|rented|are buying|am buying) (?:a |an |our |my )(?:new |first )*(?:house|apartment|place|flat|home)\b
 = oh. does the new place have a good corner? you need one good corner.|all your things in boxes. do they know where they're going?
 ~ a new place?! how high are the ceilings? tell me everything.|moving! measure the doors before the couch. always.
-- \b(?:big|small|tiny|huge|rooms?|floors?|window\w*|garden|balcony|kitchen)\b
-= where does the light come in? put your chair there.|small is good. then everything is near you.
+- \b(?:garden|yard|balcony|porch|backyard)\b
+= then something can grow there. put in one thing that comes back every year.|a place outside that's still yours. that's the best kind.
+~ outdoor space! statues. fountain. a small arch. i'm not saying more.|grill. chair. done. okay, and one flamingo.
+- \b(?:big|bigger|small|smaller|tiny|huge|rooms?|floors?|window\w*|kitchen)\b
+= where does the light come in? put your chair there.|i'd walk through it once, very slowly, before the boxes come.
 ~ i can see it. knock down one wall. any wall. trust me.|a balcony is a room with no secrets. i love them.
 - \b(?:miss|sad|leaving|leave|friends|scared|nervous|far)\b
 = the old place stays in you. you can walk around in it at night.|put one old thing in the new place first. then it's not strange anymore.
@@ -827,7 +830,7 @@ starts \b(?:i|we)(?:'m| am|'re| are| just| 've)* (?:moving|moved)(?: in| out)?(?
 
 [birthday] happy
 starts \b(?:it's|it is|today is|tomorrow is) (?:my|our) birthday\b|\bmy birthday(?:'s| is| was)\b|\bi(?:'m| am| just)* turn(?:ing|ed) \d+\b
-= oh! happy birthday! i would have made something. i'll make something.|today? then everything today is a bit yours. happy birthday.
+= oh! happy birthday! i would have made something. i'll make something.|a birthday! then a day is a bit more yours than the others. happy birthday.
 ~ happy birthday!! why did nobody tell me? where's the cake?|birthday! you're officially older than me. act like it.
 - \b(?:old|older|\d+)\b
 = that's a good number. it looks nice when you draw it.|so many days, and you spend one with us.
