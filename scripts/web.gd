@@ -18,15 +18,15 @@ const SIZE := Vector2i(1120, 632)               # the page. Places on it are cou
 ## one doesn't want programs to search there, so only you do.
 const SEARCH := {
 	"Brave": ["https://search.brave.com/", "https://search.brave.com/search?q="],
-	"DuckDuckGo": ["https://duckduckgo.com/", "https://duckduckgo.com/?q="],
-	"Google": ["https://www.google.com/", "https://www.google.com/search?q="],
+	"DuckDuckGo": ["https://duckduckgo.com/", "https://duckduckgo.com/?kp=%s&q="],
+	"Google": ["https://www.google.com/", "https://www.google.com/search?safe=%s&q="],
 }
 const THEIRS := ["Brave", "DuckDuckGo"]
 const DICE := "https://en.wikipedia.org/wiki/Special:RandomInCategory/" # its own dice, when ours can't ask. See roller.gd
 const MOST := 3                                  # pages at once: you, the cat and the raccoon
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
-const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(facebook|instagram|x|twitter|tiktok|reddit|discord|linkedin|whatsapp|telegram|snapchat|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|subscriptions?|pricing|billing|purchase|donate|giftcards?|gift-cards?|account)(/|\\?|$|\\.)"
+const PRIVATE := "(?i)(^|\\.)(mail|accounts?|login|signin|auth|sso|bank|banking|pay|checkout|wallet|billing)\\.|paypal|venmo|coinbase|binance|(^|\\.)(discord|whatsapp|telegram|onlyfans|tinder|messenger)\\.|(login|signin|sign-in|signup|register|checkout|cart|subscribe|subscriptions?|pricing|billing|purchase|donate|giftcards?|gift-cards?|account)(/|\\?|$|\\.)"
 ## A name out there in the world. Not a number in any of the ways one can write it, and not this computer or what's around it.
 const OUT_THERE := "^(?!.*(?:^|\\.)(?:local|localhost|localdomain|internal|intranet|private|corp|home|lan|arpa|test|invalid|onion)$)(?:[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?\\.)+(?:[a-z]{2,}|xn--[a-z0-9-]+)$"
 
@@ -35,6 +35,7 @@ static var stand_in: Callable
 
 static var theirs := "Brave"        # where the animals search
 static var yours_is := "Google"     # and where you do
+static var careful := false        # the search engines' own safe mode
 static var _private: RegEx
 static var _name: RegEx
 
@@ -394,10 +395,16 @@ static func home(who: String) -> String:
 
 
 static func ask_address(words: String, who: String) -> String:
-	return SEARCH[yours_is if who == "you" else theirs][1] + words.uri_encode()
+	var with := yours_is if who == "you" else theirs
+	var how: String = SEARCH[with][1]
+	if how.contains("%s"):
+		how = how % {"DuckDuckGo": "1" if careful else "-2", "Google": "active" if careful else "off"}[with]
+	return how + words.uri_encode()
 
 
 static func pictures_of(words: String, who: String) -> String:
+	if who != "you" and Gate.is_bare(words):
+		words += " museum"
 	if (yours_is if who == "you" else theirs) == "Brave":
 		return SEARCH.Brave[0] + "images?q=" + words.uri_encode()
 	return ask_address(words, who) + "&iax=images&ia=images"
@@ -503,6 +510,8 @@ func may_go(url: String) -> bool:
 			var there := url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/")
 			if name == "Google" or host != its or not there in [its, its + "/images", its + "/videos", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
 				return false
+	if is_search(host): # what you ask them to look for is typed as you said it
+		return not Gate.never(url.uri_decode().replace("+", " "))
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
 		return false
 	if url.contains("action=edit") or url.contains("Special:") and not (url.begins_with(DICE) and not url.contains("?")): # it reads, it doesn't write into other people's books
@@ -547,6 +556,8 @@ func _on_loaded(url: String, code: int) -> void:
 		return
 	if not url.begins_with("http"):
 		return
+	if Page.host_of(url) == "search.brave.com": # it keeps that in a cookie, there is no address for it
+		_browser.call("eval", "document.cookie = 'safesearch=%s; path=/; max-age=31536000; secure; samesite=lax'" % ("strict" if careful else "off"))
 	if code >= 400:
 		lost.emit("NOTHING THERE")
 	ready_at = maxf(_clock, 0.001)

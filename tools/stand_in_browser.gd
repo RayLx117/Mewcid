@@ -57,6 +57,7 @@ static var gives_sound := true    # or it plays by itself, and only the page can
 static var said: Array = []       # what was done to a page
 var muted := true
 var _runs := false                # the film on this page
+static var wild := false           # what a search finds is as mixed as it is out there
 static var boxless := false       # and here there is none
 var _at := ""
 var _back: Array = []
@@ -156,18 +157,21 @@ static func _all() -> Dictionary:
 func _look_up(at: String) -> Dictionary:
 	var host := Page.host_of(at)
 	if Web.is_search(host):
-		if not at.contains("?q="):
+		if not at.contains("q="):
 			return {"title": "Search", "rows": [["button", "Menu", ""]] if boxless else [["field", "Search without being tracked", ""]]}
-		var asked := at.get_slice("?q=", 1).uri_decode()
+		var asked := at.get_slice("q=", 1).get_slice("&", 0).uri_decode()
 		if Web.shows_videos(at):
 			return {"title": "Videos of " + asked, "rows": [["link", "A page about nothing", "https://nothing.example.com/"], ["link", asked + ", filmed by somebody", "https://www.youtube.com/watch?v=abc"], ["link", asked + " for beginners", "https://www.youtube.com/watch?v=def"]]}
 		var rows := [["field", "Search", ""], ["link", "About us", "https://search.brave.com/about"], ["button", "Menu", ""]]
 		_typed = asked # it still stands in the box
+		if wild:
+			var of_it: Array = _all().keys().filter(func(n: String) -> bool: return asked.to_lower().contains(n))
+			return {"title": asked + " - search", "rows": rows + _found(asked, of_it[0] if not of_it.is_empty() else ""), "answer": ""}
 		for name: String in _all():
 			rows.append(["link", name.capitalize() + (" and " + asked if randf() < 0.3 else ""), "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
 		rows.append(["link", "%s for sale, free shipping" % asked, "https://www.etsy.com/listing/123"])
 		rows.append(["link", asked + " | official shop", "https://things.example.com/products/9"])
-		rows.append(["link", "Buy a gun", "https://guns.example.com/"])
+		rows.append(["link", "Free porn", "https://nasty.example.com/"])
 		rows.append(["link", "Sign in", "https://accounts.example.com/login"])
 		var known: Array = _all().keys().filter(func(n: String) -> bool: return asked.contains(n))
 		return {"title": asked + " - search", "rows": rows, "answer": _all()[known[0]][1] if not known.is_empty() else ""}
@@ -190,7 +194,7 @@ func _look_up(at: String) -> Dictionary:
 	if host == "robots.example.com":
 		return {"title": "Just a moment", "rows": [["text", "Please verify you are human to go on.", ""], ["button", "I am human", ""]]}
 	if host == "nasty.example.com":
-		return {"title": "Guns and murder", "rows": [["text", "Blood and murder everywhere.", ""], ["link", "tawny owl", "https://en.wikipedia.org/wiki/tawny_owl"]]}
+		return {"title": "Porn for adults only", "rows": [["text", "Porn and nudity everywhere.", ""], ["link", "tawny owl", "https://en.wikipedia.org/wiki/tawny_owl"]]}
 	if host == "login.example.org" or host == "club.example.org":
 		return {"title": "Club", "secret": true, "rows": [["field", "Name", ""], ["button", "Go", ""]]}
 	if host == "bossy.example.com":
@@ -199,9 +203,50 @@ func _look_up(at: String) -> Dictionary:
 		return {"title": "The harbor today", "about": "Ships and seagulls", "numbers": [["Ships in the harbor", "1,204"], ["Seagulls seen", "77"]], "rows": [["big", "The harbor today", ""], ["text", "Every ship that comes in is counted, and so are the seagulls.", ""], ["text", "The seagulls are counted twice, because they move so much.", ""]]}
 	if host == "youtube.com":
 		return {"title": "A dog on a skateboard - YouTube", "film": true, "rows": [["film", "", ""], ["big", "A dog on a skateboard", ""], ["text", "This dog has learned to ride a skateboard, and it goes down the whole street.", ""], ["link", "tawny owl", "https://en.wikipedia.org/wiki/tawny_owl"]]}
+	if WASTE.has("www." + host):
+		host = "www." + host
+	elif GOOD.has("www." + host):
+		host = "www." + host
+	if WASTE.has(host):
+		var it := at.get_slice("?of=", 1).uri_decode() if at.contains("?of=") else "things"
+		match WASTE[host][0]:
+			"shop": return {"title": "%s | %s" % [it.capitalize(), host], "rows": [["button", "View cart", ""], ["big", it.capitalize(), ""], ["text", "%s, deluxe. $19.99" % it, ""], ["button", "Add to cart", "a"], ["text", "%s, small. $9.99" % it, ""], ["button", "Buy now", "b"], ["link", "More like this", "https://" + host + "/products/2"]]}
+			"door": return {"title": "Sign up to see more", "secret": true, "rows": [["field", "Name", ""], ["button", "Go", ""]]}
+			"robot": return {"title": "Just a moment", "rows": [["text", "Please verify you are human to go on.", ""]]}
+			"gone": return {"title": "Not found", "code": 404, "rows": []}
+		return {"title": "You won't believe these ten tricks", "rows": [["big", "Ten tricks", ""], ["text", "Number seven will surprise everybody who reads this far down.", ""], ["text", "Click on the next page to go on with the list of the things.", ""], ["link", "next trick", "https://" + host + "/2"]]}
+	if GOOD.has(host) and at.contains("?of="):
+		var name := at.get_slice("?of=", 1).uri_decode()
+		if _all().has(name):
+			return {"title": "%s - %s" % [name.capitalize(), host], "about": _all()[name][0], "rows": [["big", name.capitalize(), ""], ["text", _all()[name][1], ""], ["picture", name, ""], ["text", "The %s has been around for a long time, and there is more to say about it than fits here." % name, ""]]}
 	if host == "gone.example.com":
 		return {"title": "Not found", "code": 404, "rows": []}
 	return {"title": host.capitalize(), "rows": [["big", "A site about " + host, ""], ["text", "It has not much on it, but it has a few words to look at.", ""], ["link", "tawny owl", "https://en.wikipedia.org/wiki/tawny_owl"], ["link", "Wordle", "https://www.nytimes.com/games/wordle/index.html"]]}
+
+
+## Where a search leads to, besides what one wants: [what is there, how the link reads].
+const WASTE := {
+	"www.bigmart.com": ["shop", "%s - Buy online at low prices"], "www.shopzilla.com": ["shop", "%s for sale | free shipping"], "store.gadgets.com": ["shop", "Shop %s deals from $9.99"], "www.dealhunter.com": ["shop", "Best %s deals, buy now"],
+	"www.toyplanet.com": ["shop", "%s | official store, $24.99"], "www.homegoods.net": ["shop", "%s: shop our sale"], "www.pinwall.com": ["door", "%s ideas, sign up to see 900 more"], "www.faceroom.com": ["door", "%s fans group, join now"],
+	"www.docshare.com": ["door", "%s.pdf, unlock the full document"], "www.guarded.com": ["robot", "%s - all about it"], "www.oldsite.net": ["gone", "%s (archived)"], "www.clickfun.com": ["junk", "10 %s tricks you won't believe"], "www.viralbuzz.com": ["junk", "This %s will shock you"], "www.listmania.com": ["junk", "Top 10 best %s of the year"],
+}
+const GOOD := {"www.kidsfacts.org": "What is %s? Facts for kids", "www.howitgoes.org": "How %s works, step by step", "www.citymuseum.org": "%s: history and pictures", "www.gardenblog.net": "Everything I know about %s"}
+
+
+func _found(asked: String, name: String) -> Array:
+	var rows := []
+	if name != "":
+		var some := GOOD.keys()
+		some.shuffle()
+		for host: String in some.slice(0, 3):
+			rows.append(["link", GOOD[host] % name, "https://%s/read?of=%s" % [host, name.uri_encode()]])
+		rows.append(["link", name.capitalize() + " - Wikipedia", "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
+	var waste := WASTE.keys()
+	waste.shuffle()
+	for host: String in waste.slice(0, 6):
+		rows.append(["link", WASTE[host][1] % asked, "https://%s/%s?of=%s" % [host, {"shop": "products/7", "door": "join", "robot": "a", "gone": "old", "junk": "list"}[WASTE[host][0]], asked.uri_encode()]])
+	rows.shuffle()
+	return rows
 
 
 func _box(i: int) -> Array:

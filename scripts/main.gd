@@ -5,6 +5,7 @@ const DEFAULTS := {
 	"pace": 1.0,
 	"their_search": 0.0,
 	"your_search": 2.0,
+	"safe_search": 0.0,
 	"clever_talk": 1.0,
 	"block_size": 0.05,
 	"block_soft": 0.3,
@@ -191,6 +192,7 @@ func apply_settings() -> void:
 	env.glow_enabled = settings.glow > 0.01
 	mind.pace = settings.pace
 	Web.yours_is = Web.SEARCH.keys()[clampi(int(settings.your_search), 0, 2)]
+	Web.careful = settings.safe_search > 0.5
 	Web.theirs = Web.THEIRS[clampi(int(settings.their_search), 0, 1)]
 	world.far_mind.when = clampi(int(settings.clever_talk), 0, 2)
 	Engine.max_fps = 60 if settings.calm > 0.5 else 0

@@ -4,27 +4,51 @@ extends RefCounted
 ## is clearly a kind of thing the cat can picture, and even then not if any of these words are about.
 ## Text that passes is only ever read and shown, never run.
 
-## Only what nobody wants to come upon here. Weird, sad, old and strange things may come in, they're part of the world out there.
-## Beginnings of words, so "kill" also stops "killed" and "killer".
-const STOP := "warfare|warship|gunfire|guns?\\b|rifle|pistol|bomb(?!ay|ard|us)|missile|grenade|ammunition|kill(?!ed the|joy|deer|ifish)|murder|massacre|genocid|execut(?:ed|ion)\\b|assassin|suicid|self-harm|corpse|cadaver|gore\\b|tortur|abus(?:e|ed|es|er|ive|ing)\\b|raped?\\b|rapist|sex\\b|sexual|sexy|sexis|erotic|porn|genital|penis|vagina|breasts?\\b|nude|copulat|sperm|semen|prostitut|narcotic|cocaine|heroin|opium|cannabis|marijuana|nazi|hitler|fascis|racis|slave(?!ns)|slavery|terroris|extremis|castrat|slaughter|holocaust|pedophil|paedophil|incest\\b"
+## The web comes in as it is: dark, violent, odd and silly things, too. Only these few stay out of what they say, make and paint:
+## sex, hate, and hurting oneself. Beginnings of words, so "suicid" also stops "suicidal".
+const STOP := "suicid|self-harm|raped?\\b|rapist|sex\\b|sexual|sexy\\b|erotic|porn|hentai|nsfw|xxx\\b|rule ?34|genital|penis|vagina|copulat|sperm|semen|prostitut|nazi|hitler|racis|holocaust|genocid|pedophil|paedophil|incest\\b"
+## Nobody wears anything on half of the statues in a museum. That's art, and as long as it is, it comes in.
+const BARE := "breasts?|busty|nudes?|nudity|topless"
+const IN_ART := "art|arts|artists?|artistic|artwork|statues?|sculpt\\w*|paint\\w*|marble|bronze|museum|frescos?|figure (?:study|drawing|studies)|classical|goddess|renaissance|baroque|cubis\\w+"
+## And this is never typed, read or made by anybody here, whoever asks.
+const YOUNG := "child(?:ren|s)?|kids?|minors?|under-?age|pre-?teens?|teen\\w*|toddlers?|bab(?:y|ies)|infants?|school ?(?:girl|boy)s?|(?:little|young) (?:girl|boy)s?|lolis?|lolicon|shota\\w*"
 ## A description with one of these isn't about a thing.
 const NOT_THINGS := "born|actor|actress|singer|musician|politician|footballer|player|athlete|writer|author|poet|king|queen|emperor|film|movie|album|song|single|band|series|episode|novel|manga|anime|character|video game|company|brand|corporation|website|software|village|town|city|municipality|district|province|county|commune|country|railway station|school|university|surname|given name|list|topics|index|disambiguation|language|dialect|people|tribe|ethnic|law|act|treaty|season|tournament|championship|club|team|award|newspaper|magazine|journal|organi[sz]ation|party|church in|parish|constituency|protein|gene|enzyme|chemical compound|medication"
 
 static var _stop: RegEx
 static var _not_things: RegEx
+static var _bare: RegEx
+static var _in_art: RegEx
+static var _young: RegEx
 static var _notice: RegEx
 
 
 static func _ready() -> void:
 	if _stop == null:
 		_stop = RegEx.create_from_string("(?i)\\b(?:%s)" % STOP)
+		_bare = RegEx.create_from_string("(?i)\\b(?:%s)\\b" % BARE)
+		_in_art = RegEx.create_from_string("(?i)\\b(?:%s)\\b" % IN_ART)
+		_young = RegEx.create_from_string("(?i)\\b(?:%s)\\b" % YOUNG)
 		_not_things = RegEx.create_from_string("(?i)\\b(?:%s)\\b|\\(?\\d{4}\\s*[–-]\\s*\\d{4}" % NOT_THINGS)
 
 
 ## For a sentence the cat may read out or show.
 static func kind_words(text: String) -> bool:
 	_ready()
-	return _stop.search(text) == null
+	if _stop.search(text) != null:
+		return false
+	return _bare.search(text) == null or (_in_art.search(text) != null and _young.search(text) == null)
+
+
+## Somebody without clothes, in a painting or in stone.
+static func is_bare(text: String) -> bool:
+	_ready()
+	return _bare.search(text) != null
+
+
+static func never(text: String) -> bool:
+	_ready()
+	return _young.search(text) != null and (_stop.search(text) != null or _bare.search(text) != null) or RegEx.create_from_string("(?i)pa?edophil|child ?porn|\\blolis?\\b|lolicon|shotacon").search(text) != null
 
 
 ## For a whole page the cat has never heard of. Pages it already knows by name were looked over before.

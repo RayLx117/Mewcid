@@ -21,7 +21,7 @@ const HOWS := ["thing", "how", "call"]     # the ways you use a word: a flurbish
 ## About somebody, or a way to find somebody. Not looked up, not kept.
 const PRIVATE := "\\bmy (?:[a-z-]+ ){0,2}(?:address|password|passcode|pin|phone|number|e-?mail|birthday|account|school|boss|doctor|salary|street|mom|mum|mother|dad|father|parents?|brother|sister|son|daughter|wife|husband|girlfriend|boyfriend|kids?|children|surname)\\b|\\bi live (?:in|at|on|near)\\b|\\bi(?:'m| am) \\d+\\b|\\b(?:is|am|are) called\\b|\\b(?:his|her|their|'s) name\\b|@|\\d{5,}|https?:|www\\."
 const NAMED := "\\b(?:my name is|my name'?s|call me|i(?:'m| am) called) ([a-z][a-z'-]{1,17})\\b"
-const RUDE := "\\b(?:\\w*fuck\\w*|\\w*shit\\w*|bitch\\w*|cunt\\w*|dick(?:head)?s?|cocks?|ass|asses|asshole\\w*|arse\\w*|bastard\\w*|sluts?|whore\\w*|fag\\w*|nigg\\w*|retard\\w*|crap\\w*|piss\\w*|wank\\w*|twats?|pussy|boobs?|tits?)\\b"
+const RUDE := "\\b(?:cunt\\w*|dick(?:head)?s?|cocks?|sluts?|whore\\w*|fag(?:got\\w*|s)?|nigg\\w*|retard\\w*|wank\\w*|twats?|pussy|boobs?|tits?)\\b"
 ## Words everybody uses all the time. The ones it reads often in the tower count as ordinary, too.
 const ORDINARY := "able actually after ago all almost alone along already always am any anyone around as away back bad bed best better big both bring build but by bye called came close day did didn didn't doesn't doing done don't down draw each else end enough even ever every everything fact far feel felt few find fine first found friend from fun gave get gets getting give go goes gone gonna good got great guess guys had happy has haven't he hello help here hey him his home hope house huh i'll i've idea into isn't it'll its job keep kind knew last later least left let let's life live long looking looks lot made many mean meant might mind mine morning most must name need never new next nice night nobody nope now off often okay old one ones only open or other our out over own part people pet place play please put quite read ready real remember right room run said same saw says seen set she shall show side since sit sleep small soon sorry start stay stop stuff such sure take taking talk talking than thank thanks that's their there's these they're thought through together told too took tried try trying turn two under until up upon use used wait walk walking wanna wants was wasn't way we're well went what's which while whole whose without won't word words work world wouldn't write wrong yay yeah years yep yes yesterday yet you'd you'll you're you've your yours yourself another those ok am"
 
@@ -64,6 +64,13 @@ static func is_private(text: String) -> bool:
 	return _has(PRIVATE, text) != null
 
 
+## What people only say to say it louder. "Make me a fucking castle" is about a castle.
+static func strong_words() -> RegEx:
+	if not _tests.has("loud"):
+		_tests["loud"] = RegEx.create_from_string("\\b(?:mother)?(?:fuck(?:ing|in|in')|freak(?:ing|in)|frick(?:ing|in)|(?:god ?)?damn(?:ed)?|bloody|goddam|as (?:fuck|shit|hell)|the (?:fuck|hell|heck))\\b ?")
+	return _tests["loud"]
+
+
 static func is_rude(text: String) -> bool:
 	return _has(RUDE, text) != null
 
@@ -83,7 +90,12 @@ static func is_ordinary(word: String) -> bool:
 
 ## May this word go out into the web?
 func may_look_up(word: String) -> bool:
-	return word != "" and not is_rude(word) and not is_private(word) and (called == "" or not word.split(" ").has(called))
+	return is_yours_to_ask(word) and not is_rude(word)
+
+
+## You asked for it yourself. Only what would tell the web who you are stays here.
+func is_yours_to_ask(word: String) -> bool:
+	return word != "" and not is_private(word) and (called == "" or not word.split(" ").has(called))
 
 
 # --- Your words ----------------------------------------------------------------------------

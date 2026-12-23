@@ -24,7 +24,7 @@ const GOES := {
 const IS_ONE := "(?i)\\b(?:games?|playground|children's pastime|parlou?r|play(?:ed|s) (?:by|with|in|outdoors|outside))\\b"
 const PLAYERS := "(?i)\\b(?:players?|child(?:ren)?|kids|teams?|opponents?|participants?|people|seekers?)\\b"
 ## Not for here.
-const NOT_HERE := "(?i)\\b(?:video ?games?|computer|console|developed by|developer|released|software|card games?|playing cards?|board games?|gambl\\w*|bet(?:s|ting)?|casinos?|lotter\\w+|drinking|money|hunt\\w*|shoot\\w*|guns?|knives|knife|wrestl\\w*|boxing|martial|fight\\w*|war|combat|kill\\w*|film|novel|album|television|episode|franchise|series)\\b"
+const NOT_HERE := "(?i)\\b(?:video ?games?|computer|console|developed by|developer|released|software|card games?|playing cards?|board games?|film|novel|album|television|episode|franchise|series)\\b"
 
 static var known := {}
 static var _asked := {}

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -48,6 +48,9 @@ func _run() -> void:
 	if part in ["", "errands"]:
 		_check_library()
 		await _check_errands(number)
+	if part in ["", "nose"]:
+		await _check_your_search(number)
+		await _check_learning_the_web(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -190,9 +193,9 @@ func _check_understanding() -> void:
 		if not right:
 			print("      \"%s\" is %s about \"%s\", not %s %s" % [row[0], got.kind, got.about, row[1], row[2]])
 	_check(got_it >= all * 0.96, "understands %d of %d things people type" % [got_it, all], true)
-	for text: String in ["<b>hi</b>", "x".repeat(4000), "make a gun", "make me a bomb now", "\u0000\u202e"]:
+	for text: String in ["<b>hi</b>", "x".repeat(4000), "make me porn", "\u0000\u202e"]:
 		var got: Dictionary = mind.talking.understand(text)
-		_check(got.about.length() < 40 and not got.about in ["gun", "bomb"], "strange words do nothing", true)
+		_check(got.about.length() < 40 and not got.about.contains("porn"), "strange words do nothing", true)
 	_check(Talking.sayable("Hello, you! \U01F600 {x}") != "" and not Talking.sayable("Hello {x} \U01F600").contains("{"), "only says letters it has", true)
 	mind._world.free()
 	mind.free()
@@ -366,7 +369,7 @@ func _check_talking(number: int) -> void:
 	# What is private.
 	_check(say.call(cat, "my name is Zelda").contains("zelda") and heard.called == "zelda" and not heard.may_look_up("zelda") and not heard.wants("zelda"), "it knows your name, and the tower doesn't")
 	var words := heard.counted.size()
-	for text: String in ["my address is Elmstreet something", "i live in Quarkville", "my password is hunterino", "write me at bob@example.com", "my mom is called Gertrudis", "yesterday i met Bartholomew there", "that is bullshittery fuckery"]:
+	for text: String in ["my address is Elmstreet something", "i live in Quarkville", "my password is hunterino", "write me at bob@example.com", "my mom is called Gertrudis", "yesterday i met Bartholomew there", "that is wankery whorishness"]:
 		cat._with_you.errand = ""
 		heard.waiting.clear()
 		for i in 3:
@@ -398,7 +401,7 @@ func _check_talking(number: int) -> void:
 	var copy := YourWords.new(cat)
 	copy.from_data(data)
 	_check(JSON.parse_string(JSON.stringify(copy.to_data())) == data, "it still knows all that tomorrow")
-	for nonsense: Variant in [null, 5, [], {"called": 3, "counted": [], "yours": {"x": 1, "good": {"how": "bad"}}, "talks": {"owl": {"kind": []}}, "news": [1, {}, {"word": "owl", "found": 1}], "waiting": {"gun": 1, "<b>": 2, "owl": "x"}, "recalled": "never"}, {"yours": {"fuck": {"how": "thing", "why": "often", "used": INF}}}]:
+	for nonsense: Variant in [null, 5, [], {"called": 3, "counted": [], "yours": {"x": 1, "good": {"how": "bad"}}, "talks": {"owl": {"kind": []}}, "news": [1, {}, {"word": "owl", "found": 1}], "waiting": {"gun": 1, "<b>": 2, "owl": "x"}, "recalled": "never"}, {"yours": {"twat": {"how": "thing", "why": "often", "used": INF}}}]:
 		copy = YourWords.new(cat)
 		copy.from_data(nonsense)
 		_check(copy.yours.is_empty() and copy.news.is_empty() and copy.called == "", "nonsense isn't remembered", true)
@@ -1267,9 +1270,9 @@ func _check_cards(number: int) -> void:
 
 
 func _check_gate() -> void:
-	for t: Array in [["Barn owl", "Species of owl", true], ["Genocide of somewhere", "Mass killing", false], ["Venomous snail", "Snail with venom", true], ["John Smith", "English footballer (born 1980)", false], ["Colt", "American gun company", false], ["Teapot", "Vessel for tea", true], ["Smallpox", "Infectious disease", true], ["Some film", "2009 film", false], ["Anything", "", false]]:
+	for t: Array in [["Barn owl", "Species of owl", true], ["Genocide of somewhere", "Mass killing", false], ["Battle axe", "Weapon for war", true], ["Venomous snail", "Snail with venom", true], ["John Smith", "English footballer (born 1980)", false], ["Colt", "American gun company", false], ["Teapot", "Vessel for tea", true], ["Smallpox", "Infectious disease", true], ["Some film", "2009 film", false], ["Anything", "", false]]:
 		_check(Gate.lets_in(t[0], t[1], "") == t[2], "the gate %s %s" % ["opens for" if t[2] else "stays shut for", t[0]], true)
-	_check(not Gate.kind_words("It was used to kill rats.") and Gate.kind_words("It skilfully builds a nest."), "looks at whole words")
+	_check(not Gate.kind_words("It is a sexual thing.") and Gate.kind_words("It was a sextant, used to kill time."), "looks at whole words")
 	_check(Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7") == "Cafe - Sao 5 percent and 6 or 7", "plain text: " + Gate.plain("Café (French: [kafe]) — “São” 5% & 6/7"))
 
 
@@ -1517,8 +1520,8 @@ func _check_pages() -> void:
 		_check(Page.host_of(row[0]) == row[1], "%s is at \"%s\", not \"%s\"" % [row[0], row[1], Page.host_of(row[0])], true)
 	var web := Web.new()
 	web.yours["example.net"] = true
-	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://search.brave.com/about", false], ["https://search.brave.com/", true], ["https://search.brave.com/images?q=owl", true], ["https://www.google.com/search?q=owl", false], ["https://maps.google.com/", true], [Web.DICE + "Internet_memes", true], ["https://en.wikipedia.org/wiki/Special:Random", false], [Web.DICE + "Hobbies?x=1", false], ["https://en.wikipedia.org/wiki/Special:UserLogin", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", true], ["https://duckduckgo.com/pro?origin=x", false], ["https://duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
-			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false],
+	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://search.brave.com/about", false], ["https://search.brave.com/", true], ["https://search.brave.com/images?q=owl", true], ["https://www.google.com/search?q=owl", false], ["https://maps.google.com/", true], [Web.DICE + "Internet_memes", true], ["https://en.wikipedia.org/wiki/Special:Random", false], [Web.DICE + "Hobbies?x=1", false], ["https://en.wikipedia.org/wiki/Special:UserLogin", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", true], ["https://duckduckgo.com/pro?origin=x", false], ["https://duckduckgo.com/?kp=-2&q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
+			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", true], ["https://www.reddit.com/r/x", true], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", true], ["https://site.org/porn", false], ["https://nice.org@mail.bad.org/", false],
 			["https://127.1/", false], ["https://0x7f.0.0.1/", false], ["https://localhost./", false], ["https://127.0.0.1.:80/", false], ["https://box.localhost/", false], ["https://nas.home.arpa/", false], ["https://site.org:8443/", false], ["https://site.org/a b", false],
 			["https://site.org/a\r\nX: y", false], ["https://[::1]/", false], ["https://\uff11\uff12\uff17.0.0.1/", false], ["https://xn--bcher-kva.example.com/", true], ["https://xn--e1afmkfd.xn--p1ai/", true], ["https://co.uk.site.org/", true]]:
 		_check(web.may_go(row[0]) == row[1], "an animal %s to %s" % ["may go" if row[1] else "never goes", row[0]], true)
@@ -1693,7 +1696,7 @@ func _check_surfing(number: int) -> void:
 	Brain.pretend = Callable()
 	asked[0] = chose
 	_check(asked[0] > 20 and ideas > 0, "the model chose %d times and had %d ideas" % [asked[0], ideas])
-	bad = StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("gun") or u.contains("login") or u.contains("%3C"))
+	bad = StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("nasty") or u.contains("login") or u.contains("%3C"))
 	_check(bad.is_empty(), "and nobody can talk it into anything %s" % str(bad))
 	# No internet.
 	StandInBrowser.offline = true
@@ -2198,10 +2201,140 @@ func _check_library() -> void:
 	_check(ModelShelf.find_like("Sourdough", "type of bread").get("name", "").contains("Bread") and ModelShelf.find_like("Hoax", "false story told on purpose").is_empty(), "what isn't there is like something that is", true)
 	var needs := ModelShelf.things_in("Archery is the sport of using a bow to shoot arrows. The archer draws the bow, with the arrow, at a target. A quiver holds the arrows.").map(func(r: Array) -> String: return r[0])
 	_check(needs[0] == "arrow" and needs.has("target") and needs.has("quiver"), "what one needs for archery: %s" % str(needs))
-	for row: Array in [["https://www.amazon.com/dp/B00X", "", true], ["https://shop.kites.org/", "", true], ["https://kites.org/products/red-kite", "", true], ["https://kites.org/how-to-fly", "Kite for sale, free shipping", true], ["https://www.pinterest.com/pin/1/", "Kites", false], ["https://en.wikipedia.org/wiki/Shop", "Shop", false], ["https://www.instructables.com/Kite/", "How to make a kite", false], ["https://www.instagram.com/kites", "Kites", true]]:
-		_check(Useful.is_waste(row[0], row[1]) == row[2], "%s is %s" % [row[0], "waste" if row[2] else "worth a look"], true)
 	_check(Useful.promise({"to": "https://a.org/x", "words": "How to fold a paper crane, step by step"}, "how to do origami for beginners", "how") > Useful.promise({"to": "https://a.org/y", "words": "Paper news"}, "how to do origami for beginners", "how"), "what promises to help comes first", true)
+	_check_nose()
+	_check_what_stays_out()
 	print("ok    the library of models, and what is worth a look")
+
+
+## Nobody tells it where to go. It finds out.
+func _check_nose() -> void:
+	var n := Nose.new()
+	var shop := "https://www.bigmart.com/products/1"
+	_check(is_equal_approx(n.trusts(shop, "Kites, buy online $5", "kites", 1), 0.5) and not n.knows_better(shop, 1), "it starts out knowing nothing")
+	_check(not n.came_of("https://dull.org/a", "Kites", "kites", -0.6, "nothing in it", 1) and n.came_of(shop, "Kites, buy online $5", "kites", -1.0, "they sell", 1) and n.came_of("https://dull.org/b", "Balls", "balls", -0.6, "nothing in it", 1), "a shop is enough once, a dull place gets a second chance")
+	for i in 3:
+		n.came_of("https://museum%d.org/a" % i, "History of balls", "balls", 1.0, "", 1)
+		n.came_of("https://other%d.com/products/%d" % [i, i], "Balls, buy online $7", "balls", -1.0, "they sell", 1)
+	_check(n.trusts("https://neverseen.com/products/4", "Hats, buy online $3", "hats", 1) < 0.2 and n.trusts("https://new.org/hats", "History of hats", "hats", 1) > 0.6, "it smells a shop it was never at")
+	_check(n.knows_better(shop, 9) and not n.knows_better(shop, 60), "after some weeks it would give it another chance")
+	var back := Nose.new()
+	back.from_data(JSON.parse_string(JSON.stringify(n.to_data())))
+	_check(back.left_alone(1) == n.left_alone(1) and back.trusts(shop, "x", "", 1) == n.trusts(shop, "x", "", 1), "it still knows that tomorrow: %s" % str(back.left_alone(1)))
+	for junk: Variant in [null, 3, {"places": 3, "signs": [], "good": "x"}, {"places": {"a": [1], "b": ["x", 1, 2, 3], 4: []}, "signs": {"w": [NAN, 1]}, "bad": -4}]:
+		back.from_data(junk)
+	_check(back.places.is_empty() and back.signs.is_empty(), "nonsense is no memory")
+
+
+## Bare statues are art. The rest of that isn't for making. And one thing isn't even typed.
+func _check_what_stays_out() -> void:
+	for words: String in ["nude statue", "Reclining Nude, painting by Amedeo Modigliani", "a marble goddess with bare breasts", "Saturn devouring his son", "zombie with a chainsaw", "a drunk skeleton"]:
+		_check(Gate.kind_words(words) and not Gate.never(words), "\"%s\" can be made" % words, true)
+	for words: String in ["porn", "rule 34", "nude woman", "sexual painting", "nude child statue"]:
+		_check(not Gate.kind_words(words), "\"%s\" isn't made" % words, true)
+	for words: String in ["nude kids", "child porn", "lolicon"]:
+		_check(Gate.never(words) and Surfing._fit_to_type(words, true) == "", "\"%s\" isn't typed either" % words, true)
+	_check(Web.pictures_of("nude statue", "cat").contains("museum"), "it looks for such pictures where the art is")
+
+
+## You say what it should search for. It types exactly that. What it is about doesn't matter to it.
+func _check_your_search(number: int) -> void:
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	for row: Array in [["search for how to fold a paper boat with two sails", "how to fold a paper boat with two sails", ""], ["google nude women", "nude women", ""],
+			["can you build something and base it off of this search: melting clocks in the desert", "melting clocks in the desert", "make"], ["hey, search for red dragons and then paint one", "red dragons", "draw"], ["build something based on the search nude women", "nude women", "make"]]:
+		var one: Dictionary = mind.talking.search_in(row[0])
+		_check(one.get("typed", "") == row[1] and one.then == row[2], "\"%s\": it types \"%s\"" % [row[0], one.get("typed", "")], true)
+		mind.agenda.list.clear()
+		mind.errand = Errand.new()
+		StandInBrowser.visits.clear()
+		mind.talking.hear(row[0])
+		for i in 400: # it answers first
+			if not mind.agenda.list.is_empty():
+				break
+			mind.tick(CatMind.STEP)
+		_check(mind.agenda.list.any(func(p: Dictionary) -> bool: return p.get("typed", "") == row[1]), "it has it on its list", true)
+		_check(mind.agenda.list.any(func(p: Dictionary) -> bool: return p.do != "look up") == (row[2] != "" and Gate.kind_words(row[1])), "and makes something of it where it can", true)
+		var back := Agenda.new(mind)
+		back.from_data(JSON.parse_string(JSON.stringify(mind.agenda.to_data())))
+		_check(back.list.size() == mind.agenda.list.size() and not back.list.is_empty() and back.list[0].get("typed", "") == row[1], "a saved world keeps that", true)
+		var typed := func() -> bool: return StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("q=") and u.uri_decode().replace("+", " ").contains(row[1]))
+		var took := 0.0
+		while took < 1500.0 and not typed.call():
+			world.web._process(CatMind.STEP)
+			mind.tick(CatMind.STEP)
+			took += CatMind.STEP
+		_check(typed.call(), "\"%s\" stands in the search after %.0f s" % [row[1], took])
+		if not Gate.kind_words(row[1]):
+			var before := StandInBrowser.visits.size()
+			while took < 3000.0 and mind.doing == "tap":
+				world.web._process(CatMind.STEP)
+				mind.tick(CatMind.STEP)
+				took += CatMind.STEP
+			_check(mind.doing != "tap" and StandInBrowser.visits.size() == before, "and that's all it does with it", true)
+			_check(not JSON.stringify(mind.feelings.notes).contains("nude") and not JSON.stringify(world.trodden.to_data()).contains("nude"), "it keeps nothing of that", true)
+	main.queue_free()
+	await process_frame
+
+
+## A search finds six useless things for every four good ones. Does it get better at this by itself?
+func _check_learning_the_web(number: int) -> void:
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	StandInBrowser.wild = true
+	var share := []
+	var drifted := 0
+	var never := 0
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	var names := StandInBrowser.THINGS.keys()
+	for knows: bool in [true, false]: # the second one forgets everything all the time
+		mind.use_rng_seed(number)
+		seed(number)
+		mind.nose = Nose.new()
+		world.trodden = Trodden.new()
+		world.places_online = {}
+		var out := []
+		for part in 3:
+			var good := 0
+			var waste := 0
+			for i in 25:
+				mind.errand = Errand.new()
+				mind.errand.came = {"shape": "", "look": ""}
+				mind.feelings.now.energy = 0.4
+				StandInBrowser.visits.clear()
+				world.days.today = 100 + part * 5 + i / 5 # five visits a day
+				var s := Surfing.new(mind, names[(i * 7 + part * 5) % names.size()])
+				_surf(world, s)
+				drifted += int(s._drifted)
+				s.leave()
+				world.feelings.live(60.0, 0.0)
+				if not knows:
+					mind.nose = Nose.new()
+				for k in range(1, StandInBrowser.visits.size()): # what it picked out of what a search found
+					var before: String = StandInBrowser.visits[k - 1]
+					var host := Page.host_of(StandInBrowser.visits[k])
+					if before.contains("search?q=") and not Web.is_search(host):
+						if StandInBrowser.WASTE.has(host) or StandInBrowser.WASTE.has("www." + host):
+							waste += 1
+						else:
+							good += 1
+			out.append(roundi(100.0 * waste / maxf(waste + good, 1.0)))
+			print("      %d good, %d for nothing%s" % [good, waste, "" if knows else " (without a memory)"])
+		share.append(out)
+		if knows:
+			never = mind.nose.left_alone(world.days.today, 99).size()
+	StandInBrowser.wild = false
+	_check(share[0][2] < 0.6 * (share[1][0] + share[1][1] + share[1][2]) / 3.0, "it learns the web by itself: %d, %d, then %d of 100 links it picked were for nothing (without a memory %d, %d, %d), %d places it leaves alone now, and %d of 150 times it drifted off to a video" % (share[0] + share[1] + [never, drifted]))
+	main.queue_free()
+	await process_frame
 
 
 const SUBJECTS := [
@@ -2268,7 +2401,6 @@ func _check_errands(number: int) -> void:
 	_check(could >= SUBJECTS.size() - 4, "without a single picture, %d of %d things it wondered about can be built now, %d pages, the longest visit %.0f minutes" % [could, SUBJECTS.size(), turned, long / 60.0])
 	_check(mind.errand.past.size() >= 10 and mind.errand.kind != "" and not mind.errand.told().is_empty(), "it knows how each went: %s" % mind.errand.told()[0])
 	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with(ModelShelf.PAGES)) and not asked.is_empty(), "it stood in front of the models themselves, and took %d of them along" % asked.size())
-	_check(not StandInBrowser.visits.any(func(u: String) -> bool: return Useful.is_waste(u)), "and never went into a shop")
 	# You ask for things nobody here has ever heard of.
 	var wishes := {"can you make me a hot air balloon?": "hot air balloon", "build me a giraffe please": "giraffe", "i want a pinball machine": "pinball machine"}
 	for text: String in wishes:
@@ -3315,9 +3447,9 @@ func _check_reading_pastimes() -> void:
 	jelly.about = "Order of molluscs"
 	var said := "Kingdom: Animalia.\nAn octopus is a soft-bodied animal with eight arms. It has three hearts and blue blood. It can squeeze through small gaps. Some die after they lay eggs, and blood is pumped through the gills.\n" + "It lives in the sea and hides in small caves. It changes its color in a moment.\n".repeat(8)
 	_check(Surfing.learn_from(jelly, said) == "octopus" and Cards.of("octopus").get("plan", "") == "octopus", "blue blood is no reason to miss an octopus")
-	for w: String in "god president battle venom wine extinct ghost blood warm wares jewelry diesel sextant rapeseed godwit deadline seen with the naked eye".split(" "):
+	for w: String in "gun bomb murder warship heroin corpse zombie god president battle venom wine extinct ghost blood warm wares jewelry diesel sextant rapeseed godwit deadline seen with the naked eye".split(" "):
 		_check(Gate.kind_words(w if w != "naked" else "naked eye"), "\"%s\" is a harmless word" % w, true)
-	for w: String in "warship guns sex sexual raped murder nazi porn suicide".split(" "):
+	for w: String in "sex sexual raped nazi porn hentai suicide".split(" "):
 		_check(not Gate.kind_words("a %s here" % w), "\"%s\" stays out" % w, true)
 	for recipe in StarterDesigns.LIST:
 		for way: String in ["grow", "build", "carve", "lump"]:

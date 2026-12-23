@@ -122,7 +122,7 @@ static func plainly(text: String) -> String:
 		for word: String in SHORT:
 			_short.append([RegEx.create_from_string("(?<![a-z'])" + word + "(?![a-z'])"), SHORT[word]])
 		_long = RegEx.create_from_string("([a-z])\\1{2,}")
-	var said := _long.sub(text.to_lower().replace("’", "'").strip_edges(), "$1", true)
+	var said := _long.sub(YourWords.strong_words().sub(text.to_lower(), "", true).replace("’", "'").strip_edges(), "$1", true)
 	for row: Array in _short:
 		said = row[0].sub(said, row[1], true)
 	return said
@@ -309,7 +309,9 @@ func _what_you_want(said: String, meant: Dictionary) -> Array:
 			meant.shown = about_it
 			return []
 	var ones := []
-	if meant.kind in PLAIN and meant.about != "" and now.is_open() and Exchange._is(Exchange.ONES, said) and _m.deeds.hears(said).is_empty(): # "can you make one?"
+	if not search_in(said).is_empty():
+		ones = orders_in(said)
+	elif meant.kind in PLAIN and meant.about != "" and now.is_open() and Exchange._is(Exchange.ONES, said) and _m.deeds.hears(said).is_empty(): # "can you make one?"
 		ones = [{"what": meant.kind, "about": meant.about, "how": "", "plain": true}]
 	elif not meant.kind in ["change", "explains"]:
 		ones = orders_in(said)
@@ -322,8 +324,14 @@ func _what_you_want(said: String, meant: Dictionary) -> Array:
 		var w := _m.deeds.weigh(one.what, one.about, one.how)
 		if one.has("building"):
 			w.merge({"building": one.building, "about": one.about, "words": one.how}, true)
+		if one.has("typed"):
+			w.merge({"typed": one.typed, "then": one.then})
 		out.append(w)
-	if out.size() == 1 and ones[0].get("plain", false) and (out[0].ok or ones[0].what == "build"):
+	if ones[0].has("typed"):
+		meant.kind = "order"
+		meant.about = out[0].about if Gate.kind_words(ones[0].typed) else ""
+		meant.quiet = true
+	elif out.size() == 1 and ones[0].get("plain", false) and (out[0].ok or ones[0].what == "build"):
 		meant.kind = ones[0].what
 		meant.about = ones[0].about
 		if ones[0].what == "build":
@@ -334,8 +342,37 @@ func _what_you_want(said: String, meant: Dictionary) -> Array:
 	return out
 
 
+## "Search for ...", "build something based off of this search: ...". Those words are typed just like that. If it should make
+## something of it, that comes after.
+func search_in(said: String) -> Dictionary:
+	const MAKES := "build|make|create|sculpt|draw|paint"
+	var asked := ""
+	var then := ""
+	var based := Deeds._hit("\\b(" + MAKES + ")\\b.*?\\bbase[ds]?\\b.{0,24}?\\b(?:search(?:es)?|google|googling|searching)\\b(?: results?)?(?: for| of|:|,|-)* *(.+)$", said)
+	if based:
+		asked = based.get_string(2)
+		then = based.get_string(1)
+	else:
+		var plain := Deeds._hit(Deeds.POLITE + "(?:go (?:and )?)?(?:search|google)(?: up)?(?: (?:on |in )?(?:the )?(?:web|internet|net|google|brave|online|browser|computer)\\b)?(?: for)?:? +(.+)$", said)
+		if plain == null:
+			return {}
+		asked = plain.get_string(1)
+		var more := Deeds._hit("^(.+?),?(?: and| then)+ (?:then )?(" + MAKES + ")\\b.*\\b(?:it|that|this|them|one|something|you find|you found)\\b.*$", asked)
+		if more:
+			asked = more.get_string(1)
+			then = more.get_string(2)
+	asked = asked.strip_edges().trim_prefix("\"").trim_suffix("\"").rstrip("?!., ").strip_edges()
+	if asked.length() < 2 or asked in ["it", "that", "this", "something", "anything", "stuff", "things"]:
+		return {}
+	var about := _thing_in(asked) if Gate.kind_words(asked) and not YourWords.is_rude(asked) else ""
+	return {"what": "look up", "about": about if about != "" else Gate.cut(asked, 60), "how": "", "typed": asked.left(120), "then": {"draw": "draw", "paint": "draw", "": ""}.get(then, "make")}
+
+
 ## The orders in what you said, one after the other: {"what", "about", "how"}.
 func orders_in(said: String) -> Array:
+	var search := search_in(said)
+	if not search.is_empty():
+		return [search]
 	var out := []
 	var told := ""
 	for c in Deeds.clauses(said):
@@ -395,7 +432,7 @@ func is_hard(text: String, meant: Dictionary) -> bool:
 ## Who answers.
 func _find_words(text: String, meant: Dictionary) -> void:
 	var far := _m._world.far_mind
-	if far.is_there() and not far.is_busy() and not meant.kind in ["private", "name", "in need"] and not YourWords.is_private(text) and (far.when == 2 or is_hard(text, meant)):
+	if far.is_there() and not far.is_busy() and not meant.has("quiet") and not meant.kind in ["private", "name", "in need"] and not YourWords.is_private(text) and (far.when == 2 or is_hard(text, meant)):
 		_asking = true
 		_m._think_of([_m._sign("?")])
 		far.ask(_far_question(text, meant), _from_afar.bind(text, meant))
@@ -406,7 +443,7 @@ func _find_words(text: String, meant: Dictionary) -> void:
 func _nearby(text: String, meant: Dictionary) -> void:
 	if meant.kind == "build":
 		_order_a_building(meant)
-	elif _m._world.brain.is_there() and meant.kind != "in need":
+	elif _m._world.brain.is_there() and meant.kind != "in need" and not meant.has("quiet"):
 		_asking = true
 		_m._think_of([_m._sign("?")])
 		_m._world.brain.ask(_self(), _question(text, meant), FORM, _thought.bind(meant), true)

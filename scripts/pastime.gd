@@ -35,8 +35,6 @@ const ACTS := {
 const WORKS := ["dig", "cut", "mix", "shape", "join", "paint", "heat", "grow"]      # these make something become something
 const IS_DOING := "\\b(?:is|are|was|refers? to|means) (?:both )?(?:a |an |the |one )?(?:\\w+ ){0,3}(?:practice|process|art|craft|hobby|activity|act|technique|method|skill|pastime|study|sport|pursuit|recreation|making|crafting|maintenance|cultivation|growing)\\b|\\bas (?:either )?(?:a|an) (?:\\w+ )?(?:activity|hobby|pastime|sport|craft)\\b|^(?:hobby|craft|pastime|activity|recreational activity)\\b"
 const IS_MADE := "\\b(?:(?:is|are|was|were|be) (?:\\w+ly )?(?:made|prepared|grown|built|baked|cooked|produced|woven|crafted|constructed)|to make|how to|recipe|made (?:from|of|with|by)|instructions|ingredients|you will need)\\b"
-## Not pastimes for here, whatever else a page says about them.
-const NOT_HERE := "(?i)\\b(?:hunt\\w*|traps?|trapping|tax(?:es|ation)?|knife|knives|explos\\w+|firework\\w*|gunpowder|acid|bleach|petrol|gasoline|fuel|chemical|taxiderm\\w*|surg\\w+|tattoo\\w*|pierc\\w+|meat|pork|beef|chicken breast|fishing|angling|brew\\w*|distill\\w*|wrestl\\w*|box(?:er|ing)|mining|coal|worship\\w*|pray\\w*|hack\\w*|lock ?pick\\w*|medicin\\w*|money|invest\\w*|trading cards?|stocks?)\\b"
 const LITTLE := "the|a|an|some|your|its|their|his|her|it|them|this|that|these|those|each|all|any|and|or|of|in|on|at|by|to|for|with|from|into|as|is|are|be|been|not|then|until|when|while|which|who|how|more|very|well|up|out|over|again|together|one|two|three|using|other|own|same|such|if|so|also|usually|often|can|may|will|was|were|has|have|had|about|after|before|than|but|use|used|make|made|makes|making|many|most|different|small|large|every|once|twice|slowly|near|under|behind|first|last|away|down|off|back|during|between|through|they|he|she|we|you|i|do|does|did|no|only|just|both|either"
 
 static var known := {}                  # name -> card. What one of them read is there for the other to see, too.
@@ -62,13 +60,13 @@ static func _match(pattern: String) -> RegEx:
 static func from_text(title: String, about: String, text: String) -> Dictionary:
 	title = title.strip_edges()
 	text = _match("\\[[\\w ]{1,20}\\]").sub(text, "", true) # small numbers for footnotes
-	if title.length() < 3 or title.length() > 60 or not Gate.kind_words(title + ". " + about) or _match(NOT_HERE).search(title + " " + about):
+	if title.length() < 3 or title.length() > 60 or not Gate.kind_words(title + ". " + about):
 		return {}
 	# A dark word somewhere in a long page is normal, and such sentences are left out one by one. But what the page
 	# is about must be fine from the start.
 	var start := Gate.opening(title, text).left(2500)
 	var first := Gate.first_sentence(start)
-	if not Gate.kind_words(first) or _match(NOT_HERE).search(first):
+	if not Gate.kind_words(first):
 		return {}
 	var name := _name_of(title, about, start)
 	if name == "":
@@ -137,7 +135,7 @@ static func _things_in(name: String, text: String) -> Array:
 	if own:
 		out.append(one_of(own.get_string(1)))
 	for s in Life.sentences(text).slice(0, 60):
-		if not Gate.kind_words(s) or _match(NOT_HERE).search(s):
+		if not Gate.kind_words(s):
 			continue
 		for act: String in ACTS:
 			for hit: RegExMatch in _match("(?i)\\b(?:%s)\\b" % ACTS[act].words).search_all(s):
@@ -163,7 +161,7 @@ static func is_used_as_a_thing(w: String, text: String) -> bool:
 
 
 static func is_a_thing(w: String) -> bool:
-	return w.length() > 2 and w.length() <= 24 and _match("^[a-z][a-z '-]+$").search(w) != null and Gate.kind_words(w) and _match(NOT_HERE).search(w) == null \
+	return w.length() > 2 and w.length() <= 24 and _match("^[a-z][a-z '-]+$").search(w) != null and Gate.kind_words(w) \
 			and _match("(?:tion|ment|ness|ity|ism|ing|ance|ence|ology|ics|ture|ship|spring|summer|autumn|winter|day|week|month|year|time|way|part|piece|people|person|amount|number|result|process|water|heat|air|step|method|technique|type|style|kind|trend|remain|good|whole|log|object|repertoire|product|form|example|use|work|name|term|guild|area|world|country|century|history|hobby|activity|craft|art|variety|range|group|set|size|shape|line|end|side|place|list|level|quality|skill|material|item|thing|model|pattern|design|device|tool|system|unit|image|collection|law|city|island|region|family|species|order|class|association|club|society|museum|festival|book|magazine|market|industry|company|child|man|woman|human|adult|hobbyist|artist|user|beginner|(?:gard|bak|keep|watch|read|play|mak|paint|writ|build|pott?|fold|knitt|flie|own|us|train|farm|teach|lov|design|sell|buy|travel|observ)e?n?er)$").search(w) == null
 
 
@@ -185,7 +183,7 @@ static func _steps_in(text: String, name: String) -> Array:
 	var orders := 0
 	var n := 0
 	for s in Life.sentences(text):
-		if s.length() < 8 or s.length() > 320 or not Gate.kind_words(s) or Gate.is_notice(s) or _match(NOT_HERE).search(s):
+		if s.length() < 8 or s.length() > 320 or not Gate.kind_words(s) or Gate.is_notice(s):
 			continue
 		var start := s.to_lower().trim_prefix("step ").lstrip("0123456789.):- ")
 		for act: String in ACTS:
@@ -288,7 +286,7 @@ static func is_sound(c: Variant) -> bool:
 		return false
 	if not c.get("steps") is Array or c.steps.size() < 2 or c.steps.size() > MOST_STEPS or not c.get("fate") in ["keep", "send", "share", "show"] or not c.get("way") in ["grow", "build", "carve", "lump"]:
 		return false
-	if not Gate.kind_words(c.name) or _match(NOT_HERE).search(c.name):
+	if not Gate.kind_words(c.name):
 		return false
 	for s: Variant in c.steps:
 		if not s is Dictionary or not ACTS.has(s.get("act")) or not s.get("with") is String or s.with.length() > 30 or not s.get("because") is String or s.because.length() > 240:

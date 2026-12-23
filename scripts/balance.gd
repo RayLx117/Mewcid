@@ -23,7 +23,7 @@ const APART := 2100.0           # between two times it goes to look for somethin
 const WAITS := 5                # things it found and hasn't tried or asked for
 ## Drawers out there with things people do, see roller.gd. Only where to put the paw in.
 const DRAWERS := ["Hobbies", "Outdoor recreation", "Children's games", "Party games", "Lawn games", "Ball games", "Circus skills", "Individual sports", "Winter sports", "Social dance", "Games of physical skill", "Festivals", "Parades", "Toys"]
-const NOT_THAT := "(?i)\\b(?:shopping|dating|gambling|drinking|smoking|hunting|shooting|boxing|working|parenting|marketing|training|banking|trading|streaming|gaming|programming|coding|volunteering|clubbing|partying|fasting|tanning|sunbathing|massag\\w*|camping world|bookings?|pricing|parking|advertising|meetings?|settings?|warnings?|during|morning|evening|nothing|anything|something|everything|including|according|following|building|trending|loading|being|having|king|ring|spring|string|thing|wing|interesting|amazing|exciting|relaxing|charming|boring|surprising|confusing|stunning|outstanding|people|we|they|you|i|my|your|our|is|are|was|not|no)\\b"
+const NOT_THAT := "(?i)\\b(?:shopping|dating|working|parenting|marketing|training|banking|trading|streaming|gaming|programming|coding|volunteering|fasting|tanning|sunbathing|massag\\w*|camping world|bookings?|pricing|parking|advertising|meetings?|settings?|warnings?|during|morning|evening|nothing|anything|something|everything|including|according|following|building|trending|loading|being|having|king|ring|spring|string|thing|wing|interesting|amazing|exciting|relaxing|charming|boring|surprising|confusing|stunning|outstanding|people|we|they|you|i|my|your|our|is|are|was|not|no)\\b"
 
 var lived := {}                 # side -> seconds, the older the less
 var ideas: Array[Dictionary] = [] # what people do, found and not done yet: {"doing", "on", "how", "from"}
@@ -202,7 +202,7 @@ static func is_one(what: String) -> bool:
 	if words.size() < 1 or words.size() > 3 or what.length() < 5 or what.length() > 30 or Abilities.sayable(what) != what:
 		return false
 	var last := words[-1]
-	return last.ends_with("ing") and Reader._match("[aeiouy]", last.trim_suffix("ing")) and not Reader._match(NOT_THAT, what) and not Reader._match(Wants.EMPTY, last) and Pastime._match(Pastime.NOT_HERE).search(what) == null \
+	return last.ends_with("ing") and Reader._match("[aeiouy]", last.trim_suffix("ing")) and not Reader._match(NOT_THAT, what) and not Reader._match(Wants.EMPTY, last) \
 		and not Roller.has_own_name(what) and Gate.kind_words(what)
 
 

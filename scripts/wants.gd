@@ -15,7 +15,7 @@ const CAN := ["painting", "drawing", "sculpting", "carving", "reading", "writing
 const IS_ONE := "\\b(?:the|an?) (?:\\w+ ){0,2}(?:art|practice|process|activity|hobby|pastime|sport|skill|technique|study)(?: (?:and|or) \\w+)? (?:of|that|which|in which|where|involving|to)\\b"
 ## A game or a sport nobody here knows the rules of. game.gd reads the ones it can play by itself.
 const PLAYED := "(?i)\\b(?:is|are|was) (?:an?|the|any of) (?:[\\w-]+,? (?:and |or )?){0,5}?(?:game|sport|puzzle|dance|martial art|toy)s?\\b"
-const NOT_PLAYED := "(?i)\\b(?:video ?games?|computer|console|developed by|software|gambl\\w*|bets?|betting|casinos?|lotter\\w+|drinking|money|hunt\\w*|shoot\\w*|shooter|guns?|rifles?|knives|boxing|bloodsport|bullfight\\w*|television|series|film|song|album|company|franchise)\\b"
+const NOT_PLAYED := "(?i)\\b(?:video ?games?|computer|console|developed by|software|television|series|film|song|album|company|franchise)\\b"
 const RULES := "(?i)\\b(?:players?|teams?|moves?|turns?|wins?|won|goals?|board|ball|pieces?|throw\\w*|catch\\w*|hit|roll\\w*|steps?|circle|squares?|points?|partners?)\\b"
 ## What things do that says nothing one could see.
 const PALE := "(?i)^(?:be|hav|do|can|may|will|must|might|could|should|would|vary|vari|rang|differ|appear|refer|exist|liv|weigh|measur|reach|last|form|play|serv|act|stay|remain|receiv|arriv|gain|lack|resembl|match|share|shar|compris|date|dat|evolv|emerg|spread|domin|prefer|requir|date|com|get|help|affect|caus|influenc|cover|contribut|die|di|kill|eat|feed|attack|bite|bit|mat|breed|suffer|cost|sell|earn|vot|think|feel|happen|occur|name|nam|typ|type|part|sit|li|lie|stand|look|seem|us|use|age|grow)(?:ing|e)?$"
@@ -26,7 +26,7 @@ static var _nouns := {}
 
 static func in_text(title: String, text: String) -> Array:
 	var name := title.to_lower().get_slice(" (", 0).strip_edges()
-	if name.length() < 3 or name.length() > 40 or not Gate.kind_words(name) or Pastime._match(Pastime.NOT_HERE).search(name):
+	if name.length() < 3 or name.length() > 40 or not Gate.kind_words(name):
 		return []
 	text = Gate.opening(title, text).left(9000)
 	var last := name.get_slice(" ", name.get_slice_count(" ") - 1)
@@ -47,7 +47,7 @@ static func in_text(title: String, text: String) -> Array:
 		return [{"doing": name, "on": one if name == one and Reader._match("(?i)\\btoy\\b", first) else "", "how": rules, "from": Gate.cut(Gate.plain(title), 60)}] if not rules.is_empty() and Abilities.sayable(name) == name else []
 	for s in sentences:
 		var low := s.to_lower()
-		if s.length() < 15 or s.length() > 300 or not Gate.kind_words(s) or Pastime._match(Pastime.NOT_HERE).search(s) or Reader._match(Bond.NOT_SO, s):
+		if s.length() < 15 or s.length() > 300 or not Gate.kind_words(s) or Reader._match(Bond.NOT_SO, s):
 			continue
 		if found.has(name) and found[name][2].size() < HOW and found.size() == 1 and (low.contains(one.left(5)) or found[name][2].is_empty()):
 			found[name][2].append(_told(s))
@@ -79,7 +79,7 @@ static func _what_it_does(one: String, sentences: PackedStringArray) -> Array:
 	var said := {}
 	for s in sentences:
 		var low := s.to_lower()
-		if s.length() > 300 or not Gate.kind_words(s) or Pastime._match(Pastime.NOT_HERE).search(s) or Reader._match(Bond.NOT_SO, s):
+		if s.length() > 300 or not Gate.kind_words(s) or Reader._match(Bond.NOT_SO, s):
 			continue
 		for hit in Pastime._match("(?:\\b(?:an?|the|each|every|most|some|this) (?:[a-z]+ )?%s (?:slowly |suddenly |often |then |also |usually )?([a-z]{3,11}?)(?:s|es)\\b)|(?:\\b%s (?:can |may |slowly |suddenly |often |also |usually ){0,2}([a-z]{3,11})\\b)|(?:\\bit (?:slowly |suddenly |then )?([a-z]{3,11}?)(?:s|es)\\b)" % [_safe(one), _safe(Cards.plural(one))]).search_all(low):
 			var verb := hit.get_string(1) + hit.get_string(2) + hit.get_string(3)
@@ -112,7 +112,7 @@ static func _safe(word: String) -> String:
 
 
 static func _is_new_to_them(doing: String, last: String) -> bool:
-	return not last in CAN and not doing in CAN and Reader._match(EMPTY, last) == null and doing.length() <= Abilities.DOING_WORDS and Gate.kind_words(doing) and Pastime._match(Pastime.NOT_HERE).search(doing) == null and not Pastime.known.has(doing)
+	return not last in CAN and not doing in CAN and Reader._match(EMPTY, last) == null and doing.length() <= Abilities.DOING_WORDS and Gate.kind_words(doing) and not Pastime.known.has(doing)
 
 
 ## All the ways to say it.

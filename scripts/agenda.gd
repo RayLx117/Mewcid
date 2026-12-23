@@ -20,7 +20,7 @@ func _init(mind: CatMind) -> void:
 ## Returns the new one, or {} if there is nothing to do in it.
 func add(what: String, about: String, by: String, words := "") -> Dictionary:
 	about = Gate.cut(Gate.plain(about).strip_edges(), 60)
-	if not DOES.has(what) or about.length() < 2 or not Gate.kind_words(about):
+	if not DOES.has(what) or about.length() < 2 or (not Gate.kind_words(about) if what != "look up" else Gate.never(about)):
 		return {}
 	for p in list:
 		if p.do == what and p.about == about:
@@ -101,6 +101,7 @@ func now() -> String:
 				if _m._can_surf():
 					list.erase(p)
 					_m._errand = p.about
+					_m.to_type = {p.about: p.typed} if p.has("typed") else {}
 					return "browse"
 				continue
 		var name := Cards.named(p.about)
@@ -131,5 +132,7 @@ func to_data() -> Array:
 func from_data(d: Variant) -> void:
 	list = []
 	for p: Variant in d if d is Array else []:
-		if p is Dictionary and p.get("do") in DOES and p.get("about") is String and p.about.length() in range(2, 61) and Gate.kind_words(p.about) and p.get("by") is String and Quirks.number(p, "born") and Quirks.number(p, "tries") and list.size() < MOST:
+		if p is Dictionary and p.get("do") in DOES and p.get("about") is String and p.about.length() in range(2, 61) and (p.do == "look up" and not Gate.never(p.about) or Gate.kind_words(p.about)) and p.get("by") is String and Quirks.number(p, "born") and Quirks.number(p, "tries") and list.size() < MOST:
 			list.append({"do": p.do, "about": p.about, "by": p.by.left(12), "born": p.born, "tries": int(p.tries), "words": str(p.get("words", "")).left(200)})
+			if p.get("typed") is String and not Gate.never(p.typed):
+				list[-1].typed = p.typed.left(120)

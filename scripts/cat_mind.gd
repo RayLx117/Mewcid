@@ -122,6 +122,7 @@ var _dream_timer := 0.0
 var _seat := 0           # of the computer
 var _desk: Surfing         # its time on the web, while it's there
 var _missing := ""         # somebody that belongs to a thing here, and isn't here yet
+var to_type := {}          # what it looks up -> the words you said, just as you said them
 var _errand := ""          # what it goes to the computer for, if it has something in mind
 var _about := ""           # what the next thing it does should be about, if that is settled
 var _day_timer := 1.0
@@ -135,6 +136,7 @@ var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
 var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
+var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
 var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var _wonders_back := 0.0

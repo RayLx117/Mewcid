@@ -12,7 +12,7 @@ const ONE_IN := "\\b(?:1|one|a single one) (?:in|out of|in every|of every|per) (
 const PERCENT := "\\b(\\d+(?:\\.\\d+)?) ?(?:%|per ?cent)"
 const RARE := "\\b(?:rare\\w*|only|chance|odds|probability|likelihood|fewer than|less than|just)\\b"
 ## Nobody plays with these. And how people are is nothing to roll dice about.
-const NOT_THAT := "\\b(?:di(?:e|es|ed|sease\\w*|sorder\\w*)|deaths?|dead|kill\\w*|cancer|syndrome|infect\\w*|mortality|risk\\w*|patients?|suffer\\w*|people|persons?|women|men|children|adults|births?|babies|students|households|voters|americans|population|surviv\\w*|extinct\\w*|endangered|injur\\w*|accidents?|gambl\\w*|lottery|casino|bet(?:s|ting)?)\\b"
+const NOT_THAT := "\\b(?:patients?|people|persons?|women|men|children|adults|births?|babies|students|households|voters|americans|population|voters)\\b"
 
 
 static func in_text(text: String) -> Dictionary:

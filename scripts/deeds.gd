@@ -329,10 +329,12 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 		"make", "draw", "act", "look up":
 			var thing := _m.talking._thing_in(about.to_lower()) if about.split(" ", false).size() > 3 or _m.talking._known_in(about.to_lower()) != "" else YourHands.clean_word(about.to_lower())
 			if thing == "" and what == "look up":
-				thing = about.to_lower()
-			if thing == "" or not Gate.kind_words(thing) or YourWords.is_rude(thing):
+				thing = Gate.cut(about.to_lower(), 60)
+			if Gate.never(about + " " + how):
+				return no.call("no. never that")
+			if thing == "" or what != "look up" and (not Gate.kind_words(thing) or YourWords.is_rude(thing)):
 				return no.call("i don't know what")
-			if what == "look up" and not _m._with_you.heard.may_look_up(thing):
+			if what == "look up" and not _m._with_you.heard.is_yours_to_ask(thing):
 				return no.call("that one stays between us")
 			one.about = thing
 			if what == "make" and _world().strain.is_full and _m._made_room <= 0:
@@ -480,6 +482,7 @@ func says(one: Dictionary) -> Array:
 			if one.what == "build" and cat:
 				return ["%s. i'll tell him.|he does the walls. i'll tell him: %s." % [it, it], "idea"]
 			return ["%s. okay. i can see it.|yes. %s." % [it, it] if cat else "%s! yes. let me measure.|%s. finally. a real order." % [it, it], "idea"]
+		"look up" when not Gate.kind_words(one.about) or YourWords.is_rude(one.about) or one.has("typed"): return ["okay. i'll type it in.|okay. i'll look." if cat else "on it.|typing.", "idea"]
 		"look up": return ["%s. i'll look.|okay. i'll read about it." % one.about if cat else "on it.|%s. let's see what they hide." % one.about, "idea"]
 		"come": return ["coming.|i'm on my way." if cat else "coming, coming.|make room.", "happy"]
 		"leave": return ["okay. call me when you want me.", "plain"]
@@ -557,7 +560,7 @@ func do(one: Dictionary) -> void:
 		open.until = _f().age + SURE_FOR * maxf(_m.pace, 1.0)
 		return
 	done_for_you += 1
-	if one.what in ["make", "draw", "act", "build", "look up", "change", "first"]:
+	if one.what in ["make", "draw", "act", "build", "look up", "change", "first"] and Gate.kind_words(one.about):
 		latest = {"about": one.get("name", one.about) if one.what != "build" else _order_name(one.about, one.building), "what": one.what}
 	if one.what in NEEDS_PAWS:
 		_next.append(one)
@@ -580,6 +583,18 @@ func do(one: Dictionary) -> void:
 				_m._with_you.heard.wants(one.about)
 			_plan(_m, one.what, one.about, one.how)
 			_f().write("%s asked for %s. I said yes before I thought about it." % [who, Cards.a(one.about)])
+		"look up" when one.has("typed"):
+			var p := _m.agenda.add("look up", one.about, "you")
+			if not p.is_empty():
+				p.typed = one.typed
+				_m.agenda.list.erase(p)
+				_m.agenda.list.push_front(p)
+				if one.get("then", "") != "" and Gate.kind_words(one.about) and not YourWords.is_rude(one.about):
+					_m.agenda.add(one.then, one.about, "you", one.typed)
+				if _m.is_free_for_you() and following <= 0.0:
+					_m._stand_still()
+					_m._be("rest", 2.0)
+			_f().write("%s wanted me to search for something. I typed it in, letter by letter." % who)
 		"look up":
 			if not _m._with_you.heard.waiting.has(one.about) and _m._with_you.heard.wants(one.about):
 				_f().write("%s said \"%s\". I'm going to find out what's behind that." % [who, one.about])

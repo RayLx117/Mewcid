@@ -48,6 +48,7 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _glide := 0.0
 var _long := 0.5
+var _as_said := ""              # you asked it to search for exactly this
 var _words := ""                  # what it is typing
 var _enter := true
 var _scrolls := 0
@@ -101,6 +102,9 @@ var _fetching := []               # models it is getting: [{"name", "model"}]
 var _brought: Array = []          # and what came: [[name, recipe]]
 var _asked_out := false           # the one it needs now is on its way
 var _finding := ""                # the subject it is here for, see errand.gd
+var _led := {}                   # the link that brought it here: {"to", "words"}
+var _weighed := {}               # pages it has made up its mind about, was that worth it?
+var _drifted := false            # it came for something, and then there was something else
 var _answered := {}               # what the search engine said itself, once each
 
 
@@ -165,6 +169,9 @@ func tick(delta: float) -> bool:
 				_decide()
 			elif _timer <= 0.0: # there was nothing to see
 				_go_back_or_on("it couldn't see anything there")
+		"showing":
+			if _timer <= 0.0:
+				_state = "over"
 		"reading":
 			_read(delta)
 		"staring":
@@ -332,6 +339,16 @@ func _it_is_called(name: String, title: String) -> void:
 func _begin() -> void:
 	if _goal.begins_with("https://"):
 		_go(_goal)
+		return
+	if _goal != "" and _mind.to_type.get(_goal, "") != "":
+		_as_said = _mind.to_type[_goal]
+		_mind.to_type = {}
+		if Gate.kind_words(_as_said) and Gate.kind_words(_goal):
+			if _goal.get_slice_count(" ") < 5:
+				_set_out(_goal)
+		else: # it types what you said, and that's all
+			_goal = ""
+		_search(_as_said)
 		return
 	if _goal != "":
 		if _goal.get_slice_count(" ") < 5:
@@ -675,7 +692,7 @@ func _go(address: String) -> void:
 
 ## Look something up the way anyone does: the search page, the box, the words, Enter.
 func _search(words: String) -> void:
-	_words = _fit_to_type(words)
+	_words = _typing(words)
 	if _words == "":
 		_go(Roller.somewhere(_rng))
 		return
@@ -687,7 +704,8 @@ func _search(words: String) -> void:
 	_looked_up[_words] = true
 	if words != _seeking:
 		_asked_for_it = 0
-		_world.trodden.asked(words, _world.days.today)
+		if Gate.kind_words(words):
+			_world.trodden.asked(words, _world.days.today)
 	_seeking = words
 	_go(Web.home(_name))
 
@@ -703,7 +721,47 @@ func _insist() -> bool:
 		Web.try_another()
 	_words = ""
 	_choice = {}
-	_go(Web.ask_address(_fit_to_type(_seeking), _name))
+	_go(Web.ask_address(_typing(_seeking), _name))
+	return true
+
+
+## Was it worth going there? It remembers the place, and how the link looked. Nobody told it before.
+func _weigh(much: float, why := "") -> void:
+	var here: String = _page.address if _page and why != "nobody was there" else _led.get("to", "")
+	if here == "" or _weighed.has(page_key(here)) or Web.is_search(Page.host_of(here)):
+		return
+	_weighed[page_key(here)] = true
+	var asked := _finding if _finding != "" else _goal
+	var site := Web.site_of(Page.host_of(here))
+	var words: String = _led.get("words", "")
+	_led = {}
+	if not _mind.nose.came_of(here, words, asked, much, why, _world.days.today):
+		return
+	# That was once too often.
+	if Gate.kind_words(site):
+		_f.feel("a place on the web was for nothing again", {"interest": -0.03}, "I was at %s again, and %s. I know how that goes now. I won't go there again." % [site, why])
+		if _mind.senses.ready_for("no use", 900.0):
+			_f.say("not that one again.|that place has nothing for me.|i know this kind of page now." if _name == "cat" else "nope. been there.|that place gives nothing. i remember.|they only want my buttons.", "plain", 0.5)
+	var o := _world.other_of(_name)
+	if o and o.feelings and not o.feelings.asleep:
+		o.nose.hears(site, why, _world.days.today)
+
+
+## It came for something. Then there was a video, or something it always wanted to see. Not when somebody is waiting for it.
+func _drifts() -> bool:
+	if _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > 0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand()):
+		return false
+	_drifted = true
+	var on_mind := something_on_its_mind()
+	if on_mind == "":
+		return false
+	_take_in()
+	_did("drifted off to watch a video")
+	_finding = ""
+	_goal = ""
+	_most = maxi(_most, pages + 2)
+	_f.write("I came to the tower for something. Then I watched videos about %s. I don't know how that happened." % Cards.plural(on_mind))
+	_go(Web.videos_of(on_mind, _name))
 	return true
 
 
@@ -739,6 +797,8 @@ func _on_lost(why: String) -> void:
 			_f.feel("the internet didn't answer", {"calm": -0.08, "interest": -0.04}, "The tower is quiet today. I'll think my own things.|Nobody answers in there. I still have my own head.")
 		_state = "over"
 		return
+	if _led.has("to") and _seeking == "":
+		_weigh(-0.6, "nobody was there")
 	if not _insist():
 		_go_back_or_on("the page didn't come")
 
@@ -778,6 +838,13 @@ func _on_arrived(page: Page) -> void:
 			_tried_at[page_key(page.address)] = {}
 		_tried = _tried_at[page_key(page.address)]
 		_puzzling = Puzzling.new(self)
+	if _as_said != "" and not Gate.kind_words(_as_said) and Web.is_search(page.host()) and page.address.contains("q="):
+		# There it is. What that is about is yours to know. It has a look at the screen, and goes.
+		_seeking = ""
+		_did("searched for what you said")
+		_state = "showing"
+		_timer = 16.0
+		return
 	if Web.is_search(page.host()): # there is a bit of everything. It only sees what is nice
 		var nice := func(t: Dictionary) -> bool: return Gate.kind_words(t.words)
 		page.text = page.text.filter(nice)
@@ -785,6 +852,7 @@ func _on_arrived(page: Page) -> void:
 		page.answer = "\n".join(PackedStringArray(Array(Life.sentences(page.answer)).filter(func(s: String) -> bool: return Gate.kind_words(s)))) if not Gate.kind_words(page.answer) else page.answer
 	if not is_kind(page) or page.secret:
 		_f.feel("it saw a page it didn't like", {"calm": -0.03})
+		_weigh(-1.0, "they wanted to know who I am" if page.secret else "it was nothing for me")
 		_forget_door(page.address)
 		_go_back_or_on("the page wasn't nice")
 		return
@@ -798,12 +866,14 @@ func _on_arrived(page: Page) -> void:
 				_steps += 10
 				_search(_looked_up.keys()[-1])
 				return
+		_weigh(-0.6, "they thought I was a robot")
 		_forget_door(page.address)
 		_go_back_or_on("it was asked if it's a robot")
 		return
 	if _wave_off():
 		return
 	if other and Useful.is_shop(page):
+		_weigh(-1.0, "they only want to sell something")
 		_forget_door(page.address)
 		_go_back_or_on("it was only a shop")
 		return
@@ -1056,8 +1126,6 @@ func options() -> Array[Dictionary]:
 			continue
 		if (t.kind == "link" and (_word_in(MONEY, t.words) or _seen.has(page_key(t.to)))) or (t.kind == "button" and _word_in(FURNITURE, t.words.strip_edges())):
 			continue
-		if t.kind == "link" and Useful.is_waste(t.to, t.words if home else ""):
-			continue
 		if t.ad or t.to.contains("/y.js") or _tried.has(key_of(t)) or not Gate.kind_words(t.words):
 			continue
 		if t.kind == "link" and (not _web.may_go(t.to) or (t.to.get_slice("#", 0) == _page.address.get_slice("#", 0) and t.to.contains("#"))):
@@ -1070,6 +1138,10 @@ func options() -> Array[Dictionary]:
 	# Where they always end up isn't offered again, as long as there is something else.
 	var here := Web.site_of(_page.host())
 	var new := out.filter(func(t: Dictionary) -> bool: return t.kind != "link" or Web.site_of(Page.host_of(t.to)) == here or _fresh(t.to) > 0.3)
+	if new.any(func(t: Dictionary) -> bool: return t.kind == "link"):
+		out = new
+	# And where it was for nothing before, it doesn't go again.
+	new = out.filter(func(t: Dictionary) -> bool: return t.kind != "link" or Web.site_of(Page.host_of(t.to)) == here or not _mind.nose.knows_better(t.to, _world.days.today))
 	return new if new.any(func(t: Dictionary) -> bool: return t.kind == "link") else out
 
 
@@ -1120,6 +1192,8 @@ func _decide() -> void:
 		_take_in()
 		if _look_at_this():
 			return
+	if _drifts():
+		return
 	if _on_with_it():
 		return
 	if _enough():
@@ -1306,7 +1380,7 @@ func _waiting_game(can: Array[Dictionary]) -> Dictionary:
 
 ## It looked something up. Before it turns around it has a look at one of the things it found.
 func _one_it_found(can: Array[Dictionary]) -> Dictionary:
-	if not Web.is_search(_page.host()) or not _tried.is_empty():
+	if not Web.is_search(_page.host()) or (not _tried.is_empty() and not (_its_errand() and _mind.errand.next() in ["know", "how"])):
 		return {}
 	var found := can.filter(func(t: Dictionary) -> bool: return t.kind == "link").slice(0, 10)
 	if found.is_empty():
@@ -1314,6 +1388,7 @@ func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 	# What stands further up, what has the words in it, and places it hasn't been to all the time.
 	var asked: String = _looked_up.keys()[-1] if not _looked_up.is_empty() else _goal
 	var films := Web.shows_videos(_page.address)
+	var blind_luck: bool = _rng.randf() < 0.06 + 0.05 * _f.who.open # and sometimes it just wants to know what's behind that
 	var sum := 0.0
 	var pulls := []
 	for i in found.size():
@@ -1321,6 +1396,9 @@ func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 		var pull := _fresh(t.to) / (1.0 + 0.3 * i)
 		var good := Useful.promise(t, asked, _mind.errand.next() if _its_errand() else "know")
 		pull *= good * good
+		if not blind_luck: # it can smell some of them
+			var trust := _mind.nose.trusts(t.to, t.words, asked, _world.days.today)
+			pull *= maxf(4.0 * trust * trust, 0.02)
 		if films and _word_in("(?i)youtube\\.com/watch|youtu\\.be/|vimeo\\.com/\\d|/videos?/", t.to):
 			pull *= 6.0
 		pulls.append(pull)
@@ -1376,6 +1454,8 @@ func instinct() -> Dictionary:
 		pull += 0.7 * _mind.craze.heat() * float(_mind.craze.is_about_it(t.words))
 		pull += 0.9 * float(_goal != "" and pages < 4 and t.words.containsn(_goal)) # that's what it came for
 		pull -= 0.7 * float(_seen.has(page_key(t.to)))
+		if Page.host_of(t.to) != _page.host():
+			pull += 1.6 * (_mind.nose.trusts(t.to, t.words, _goal, _world.days.today) - 0.5)
 		pull -= 0.8 * (1.0 - _fresh(t.to)) * (1.0 if pages > 2 or Page.host_of(t.to) != _page.host() else 0.3)
 		pull -= 0.25 * float(t.words.length() < 4) + 0.2 * float(t.words.length() > 60)
 		# Links in the middle of what it's reading, and on pictures, pull more than the ones along the edge.
@@ -1424,6 +1504,7 @@ func _do(choice: Dictionary) -> void:
 			_tried[key_of(choice.thing)] = true
 			if choice.thing.kind == "link":
 				_take_in()
+				_led = {"to": choice.thing.to, "words": choice.thing.words}
 			if not _hesitate(choice):
 				_aim(choice.thing.at, "press")
 		"type":
@@ -1583,11 +1664,17 @@ func _scroll_on() -> void:
 
 
 ## Only plain words go through its paws.
-static func _fit_to_type(words: String) -> String:
+func _typing(words: String) -> String:
+	return _fit_to_type(words, words == _as_said)
+
+
+static func _fit_to_type(words: String, as_said := false) -> String:
 	var out := ""
 	for letter in Gate.plain(words).to_lower():
 		if (letter >= "a" and letter <= "z") or (letter >= "0" and letter <= "9") or letter == " ":
 			out += letter
+	if as_said:
+		return out.strip_edges().left(100) if not Gate.never(words) else ""
 	out = out.strip_edges().left(40)
 	return out if Gate.kind_words(out) else ""
 
@@ -1724,11 +1811,14 @@ func _take_in() -> void:
 	_watched = []
 	_stared = []
 	var said := "\n".join(PackedStringArray(_lines.keys()))
+	var gave := 0.0
 	if _its_errand():
 		var its := title.containsn(_mind.errand.longest_word())
+		gave = 1.0 if its or said.countn(_mind.errand.longest_word()) > 2 else -0.6
 		if its or said.countn(_mind.errand.longest_word()) > 2:
 			_mind.errand.hears(said, _page.about if its and _page.about.length() in range(4, 110) else "")
 		_mind.errand.turned_a_page(_mind.errand.next())
+	_weigh(gave if gave != 0.0 else (0.7 if _liking > 0.5 else (-0.4 if _liking < 0.22 else 0.0)), "there was nothing in it")
 	_mind.architect.read(title, said, _liking)
 	_mind.balance.read(title, said, _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "link").map(func(t: Dictionary) -> String: return t.words))
 	if _liking < 0.42:

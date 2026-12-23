@@ -430,6 +430,7 @@ func _animals_page(box: VBoxContainer) -> void:
 	var web := _tick(box, "Internet", func() -> bool: return main.world.web.on, func(on: bool) -> void: main.world.web.on = on, "They surf the real web on the big computer")
 	_search_row(box, "They search with", "their_search", Web.THEIRS)
 	_search_row(box, "You search with", "your_search", Web.SEARCH.keys())
+	_tick(box, "Safe search", func() -> bool: return main.settings.safe_search > 0.5, func(on: bool) -> void: _put("safe_search", float(on)), "The search engine's own filter, for all three of you")
 	_gap(box)
 	var how := _tick(box, "Thinking model", func() -> bool: return main.world.brain.on, func(on: bool) -> void:
 		main.world.brain.on = on

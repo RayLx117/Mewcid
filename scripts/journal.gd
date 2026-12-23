@@ -192,6 +192,9 @@ func _write_page() -> void:
 		var kept := who.errand.told() + who.craze.told() + who.quirks.told()
 		if not kept.is_empty():
 			_text.text += "\n\n" + "\n".join(kept)
+		var no_more := who.nose.left_alone(main.world.days.today)
+		if not no_more.is_empty():
+			_text.text += "\n\nI don't go there anymore: " + ", ".join(PackedStringArray(no_more.map(func(r: Array) -> String: return "%s (%s)" % r))) + "."
 	_page.reset_size()
 
 
