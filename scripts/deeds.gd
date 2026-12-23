@@ -118,8 +118,8 @@ func hears(said: String) -> Dictionary:
 		if not which(said, plans()).is_empty() or (which_one == "" or _hit("^(?:it|that|this|them)\\b", which_one)) and not _of_late().is_empty():
 			return {"what": "cancel", "about": which_one, "how": ""}
 	hit = _hit(POLITE + "(?:take apart|tear down|destroy|remove|get rid of|demolish|knock down|dismantle|delete|trash|bin|throw away|throw out|toss out|smash|break|blow up|burn|burn down|crush|(?:toss|throw|put)(?= .* (?:away|out|in the (?:trash|bin|garbage))$)) (?!up\\b|in\\b|down\\b)(.{2,}?)(?: away| out| in the (?:trash|bin|garbage))?$", said)
-	if hit:
-		return {"what": "apart", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
+	if hit and not _hit("\\b(?:it|that|this) from (?:my|the|your|our) (?:bill|account|list|order|tab)\\b", said):
+		return {"what": "apart", "about": RegEx.create_from_string(" and (?!the |that |this |both )[a-z]+ .*$").sub(hit.get_string(1), "").rstrip("?!., "), "how": ""}
 	hit = _hit("\\b(?:do|build|make|finish|draw) (.{2,40}?) first\\b|\\b(.{2,40}?) (?:is|are) (?:way |much )?more important\\b|\\bprioriti[sz]e (.{2,40})|\\bhurry(?: up)? with (.{2,40})", said)
 	if hit:
 		var about := hit.get_string(1) + hit.get_string(2) + hit.get_string(3) + hit.get_string(4)

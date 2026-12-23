@@ -525,6 +525,15 @@ func by_form(said: String, about := "") -> Array:
 	var is_ := func(pattern: String) -> bool: return YourWords._has(pattern, said) != null
 	var row := func(as_cat: String, as_raccoon: String, tone := "plain", deed := "nothing") -> Array:
 		return [_f().pick(as_cat if cat else as_raccoon), tone, deed, x]
+	var minds := YourWords._has("^(?:do|would) you mind(?: if)?\\b", said)
+	if minds:
+		return row.call("no. go on. i'll watch how you do it.|i don't mind. i might stand a bit closer.|that's nice that you ask. no, i don't mind.", "me? never. well. rarely. go.|knock yourself out.|as long as my snacks are safe, go ahead.", "happy")
+	var told := _told_to(said) if not asks or YourWords._has("^have an? (?:nice|good|great|safe|lovely|fun|wonderful)\\b", said) else []
+	if told.is_empty() and not asks:
+		told = _said_of_me(said)
+	if not told.is_empty():
+		x = ""
+		return row.call(told[0], told[1], told[2])
 	var mended := YourWords._has("\\bi (?:said|meant|mean|was saying) (?:an? |the )?([a-z' -]{2,20}?),? not (?:an? |the )?([a-z' -]{2,20})$", said)
 	if mended: # "I said boat, not goat"
 		var right := Talking.sayable(mended.get_string(1))
@@ -534,7 +543,7 @@ func by_form(said: String, about := "") -> Array:
 	if fight and (fight.get_string(1).length() > 28 or fight.get_string(2).length() > 28 or YourWords._has("\\d", said)):
 		return row.call("the first one. then i only have to be brave once.|the second. it sounds softer from here.|the first. the second one makes my ears go flat.", "the second. more of a story.|first one! done! next question.|both. at once. with a hat on.", "happy")
 	var choice := YourWords._has("^(?:would you rather |do you (?:like|want|prefer) |which is better,? |what(?:'s| is) better,? |should i (?:get |take |do |make |have )?)?(?:have |be |be able to )?(?:an? |the )?([a-z' -]{2,28}?),? or (?:an? |the |be )?([a-z' -]{2,28})$", said)
-	if choice and not YourWords._has("\\bor (?:what|not|something|no)$", said) and (asks or choice.get_string(1).split(" ").size() < 4):
+	if choice and not YourWords._has("\\bor (?:what|not|something|no|do|did|are|is|was|will|can|should|would|have|has|the whole)\\b|^(?:do you have|have you|are you|did you|is (?:it|this|that|there)|was (?:it|that)|for here|can you|does|has|is he|is she)\\b", said) and (asks or choice.get_string(1).split(" ").size() < 4):
 		var two := [choice.get_string(1).strip_edges(), choice.get_string(2).strip_edges()]
 		var it := Talking.sayable(two[absi(said.hash()) % 2])
 		x = ""
@@ -580,6 +589,8 @@ func by_form(said: String, about := "") -> Array:
 		return row.call("i think so. you know better than me.|maybe. does it feel like it?", "looks like it from down here.|i'd say yes. i usually do.", "plain")
 	if is_.call("^why\\b|\\bhow come\\b"):
 		if is_.call("\\byou\\b|\\byour\\b"):
+			if is_.call("^why (?:haven't|didn't|don't|won't|aren't|can't|couldn't|wouldn't|weren't) you\\b"):
+				return row.call("i forgot. something else was louder.|because then i'd have to stop what i'm doing. i'm bad at stopping.|should i? nobody told my paws.|i thought about it. then i was somewhere else.", "i was busy. with being busy.|nobody asked me twice.|it's on my list. under snacks.|because then i'd have nothing left for tomorrow.", "idea")
 			return row.call(_m.talking.now.reason() if _m._rng.randf() < 0.3 and is_.call("\\b(?:doing|going|looking|building|making|sitting|standing)\\b") else "it felt right. i didn't plan it.|i don't know. my paws knew before me.", "because i could.|does it need a reason? fine. it looked good.", "idea")
 		return row.call("i don't know. i ask myself that, too.|i think because somebody wanted it like that once.|good question. i'll carry it around for a while.", "somebody thought it was a good idea. it's always that.|nobody knows. and whoever does wants money.|hm. i'll ask the big screen.", "idea", "look up" if x != "" and asks else "nothing")
 	if is_.call("^(?:how (?:many|much|big|far|long|old|tall|fast|often|high|deep|heavy))\\b"):
@@ -681,7 +692,9 @@ func by_form(said: String, about := "") -> Array:
 	if is_.call("^(?:it|this|that|there|these|those|the|everything|everyone|its|it's|that's|there's)\\b"):
 		if many != "":
 			return row.call("%s. yes. i see what you mean.|i'll look at %s differently now." % [many, many], "%s, huh? i can work with that.|true. there's something about %s." % [many, many], "idea")
-		return row.call("yes. i thought that, too.|it is. now that you say it.|hm. i'll look at it again, from below.", "can't argue with that.|you have a good eye.|true. i'd still move it a bit.", "idea")
+		if is_.call("n't\\b|\\bnot\\b|\\bno\\b|\\bnever\\b"):
+			return row.call("no? hm. and is that okay with you?|not? then something is missing there.|hm. should it be?", "no? shame. or good. which one?|not yet, anyway.|no? says who? they should ask me first.", "idea")
+		return row.call("is it? then i'll keep that in my head, near the front.|hm. and how did you find out?|okay. and what does it do to you?|yes. i thought that, too.|oh. was it always like that?", "can't argue with that.|huh. and who decided that?|good to know. i never know such things.|is it? and what do we do about it?|okay. and then?", "idea")
 	if asks:
 		return row.call("i think so. what do you think?|maybe. i'd say yes, but softly.|i don't know. i'd like it if it was yes.|hm. it feels more like no. but a friendly no.|only time knows that, and it's asleep.", "could be. what do you say?|i'd put a button on yes.|fifty fifty. so: yes.|the cat would know. it won't tell, though.|probably. most things turn out like that.", "idea")
 	if x != "":
@@ -691,6 +704,47 @@ func by_form(said: String, about := "") -> Array:
 	if said.split(" ", false).size() <= 2:
 		return row.call("mhm. yes.|okay. i like that.|yes. that.", "ha. yes.|you said it.|sure. why not.", "plain")
 	return row.call("i'm listening. tell me more.|oh. and then?|i'll keep that in my head for later.", "go on, i'm listening.|ha. and then what?|now that's a sentence. keep going.", "idea")
+
+
+const DOING := "add|ask|begin|borrow|breathe|bring|buy|call|carry|catch|check|choose|clean|click|close|come|cook|count|cut|do|draw|drink|drop|eat|explain|fill|find|finish|fix|fold|follow|get|give|go|grab|hand|hang|hide|hold|ignore|imagine|jump|keep|leave|lift|listen|lock|look|make|mind|mix|move|open|order|paint|pass|pay|pick|play|press|promise|pull|push|put|read|relax|remember|repeat|return|ring|roll|run|save|say|send|set|show|shut|sign|sit|skip|slow|smell|speak|spell|spin|stand|start|stay|stir|stop|study|swim|switch|take|talk|taste|tell|think|throw|touch|try|turn|type|use|wait|wake|walk|wash|watch|wear|wipe|work|write"
+
+## What you ask of it that it has no way to do, or that it shouldn't do: [as cat, as raccoon, tone], or [].
+static func _told_to(said: String) -> Array:
+	if YourWords._has("^(?:have|enjoy|get home|drive|fly|travel|sleep) (?:an? |the |your |well|safe)", said):
+		return ["i will. and you, too.|thank you. i'll take the slow way, so it lasts.|oh. you, too. twice.", "always do. you, too!|thanks! bring me one of the small ones.|you, too. don't do anything i'd do.", "happy"]
+	var no := YourWords._has("^(?:please |just |and |so |hey )*(?:don't|do not|never|stop|quit|no more) (?!worry|know|think so|care|get it|understand|mind|mention)([a-z]+)(?: .*)?$", said)
+	if no and YourWords._has("^(?:%s|be|worry|forget|let|lose|tease|laugh|lie|nosey|nosy|[a-z]+ing)$" % DOING, no.get_string(1)):
+		return ["okay. i won't.|i wasn't going to. but it's good that you say it.|no? okay. then i put that thought down here.|okay. paws off.", "fine. i never did. you saw nothing.|alright, alright. i'll stop before i start.|not even a little? okay. okay.|noted. under things not to do. long list.", "plain"]
+	var do := YourWords._has("^(?:please |just |and |so |then |now |hey |first |ok )*(%s) (?!me$|it$|that$|this$)(.+)$" % DOING, said)
+	if do and YourWords._has("\\b(?:is|are|was|were|i|does|did)\\b", said) == null and YourWords._has("^(?:about|on|up$|like|of|makes?|good|time|day)\\b", do.get_string(2)) == null:
+		var it := do.get_string(1)
+		return ["%s? okay. show me the first bit, then i do the rest.|hm. i never had to %s that. how does one start?|i'll try. slowly, so you can say stop." % [it, it] if not it in ["go", "come", "do", "think", "relax", "listen", "wait", "sit"] else "okay. i'll try. say when it's right.|like this? ... no. almost. again.|i'll try. slowly, so you can say stop.", "sure. and in what order?|on it. as soon as i know what it is.|you say it like it's easy. okay. watch me.|i can do that. probably. stand back.", "idea"]
+	return []
+
+
+## What you say about it, however you put it: "you should ...", "you'll ...", "you don't have to ...". [as cat, as raccoon, tone], or [].
+static func _said_of_me(said: String) -> Array:
+	said = RegEx.create_from_string("^(?:i think|i guess|i bet|i know|maybe|because|if you ask me|honestly|then|now|first|next time)[, ]+(?=you)").sub(said, "")
+	if YourWords._has("^you\\b", said) == null or YourWords._has("^you (?:know|see|two|guys|are the|and)\\b", said):
+		return []
+	var rows := [
+		["^you (?:should|could|would|must|might)(?:n't| not)?(?: have|'ve) (?!to\\b|an?\\b|the\\b|some|more)", "i know. i was somewhere else. what did i miss?|should i have? tell me, then it's nearly the same.|yes. i think about that, too, now.", "and nobody called me? unbelievable.|next time, wake me up for that.|i know, i know. i was busy being handsome.", "idea"],
+		["^you (?:don't|do not|won't|will not|didn't|never) (?:really |even |actually )?(?:need|have) (?:to\\b|that|it|any)", "then i won't. that was easy.|okay. one thing less in my ears.|no? good. i was already half doing it.", "even better. i was tired already.|music to my ears. less work.|deal. i'll use the time for a snack.", "happy"],
+		["^you (?:should not|shouldn't|must not|mustn't|better not|'d better not|can't just)\\b", "no? okay. then i stop, if i'm doing it.|good to know. i'll put a small warning next to it.|hm. is it dangerous, or only rude?", "shouldn't i? that makes it more interesting.|okay, okay. my paws are up.|fine. but i want it in writing.", "idea"],
+		["^you(?:'d better| should| better| ought to| must| have to| need to| gotta|'ve got to| could always| might want to)\\b", "i should? okay. i'll try it once and look how it feels.|maybe. will you stay close, if i do?|hm. today, or when i'm bigger?|you're probably right. i'll think about it while i walk.", "should i? sounds like work. okay. maybe.|good tip. i'll pretend it was my idea.|and you'd watch? then yes.|i'll put it on the list. near the top. ish.", "idea"],
+		["^you (?:can't|cannot|can not|couldn't)\\b", "not yet. i'll look at it again when i've slept.|can't i? hm. i want to see where it stops.", "watch me. or don't. but watch me.|can't? that's a word for other raccoons.", "idea"],
+		["^you (?:can|could|may|are allowed to)\\b", "can i? that's nice of you.|okay. i'll remember that i can.|really? then i'll do it when it's quiet.", "can i? careful. i take people up on things.|don't mind if i do.|good. i was going to anyway.", "happy"],
+		["^you(?:'ll| will| won't|'re going to| are going to|'re gonna)\\b", "will i? you know more than me. i only see until there.|okay. then i'm ready when it comes.|oh. should i do something for that, or does it just come?", "will i? put a snack on it.|is that a promise or a warning?|you've seen the future? what am i wearing?", "idea"],
+		["^you(?:'d| would| wouldn't| might)\\b", "maybe i would. you know me better than my own tail.|i'd have to be there to know. but i think so.", "that does sound like me.|would i? ha. yes. probably twice.", "idea"],
+		["^you(?:'re| are) (?:just |always |still |already |only |not )*[a-z]+ing\\b", "am i? i didn't notice. my paws do that alone.|yes. is it okay? i can do it quieter.|a little. it helps me think.", "am i? and nobody stopped me?|yes. and i'm good at it.|busted. want to join?", "idea"],
+		["^you (?:always|never|usually|often|sometimes|keep|only|still)\\b", "do i? i'll look at myself for a day.|that's how it's nice for me. is it nice for you, too?|you noticed that? nobody ever tells me.", "it's called style.|do i? sounds like me.|you keep count? i'm touched.", "idea"],
+		["^you(?:'ve| have) got\\b|^you have (?:an? |the |some |more |no |such |too |very |so )", "do i? let me look. oh. yes.|yes. i take it with me wherever i go.|is that good to have? then i'm glad.", "do i? where? since when?|yes, and it's not for sale. well. make an offer.", "happy"],
+		["^you (?:just |already |really |almost |nearly |finally |even )*(?:were|did|didn't|weren't|had|went|made|took|came|said|told|broke|ate|lost|won|found|left|forgot|fell|ran|saw|wrote|threw|gave|kept|stole|slept|woke|let|knew|got|used|missed|[a-z]{3,}ed)\\b|^you(?:'ve| have) [a-z]+(?:ed|en|ne)\\b", "did i? i remember it a bit differently. softer.|yes. was that okay?|oh. you saw that. i was hoping you'd look just then.", "maybe i did. maybe it was the cat.|did i? sounds like something i'd do.|allegedly. i want to see the evidence.", "idea"],
+	]
+	for one: Array in rows:
+		if YourWords._has(one[0], said):
+			return [one[1], one[2], one[3]]
+	return []
 
 
 ## What it says to something you tell, with your own words in it: [as cat, as raccoon, tone], or [].
@@ -722,7 +776,7 @@ func echoes(said: String) -> Array:
 
 ## "He broke my controller" -> "he broke your controller": who hears it like that knows it was heard. "" if it's too long or too muddled.
 static func said_back(said: String) -> String:
-	said = said.to_lower().strip_edges().rstrip("?!., ")
+	said = RegEx.create_from_string("(?<=\\d),(?=\\d\\d\\d)").sub(said.to_lower().strip_edges().rstrip("?!., "), "", true)
 	said = RegEx.create_from_string("^(?:(?:so|well|and|but|also|like|basically|anyway|today|yesterday|this morning|last night|because|cause|cuz|then|plus|apparently|honestly|i mean|i think|i guess|you know|turns out)[, ]+)+").sub(said, "")
 	said = RegEx.create_from_string("[, ]+(?:tho|though|today|lol|again|now|right now|yesterday|last night|this morning|already|and everything|or something|you know|too|as well|actually|for some reason|i guess|i think)$").sub(said, "", true)
 	said = RegEx.create_from_string("[,.;!?].*$").sub(said, "").strip_edges()
@@ -786,7 +840,7 @@ static func turned(said: String) -> String:
 static func how_it_is(said: String) -> String:
 	if Gist._is("(?:n't|\\bnot|\\bnever|\\bnobody|\\bno one) (?:[a-z]+ ){0,2}?(?:loves?|loved|won|promoted|accepted|passed|happy|proud|better|married|finish\\w*)\\b", said):
 		return "bad"
-	if Gist._is("\\b(?:reject\\w*|kill\\w*|murder\\w*|flu|virus|disease|war|robbery|shot|attack\\w*|uncomfortable|broke down|br[eo]ke?n?|lost|lose|losing|hurts?|destroy\\w*|died|dead|dying|dies|fight\\w*|fought|fired|fail\\w*|sick|alone|ignor\\w*|yell\\w*|scream\\w*|hates?|annoy\\w*|sad|cry\\w*|cried|stole\\w*|stealing|robb\\w*|cheat\\w*|lied|lying|lies|angry|mad|scared|scary|missed|forgot\\w*|ruin\\w*|ugly|spill\\w*|crash\\w*|burn\\w*|kick\\w*|hit|dump\\w*|block\\w*|ghosted|hungover|pain|worse|worst|awful|terrible|horrible|rude|mean|stuck|late|too much|bullied|laugh\\w* at|grounded|tired|exhausted|nightmare|cancel\\w*|expensive|debt|injur\\w*|bleed\\w*|threw up|allergic|never (?:calls?|texts?|listens?|answers?)|doesn't (?:care|listen|like)|don't (?:care|listen|like)|nobody|no one)\\b", said):
+	if Gist._is("\\b(?:reject\\w*|ripped off|scammed|robbed|stolen|kill\\w*|murder\\w*|flu|virus|disease|war|robbery|shot|attack\\w*|uncomfortable|broke down|br[eo]ke?n?|lost|lose|losing|hurts?|destroy\\w*|died|dead|dying|dies|fight\\w*|fought|fired|fail\\w*|sick|alone|ignor\\w*|yell\\w*|scream\\w*|hates?|annoy\\w*|sad|cry\\w*|cried|stole\\w*|stealing|robb\\w*|cheat\\w*|lied|lying|lies|angry|mad|scared|scary|missed|forgot\\w*|ruin\\w*|ugly|spill\\w*|crash\\w*|burn\\w*|kick\\w*|hit|dump\\w*|block\\w*|ghosted|hungover|pain|worse|worst|awful|terrible|horrible|rude|mean|stuck|late|too much|bullied|laugh\\w* at|grounded|tired|exhausted|nightmare|cancel\\w*|expensive|debt|injur\\w*|bleed\\w*|threw up|allergic|never (?:calls?|texts?|listens?|answers?)|doesn't (?:care|listen|like)|don't (?:care|listen|like)|nobody|no one)\\b", said):
 		return "bad"
 	if Gist._is("\\b(?:got into|got in|won|finally|loves?|loved|promot\\w*|accept\\w*|adopt\\w*|quit smoking|finish\\w*|passed|married|engaged|vacation|holiday|birthday|party|graduat\\w*|better|best|happy|proud|free|healthy|sober|hugged|kissed|said yes|a raise|first place|record|miles|marathon|saved|fixed|solved|surpris\\w*|gave me|bought me|made me (?:dinner|breakfast|lunch|a))\\b", said):
 		return "good"

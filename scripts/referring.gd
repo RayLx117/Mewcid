@@ -1472,7 +1472,7 @@ func orders(said: String) -> Dictionary:
 	var name := _naming(said)
 	if not name.is_empty():
 		return name
-	var other := YourWords._has(Deeds.POLITE + "(?:make|paint|colou?r|turn|dye) (.{2,40}?) ((?:(?:a (?:bit|little|lot)|much|way|really|even|all|more|less|in|so|very|totally|half|twice|two times|three times|as big|as) )*(?:" + Talking.LOOKS + "|" + COLOR_WORDS + "|rainbow|bigger|smaller|taller|shorter|wider|rounder|size)(?: (?:and|or|with|but) .+| again| please| instead)?)$", said)
+	var other := YourWords._has(Deeds.POLITE + "(?:make|paint|colou?r|turn|dye) (.{2,40}?) ((?:(?:a (?:bit|little|lot)|much|way|really|even|all|more|less|in|so|very|totally|half|twice|two times|three times|as big|as) )*(?:" + Talking.LOOKS + "|" + COLOR_WORDS + "|rainbow|bigger|smaller|taller|shorter|wider|rounder|size)(?: (?:and|or|with|but) .+| again| please| instead)?|(?:(?:less|more|extra|a (?:bit|little)|much|even|way) )+[a-z]{3,}(?: [a-z]+)?|(?!better|over|after|under|never|ever|whatever|together)[a-z]{3,}er)$", said)
 	if other and not YourWords._has("^(?:me|us|something|someone|everything|(?:an?|some|another|more|two|three) .*)$", other.get_string(1)):
 		var them := pick(other.get_string(1), [], other.get_string(1) in ["it", "that", "this"])
 		if not them.items.is_empty() and (them.named or not other.get_string(1) in ["it", "that", "this"]):
@@ -1482,7 +1482,9 @@ func orders(said: String) -> Dictionary:
 		return {"what": "move", "about": way.get_string(1), "how": "out of the way"}
 	if YourWords._has("^(?:so |and |but |hey |ok )*(?:why|how|what|when|who|where|did|does|do you|is|are|was|were|have you|has)\\b", said):
 		return {}
-	var seems := YourWords._has("^(?:please |can you |could you |now |ok |and )*make (it|this|that|this place|the place|this room|the room|this building) (?:look|feel|seem) ((?:more |less |like |a bit |a little |all )*[a-z][a-z' -]{2,40})$", said)
+	var seems := YourWords._has("^(?:please |can you |could you |now |ok |and )*make (it|this|that|this place|the place|this room|the room|this building|this spot|here|your place|your home) (?:look |feel |seem )((?:more |less |like |a bit |a little |all )*[a-z][a-z' -]{2,40})$", said)
+	if seems == null:
+		seems = YourWords._has(Deeds.POLITE + "make (this place|the place|this room|the room|this building|this spot|your place|your home) ((?:more |less |like |a bit |a little |all )*[a-z][a-z' -]{2,40})$", said)
 	if seems:
 		if not _spoken_of().is_empty():
 			return {"what": "change", "about": "it", "how": seems.get_string(2)}
@@ -1546,7 +1548,7 @@ func _two_of_them(said: String) -> Dictionary:
 ## "Add a window", "can we have a second floor", "make the door bigger": one doesn't sculpt those, one changes the building.
 func _of_a_building(said: String) -> Dictionary:
 	const PARTS := "windows?|doors?|doorway|entrance|stairs|staircase|steps|second floor|third floor|another floor|upstairs|(?:one )?more floors?|another (?:level|storey|story)|floors|loft|attic|balcony|balconies|roof|rooftop|walls?|chimney|columns?|pillars?|porch|terrace|skylight|dome|arches|beams|ceiling|facade"
-	var hit := YourWords._has("\\b(?:add|put(?: in| up)?|build|make|give (?:it|us|me)|want|need|have|use|get|paint|change|raise|lower|open|move)\\b(?: (?:me|us|in))? ?(?:to have )?((?:an? |the |some |more |two |three |four |bigger |smaller |a few |another |your |all |its |his )*(?:[a-z]+ ){0,2}?(?:" + PARTS + "))\\b|\\b((?:the|this|that|its) (?:" + PARTS + ")) (?:should|could|needs?|must|has to|have to|(?:is|are) (?:too|not) )", said)
+	var hit := YourWords._has("\\b(?:add|put(?: in| up)?|build|make|give (?:it|us|me)|want|need|have|get|paint|change|raise|lower|move)\\b(?: (?:me|us|in))? ?(?:to have )?((?:an? |the |some |more |two |three |four |bigger |smaller |a few |another |your |all |its |his )*(?:[a-z]+ ){0,2}?(?:" + PARTS + "))\\b(?! (?:seats?|closed?|opens?|shut|is|are|tickets?|prizes?|handles?))|\\b((?:the|this|that|its) (?:" + PARTS + ")) (?:should|could|needs?|must|has to|have to|(?:is|are) (?:too|not) )", said)
 	if hit == null or YourWords._has("^(?:how|why|who|what|where|when|which|do|does|did|is|are|have) |\\b(?:sculpture|statue|drawing|painting|picture|model) of\\b|\\bnext to the door\\b", said):
 		return {}
 	var world := _world()

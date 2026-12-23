@@ -317,6 +317,8 @@ func by_instinct(meant: Dictionary, will: String) -> Array:
 			var like := Cards.a(meant.like)
 			return ["%s is like %s. okay. i can see it now." % [meant.about, like] if cat else "like %s? that i can work with." % like, "idea"] if will == "make" else ["like %s? hm. i'll look, to be sure." % like, "idea"]
 		"change":
+			if about == "" and _m.refer.now_it() == "" and _m.refer.waited_for().is_empty():
+				return ["make what %s? say the name, or show me.|which one should be %s? i don't want to do it to the wrong one." % [meant.word, meant.word] if cat else "%s, sure. which one, though?|make what, exactly, %s? i do things, i don't read minds. much." % [meant.word, meant.word], "idea"]
 			if will == "make":
 				return ["%s. okay. i can see it.|%s. that's better, yes." % [meant.word, meant.word] if cat else "%s? deal.|%s. fine. costs extra.|%s! now it's getting good." % [meant.word, meant.word, meant.word], "idea"]
 			return ["%s %s. hm. i'd have to think about that." % [meant.word, Cards.plural(about)] if cat else "%s? do i look like a shop?" % meant.word, "plain"]
