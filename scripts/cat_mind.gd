@@ -326,8 +326,10 @@ func tick(delta: float) -> void:
 	looks_at_you = maxf(looks_at_you - delta, 0.0)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
 		_timer -= delta
+	if _flight > 0.0 and job.is_empty(): # it dropped what it was working on
+		_flight = 0.0
 	if _flight > 0.0:
-		_flight -= delta / (0.9 if _company.helped <= 0.0 else 0.5)
+		_flight -= delta / (0.9 if _company.helped <= 0.0 else 0.5) * feelings.pace_at(_craft(job))
 		if _flight <= 0.0:
 			_land()
 	if _walking:
@@ -589,10 +591,14 @@ func _decide() -> void:
 
 
 func _choose() -> String:
+	if architect.is_eager(): # nothing stands yet, or somebody is waiting for it
+		return "build"
 	if mine().is_empty():
 		return "piece"
 	if not _presents.is_empty():
 		return "present"
+	if whose == "cat" and _rng.randf() < 0.45 and _order.my_parts().any(func(p: Dictionary) -> bool: return _order._home_lacks(p) != ""):
+		return "furniture" # an empty home isn't one yet
 	if not quirks.needs_comfort().is_empty() and _rng.randf() < 0.7:
 		return "comfort"
 	if _missing != "" and _with_you.errand != _missing and not _world.strain.is_full and _rng.randf() < 0.5:
@@ -1183,13 +1189,7 @@ func _it_was_lucky(item: Dictionary) -> void:
 func _go_to_bed() -> void:
 	thought.forget()
 	_has_bed = false
-	var beds: Array[Transform3D] = []
-	for solid: Node in get_tree().get_nodes_in_group("solids"):
-		if solid is Furniture and solid.kind == "bed" and solid != _node:
-			beds.append(solid.global_transform)
-	for item in _world.items: # it remembers beds that are too far away to be shown
-		if item.type == "furniture" and item.kind == "bed":
-			beds.append(Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], 0, item.at[1])))
+	var beds := _all_of("bed")
 	var o := _world.other_of(whose)
 	for bed in beds:
 		if o and o._has_bed and (o.in_bed or o.doing == "bed_go") and _flat(o._bed.origin).distance_to(_flat(bed.origin)) < 0.6:
@@ -1320,6 +1320,10 @@ func _plan_furniture(only := {}, along := 0) -> void:
 		if not bare.is_empty():
 			parts = bare + parts
 			hall = {}
+	var empty_home := parts.filter(func(p: Dictionary) -> bool: return order._home_lacks(p) != "")
+	if not empty_home.is_empty() and only.is_empty() and along == 0: # it just moved in
+		parts = empty_home + parts
+		hall = {}
 	if not only.is_empty():
 		parts = [only]
 		hall = {}
@@ -1372,9 +1376,28 @@ func _others() -> Array[Vector2]:
 	return all
 
 
-func _easel_is_taken() -> bool:
+## Everywhere something of this kind stands, also where nobody can see it at the moment.
+func _all_of(kind: String) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for solid: Node in get_tree().get_nodes_in_group("solids"):
+		if solid is Furniture and solid.kind == kind and solid != _node:
+			out.append(solid.global_transform)
+	for item in _world.items: # it remembers those that are too far away to be shown
+		if item.type == "furniture" and item.kind == kind and not item.has("lifted"):
+			out.append(Transform3D(Basis(Vector3.UP, int(item.turn) * PI * 0.5), Vector3(item.at[0], 0, item.at[1])))
+	return out
+
+
+func _free_easels() -> Array[Transform3D]:
 	var o := _world.other_of(whose)
-	return o != null and o.job.get("type") == "drawing"
+	var all := _all_of("easel")
+	if o and o.job.get("type") == "drawing":
+		all = all.filter(func(e: Transform3D) -> bool: return _flat(e.origin).distance_to(o._flat(o._easel().origin)) > 0.6)
+	return all
+
+
+func _easel_is_taken() -> bool:
+	return _free_easels().is_empty() and not _all_of("easel").is_empty()
 
 
 ## A moment in which you can see what it's thinking about.
@@ -1409,12 +1432,32 @@ func _settle_on(item: Dictionary, place: Dictionary) -> void:
 func _plan_drawing() -> void:
 	if _easel_is_taken():
 		return
+	var free := _free_easels()
+	if free.is_empty(): # it needs something to draw on first
+		_set_up_an_easel()
+		return
+	free.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return _flat(a.origin).distance_to(_here()) < _flat(b.origin).distance_to(_here()))
 	var item := _new_job("drawing")
+	item.easel = [free[0].origin.x, free[0].origin.z]
 	_add_subject(item)
 	item.paper = _rng.randi() % CanvasBoard.PAPERS.size()
 	if not item.has("map") and not item.recipe.has("flat"):
 		_imagining.draw_like_somebody(item)
 	job = item
+
+
+## Out in the open, not far from the computer, until there's somewhere better.
+func _set_up_an_easel() -> void:
+	var item := _new_job("furniture")
+	item.kind = "easel"
+	item.color = "a89a84"
+	var corner := Vector2(signf(_here().x) if _here().x != 0.0 else 1.0, signf(_here().y) if _here().y != 0.0 else 1.0) * 15.5
+	var spot := _world.ground.find_plot(World.size_of(item), corner, Array(_not_on(), TYPE_VECTOR2, "", null), _rng)
+	if not spot.is_finite():
+		return
+	if _idea.has("recipe") and not _idea.has("map"):
+		_about = _idea.recipe.name # and then it draws that
+	_take_place(item, {"part": -1, "at": spot, "turn": World.turn_toward(spot, Vector2.ZERO), "why": "I need something to draw on. It can stand here.", "new": false})
 
 
 func _think_up_sketch() -> void:
@@ -1497,15 +1540,21 @@ func _side(which: int) -> Vector2:
 	return _world.ground.nearest_free(area.get_center() + front * reach)
 
 
-func _easel() -> Node3D:
-	for solid: Node in get_tree().get_nodes_in_group("solids"):
-		if solid is Furniture and solid.kind == "easel":
-			return solid
-	return null
+## The one it draws on.
+func _easel() -> Transform3D:
+	var all := _all_of("easel")
+	var at := Vector2(job.easel[0], job.easel[1]) if job.get("easel") is Array and job.easel.size() == 2 else _here()
+	var best := Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)) # somebody took it away. Then it holds the paper itself
+	var near := INF
+	for e in all:
+		if _flat(e.origin).distance_to(at) < near:
+			near = _flat(e.origin).distance_to(at)
+			best = e
+	return best
 
 
 func _easel_front() -> Vector2:
-	return _world.ground.nearest_free(_flat(_easel().global_transform * Vector3(0, 0, -1.6)))
+	return _world.ground.nearest_free(_flat(_easel() * Vector3(0, 0, -1.6)))
 
 
 func _begin_work() -> void:
@@ -1516,7 +1565,7 @@ func _begin_work() -> void:
 			_sketching = -1
 		_node = CanvasBoard.new(_sketch, int(job.paper))
 		_world.add_child(_node)
-		_node.global_transform = _easel().global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 1.22, -0.1))
+		_node.global_transform = _easel() * Transform3D(Basis.IDENTITY, Vector3(0, 1.22, -0.1))
 		_node.draw_on(float(job.placed))
 		_node.show_ink()
 		_pause_after = _rng.randf_range(150.0, 500.0)
@@ -1594,13 +1643,23 @@ func _land() -> void:
 		_node.shown_parts = job.placed
 		_site.pile.set_left(1.0 - float(job.placed) / _total())
 	# Mostly steady, sometimes stopping to think. Its mood sets the tempo.
-	_timer = (_rng.randf_range(0.15, 0.6) if job.type == "piece" else _rng.randf_range(1.5, 3.0)) / _look.walk
+	var pace := feelings.pace_at(_craft(job))
+	_timer = (_rng.randf_range(0.15, 0.6) if job.type == "piece" else _rng.randf_range(1.5, 3.0)) / _look.walk / pace
 	if _rng.randf() < 0.05:
-		_timer += _rng.randf_range(2.0, 5.0)
+		_timer += _rng.randf_range(2.0, 5.0) / pace
+
+
+## What kind of work something is. Whoever makes a lot of one kind gets fast at it.
+func _craft(item: Dictionary) -> String:
+	match item.get("type", ""):
+		"drawing": return "drawings"
+		"furniture": return "furniture"
+	var tags := Cards.tags_of(World.name_of(item)) if item.has("recipe") else []
+	return tags[0] if not tags.is_empty() else "odd things"
 
 
 func _draw(delta: float) -> void:
-	var speed := 20.0
+	var speed := 20.0 * feelings.pace_at("drawings")
 	var done: bool = _node.draw_on(speed * delta)
 	job.placed = _node.drawn
 	_pause_after -= speed * delta
@@ -1744,6 +1803,7 @@ func _finish() -> void:
 		item.placed = -1
 	job = {}
 	_node = null
+	feelings.has_built(_craft(item), 1.0)
 	_world.keep(item, node)
 	_after_adding(item)
 	if _try and item.has("tried"):
@@ -1815,6 +1875,7 @@ func _hang() -> void:
 	var board: CanvasBoard = _node
 	job = {}
 	_node = null
+	feelings.has_built("drawings", 1.0)
 	board.add_legs()
 	board.position = Vector3(item.at[0], 1.225, item.at[1])
 	board.rotation = Vector3(0, int(item.turn) * PI * 0.5, 0)

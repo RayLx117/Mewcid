@@ -355,6 +355,8 @@ func from_data(d: Variant) -> void:
 			if r is Dictionary and r.get("for") is String and r.for.length() < 60 and r.get("by") is String:
 				r.words = r.words if r.get("words") is String else ""
 				r.building = r.building if r.get("building") is String else ""
+				if r.has("home") and not Architect.is_a_home(r.home):
+					continue
 				requests.append(r)
 	if not d.get("list") is Array:
 		return
@@ -371,6 +373,8 @@ func from_data(d: Variant) -> void:
 			b.phase = "drawing"
 		if b.has("model") and not (b.model is Array and b.model.size() == 2 and b.model.all(func(v: Variant) -> bool: return v is float and is_finite(v)) and not b.plan.is_empty() and Blueprint.area_of(b.plan).has_point(Vector2(b.model[0], b.model[1]))):
 			b.erase("model")
+		if b.has("home") and not Architect.is_a_home(b.home):
+			b.erase("home")
 		b.merge({"name": "", "for": "", "born": 0.0, "visits": 0, "stakes": 0, "words": "", "building": ""})
 		list.append(b)
 		_note(b)

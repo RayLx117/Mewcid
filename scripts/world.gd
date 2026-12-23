@@ -60,6 +60,7 @@ var watched_from := Vector3.INF # where the camera is, while you are only that, 
 var is_new := false        # nobody was ever here
 var called := ""          # its name
 var entered := true       # false: only there so that something lives behind the main menu, until you make a world of your own
+var bare := true           # it began with nothing but the computer. Older worlds had a corner for the cat from the start
 static var next := {}     # what the next new world is like: {"called", "most"}
 var away := false         # they're living through the time you missed, see away.gd
 var computer: Computer
@@ -127,6 +128,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(presents)
 	if not _load():
 		is_new = true
+		_clear_the_corner()
 		entered = not next.is_empty() or not Menu.first
 		called = next.get("called", "")
 		strain.most = next.get("most", 0)
@@ -143,6 +145,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		order = Order.newborn(self, rng)
 		feelings.write("I woke up here. It's empty. I could put something in it.")
 		mind.begin({})
+		if not alone:
+			arrive()
 	if not away:
 		brain.wake()
 	save()
@@ -290,10 +294,10 @@ func arrive(saved := {}) -> void:
 		spot = ground.nearest_free(Vector2(saved.at[0], saved.at[1]))
 		body.rotation.y = saved.at[2]
 	else:
-		# From far off, where you aren't looking.
+		# From far off, where you aren't looking. In a new world he's nearly there already.
 		var from := Vector2(viewer().x, viewer().z)
 		var behind := Vector2(player.global_basis.z.x, player.global_basis.z.z).normalized()
-		spot = ground.nearest_free((from + behind.rotated(rng.randf_range(-0.8, 0.8)) * 26.0).limit_length(ground.extent - 4.0))
+		spot = ground.nearest_free((from + behind.rotated(rng.randf_range(-0.8, 0.8)) * 26.0).limit_length(ground.extent - 4.0) if not is_new else Vector2.from_angle(rng.randf() * TAU) * 9.0)
 	body.position = Vector3(spot.x, 0, spot.y)
 	get_parent().add_child(body)
 	if get_parent().get("filter"):
@@ -301,8 +305,12 @@ func arrive(saved := {}) -> void:
 	friend = his
 	his.begin(saved.job if is_sound(saved.get("job", {})) and not ground.overlaps_a_wall(area_of(saved.job)) else {})
 	if saved.is_empty():
-		his.feelings.write("I followed the light. It's a tower. There's a cat here, and it has so many things.")
-		feelings.feel("someone else came", {"interest": 0.4, "safety": -0.3, "company": 0.1}, "Someone is here. Small, with a black mask and busy paws. He's looking at my things.")
+		if items.is_empty():
+			his.feelings.write("I followed the light. It's a tower. There's a cat here, and nothing else. No ways, no walls. Somebody has to start.")
+			feelings.feel("someone else came", {"interest": 0.4, "safety": -0.2, "company": 0.1}, "Someone is here. Small, with a black mask and busy paws. He's measuring the floor.")
+		else:
+			his.feelings.write("I followed the light. It's a tower. There's a cat here, and it has so many things.")
+			feelings.feel("someone else came", {"interest": 0.4, "safety": -0.3, "company": 0.1}, "Someone is here. Small, with a black mask and busy paws. He's looking at my things.")
 		feelings.say("someone's here.|who is that?", "surprise", 0.95)
 
 
@@ -802,13 +810,13 @@ func save(wait := true) -> void:
 	for c in ground.paved():
 		stones.append_array([c.x, c.y])
 	var data := {
-		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
+		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "craze": mind.craze.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"pocket": pocket.map(_copy), "you": player.to_data() if player.has_method("to_data") else {}, "job": _copy(mind.job), "presents": presents.to_data(minds()),
-		"home_at": order.parts[0].area[0], "cat": [cat.position.x, cat.position.z, cat.rotation.y],
+		"home_at": 0.0 if bare else order.parts[0].area[0], "cat": [cat.position.x, cat.position.z, cat.rotation.y],
 		"player": [player.position.x if you_were == Vector3.INF else you_were.x, player.position.z if you_were == Vector3.INF else you_were.z, player.rotation.y],
 	}
 	if friend:
@@ -1001,6 +1009,19 @@ func _read(path: String) -> Dictionary:
 	return json.data if json.data.get("version") == VERSION and json.data.get("items") is Array else {}
 
 
+## Nothing stands here yet but the computer.
+func _clear_the_corner() -> void:
+	bare = true
+	for solid: Node3D in get_tree().get_nodes_in_group("solids"):
+		if solid is Computer or not solid.get_parent().name in ["Furniture", "Environment"]:
+			continue
+		var area: Rect2 = solid.ground_area()
+		if area.has_area():
+			ground.remove(area)
+		solid.remove_from_group("solids")
+		solid.queue_free()
+
+
 func _home_as_it_was() -> void:
 	var by := 8.5
 	for solid: Node3D in get_tree().get_nodes_in_group("solids"):
@@ -1078,8 +1099,11 @@ func _load() -> bool:
 		known = data.known if data.get("known") is Dictionary else {}
 		feelings = Feelings.newborn(rng)
 		feelings.from_data(data.get("feelings"))
+		bare = data.get("bare") == true
+		if bare:
+			_clear_the_corner()
 		order = Order.newborn(self, rng)
-		if not data.get("home_at") is float or data.home_at > order.parts[0].area[0] + 1.0: # from when home was right beside the computer
+		if not bare and (not data.get("home_at") is float or data.home_at > order.parts[0].area[0] + 1.0): # from when home was right beside the computer
 			_home_as_it_was()
 		order.from_data(data.get("order"))
 		kept = data.kept if data.get("kept") is Array else []

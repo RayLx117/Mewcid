@@ -10,10 +10,10 @@ extends RefCounted
 ## The cat has one of these, too: it asks for rooms, looks into new ones, goes upstairs and walks in the gardens.
 
 const HIS := ["build", "study", "pedestal", "upstairs", "water", "model", "stroll"]
-const ITS := ["ask_room", "look_in", "upstairs", "stroll"]
-const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "look_in", "water", "model", "stroll"]
-const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_in", "water", "model", "stroll"]
-const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_in_go", "water_go", "model_go", "stroll_go"]
+const ITS := ["ask_room", "ask_home", "look_on", "look_in", "upstairs", "stroll"]
+const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "look_on", "look_in", "water", "model", "stroll"]
+const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll"]
+const GOING := ["measure_out", "sketch_go", "permit_go", "raise_go", "tea_go", "knock_go", "ribbon_go", "carve_go", "up_go", "ask_room_go", "look_on_go", "look_in_go", "water_go", "model_go", "stroll_go"]
 const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knock", "measure_out", "sketch_go", "raise_go", "tea_go", "knock_go"]
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
@@ -96,12 +96,13 @@ func wish(w: Dictionary) -> void:
 		var sum := 0.0
 		for v: float in w.values():
 			sum += v
+		var first := is_beginning()
 		if not site.is_empty(): # half a house doesn't let him go
-			w.build = sum * (1.6 if site.get("wished", "") == "you" else (0.3 if _ago("rest") < 90.0 else 0.75)) # for you he hurries
-		elif not full and _ago("build") > 30.0 and _all().requests.any(func(r: Dictionary) -> bool: return r.by == "you"):
+			w.build = sum * (1.6 if first or site.get("wished", "") != "" else (0.3 if _ago("rest") < 90.0 else 0.75)) # for you he hurries
+		elif not full and (first and _ago("build") > 5.0 or _ago("build") > 30.0 and not _all().requests.is_empty()) and not _next_job(true).is_empty():
 			w.build = sum * 1.6
 		elif not full and _ago("build") > 240.0 and not _next_job(true).is_empty():
-			w.build = sum * (0.8 if not _all().requests.is_empty() else 0.28) * clampf(_ago("build") / 900.0, 0.2, 1.4)
+			w.build = sum * 0.28 * clampf(_ago("build") / 900.0, 0.2, 1.4)
 		if _m._can_surf() and _ago("study") > 700.0:
 			w.study = 3.0 * (1.0 + 0.5 * f.who.open) * clampf(_ago("study") / 1800.0, 0.5, 1.6)
 		if _ago("water") > 420.0 and not _thirsty().is_empty():
@@ -113,6 +114,12 @@ func wish(w: Dictionary) -> void:
 	else:
 		if _m._world.friend == null:
 			return
+		if _wants_a_home() and _ago("ask_home") > 90.0:
+			w.ask_home = 9.0
+		var o := _m._world.other_of(_m.whose)
+		var there := _all().unfinished()
+		if o and not there.is_empty() and there.phase == "work" and Architect.STATES.has(o.doing) and _ago("look_on") > (45.0 if there.get("wished", "") == "cat" else 400.0):
+			w.look_on = (8.0 if there.get("wished", "") == "cat" else 1.6) * up.call(0.7 + 0.5 * f.now.interest + 0.3 * f.them.liking)
 		if _ago("ask_room") > 1500.0 and _wants_a_room() != "":
 			w.ask_room = 5.0 * (0.6 + _m.craze.heat()) * up.call(0.8 + 0.4 * f.them.trust - f.them.hurt)
 		if _ago("look_in") > 300.0 and not _unseen().is_empty():
@@ -146,6 +153,18 @@ func start(what: String) -> bool:
 			if _asks != "" and o:
 				_go("ask_room_go", _near(o._here(), 1.7))
 				ok = true
+		"ask_home":
+			_asks = "home"
+			var o := _m._world.other_of(_m.whose)
+			if o:
+				_go("ask_room_go", _near(o._here(), 1.7))
+				ok = true
+		"look_on":
+			_b = _all().unfinished()
+			ok = not _b.is_empty()
+			_round = 0
+			if ok:
+				_to_a_good_view()
 		"look_in":
 			_b = _unseen()
 			if not _b.is_empty():
@@ -258,20 +277,25 @@ func _manner_for(what: String) -> Dictionary:
 func _next_job(only_look := false) -> Dictionary:
 	var world := _m._world
 	var all := _all()
+	if all.list.size() < Buildings.MOST: # you, then what holds the place together, then whoever wants something
+		for r in all.requests:
+			if r.by == "you":
+				return {"what": "room", "request": r}
+		if is_beginning():
+			return {"what": "street"}
+		if not all.requests.is_empty():
+			return {"what": "room", "request": all.requests[0]}
 	for b in all.done():
 		if b.has("part") and _new_ways(b).size() > 0:
 			return {"what": "doorway", "b": b}
 	if all.list.size() >= Buildings.MOST:
 		return {}
-	for r in all.requests:
-		if r.by == "you" or not _workshop().is_empty():
-			return {"what": "room", "request": r}
 	var bare := []
 	for p in world.order.parts:
 		if p.kind == "things" and all.of_part(int(p.id)).is_empty() and _f().age - p.get("no_house", -1e5) > 2500.0:
 			var n := world.order.members(p).size()
 			if n >= 2 or (n == 1 and _f().age - p.born > 500.0):
-				bare.append([n + (2.0 if Order.keeper_of(p) == "raccoon" else 0.0), p])
+				bare.append([n + (2.0 if Order.keeper_of(p) == "raccoon" else 0.0) + (9.0 if _is_about_what_it_loves(p) else 0.0), p])
 	if _workshop().is_empty() and _f().age > 40.0: # a builder needs a workshop before anything else
 		return {"what": "workshop"}
 	var houses := all.done().filter(func(b: Dictionary) -> bool: return b.plan.kind == "house").size()
@@ -315,6 +339,34 @@ func _next_job(only_look := false) -> Dictionary:
 	return could[_m._rng.randi() % could.size()] if not could.is_empty() else {}
 
 
+## The middle and the four long ways come before everything else.
+func is_beginning() -> bool:
+	if not _m._world.bare or not _his():
+		return false
+	var there := {}
+	for b in _all().list:
+		var plan := Buildings.plan_of(b)
+		if plan.kind == "street":
+			there[plan.key] = true
+	return not there.has_all(["lobby", "long 0", "long 1", "long 2", "long 3"])
+
+
+## Whether he'd rather go on with it now than do anything else: the first ways, or what somebody asked him for.
+func is_eager() -> bool:
+	if not _his() or _f().now.energy < -0.6 or _m._world.strain.is_full:
+		return false
+	if is_beginning():
+		return _all().list.is_empty() or _m._rng.randf() < 0.85
+	var waits: bool = _all().unfinished().get("wished", "") != "" or _all().unfinished().is_empty() and not _all().requests.is_empty()
+	return waits and _ago("build") > 15.0 and _ago("rest") > 60.0 and _m._rng.randf() < 0.6
+
+
+## What the cat can't stop thinking about gets its walls first.
+func _is_about_what_it_loves(p: Dictionary) -> bool:
+	var loves: String = _m._world.mind.feelings.obsession
+	return loves != "" and _m._world.order.members(p).any(func(i: Dictionary) -> bool: return i.has("recipe") and World.name_of(i) == loves)
+
+
 ## An early one, now that he knows more.
 func _could_be_better() -> Dictionary:
 	var best := {}
@@ -350,6 +402,7 @@ func _new_ways(b: Dictionary) -> Array:
 
 ## Takes up the site there is, or begins a new one.
 func _go_on() -> bool:
+	_wake()
 	_b = _all().unfinished()
 	_flaw = -1
 	if _b.is_empty() and not _all().requests.is_empty() and _m._can_surf():
@@ -403,6 +456,14 @@ func _begin(job: Dictionary) -> bool:
 				var asked := Manner.read(r.words, r.building)
 				return _new_garden(asked.get("garden", GREENS[r.building]), r.for if r.for != r.building else "", r.by)
 			var grand: Array = GRAND.get(r.get("building", ""), [])
+			if r.has("home"):
+				var home := world.order.start_home(r.home, rng)
+				if home.is_empty():
+					return false
+				_ordered = r
+				_b = _new_house(home, "", r.by)
+				_ordered = {}
+				return not _b.is_empty()
 			var p := order.start_room(r.for, rng, Vector2i(grand[0], grand[1]) if not grand.is_empty() else Vector2i.ZERO)
 			if p.is_empty() and not grand.is_empty(): # no room for that much of it
 				p = order.start_room(r.for, rng)
@@ -573,8 +634,13 @@ func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 		p.no_house = _f().age
 		return {}
 	var b := all.begin(plan, {"part": int(p.id), "name": p.name, "for": about, "wished": by, "words": _ordered.get("words", ""), "building": _ordered.get("building", "")})
+	if _ordered.has("home"):
+		b.home = _ordered.home
 	_changed_mind = false
 	_since.site = _f().age
+	if _ordered.has("home"):
+		_f().feel("he found a spot for the cat's home", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, "This is where the cat will live. I turned around on it three times, like a cat would. It's right.")
+		return b
 	_f().feel("he found his next building", {"interest": 0.25, "joy": 0.1}, ("The cat wants a room for %s. I know exactly how. No I don't. But I will.|A room for %s! I've been waiting for somebody to ask." % [about, about]) if by == "cat" else ("%s asked for a room for %s. A real order!" % [Senses._first(_f().your_name()), about] if by == "you" else "\"%s\" stands out in the open like a table in a field. It needs walls.|There's no roof over \"%s\". That can't stay like that." % [p.name, p.name]))
 	return b
 
@@ -590,6 +656,8 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 		if not quirks.has(other) and rng.randf() < 0.6:
 			quirks.append(other)
 		var m := _manner_for(about)
+		if _ordered.get("home") is Dictionary: # it said exactly how
+			m = Manner.with(m, _ordered.home.how, 1.0, rng)
 		if _ordered.get("words", "") != "": # the way you said it
 			var asked := Manner.read(_ordered.words, _ordered.building)
 			if not asked.is_empty():
@@ -660,6 +728,8 @@ func next(doing: String) -> void:
 			_m._be("stroll", _m._rng.randf_range(5.0, 11.0))
 		"stroll": _walk_on()
 		"ask_room_go": _ask()
+		"look_on_go": _m._be("look_on", _m._rng.randf_range(14.0, 30.0))
+		"look_on": _watched()
 		"ask_room": _m._rest()
 		"look_in_go": _look_around()
 		"look_in": _seen_enough()
@@ -792,7 +862,7 @@ func _drawn() -> void:
 	var p := _m._world.order.part(int(_b.get("part", -1)))
 	if not _changed_mind and _b.plan.is_empty() and not p.is_empty() and _m._rng.randf() < 0.3:
 		_changed_mind = true
-		_ordered = _b if _b.get("words", "") != "" else {}
+		_ordered = _b if _b.get("words", "") != "" or _b.has("home") else {}
 		var plan := _draw_house(p, _b.for, not _b.next.get("loft", {}).is_empty())
 		_ordered = {}
 		if not plan.is_empty():
@@ -893,6 +963,11 @@ func _to_work() -> void:
 	_go("raise_go", spot)
 
 
+## What he gets faster at: houses, streets, gardens, arches, each for itself.
+func craft() -> String:
+	return {"house": "houses", "street": "streets", "garden": "gardens", "arcade": "arches"}.get(_plan().kind, "houses")
+
+
 func _nobody_in_the_way(s: Buildings.Shown) -> bool:
 	var there: Array[Vector2] = _m._others()
 	return not Blueprint.solids(_b.next).any(func(r: Rect2) -> bool: return there.any(func(p: Vector2) -> bool: return r.grow(0.72).has_point(p)))
@@ -909,7 +984,7 @@ func _raise(delta: float) -> void:
 		_tapped = 0.55
 		_m.cat.tap()
 	while _wait <= 0.0 and s.left() > 0:
-		_wait += EVERY
+		_wait += EVERY / _f().pace_at(craft())
 		var stage := s.stage()
 		var there := s.next_spot()
 		_spot = there
@@ -956,7 +1031,7 @@ func _part_is_done(stage: int) -> void:
 		f.write("Enough for now. It won't run away. It has a foundation.")
 		_m._rest()
 	else:
-		_m._be("stand_back", r.randf_range(2.0, 4.0))
+		_m._be("stand_back", r.randf_range(2.0, 4.0) / _f().pace_at(craft()))
 
 
 # 5. He goes around and knocks on everything. Something is always not straight.
@@ -1030,6 +1105,7 @@ func _is_finished() -> void:
 	var plan := _plan()
 	_all().complete(_b)
 	built += 1
+	f.has_built(craft(), 1.0 if first else 0.4)
 	counts.finished = counts.get("finished", 0) + 1
 	_b.changed = f.age
 	if first:
@@ -1045,7 +1121,10 @@ func _is_finished() -> void:
 			f.write({"crooked window": "One window hangs a little. I saw it. It stays. It's looking at something.", "odd block": "There's one block in there that doesn't belong. That's how it knows it's mine.", "mouse door": "I made a small door as well. Nobody asked. Somebody small will be glad.",
 				"door to nowhere": "One door goes nowhere. It isn't a mistake. It's a door that's resting.", "stairs to nowhere": "There are four steps on the outside that lead to the wall. In case the wall wants to come down.", "patchwork": "One side came out in another color. I ran out, and then I liked it.",
 				"too many lamps": "Five lamps. One would have been enough. But then there would be only one.", "one short corner": "One corner is shorter than the others. It's still growing."}.get(q, ""))
-		if _b.get("wished", "") == "cat":
+		if _b.has("home"):
+			world.mind.feelings.feel("it has a home", {"joy": 0.45, "them.liking": 0.18, "them.trust": 0.15, "safety": 0.4, "calm": 0.2}, "I have a home. It has %s, like I said. Now I'll put my things in it." % Manner.told(plan.manner))
+			world.mind.feelings.say("that's my home.", "happy", 0.95)
+		elif _b.get("wished", "") == "cat":
 			world.mind.feelings.feel("it got the room it asked for", {"joy": 0.4, "them.liking": 0.15, "them.trust": 0.12, "safety": 0.15}, "He built it. A whole room for %s. Everything about %s can live there now." % [_b.for, _b.for])
 			world.mind.feelings.say("it has a room now.", "happy", 0.95)
 	else:
@@ -1262,10 +1341,88 @@ func _wants_a_room() -> String:
 	return name if world.made_by(_m.whose).size() >= 6 else ""
 
 
+## A home, once there is somebody who builds, and once it has looked around a little.
+func _wants_a_home() -> bool:
+	return _m._world.bare and _f().age > 100.0 and not _m._world.strain.is_full and not _all().requests.any(func(r: Dictionary) -> bool: return r.has("home")) \
+			and not _m._world.order.parts.any(func(p: Dictionary) -> bool: return p.kind == "home")
+
+
+## How its home has to be. That comes from who it is, and the rest is its own whim: {"tiles", "hue", "things": what stands in it, "how": a part of a manner}
+func home_wish() -> Dictionary:
+	var f := _f()
+	var rng := _m._rng
+	var who: Dictionary = f.who
+	var lean := func(key: String, wild := 0.25) -> float: return clampf(0.5 + 0.5 * who.get(key, 0.0) + rng.randfn(0.0, wild), 0.0, 1.0)
+	var big: float = lean.call("bold")
+	var hue := rng.randf()
+	var how := {"name": "what the cat said", "high": lerpf(Manner.RANGES.high[0], Manner.RANGES.high[1], lean.call("open")), "windows": lean.call("open"), "green": lean.call("kind"), "eaves": 0.85 * lean.call("patient"), "steep": rng.randf_range(0.2, 1.0),
+		"roof": Manner.ROOFS[rng.randi() % 9], "opening": Manner.OPENINGS[rng.randi() % 4], "pane": Manner.PANES[rng.randi() % 4], "colors": []}
+	for row: Array in [[0.0, 0.2, 0.66], [0.07, 0.24, 0.82], [0.42, 0.32, 0.5], [0.55, 0.45, 0.7]]:
+		how.colors.append(Color.from_ok_hsl(fposmod(hue + row[0], 1.0), row[1], row[2]).to_html(false))
+	var things := ["bed", "notebook", "lamp"]
+	for row: Array in [["rug", "patient"], ["shelf", "tidy"], ["easel", "open"], ["blocks", "playful"], ["stool", "patient"], ["bench", "kind"]]:
+		if lean.call(row[1]) > 0.42:
+			things.append(row[0])
+	return {"tiles": [5 + roundi(big * 2.4), 5 + roundi(lean.call("bold") * 2.4)], "hue": hue, "things": things, "how": how}
+
+
+static func is_a_home(w: Variant) -> bool:
+	return w is Dictionary and w.get("tiles") is Array and w.tiles.size() == 2 and w.get("things") is Array and not w.things.is_empty() and w.get("hue") is float and w.get("how") is Dictionary \
+			and Manner.is_sound(Manner.born(RandomNumberGenerator.new()).merged(w.how, true)) and w.how.has_all(["roof", "windows", "opening"])
+
+
+## In its words.
+static func home_told(wish: Dictionary) -> String:
+	var out: Array[String] = [Manner.told(wish.how).get_slice(" and ", 0)]
+	out.append("a lot of windows" if wish.how.windows > 0.66 else ("some windows" if wish.how.windows > 0.33 else "hardly any windows"))
+	out.append("%d steps wide" % roundi(wish.tiles[0] * Halls.TILE / 0.7))
+	return "%s, %s, %s, and room for %s" % (out + [Feelings.a(wish.things[-1])])
+
+
+func _ask_for_a_home(o: CatMind) -> void:
+	var wish := home_wish()
+	_all().requests.append({"for": "home", "by": "cat", "at": _f().age, "words": "", "building": "home", "home": wish})
+	_spot = o.cat.position + Vector3(0, 1.0, 0)
+	_f().feel("it asked for a home", {"interest": 0.2, "safety": 0.1, "them.liking": 0.04}, "I told him how my home has to be. %s. He wrote it on his paw." % Senses._first(home_told(wish)))
+	_f().say("i need a home. with %s." % Manner.told(wish.how).get_slice(" and ", 0), "idea", 0.95)
+	o.feelings.feel("the cat asked him for its home", {"joy": 0.25, "pride": 0.25, "interest": 0.25, "them.liking": 0.06}, "The cat wants a home, and I get to build it! %s. It was very exact about it." % Senses._first(home_told(wish)))
+	o.feelings.say("your home! i won't forget anything.", "happy", 0.9)
+	_m._be("ask_room", 7.0)
+
+
+## Somewhere beside the site, where one sees it all and is in nobody's way.
+func _to_a_good_view() -> void:
+	var a := _area()
+	var c := a.get_center()
+	var way := (_m._here() - c).normalized().rotated(_m._rng.randf_range(-0.7, 0.7))
+	_go("look_on_go", c + way * (a.size.length() * 0.5 + 2.6))
+
+
+func _watched() -> void:
+	_round += 1
+	var there := _all().unfinished()
+	if there.is_empty() or int(there.id) != int(_b.id):
+		_m._rest()
+		return
+	var f := _f()
+	var mine: bool = there.get("wished", "") == "cat"
+	f.feel("it watched him build", {"interest": 0.1, "calm": 0.06, "them.liking": 0.03}, ("That's going to be \"%s\". I watched him for a while. He talks to the blocks.|I sat and watched \"%s\" get bigger. Every block goes click." if mine else "He's building \"%s\". I don't know what it's for. I like how he does it.").replace("%s", there.name) if _m.senses.ready_for("watched him", 500.0) else "")
+	if _round < 3 and mine and _m._rng.randf() < 0.6: # from the other side
+		_to_a_good_view()
+		return
+	_m._rest()
+
+
 func _ask() -> void:
 	var o := _m._world.other_of(_m.whose)
 	if o == null or _asks == "":
 		_m._rest()
+		return
+	if _asks == "home":
+		if _wants_a_home():
+			_ask_for_a_home(o)
+		else:
+			_m._rest()
 		return
 	request(_asks, "cat")
 	_spot = o.cat.position + Vector3(0, 1.0, 0)
@@ -1368,6 +1525,12 @@ func look_at() -> Vector3:
 			if not _b.is_empty():
 				var c := _area().get_center()
 				return Vector3(c.x, 1.8, c.y)
+		"look_on":
+			var o := _m._world.other_of(_m.whose)
+			if o and Architect.STATES.has(o.doing) and fposmod(_f().age, 9.0) < 5.0: # him, then what he makes
+				return o.cat.position + Vector3(0, 0.8, 0)
+			var s := _all().shown(_b) if _all().list.has(_b) else null
+			return s.next_spot() if s and s.left() > 0 else Vector3(_area().get_center().x, 1.4, _area().get_center().y)
 		"carve": return World.middle_of(_item) if not _item.is_empty() else Vector3.INF
 		"look_in":
 			var a := _f().age * 0.5

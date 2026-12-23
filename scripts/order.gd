@@ -13,7 +13,7 @@ const HOME := 0               # the part that was here from the start
 const TRIES := 34
 const EDGES := ["wall", "window", "lights"]
 const WALL := 3.15            # metres of room one piece of wall takes
-const BY_THE_WALL := ["shelf", "bed", "lamp", "bench"]
+const BY_THE_WALL := ["shelf", "bed", "lamp", "bench", "easel", "notebook"]
 const AROUND := ["bench", "stool", "lamp", "stool"] # what comes to a piece in the middle of a place
 const FURTHEST := 100.0       # metres from the computer
 
@@ -38,6 +38,8 @@ static func newborn(world: World, rng: RandomNumberGenerator) -> Order:
 	for key: String in o.eye:
 		o.eye[key] = clampf(o.eye[key] + rng.randfn(0.0, 0.42), -1.0, 1.0)
 	o.fence = ["low wall", "hedge", "posts", "stones"][rng.randi() % 4]
+	if world.bare: # it asks for a home when it wants one, see architect.gd
+		return o
 	o.parts.append({"id": HOME, "name": "home", "kind": "home", "area": [-22.4, -13.1, 9.4, 10.6], "door": [-12.8, -4.4], "color": "8a7c92",
 			"why": "This was here when I woke up.", "born": 0.0, "looked": 0.0, "way": false})
 	return o
@@ -308,7 +310,7 @@ func centerpiece(p: Dictionary) -> Dictionary:
 ## -1 to 1: does it stand where one would expect it? Pictures and pieces near a wall, looking in. The one that matters most
 ## in the middle, with room to walk around it. Nothing in front of the way in.
 func sense(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> float:
-	if p.kind != "things" or posmod(int(item.get("seed", 1)), 9) == 0 and _world.buildings.of_part(int(p.id)).is_empty(): # this one it puts where it likes
+	if not p.kind in ["things", "home"] or posmod(int(item.get("seed", 1)), 9) == 0 and _world.buildings.of_part(int(p.id)).is_empty(): # this one it puts where it likes
 		return 0.0
 	var room := area(p)
 	var c := room.get_center()
@@ -344,7 +346,7 @@ func _facing(item: Dictionary, spot: Vector2, p: Dictionary, others: Array) -> V
 	var room := area(p)
 	var c := room.get_center()
 	var size := World.size_of(item)
-	if p.kind == "things" and spot.distance_to(c) > 2.0:
+	if p.kind in ["things", "home"] and spot.distance_to(c) > 2.0:
 		var best := INF
 		var into := c
 		for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
@@ -563,7 +565,7 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := V
 	if whose != "cat":
 		p.by = whose
 	parts.append(p)
-	if kind == "things":
+	if kind in ["things", "home"]:
 		p.aisle = snappedf(at.distance_to(c) - rng_of(p).randf_range(2.6, 3.4), 0.05)
 		_world.ground.add(_aisle(p), true, 0.35)
 	if reach() > _world.ground.extent - 4.0:
@@ -583,6 +585,32 @@ func start_room(what: String, rng: RandomNumberGenerator, tiles := Vector2i.ZERO
 	p.word = what
 	p.for = what
 	return p
+
+
+## Where it wants to live. wish: see Architect.home_wish.
+func start_home(wish: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var spot := Rect2()
+	for less in 3:
+		spot = find_plot(Vector2(maxi(int(wish.tiles[0]) - less, 5), maxi(int(wish.tiles[1]) - less, 5)) * Halls.TILE, {}, {}, rng)
+		if spot.size.x > 0.0:
+			break
+	if spot.size.x <= 0.0:
+		return {}
+	var p := _add_part(spot, "home", Color.from_ok_hsl(wish.hue, 0.35, 0.6), "This is where I live. I said how it has to be.")
+	p.name = "home"
+	p.wants = wish.things.duplicate()
+	return p
+
+
+## What is still missing in its home, as a kind of furniture. Nothing goes in before the walls stand.
+func _home_lacks(p: Dictionary) -> String:
+	var b := _world.buildings.of_part(int(p.id))
+	if not p.get("wants") is Array or b.is_empty() or b.phase != "done":
+		return ""
+	for need: Variant in p.wants:
+		if need is String and Furniture.PARTS.has(need) and furnishings(p, need).is_empty():
+			return need
+	return ""
 
 
 static func rng_of(p: Dictionary) -> RandomNumberGenerator:
@@ -735,6 +763,8 @@ static func color_word(c: Color) -> String:
 func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 	if p.kind == "garden": # everything in there is his
 		return ""
+	if p.kind == "home" and p.has("wants") and _home_lacks(p) != "":
+		return _home_lacks(p)
 	var n := members(p).size()
 	var builder := _has_a_builder()
 	if furnishings(p, "sign").is_empty() and (n >= 2 or p.kind != "things"):
@@ -914,7 +944,7 @@ func bare() -> int:
 	for p in my_parts():
 		if p.kind == "garden":
 			continue
-		count += int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and not _has_a_builder() and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
+		count += (3 if p.kind == "home" and _home_lacks(p) != "" else 0) + int(furnishings(p, "sign").is_empty()) + int(p.kind != "home" and members(p).size() >= 3 and not _has_a_builder() and (furnishings(p, "wall").size() + furnishings(p, "window").size() if is_room(p) else furnishings(p, fence).size()) < 3)
 	return count
 
 
@@ -1037,7 +1067,7 @@ func from_data(data: Variant) -> void:
 		for p: Variant in data.parts:
 			if p is Dictionary and p.get("area") is Array and p.area.size() == 4 and p.get("door") is Array and p.has_all(["id", "name", "kind", "color", "why", "born", "looked", "way"]) and part(int(p.id)).is_empty():
 				parts.append(p)
-			elif p is Dictionary and int(p.get("id", -1)) == HOME:
+			elif p is Dictionary and int(p.get("id", -1)) == HOME and not parts.is_empty():
 				parts[0].way = p.get("way", false) == true
 				if p.has("floor"):
 					parts[0].floor = p.floor

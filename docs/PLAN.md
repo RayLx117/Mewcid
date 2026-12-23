@@ -565,12 +565,19 @@ world turns out different and none gets stuck.
 1. **Worlds.** Main menu: Settings, and Worlds (saved worlds to open, or a new one). A new world has its own settings: its name, its size (at how many
    things they start to replace instead of add), and the creator: link an AI, start its session, see it answer, then create the world.
 2. **The creator link.** The game calls the session directly, and it answers by itself. The settings around it are in the same place.
+   The session gets a good first note from the game: that it works on a living game, how the game's building blocks work and what can be added with them, that
+   what it makes goes in live, and that it should be light: few tokens, no testing. It judges every wish first. *Light*: it just makes it. *Heavy* (like a new
+   mechanic): it writes back what that takes, and you say yes or no in the game. Two separate checkboxes: do light ones by itself, do heavy ones by itself.
+   You can ask the creator for things and mechanics as well.
 3. **A bare start.** Only the computer, the cat and the raccoon. The raccoon builds the middle first, then the paths and what else holds the place
    together, and only then buildings. The cat asks him for its home and says how it should be. Until then it surfs and makes things out in the open.
    When it has an idea or an interest, his building for it comes first; it waits near him and watches.
 4. **Interests.** A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
    creator. A limit on how much is made about one thing, then something else; it may come back to it once in a while. Rabbit holes along related things, but
    now and then something random again. News as one of the sources.
+   **Never a list that was made beforehand** (your rule): a big random number is rolled, and it lands on whatever page of the internet has that number. Every
+   page of Wikipedia has one, up to about 80 million; other sources that can deal a random page come beside it. The things they could picture from
+   the start (mushroom, lighthouse...) are no interests any more, only shapes for when there is no internet.
 5. **Browser.** Not the strict search any more. Results with an AI answer at the top that they can read from. "I'm feeling lucky", only more random, and they
    needn't take the first thing they land on. Search is for digging deeper. You see them go from page to page. More time at the computer, more reasons to be there.
    They look at pictures. Bookmarks that are easy for you, too.
@@ -580,7 +587,15 @@ world turns out different and none gets stuck.
    - *Cat* and *Raccoon*, only for you: their journal, what they're into, what they plan (and how a building should be). You can change, add and take away there.
      They can't open what is about themselves.
 7. **Talking.** They understand almost anything you say, also "I told you to build this, I want it different now". They ask back when they aren't sure. They can
-   put first what you ask for. Nothing they say is written in advance. Help from outside (the linked AI) may think for them.
+   put first what you ask for. It's the same skill as reading: a small AI that understands an AI answer on the web also understands you.
+   Nothing they say is written in advance.
+   Talking is part of everything: what you say changes how they feel, what they want and what they do, and what happens around you is something to talk about.
+   The measure: *"Can I show you something?"* It comes over. You hand it a camera, or anything else that exists here. *"Oh, what's this?"* *"A camera."*
+   Then it asks you what that does, or goes and looks it up, and from then on it knows, has a feeling about it, and may use it, build one or wish for more.
+   How: an AI is told who it is in this game, what is around it, what it holds, feels and remembers, and everything it could do right now (made from the
+   game's own list of what is possible, so whatever gets added is in there by itself). It answers with the words *and* with what happens: feelings, something
+   to do, something to remember, a question, a wish. The game checks that and does it. The small AI on the computer answers right away; for the hard
+   ones there can be a second, smarter one behind the link. That was one example; it has to hold for everything there is. Help from outside (the linked AI) may think for them.
 
 **Right after, or in between where it fits**
 

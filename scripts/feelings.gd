@@ -46,6 +46,8 @@ var _used := {"joy": 0.0, "interest": 0.0, "pride": 0.0, "calm": 0.0}
 var _lately := {"joy": 0.0, "pride": 0.0, "interest": 0.0, "company": 0.0} # how much of it came in the last minutes
 ## How good it has become at things, 0 to 1.
 var practice := {}
+## How many of each kind of thing it has built. The more of them, the faster its paws.
+var craft := {}
 var into := ""                  # its special interest, see craze.gd
 var into_says := ""             # the last thing it found out about it
 var obsession := ""             # the subject that won't let go of it, if there is one
@@ -346,6 +348,20 @@ func judge(kind: String, subject: String, design: Design, colors: Array, rng: Ra
 	return {"score": score, "reason": reason}
 
 
+## How fast it builds something of this kind: 1.4 the first time, up to 4 for somebody who never did anything else.
+func pace_at(kind: String) -> float:
+	return minf(1.4 + 0.45 * log(1.0 + craft.get(kind, 0.0) * 0.5) / log(2.0), 4.0)
+
+
+## much: a whole one is 1.
+func has_built(kind: String, much: float) -> void:
+	var before: float = craft.get(kind, 0.0)
+	craft[kind] = before + much
+	for step: float in [4.0, 12.0, 30.0, 80.0]:
+		if before < step and craft[kind] >= step:
+			feel("its paws know how that goes now", {"pride": 0.15, "calm": 0.05}, "That was number %d in \"%s\". My paws do it by themselves now.|\"%s\" is easy by now. I noticed I was humming." % [int(step), kind, kind] if step != 4.0 else "I'm getting faster at \"%s\"." % kind)
+
+
 ## Making something uses up the wish to make it, and wakes the wish for what goes with it.
 func made(subject: String, score: float) -> String:
 	var s := _meet(subject)
@@ -501,7 +517,7 @@ static func plural(name: String) -> String:
 
 # --- Saving --------------------------------------------------------------------------------
 
-const _SAVED := ["obsession", "now", "who", "you", "them", "subjects", "taste", "habits", "practice", "wonders", "reasons", "notes", "age"]
+const _SAVED := ["obsession", "now", "who", "you", "them", "subjects", "taste", "habits", "practice", "craft", "wonders", "reasons", "notes", "age"]
 
 
 func to_data() -> Dictionary:
@@ -527,6 +543,10 @@ func from_data(d: Variant) -> void:
 			for k: Variant in d[key]:
 				if d[key][k] is float and is_finite(d[key][k]):
 					get(key)[str(k)] = clampf(d[key][k], 0.0, 1.0)
+	if d.get("craft") is Dictionary:
+		for k: Variant in d.craft:
+			if d.craft[k] is float and is_finite(d.craft[k]):
+				craft[str(k)] = clampf(d.craft[k], 0.0, 1e6)
 	if d.get("subjects") is Dictionary:
 		for name: Variant in d.subjects:
 			var s: Variant = d.subjects[name]

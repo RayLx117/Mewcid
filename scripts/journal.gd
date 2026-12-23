@@ -343,7 +343,7 @@ func _find_target() -> void:
 		var to := area.get_center() - here
 		if here.distance_to(close_by) < best and facing.dot(to.normalized()) > 0.8:
 			best = here.distance_to(close_by)
-			_target = {"item": item, "name": Senses._first(World.name_of(item))}
+			_target = {"item": item, "name": Senses._first(World.name_of(item))} if item.get("kind", "") != "notebook" else {"notebook": true, "spot": Vector3(item.at[0], 1.1, item.at[1])}
 	var straight: Dictionary = main.carrying.aimed() if main.carrying else {}
 	if not straight.is_empty(): # what you look at counts more than what is next to you
 		_target = {"item": straight, "name": Senses._first(World.name_of(straight))}

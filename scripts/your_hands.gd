@@ -92,7 +92,8 @@ func spot() -> Vector2:
 func _process(delta: float) -> void:
 	_reach_out(delta)
 	if not _petition().is_empty() and question.is_empty() and not main.panel.visible and not main.player.seated:
-		_shown[int(_petition().id)] = _shown.get(int(_petition().id), 0.0) + delta
+		var seen := "%s %s" % [int(_petition().id), _petition().state]
+		_shown[seen] = _shown.get(seen, 0.0) + delta
 	var quiet: bool = main.panel.visible or main.player.seated and doing != "draw" and not _field.visible
 	visible = not quiet
 	Chat.keep_writing(_field)
@@ -549,8 +550,8 @@ var _shown := {}                 # wish -> how long you could see it, in seconds
 
 ## A wish of theirs that needs your word first, see creator.gd. After a while it only waits in the menu.
 func _petition() -> Dictionary:
-	for a: Dictionary in main.world.creator.waiting("waiting"):
-		if _shown.get(int(a.id), 0.0) < 40.0:
+	for a: Dictionary in main.world.creator.waiting("heavy") + main.world.creator.waiting("waiting"):
+		if _shown.get("%s %s" % [int(a.id), a.state], 0.0) < 40.0:
 			return a
 	return {}
 
@@ -566,6 +567,8 @@ func _asked() -> String:
 		return "G   join in"
 	if question.is_empty():
 		var a := _petition()
+		if a.get("state") == "heavy":
+			return "Claude looked at \"%s\", and it's a big one.\n%s\nY   make it            N   not now" % [a.doing, a.get("takes", "")]
 		return "The %s wants to try %s, and it can't be done here yet.\nY   ask the creator            N   no" % [Creator.names(a.by).trim_prefix("the "), a.doing] if not a.is_empty() else ""
 	match question.kind:
 		"yes": return "Y   yes            N   no"

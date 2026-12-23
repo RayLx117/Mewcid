@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -51,6 +51,8 @@ func _run() -> void:
 	if part in ["", "pastimes"]:
 		_check_reading_pastimes()
 		await _check_pastimes(number)
+	if part in ["", "bare"]:
+		await _check_bare(number)
 	if part in ["", "visions"]:
 		await _check_visions(number)
 	if part in ["", "you"]:
@@ -96,6 +98,9 @@ func _open_world(moving := false) -> Node3D:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	main.get_node("Cat/Mind").set_process(moving)
 	root.add_child(main)
+	if main.world and main.world.friend and not moving: # he's there from the beginning
+		main.world.friend.set_process(false)
+		main.world.friend.with_pictures = false
 	return main
 
 
@@ -1686,6 +1691,10 @@ func _check_controls() -> void:
 	await _frames(2)
 	_check(not main.filter.enabled, "F turns the filter off")
 	_key(KEY_F, false)
+	for row: Array in [["notebook", -21.7, -3.2], ["bed", -21.1, -11.0], ["wall", -14.5, -13.0]]: # what stands in a home, later on
+		var thing := {"type": "furniture", "kind": row[0], "color": "8a7a68", "at": [row[1], row[2]], "turn": 3 if row[0] != "wall" else 0, "care": 1.0, "fondness": 0.5, "placed": -1, "seed": 1}
+		main.world.reserve(thing)
+		main.world.keep(thing, main.world.spawn(thing))
 	player.position = Vector3(-20.1, 0, -3.2)
 	player.look_at(player.position + Vector3(-1, 0, 0))
 	await _frames(3)
@@ -1772,13 +1781,85 @@ func _check_controls() -> void:
 			[Vector3(-0.4, 0, 5), Vector3(0, 0, -1), "the computer"]]:
 		player.position = run[0]
 		player.look_at(player.position + run[1])
+		main.world.tiles._look_around()
+		for i in 300:
+			await _frames(1)
+			if main.world.tiles.is_settled():
+				break
 		_key(KEY_W, true)
 		_key(KEY_SHIFT, true)
 		await _frames(90)
 		_key(KEY_W, false)
 		_key(KEY_SHIFT, false)
-		_check(player.position.z > -13.4 and player.position.x > -22.7 and _touching(player, 0.25) == "", "can't walk through " + run[2])
+		_check(player.position.z > -13.4 and player.position.x > -22.7 and _touching(player, 0.25) == "", "can't walk through %s (%s, %s)" % [run[2], player.position, _touching(player, 0.25)])
 		_check(player.position.distance_to(main.cat.position) > 0.5, "stays out of the cat, at " + run[2])
+	await _close_world(main)
+	_clear_folder()
+
+
+# --- An empty beginning ---------------------------------------------------------------------
+
+## Only the computer and the two of them. He lays out the middle, then the long ways, and then the cat gets the home it asked for.
+func _check_bare(number: int) -> void:
+	Pastime.ahead = 0.0
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var it: CatMind = main.mind
+	it.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	it.use_rng_seed(number)
+	_check(world.bare and world.items.is_empty() and world.buildings.list.is_empty() and main.get_node("Furniture").get_child_count() == 0 and main.has_node("Computer"), "a new world has nothing in it but the computer")
+	if world.friend == null:
+		world.arrive()
+	var he: CatMind = world.friend
+	he.with_pictures = false
+	he.use_rng_seed(number + 100)
+	var order: Array = []
+	var home := func(w: World) -> Dictionary:
+		for b: Dictionary in w.buildings.list:
+			if b.has("home"):
+				return b
+		return {}
+	var time := 0.0
+	while time < 4200.0 and home.call(world).is_empty():
+		for i in 200:
+			it.tick(CatMind.STEP)
+			he.tick(CatMind.STEP)
+		time += 200 * CatMind.STEP
+		for b: Dictionary in world.buildings.list:
+			if not order.has(str(b.get("name", ""))):
+				order.append(str(b.get("name", "")))
+		await process_frame
+	var b: Dictionary = home.call(world)
+	print("      ", order, " after %d min" % int(time / 60.0))
+	_check(not b.is_empty(), "the cat has the home it asked for (%d min)" % int(time / 60.0))
+	_check(order.size() > 5 and order[0].contains("lobby") and order.slice(1, 5).all(func(n: String) -> bool: return n.contains("long")), "the middle came first, then the four long ways")
+	var most := 0.0
+	for kind: String in he.feelings.craft:
+		most = maxf(most, he.feelings.pace_at(kind))
+	_check(most > he.feelings.pace_at("something he never made") + 0.1, "and he got faster at what he does often: %s" % he.feelings.craft)
+	var how: Dictionary = b.get("home", {}).get("how", {}).duplicate(true)
+	var craft: int = he.feelings.craft.size()
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	world = main.world
+	b = home.call(world)
+	_check(world.bare and main.get_node("Furniture").get_child_count() == 0 and not b.is_empty() and str(b.home.how.get("roof")) == str(how.get("roof")) and world.friend.feelings.craft.size() == craft, "all of that is still so tomorrow")
+	world.save()
+	await _close_world(main)
+	# A world from before this keeps what it had.
+	var path := World.folder.path_join("world.json")
+	var was: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	was.erase("bare")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(was))
+	file.close()
+	main = _open_world()
+	await _frames(3)
+	_check(not main.world.bare and main.get_node("Furniture").get_child_count() > 5, "an older world keeps the corner it began with")
 	await _close_world(main)
 	_clear_folder()
 
@@ -2553,6 +2634,7 @@ func _check_lived(number: int) -> void:
 			if who == null:
 				continue
 			who.set_process(false)
+			who.with_pictures = false
 			who.tick(CatMind.STEP)
 			var l: Array = last.get(who.whose, ["", 0])
 			last[who.whose] = [who.doing, l[1] + 1 if l[0] == who.doing else 0]
@@ -3817,7 +3899,7 @@ func _check_wishes(number: int) -> void:
 	var wish: Dictionary = world.creator.asks[0]
 	_check(wish.state == "waiting" and not FileAccess.file_exists(world.abilities.folder.path_join("asks/%d.md" % wish.id)), "nothing is sent before you say so")
 	var question := world.creator.question(wish)
-	_check(question.length() < 1500 and question.contains("riding") and question.contains("abilities/riding_horse.gd") and question.contains("wide"), "the question is short and says what it needs to")
+	_check(question.length() < 1700 and question.contains("riding") and question.contains("abilities/riding_horse.gd") and question.contains("wide"), "the question is short and says what it needs to")
 	var words := world.creator.session_words(wish)
 	_check(words[2].begins_with("--session-id=") and Creator._is_id(world.creator._session.id) and world.creator.session_words(wish)[2] == "--session-id=" + world.creator._session.id if world.creator._session.asks > 0 else words[2].begins_with("--session-id="), "there's a session only for this game")
 	# The first answer doesn't work, and gets repaired. The second does.
@@ -3915,6 +3997,28 @@ func _check_wishes(number: int) -> void:
 	# You can wish for something, too.
 	asks.clear()
 	asks.append({})
+	var says := {"heavy": 0}
+	world.creator.pretend = func(a: Dictionary) -> String:
+		says.heavy += 1
+		return "HEAVY: A train that stops at every place. About as much as 4 light ones." if not world.creator.is_heavy_fine(a) else HEAD.replace("\"x\"", "\"a train\"") + "kit.tap()\n\treturn kit.time() > 1.0\n"
+	var train := world.creator.wish_of_yours("a train that stops everywhere")
+	await _frames(4)
+	_check(train.state == "heavy" and train.takes.contains("4 light ones") and main.hands._asked().contains("4 light ones") and says.heavy == 1, "a big one comes back first, with what it takes: %s" % train.get("takes", train.problem))
+	_check(main.hands._answer_key(KEY_Y), "you say yes", true)
+	await _frames(4)
+	_check(train.state == "made" and says.heavy == 2 and world.creator.session_words(train).has("--effort=high"), "and then it gets made: %s %s" % [train.state, train.problem])
+	world.creator.settings.heavy = true
+	var ship := world.creator.wish_of_yours("a ship with sails and a crew")
+	await _frames(4)
+	_check(ship.state == "made" and says.heavy == 3, "or without asking, if you said so")
+	world.creator.settings.heavy = false
+	for one: Dictionary in [train, ship]:
+		world.creator.asks.erase(one)
+		world.abilities.library.erase(one.file)
+		DirAccess.remove_absolute(world.abilities.file_of(one.file))
+	world.creator.pretend = func(a: Dictionary) -> String:
+		asks.append(a.duplicate(true))
+		return example
 	var yours := world.creator.wish_of_yours("I want a swing that we can both sit on, please!")
 	_check(yours.get("doing") == "a swing that we can both sit on" or yours.get("doing", "").begins_with("a swing"), "your wish has a short name: %s" % yours.get("doing"))
 	await _frames(4)

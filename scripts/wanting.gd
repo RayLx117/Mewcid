@@ -31,7 +31,7 @@ func _init(mind: CatMind) -> void:
 func begin() -> void:
 	_all().over.connect(_over)
 	_m._world.creator.answered.connect(func(ask: Dictionary, how: String) -> void:
-		if ask.by.contains(_m.whose) or (ask.by == "you" and how in ["made", "better"]):
+		if how != "heavy" and ask.by.contains(_m.whose) or (ask.by == "you" and how in ["made", "better"]):
 			_news.append({"ask": ask, "how": how}))
 
 

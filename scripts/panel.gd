@@ -317,7 +317,7 @@ func _first_page() -> void:
 		worlds.visible = front and (main.world.entered or _has_worlds())
 		out.visible = not front
 		leave.text = "Leave" if front else "Save and leave"
-		var open: int = main.world.creator.waiting("waiting").size()
+		var open: int = (main.world.creator.waiting("waiting") + main.world.creator.waiting("heavy")).size()
 		wishes.visible = open > 0
 		wishes.text = "They wish for something (%d)" % open
 		_version.text = main.updates.short())
@@ -590,7 +590,7 @@ func _field(parent: Node, hint: String, wide: float) -> LineEdit:
 
 # --- What they wish for ------------------------------------------------------------------------
 
-const SAID := {"waiting": "waits for your word", "sent": "is being made", "made": "it works", "no": "no", "failed": "it doesn't hold together"}
+const SAID := {"waiting": "waits for your word", "sent": "is being made", "made": "it works", "heavy": "is a big one", "no": "no", "failed": "it doesn't hold together"}
 
 ## Who makes what isn't possible yet. The same in front of a new world and in the settings.
 func _link_part(box: VBoxContainer) -> void:
@@ -657,9 +657,12 @@ func _link_part(box: VBoxContainer) -> void:
 	var rules := VBoxContainer.new()
 	rules.add_theme_constant_override("separation", 10)
 	box.add_child(rules)
-	_tick(rules, "Send their wishes by itself", func() -> bool: return creator.settings.auto, func(on: bool) -> void:
+	_tick(rules, "Light wishes: yes, always", func() -> bool: return creator.settings.auto, func(on: bool) -> void:
 		creator.settings.auto = on
-		creator.keep(), "Otherwise you're asked each time, and nothing is sent before you say yes")
+		creator.keep(), "Small things are sent and made by themselves. Otherwise you're asked each time, before anything is sent")
+	_tick(rules, "Heavy wishes: yes, always", func() -> bool: return creator.settings.heavy, func(on: bool) -> void:
+		creator.settings.heavy = on
+		creator.keep(), "Whole mechanics take more of your Claude plan. Otherwise it says first what it would take, and waits for your yes")
 	var most := _slider(rules, "Most a day", 1.0, 30.0, func() -> float: return creator.settings.limit, func(v: float) -> void: creator.settings.limit = roundi(v), func(v: float) -> String: return str(roundi(v)))
 	most.step = 1.0
 	most.drag_ended.connect(func(_c: bool) -> void: creator.keep())
@@ -700,7 +703,7 @@ func _creator_page(box: VBoxContainer) -> void:
 	_gap(box)
 	_label(box, "Wishes", 30, 1.0)
 	var how := _wrapped(box, "", 0.95)
-	_wrapped(box, "Is there something you would like to do here? Say it in your own words.")
+	_wrapped(box, "You can ask the creator as well: for something to do, a thing, or a whole mechanic. Say it in your own words.")
 	var yours := HBoxContainer.new()
 	yours.add_theme_constant_override("separation", 14)
 	box.add_child(yours)
@@ -738,13 +741,13 @@ func _wish_row(list: VBoxContainer, a: Dictionary) -> void:
 	var one := VBoxContainer.new()
 	list.add_child(one)
 	_label(one, "%s%s" % [a.doing, "  with a " + a.on if a.on != "" and not a.doing.contains(a.on) else ""], 20, 1.0)
-	_wrapped(one, "%s   -   %s%s" % [Creator.names(a.by), SAID[a.state], ":  " + a.problem.left(160) if a.problem != "" else ""])
+	_wrapped(one, "%s   -   %s%s" % [Creator.names(a.by), SAID[a.state], ":  " + a.problem.left(160) if a.problem != "" else (":  " + a.takes if a.state == "heavy" else "")])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	one.add_child(row)
-	if a.state in ["waiting", "no", "failed"]:
-		_small(row, "Make it" if a.state == "waiting" else "Try again", func() -> void: creator.approve(a))
-	if a.state == "waiting":
+	if a.state in ["waiting", "heavy", "no", "failed"]:
+		_small(row, "Make it" if a.state in ["waiting", "heavy"] else "Try again", func() -> void: creator.approve(a))
+	if a.state in ["waiting", "heavy"]:
 		_small(row, "No", func() -> void: creator.decline(a))
 	if a.state != "made":
 		_small(row, "Copy for another AI", func() -> void: DisplayServer.clipboard_set(creator.question_for_anyone(a)))
