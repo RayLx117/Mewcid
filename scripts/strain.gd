@@ -9,9 +9,17 @@ const EASY := 0.7             # it has to come down to this before the world cou
 const SLOW := 0.02            # how fast it believes a change, so one busy moment means nothing
 
 var now := 0.0
-var is_full := false
+var is_slow := false          # the computer has enough to do
+var is_full := false          # that, or as many things as belong in this world are there
 var pretend := -1.0           # for automatic checks
 
+var most := 0:                # as many things as belong in this world, your choice when it was made. 0: as many as the computer can carry
+	set(v):
+		most = v
+		count(_things)
+
+var _crowded := false
+var _things := 0
 var _views: Array[RID] = []
 var _timer := 5.0             # starting up is always busy
 var _began := 0
@@ -50,9 +58,20 @@ func frame_done() -> void:
 func take_in(level: float) -> void:
 	now = lerpf(now, minf(level, 1.5), SLOW if pretend < 0.0 else 1.0)
 	if now > FULL:
-		is_full = true
+		is_slow = true
 	elif now < EASY:
-		is_full = false
+		is_slow = false
+	is_full = is_slow or _crowded
+
+
+## How many things there are now. A few have to go before there's room again.
+func count(things: int) -> void:
+	_things = things
+	if most <= 0 or things < most * 0.93:
+		_crowded = false
+	elif things >= most:
+		_crowded = true
+	is_full = is_slow or _crowded
 
 
 ## The slower of the processor and the graphics card, as a share of the time there is for a frame.

@@ -22,8 +22,10 @@ const ASKS_KEPT := 60
 const SESSION_LONG := 15        # wishes in one session; then a fresh one, so it doesn't get slow and expensive
 const PATIENCE := 900.0         # seconds
 const TOOLS := "Read,Write,Edit,Glob,Grep"
+const HELLO := "You are the creator for a world in the game Mewcid now. The game itself will write to you here, whenever a cat or a raccoon wishes for something that can't be done there yet. CLAUDE.md in this folder says how that goes; read it when the first wish comes. For now, only say hello to the player in one short, warm sentence, and use no tools."
+const INSTALL := "irm https://claude.ai/install.ps1 | iex" # Anthropic's own, from https://code.claude.com/docs/en/setup
 
-var settings := {"auto": false, "limit": 5, "way": ""} # way: "session", "key" or nothing yet
+var settings := {"auto": false, "limit": 10, "way": ""} # way: "session", "key" or nothing yet
 var asks: Array[Dictionary] = []
 var note := ""                  # how it's going, for the menu
 
@@ -36,7 +38,9 @@ var _pid := 0
 var _began := 0.0
 var _until := 0.0               # not before that, unix time
 var _today := {"day": "", "sent": 0}
-var _session := {"id": "", "asks": 0}
+var _session := {"id": "", "asks": 0} # and "says": what it said when it began
+var signed := ""                # "yes", "no", or nothing if nobody looked yet
+var _side := {}                 # one small question besides the wishes: {"pid", "what", "file", "since"}
 var _http := HTTPRequest.new()
 var _exe := ""
 var _was_there := {}            # what was in the library before
@@ -69,12 +73,12 @@ func _remember() -> void:
 	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string(KEPT)) if FileAccess.file_exists(KEPT) else null
 	if was is Dictionary:
 		settings.auto = was.get("auto") == true
-		settings.limit = clampi(int(was.limit), 1, 50) if was.get("limit") is float else 5
+		settings.limit = clampi(int(was.limit), 1, 50) if was.get("limit") is float else 10
 		settings.way = was.way if was.get("way") in ["session", "key"] else ""
 		if was.get("today") is Dictionary and was.today.get("day") is String and was.today.get("sent") is float:
 			_today = {"day": was.today.day, "sent": int(was.today.sent)}
 		if was.get("session") is Dictionary and was.session.get("id") is String and _is_id(was.session.id) and was.session.get("asks") is float:
-			_session = {"id": was.session.id, "asks": int(was.session.asks)}
+			_session = {"id": was.session.id, "asks": int(was.session.asks), "says": str(was.session.get("says", "")).left(300)}
 
 
 func keep() -> void:
@@ -137,6 +141,89 @@ func find_claude() -> String:
 func sign_in() -> void:
 	if find_claude() != "":
 		OS.create_process(_exe, ["auth", "login"], true)
+		signed = ""
+
+
+## Anthropic's own installer, in a window you can see. Only when you asked for it.
+func install() -> void:
+	if OS.get_name() == "Windows":
+		OS.create_process("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", INSTALL + "; Read-Host 'Press Enter to close this window'"], true)
+	else:
+		OS.shell_open("https://code.claude.com/docs/en/setup")
+
+
+## Is somebody signed in there? The answer comes a moment later, in `signed`.
+func look_who_is_signed_in() -> void:
+	if _side.is_empty() and find_claude() != "":
+		_ask_aside("signed", ["auth", "status", "--json"])
+
+
+func has_session() -> bool:
+	return _session.id != "" and _session.get("says", "") != ""
+
+
+## Starts the session this world's wishes go to, and lets it say hello, so you see that it's there.
+func begin_session(world_name := "") -> void:
+	if not _side.is_empty() or not _busy.is_empty() or find_claude() == "":
+		return
+	settings.way = "session"
+	note = ""
+	_until = 0.0
+	_session = {"id": _new_id(), "asks": 0, "says": ""}
+	_ask_aside("hello", PackedStringArray(["-p", HELLO, "--session-id=" + _session.id, "--name=" + _title(world_name)]) + _rules())
+	keep()
+
+
+func _title(world_name := "") -> String:
+	var called := world_name if world_name != "" else _world.called
+	return "Mewcid creator" + (": " + RegEx.create_from_string("[^\\p{L}\\p{N} ]").sub(called, "", true).left(40) if called != "" else "")
+
+
+## In a window of its own, or in the Claude app: you can read along, and talk to it yourself.
+func open_session(in_the_app := false) -> void:
+	if _session.id == "" or find_claude() == "":
+		return
+	var words := PackedStringArray(["--resume", _session.id])
+	if in_the_app:
+		words.append("--desktop")
+	if OS.get_name() == "Windows":
+		var q := func(s: String) -> String: return "'" + s.replace("'", "''") + "'"
+		OS.create_process("powershell.exe", ["-NoProfile", "-NoExit", "-Command", "Set-Location -LiteralPath %s; & %s %s" % [q.call(_all.folder.replace("/", "\\")), q.call(_exe.replace("/", "\\")), " ".join(words)]], true)
+	else:
+		OS.create_process("/bin/sh", ["-c", "cd %s && exec %s %s" % [_shell(_all.folder), _shell(_exe), " ".join(words)]], true)
+
+
+func _ask_aside(what: String, words: PackedStringArray) -> void:
+	var file := _all.folder.path_join("aside_%s.json" % what)
+	_put(file, "")
+	var pid := _run_claude(words, file)
+	if pid > 0:
+		_side = {"pid": pid, "what": what, "file": file, "since": Time.get_unix_time_from_system()}
+	elif what == "hello":
+		note = "Claude Code didn't start"
+
+
+func is_asking(what: String) -> bool:
+	return _side.get("what", "") == what
+
+
+func _aside_said() -> void:
+	var text := FileAccess.get_file_as_string(_side.file).trim_prefix("\ufeff")
+	DirAccess.remove_absolute(_side.file) # who you are is nobody's business here
+	var what: String = _side.what
+	_side = {}
+	var said: Variant = JSON.parse_string(text) if text.strip_edges() != "" else null
+	if what == "signed":
+		signed = "yes" if said is Dictionary and said.get("loggedIn") == true else "no"
+	elif said is Dictionary and said.get("is_error") != true and str(said.get("result", "")) != "":
+		signed = "yes"
+		_session.says = Gate.cut(str(said.result).strip_edges().replace("\n", " "), 240)
+	else:
+		_session = {"id": "", "asks": 0}
+		note = _why(str(said.get("result", "")))[0] if said is Dictionary else "Claude Code didn't answer. Is it signed in?"
+		if note.contains("sign"):
+			signed = "no"
+	keep()
 
 
 func how_it_is() -> String:
@@ -228,6 +315,11 @@ func decline(a: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _side.is_empty():
+		if not OS.is_process_running(_side.pid):
+			_aside_said()
+		elif Time.get_unix_time_from_system() - _side.since > 120.0:
+			OS.kill(_side.pid)
 	if _pid != 0:
 		if not OS.is_process_running(_pid):
 			_pid = 0
@@ -237,7 +329,7 @@ func _process(_delta: float) -> void:
 			_pid = 0
 			_done("failed", "it took too long")
 		return
-	if _busy.is_empty():
+	if _busy.is_empty() and not is_asking("hello"):
 		_next_one()
 
 
@@ -373,27 +465,46 @@ static func _new_id() -> String:
 func session_words(a: Dictionary) -> PackedStringArray:
 	var fresh: bool = _session.id == "" or _session.asks >= SESSION_LONG
 	if fresh:
-		_session = {"id": _new_id(), "asks": 0}
-	return ["-p", "Read asks/%d.md and do what it says." % a.id, "--session-id=" + _session.id if fresh else "--resume=" + _session.id,
-			"--tools=" + TOOLS, "--permission-mode=acceptEdits", "--strict-mcp-config", "--setting-sources=project", "--output-format=json", "--effort=medium"]
+		_session = {"id": _new_id(), "asks": 0, "says": _session.get("says", "")}
+	return PackedStringArray(["-p", "Read asks/%d.md and do what it says." % a.id, "--session-id=" + _session.id if fresh else "--resume=" + _session.id]) + _rules()
+
+
+static func _rules() -> PackedStringArray:
+	return ["--tools=" + TOOLS, "--permission-mode=acceptEdits", "--strict-mcp-config", "--setting-sources=project", "--output-format=json", "--effort=medium"]
 
 
 func _start_session() -> void:
 	_all.hold = true
 	var said := _all.folder.path_join("said.json")
 	_put(said, "")
-	var words := session_words(_busy)
-	if OS.get_name() == "Windows":
-		var q := func(s: String) -> String: return "'" + s.replace("/", "\\").replace("'", "''") + "'" if s.is_absolute_path() else "'" + s.replace("'", "''") + "'"
-		var line := "Set-Location -LiteralPath %s; '' | & %s %s 2>$null | Out-File -Encoding utf8 -LiteralPath %s" % [q.call(_all.folder), q.call(_exe), " ".join(PackedStringArray(Array(words).map(q))), q.call(said)]
-		_pid = OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", line])
-	else:
-		var q := func(s: String) -> String: return "'" + s.replace("'", "'\\''") + "'"
-		_pid = OS.create_process("/bin/sh", ["-c", "cd %s && exec %s %s < /dev/null > %s 2>/dev/null" % [q.call(_all.folder), q.call(_exe), " ".join(PackedStringArray(Array(words).map(q))), q.call(said)]])
+	_pid = _run_claude(session_words(_busy), said)
 	if _pid <= 0:
 		_pid = 0
 		_later("Claude Code didn't start", 600.0)
 	changed.emit()
+
+
+static func _shell(s: String) -> String:
+	return "'" + s.replace("'", "'\\''") + "'"
+
+
+## In the creator's folder, without a window, with the answer in a file.
+func _run_claude(words: PackedStringArray, said: String) -> int:
+	if OS.get_name() == "Windows":
+		var q := func(s: String) -> String: return "'" + s.replace("/", "\\").replace("'", "''") + "'" if s.is_absolute_path() else "'" + s.replace("'", "''") + "'"
+		var line := "Set-Location -LiteralPath %s; '' | & %s %s 2>$null | Out-File -Encoding utf8 -LiteralPath %s" % [q.call(_all.folder), q.call(_exe), " ".join(PackedStringArray(Array(words).map(q))), q.call(said)]
+		return OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", line])
+	return OS.create_process("/bin/sh", ["-c", "cd %s && exec %s %s < /dev/null > %s 2>/dev/null" % [_shell(_all.folder), _shell(_exe), " ".join(PackedStringArray(Array(words).map(_shell))), _shell(said)]])
+
+
+## What an error of it means, and how long to wait then.
+static func _why(result: String) -> Array:
+	var low := result.to_lower()
+	if low.contains("limit") or low.contains("overloaded"):
+		return ["Claude is at its limit for now. It goes on by itself later", 1800.0]
+	if low.contains("login") or low.contains("log in") or low.contains("auth") or low.contains("api key"):
+		return ["Claude Code isn't signed in", 900.0]
+	return ["Claude Code said: " + result.left(120), 900.0]
 
 
 func _session_said(text: String) -> void:
@@ -411,14 +522,10 @@ func _session_said(text: String) -> void:
 	_busy.erase("lost")
 	var result := str(said.get("result", ""))
 	if said.get("is_error") == true:
-		var low := result.to_lower()
-		if low.contains("limit") or low.contains("overloaded"):
-			_later("Claude is at its limit for now. It goes on by itself later", 1800.0)
-		elif low.contains("login") or low.contains("log in") or low.contains("auth") or low.contains("api key"):
-			_later("Claude Code isn't signed in", 900.0)
-		else:
+		var why := _why(result)
+		if why[0].begins_with("Claude Code said"):
 			_session = {"id": "", "asks": 0}
-			_later("Claude Code said: " + result.left(120), 900.0)
+		_later(why[0], why[1])
 		return
 	_session.asks += 1
 	_all.look_around(true)

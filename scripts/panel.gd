@@ -27,6 +27,8 @@ const KEYS := [
 	["F5", "only a camera that follows them, and back"], ["F3", "what they feel"], ["F", "the plain models"], ["F11", "full screen"], ["Drop a file on the window", "a present"],
 ]
 const SECTIONS := [["sound", "Sound"], ["picture", "Picture"], ["controls", "Controls"], ["animals", "The animals"], ["creator", "Link an AI"], ["game", "The game"]]
+const SIZES := [["Small", 80], ["Medium", 200], ["Large", 450], ["No end", 0]] # how many things belong in a world
+const MINT := Color("7fe0d0")
 const INK := Color("e9f1ff")
 const DARK := Color("0d1426")
 const LEFT := 64.0
@@ -36,6 +38,7 @@ const QUOTE := 9.0                # and with one thought
 
 static var first := DisplayServer.get_name() != "headless" # start here. Once you've walked in, a new world opens right away
 
+static var arrives := false        # you chose another world, and it opens now
 var front := false                # before you walk in, and not only a menu in the middle of it
 var page := "first"
 
@@ -55,6 +58,9 @@ var _said := ""
 var _next_quote := 0.0
 var _next_one := COMPANY
 var _going := false
+var _link_box: VBoxContainer
+var _look := 0.0                  # until it looks again whether Claude Code is there now
+
 
 @onready var main: Node3D = get_parent()
 
@@ -109,8 +115,12 @@ func _ready() -> void:
 	_curtain.visible = false
 	above.add_child(_curtain)
 	main.ready.connect(func() -> void: # these need the world
+		_link_part(_link_box)
 		_creator_page(_pages.creator.get_child(0))
-		_bring_up_to_date(), CONNECT_ONE_SHOT)
+		_bring_up_to_date()
+		if arrives:
+			arrives = false
+			_lift_the_curtain(), CONNECT_ONE_SHOT)
 	turn_to("first")
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -137,12 +147,16 @@ func open_front(from_dark := false) -> void:
 	turn_to("first")
 	_bring_up_to_date()
 	if from_dark:
-		_curtain.visible = true
-		_curtain.modulate.a = 1.0
-		var t := create_tween()
-		t.tween_interval(0.5)
-		t.tween_property(_curtain, "modulate:a", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
-		t.tween_callback(func() -> void: _curtain.visible = false)
+		_lift_the_curtain()
+
+
+func _lift_the_curtain() -> void:
+	_curtain.visible = true
+	_curtain.modulate.a = 1.0
+	var t := create_tween()
+	t.tween_interval(0.5)
+	t.tween_property(_curtain, "modulate:a", 0.0, 1.8).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(func() -> void: _curtain.visible = false)
 
 
 ## From beside them into your own eyes. Near by it flies, from further off it blinks.
@@ -151,6 +165,8 @@ func walk_in() -> void:
 		return
 	_going = true
 	first = false
+	main.world.entered = true
+	main.world.is_new = false
 	var far: bool = main.watching.on and main.watching._cam.global_position.distance_to(main.world.you_were if main.world.you_were.is_finite() else Vector3.ZERO) > Watching.JUMPS
 	if far and DisplayServer.get_name() != "headless":
 		_curtain.visible = true
@@ -173,6 +189,16 @@ func _is_in() -> void:
 
 
 func _process(delta: float) -> void:
+	if visible and page in ["creator", "new"] and main.is_node_ready(): # you may be installing it or signing in right now
+		_look -= delta
+		if _look <= 0.0:
+			_look = 3.0
+			var creator: Creator = main.world.creator
+			if creator.settings.way == "session" and creator.signed != "yes":
+				if creator._exe == "":
+					creator.find_claude()
+				creator.look_who_is_signed_in()
+				_bring_up_to_date()
 	if not visible or not front:
 		return
 	_next_one -= delta
@@ -205,13 +231,15 @@ func _quote_somebody() -> void:
 
 func turn_to(to: String) -> void:
 	page = {"keys": "controls"}.get(to, to)
-	var inside := page != "first" and page != "worlds"
+	var inside := not page in ["first", "worlds", "new"]
+	_look = 0.0
 	for name: String in _pages:
 		_pages[name].visible = name == page
 	_lists.first.visible = page == "first"
 	_lists.sections.visible = inside
 	_back.visible = page != "first"
-	_title.visible = page == "worlds"
+	_title.visible = page in ["worlds", "new"]
+	_title.text = "A new world" if page == "new" else "Worlds"
 	_dim.visible = page != "first"
 	_dim.color.a = 0.82
 	_shade.visible = page == "first"
@@ -225,6 +253,15 @@ func turn_to(to: String) -> void:
 			one.lit = false
 	_place()
 	_bring_up_to_date()
+
+
+## One step back from here.
+func _before() -> String:
+	return "picture" if page == "look" else ("worlds" if page == "new" and (main.world.entered or _has_worlds()) else "first")
+
+
+func _has_worlds() -> bool:
+	return not World.earlier_ones().is_empty()
 
 
 ## The list is where there is room for it, whatever the window is like.
@@ -262,7 +299,9 @@ func _item(list: VBoxContainer, text: String, tall: int, then: Callable) -> Item
 func _first_page() -> void:
 	var list := _list("first", Vector2(LEFT, 190), 4)
 	var on := _item(list, "Continue", 40, func() -> void:
-		if front:
+		if front and not main.world.entered:
+			turn_to("new")
+		elif front:
 			walk_in()
 		else:
 			main.show_menu(false))
@@ -274,8 +313,8 @@ func _first_page() -> void:
 		open_front())
 	var leave := _item(list, "Leave", 40, func() -> void: main.leave())
 	_wakes.append(func() -> void:
-		on.text = "Walk in" if front and main.world.is_new else "Continue"
-		worlds.visible = front
+		on.text = "New world" if front and not main.world.entered else "Continue"
+		worlds.visible = front and (main.world.entered or _has_worlds())
 		out.visible = not front
 		leave.text = "Leave" if front else "Save and leave"
 		var open: int = main.world.creator.waiting("waiting").size()
@@ -287,7 +326,7 @@ func _first_page() -> void:
 func _settings_pages() -> void:
 	_back = Item.new("Back", 20)
 	_back.position = Vector2(LEFT - Item.EDGE, 124)
-	_back.chosen.connect(func() -> void: turn_to("first"))
+	_back.chosen.connect(func() -> void: turn_to(_before()))
 	_back.pointed.connect(func() -> void: _back.lit = true)
 	add_child(_back)
 	_title = SoftUi.label(null, 30)
@@ -319,6 +358,7 @@ func _settings_pages() -> void:
 	_animals_page(_pages.animals.get_child(0))
 	_game_page(_pages.game.get_child(0))
 	_worlds_page(_pages.worlds.get_child(0))
+	_new_page()
 
 
 func _put(key: String, v: float) -> void:
@@ -398,6 +438,14 @@ func _animals_page(box: VBoxContainer) -> void:
 
 
 func _game_page(box: VBoxContainer) -> void:
+	_label(box, "This world", 20, 0.55)
+	var name := _field(_row(box), "its name", 330)
+	name.text_changed.connect(func(to: String) -> void: main.world.called = to.strip_edges())
+	_sizes(box, func() -> int: return main.world.strain.most, func(to: int) -> void: main.world.strain.most = to)
+	_wakes.append(func() -> void:
+		if not name.has_focus():
+			name.text = main.world.called)
+	_gap(box)
 	var news := _tick(box, "New versions come in by themselves", func() -> bool: return main.settings.updates > 0.5, func(on: bool) -> void: _put("updates", float(on)), " ")
 	_gap(box)
 	_tick(box, "Mailbox for your own programs", func() -> bool: return main.world.mailbox.on, func(on: bool) -> void: main.world.mailbox.on = on, "Other programs on this computer can send something into the world")
@@ -412,66 +460,190 @@ func _game_page(box: VBoxContainer) -> void:
 # --- Worlds --------------------------------------------------------------------------------------
 
 func _worlds_page(box: VBoxContainer) -> void:
-	var now := VBoxContainer.new()
-	box.add_child(now)
-	var fresh := _small(box, "Start a new world", Callable())
-	fresh.pressed.connect(func() -> void:
-		if fresh.text.begins_with("Sure"):
-			first = false
-			main.world.start_over()
-			return
-		fresh.text = "Sure? This one stays in the list"
-		await get_tree().create_timer(4.0).timeout
-		fresh.text = "Start a new world")
+	_small(box, "Make a new world", func() -> void: turn_to("new"), 30)
 	_gap(box)
-	var others := _label(box, "Earlier ones", 20, 0.55)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 14)
+	list.add_theme_constant_override("separation", 18)
 	box.add_child(list)
 	_wakes.append(func() -> void:
 		if page != "worlds":
 			return
-		for old in now.get_children() + list.get_children():
+		for old in list.get_children():
 			old.queue_free()
-		_label(now, "The one you're in", 20, 1.0)
-		_wrapped(now, World.in_words(main.world.items.size(), main.world.feelings.into if main.world.feelings.into != "" else main.world.feelings.obsession, main.world.feelings.age))
-		var all := World.earlier_ones()
-		others.visible = not all.is_empty()
-		for w: Dictionary in all:
-			var one := VBoxContainer.new()
-			list.add_child(one)
-			_label(one, w.when, 20, 1.0)
-			_wrapped(one, World.in_words(w.things, w.loves, w.age))
-			_small(one, "Go there", func() -> void: main.world.go_to(w.file)))
+		if main.world.entered:
+			_world_row(list, {"file": "", "called": main.world.called, "when": "now", "things": main.world.items.size(), "loves": main.world.feelings.into if main.world.feelings.into != "" else main.world.feelings.obsession, "age": main.world.feelings.age})
+		for w in World.earlier_ones():
+			_world_row(list, w))
+
+
+func _world_row(list: VBoxContainer, w: Dictionary) -> void:
+	var one := VBoxContainer.new()
+	list.add_child(one)
+	_label(one, w.called if w.called != "" else "A world without a name", 30, 1.0)
+	_wrapped(one, ("You're in this one. " if w.file == "" else "Last there %s. " % w.when) + World.in_words(w.things, w.loves, w.age))
+	var row := _row(one)
+	_small(row, "Open", func() -> void:
+		if w.file == "":
+			walk_in()
+			return
+		first = false
+		arrives = true
+		main.world.go_to(w.file))
+	if w.file != "":
+		var gone := _small(row, "Throw away", Callable())
+		_when_sure(gone, "Sure? It goes to this computer's trash", func() -> void:
+			World.throw_away(w.file)
+			_bring_up_to_date())
+
+
+## The second click counts.
+func _when_sure(b: Button, asks: String, then: Callable) -> void:
+	var says := b.text
+	b.pressed.connect(func() -> void:
+		if b.text == asks:
+			then.call()
+			return
+		b.text = asks
+		await get_tree().create_timer(4.0).timeout
+		if is_instance_valid(b):
+			b.text = says)
+
+
+## What a new world is like, and who makes what they can't do there.
+func _new_page() -> void:
+	var room := Control.new()
+	room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(room)
+	_pages.new = room
+	var box := VBoxContainer.new()
+	box.position = Vector2(LEFT, 224)
+	box.custom_minimum_size.x = 440
+	box.add_theme_constant_override("separation", 12)
+	room.add_child(box)
+	var most := [SIZES[1][1]]
+	_label(box, "Its name", 20, 0.55)
+	var name := _field(box, "a name", 330)
+	_gap(box)
+	_label(box, "How big it may get", 20, 0.55)
+	_sizes(box, func() -> int: return most[0], func(to: int) -> void: most[0] = to)
+	var side := ScrollContainer.new()
+	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	side.offset_left = 580.0
+	side.offset_right = side.offset_left + WIDE + 24.0
+	side.offset_top = 178.0
+	side.offset_bottom = -40.0
+	room.add_child(side)
+	_link_box = VBoxContainer.new()
+	_link_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_link_box.add_theme_constant_override("separation", 12)
+	side.add_child(_link_box)
+	var make := Item.new("Create this world", 40)
+	make.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	make.position = Vector2(LEFT - Item.EDGE, -96)
+	make.pointed.connect(func() -> void: make.lit = true)
+	make.chosen.connect(func() -> void:
+		if main.world.creator.is_asking("hello"): # it's just saying hello
+			return
+		first = false
+		arrives = true
+		main.world.start_over(name.text.strip_edges(), most[0]))
+	room.add_child(make)
+	_wakes.append(func() -> void:
+		if page != "new":
+			return
+		if name.text == "" and not name.has_focus():
+			name.text = "World %d" % (World.earlier_ones().size() + (2 if main.world.entered else 1))
+		make.text = "One moment..." if main.world.creator.is_asking("hello") else "Create this world")
+
+
+func _sizes(box: Node, now: Callable, then: Callable) -> void:
+	var row := _row(box)
+	row.add_theme_constant_override("separation", 8)
+	var all: Array[Item] = []
+	for size: Array in SIZES:
+		var i := Item.new(size[0], 20)
+		i.chosen.connect(func() -> void:
+			then.call(size[1])
+			_bring_up_to_date())
+		i.pointed.connect(func() -> void: i.lit = true)
+		row.add_child(i)
+		all.append(i)
+	var says := _wrapped(box, "")
+	says.custom_minimum_size.x = 420
+	_wakes.append(func() -> void:
+		for n in all.size():
+			all[n].here = SIZES[n][1] == now.call()
+		says.text = "They go on as long as this computer can carry it." if now.call() == 0 else "Up to about %d things. From there on they change, swap and take away instead of adding more and more." % now.call())
+
+
+func _field(parent: Node, hint: String, wide: float) -> LineEdit:
+	var f := LineEdit.new()
+	f.custom_minimum_size.x = wide
+	f.max_length = 40
+	f.placeholder_text = hint
+	f.text_submitted.connect(func(_t: String) -> void: f.release_focus())
+	parent.add_child(f)
+	return f
 
 
 # --- What they wish for ------------------------------------------------------------------------
 
 const SAID := {"waiting": "waits for your word", "sent": "is being made", "made": "it works", "no": "no", "failed": "it doesn't hold together"}
 
-func _creator_page(box: VBoxContainer) -> void:
+## Who makes what isn't possible yet. The same in front of a new world and in the settings.
+func _link_part(box: VBoxContainer) -> void:
 	var creator: Creator = main.world.creator
-	_wrapped(box, "When they want to do something that isn't possible here, they ask for it. Claude can make it possible while the game runs.")
-	var how := _wrapped(box, "", 0.95)
-	_gap(box)
-	_tick(box, "Claude Code on this computer (your Claude account)", func() -> bool: return creator.settings.way == "session", func(on: bool) -> void:
-		creator.find_claude()
-		creator.settings.way = "session" if on else ""
-		creator.keep())
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	box.add_child(row)
-	_small(row, "Sign in", creator.sign_in)
-	_small(row, "Get Claude Code", func() -> void: OS.shell_open("https://code.claude.com/docs/en/setup"))
-	var by_key := _tick(box, "Or a key for the Claude API", func() -> bool: return creator.settings.way == "key", func(on: bool) -> void:
-		creator.settings.way = "key" if on else ""
-		creator.keep())
-	var key_row := HBoxContainer.new()
-	key_row.add_theme_constant_override("separation", 14)
-	box.add_child(key_row)
+	_label(box, "The creator", 30, 1.0)
+	_wrapped(box, "Sooner or later they want to do something this world can't do yet. Then they ask the creator: an AI that writes what's missing, while the game runs. Who should that be?")
+	var who := _row(box)
+	who.add_theme_constant_override("separation", 8)
+	var ways := {}
+	for way: Array in [["session", "Claude Code"], ["key", "An API key"], ["", "Nobody yet"]]:
+		var i := Item.new(way[1], 20)
+		i.chosen.connect(func() -> void:
+			creator.settings.way = way[0]
+			creator.note = ""
+			creator.find_claude()
+			creator.keep()
+			_look = 0.0
+			_bring_up_to_date())
+		i.pointed.connect(func() -> void: i.lit = true)
+		who.add_child(i)
+		ways[way[0]] = i
+	# Claude Code, in three steps. What is done says so by itself.
+	var session := VBoxContainer.new()
+	session.add_theme_constant_override("separation", 10)
+	box.add_child(session)
+	var steps: Array[Label] = []
+	var does: Array[HBoxContainer] = []
+	for n in 3:
+		steps.append(_label(session, "", 20, 1.0))
+		var row := _row(session)
+		does.append(row)
+	_small(does[0], "Install it", creator.install)
+	_small(does[0], "What is that?", func() -> void: OS.shell_open("https://code.claude.com/docs/en/overview"))
+	_small(does[1], "Sign in", creator.sign_in)
+	var start := _small(does[2], "Start the session", func() -> void:
+		creator.begin_session()
+		_bring_up_to_date())
+	var hello := _wrapped(session, "", 0.95)
+	var there := _row(session)
+	_small(there, "Look into it", func() -> void: creator.open_session())
+	_small(there, "In the Claude app", func() -> void: creator.open_session(true))
+	var again := _small(there, "A fresh one", Callable())
+	_when_sure(again, "Sure? It forgets the old one", func() -> void:
+		creator.begin_session()
+		_bring_up_to_date())
+	# Your own key.
+	var by_key := VBoxContainer.new()
+	box.add_child(by_key)
+	_wrapped(by_key, "Every wish is paid for with your own key from the Claude Console. It stays on this computer.")
+	var key_row := _row(by_key)
 	var field := LineEdit.new()
 	field.secret = true
-	field.custom_minimum_size.x = 210
+	field.custom_minimum_size.x = 230
 	field.placeholder_text = "paste it here"
 	key_row.add_child(field)
 	_small(key_row, "Keep", func() -> void:
@@ -479,16 +651,55 @@ func _creator_page(box: VBoxContainer) -> void:
 		field.text = ""
 		_bring_up_to_date())
 	_small(key_row, "Get one", func() -> void: OS.shell_open("https://platform.claude.com/settings/keys"))
-	_gap(box)
-	_tick(box, "Send their wishes without asking me", func() -> bool: return creator.settings.auto, func(on: bool) -> void:
+	var nobody := _wrapped(box, "They remember what they wished for. You can also copy a wish into any other AI and paste its answer, under Settings, Link an AI.")
+	var note := _wrapped(box, "", 0.95)
+	# How it goes.
+	var rules := VBoxContainer.new()
+	rules.add_theme_constant_override("separation", 10)
+	box.add_child(rules)
+	_tick(rules, "Send their wishes by itself", func() -> bool: return creator.settings.auto, func(on: bool) -> void:
 		creator.settings.auto = on
-		creator.keep())
-	var most := _slider(box, "Most a day", 1.0, 30.0, func() -> float: return creator.settings.limit, func(v: float) -> void:
-		creator.settings.limit = roundi(v)
-		how.text = _begin_big(creator.how_it_is()) + ".  %d of %d today." % [creator._today.sent, creator.settings.limit], func(v: float) -> String: return str(roundi(v)))
+		creator.keep(), "Otherwise you're asked each time, and nothing is sent before you say yes")
+	var most := _slider(rules, "Most a day", 1.0, 30.0, func() -> float: return creator.settings.limit, func(v: float) -> void: creator.settings.limit = roundi(v), func(v: float) -> String: return str(roundi(v)))
 	most.step = 1.0
 	most.drag_ended.connect(func(_c: bool) -> void: creator.keep())
+	_wakes.append(func() -> void:
+		var way: String = creator.settings.way
+		for w: String in ways:
+			ways[w].here = w == way
+		session.visible = way == "session"
+		by_key.visible = way == "key"
+		nobody.visible = way == ""
+		rules.visible = way != ""
+		var here := creator._exe != ""
+		var known := here and creator.signed == "yes"
+		var runs := known and creator.has_session()
+		_step(steps[0], 1, "Claude Code is on this computer" if here else "Get Claude Code, the program", here, true)
+		_step(steps[1], 2, "You're signed in" if known else ("Looking if you're signed in..." if here and creator.signed == "" else "Sign in with your Claude account"), known, here)
+		_step(steps[2], 3, "Its session is there" if runs else ("It wakes up..." if creator.is_asking("hello") else "Start the session this game writes to"), runs, known)
+		does[0].visible = not here
+		does[1].visible = here and creator.signed == "no"
+		does[2].visible = known and not creator.has_session() and not creator.is_asking("hello")
+		start.visible = does[2].visible
+		hello.visible = runs
+		hello.text = "\"%s\"" % creator._session.get("says", "")
+		there.visible = runs
+		key_row.visible = not creator.has_key() or field.text != ""
+		note.text = _begin_big(creator.how_it_is()) + "." if creator.note != "" or way == "key" or not creator._busy.is_empty() else ""
+		note.visible = note.text != "")
+
+
+static func _step(l: Label, number: int, says: String, done: bool, next: bool) -> void:
+	l.text = "%d   %s" % [number, says]
+	l.add_theme_color_override("font_color", MINT if done else Color(INK, 0.95 if next else 0.4))
+
+
+func _creator_page(box: VBoxContainer) -> void:
+	var creator: Creator = main.world.creator
+	_link_part(box)
 	_gap(box)
+	_label(box, "Wishes", 30, 1.0)
+	var how := _wrapped(box, "", 0.95)
 	_wrapped(box, "Is there something you would like to do here? Say it in your own words.")
 	var yours := HBoxContainer.new()
 	yours.add_theme_constant_override("separation", 14)
@@ -510,9 +721,7 @@ func _creator_page(box: VBoxContainer) -> void:
 	_gap(box)
 	_small(box, "Open the folder", func() -> void: OS.shell_show_in_file_manager(creator._all.folder))
 	var fill := func() -> void:
-		how.text = _begin_big(creator.how_it_is()) + ".  %d of %d today." % [creator._today.sent, creator.settings.limit]
-		key_row.visible = by_key.button_pressed and not creator.has_key() or field.text != ""
-		by_key.text = "Or a key for the Claude API" + (" (kept)" if creator.has_key() else "")
+		how.text = _begin_big(creator.how_it_is()) + ".  %d of %d today." % [creator._today.sent if creator._today.day == Time.get_date_string_from_system() else 0, creator.settings.limit]
 		for old in list.get_children():
 			old.queue_free()
 		for a: Dictionary in creator.asks.slice(-14):
@@ -577,15 +786,15 @@ func _label(parent: Node, text: String, size := 20, strong := 0.9) -> Label:
 	return l
 
 
-func _small(parent: Node, text: String, then: Callable) -> Button:
+func _small(parent: Node, text: String, then: Callable, big := 20) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_color_override("font_color", Color("7fe0d0", 0.9))
+	b.add_theme_font_size_override("font_size", big)
+	b.add_theme_color_override("font_color", Color(MINT, 0.9))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	for state: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -666,8 +875,8 @@ func _input(event: InputEvent) -> void:
 		return
 	var list: VBoxContainer = _lists.first if page == "first" else _lists.sections
 	if key == KEY_ESCAPE and page != "first":
-		turn_to("picture" if page == "look" else "first")
-	elif key in [KEY_UP, KEY_DOWN] and page != "worlds":
+		turn_to(_before())
+	elif key in [KEY_UP, KEY_DOWN] and not page in ["worlds", "new"]:
 		var all := list.get_children().filter(func(i: Item) -> bool: return i.visible)
 		var at := all.find_custom(func(i: Item) -> bool: return i.lit or (page != "first" and i.here))
 		var to: Item = all[posmod(at + (1 if key == KEY_DOWN else -1), all.size()) if at >= 0 else 0]
@@ -707,7 +916,7 @@ class Item extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var hue := randf()
-		_block = SoftUi.Block.new(Vector2(80, 40), range(3).map(func(i: int) -> String: return Color.from_ok_hsl(fposmod(hue + i * 0.11, 1.0), 0.75, 0.78).to_html(false)), tall / 5.0)
+		_block = SoftUi.Block.new(Vector2.ONE, range(3).map(func(i: int) -> String: return Color.from_ok_hsl(fposmod(hue + i * 0.11, 1.0), 0.75, 0.78).to_html(false)), tall / 5.0)
 		_block.show_behind_parent = true
 		_block.there = 0.0
 		_block.vivid = 1.0
@@ -723,7 +932,7 @@ class Item extends Control:
 		var grid := dot * 2.0
 		custom_minimum_size = Vector2(ceilf(wide / grid) * grid, dot * 12.0)
 		size = custom_minimum_size
-		_block.custom_minimum_size = size
+		_block.custom_minimum_size = Vector2.ZERO
 		_block.size = size
 		_block.material.set_shader_parameter("size", size)
 		queue_redraw()

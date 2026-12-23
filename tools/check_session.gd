@@ -24,7 +24,15 @@ func _run() -> void:
 	creator._all.folder = ProjectSettings.globalize_path(creator._all.folder)
 	creator._lay_out()
 	var ok := _say("Claude Code is found", creator.find_claude() != "")
-	creator.settings.way = "session"
+	creator.look_who_is_signed_in()
+	var since := Time.get_ticks_msec()
+	while creator.signed == "" and Time.get_ticks_msec() - since < 60000:
+		await process_frame
+	ok = _say("it knows that somebody is signed in", creator.signed == "yes" and not FileAccess.file_exists(creator._all.folder.path_join("aside_signed.json"))) and ok
+	creator.begin_session("It's a \"check\"")
+	while creator.is_asking("hello") and Time.get_ticks_msec() - since < 120000:
+		await process_frame
+	ok = _say("a session begins and says hello (%s)" % creator._session.get("says", creator.note), creator.has_session() and creator.settings.way == "session") and ok
 	var ask := creator.wish({"doing": "riding", "on": "horse", "how": ["Horses are used for riding."], "from": "Horse"}, "cat")
 	creator.approve(ask)
 	var began := Time.get_ticks_msec()

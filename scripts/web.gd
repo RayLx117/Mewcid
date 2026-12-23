@@ -102,7 +102,7 @@ func at_side(which: int) -> Web:
 ## A page each is the heaviest thing in this world. When it gets too much, the animals take turns. You never have to.
 func has_room(who: String) -> bool:
 	var busy := pages().filter(func(w: Web) -> bool: return w.in_use != "" and w.in_use != who).size()
-	return is_there() and (who == "you" or busy < (1 if strain and strain.is_full else MOST))
+	return is_there() and (who == "you" or busy < (1 if strain and strain.is_slow else MOST))
 
 
 ## Takes a seat at a side, with a page of its own. null if it's taken, or there are too many already.

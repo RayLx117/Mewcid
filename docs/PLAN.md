@@ -559,6 +559,39 @@ world turns out different and none gets stuck.
 
 ## 11. The idea list
 
+### The overhaul (your list of December 23, in the order it gets built)
+
+**Before the new world is tested**
+1. **Worlds.** Main menu: Settings, and Worlds (saved worlds to open, or a new one). A new world has its own settings: its name, its size (at how many
+   things they start to replace instead of add), and the creator: link an AI, start its session, see it answer, then create the world.
+2. **The creator link.** The game calls the session directly, and it answers by itself. The settings around it are in the same place.
+3. **A bare start.** Only the computer, the cat and the raccoon. The raccoon builds the middle first, then the paths and what else holds the place
+   together, and only then buildings. The cat asks him for its home and says how it should be. Until then it surfs and makes things out in the open.
+   When it has an idea or an interest, his building for it comes first; it waits near him and watches.
+4. **Interests.** A truly random subject from the first minute: not only objects, but activities, actions, anything. What can't be done here is asked of the
+   creator. A limit on how much is made about one thing, then something else; it may come back to it once in a while. Rabbit holes along related things, but
+   now and then something random again. News as one of the sources.
+5. **Browser.** Not the strict search any more. Results with an AI answer at the top that they can read from. "I'm feeling lucky", only more random, and they
+   needn't take the first thing they land on. Search is for digging deeper. You see them go from page to page. More time at the computer, more reasons to be there.
+   They look at pictures. Bookmarks that are easy for you, too.
+6. **The computer's desktop.** Not straight into the browser: a cute, very simple desktop with a few apps, and room for more later.
+   - *Browser*, for everybody.
+   - *Roller*: deals a random subject from out there, almost like a seed to the internet. They roll one, then look it up in the browser. This is where interests come from.
+   - *Cat* and *Raccoon*, only for you: their journal, what they're into, what they plan (and how a building should be). You can change, add and take away there.
+     They can't open what is about themselves.
+7. **Talking.** They understand almost anything you say, also "I told you to build this, I want it different now". They ask back when they aren't sure. They can
+   put first what you ask for. Nothing they say is written in advance. Help from outside (the linked AI) may think for them.
+
+**Right after, or in between where it fits**
+
+8. **Walls and places.** Walls have invisible places for things in front of them, and whoever builds stands at the front, inside. Nobody walks through walls or things.
+9. **Paintings of any size**, up to a canvas for a whole wall, that the cat can ask a wall for.
+10. **Building faster**, and faster still the more often someone has built that kind of thing (their expertise is kept).
+11. **The camera.** What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
+    the whole big screen above it.
+12. **More to do** besides sculptures and paintings, mostly through the creator.
+13. **You as a builder.** Say or pick something, get a blueprint of it (even of a building), place it, and build it yourself.
+
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
 **Next, after the first test on your PC** (your note of December 22)

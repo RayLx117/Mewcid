@@ -1633,12 +1633,30 @@ func _check_front() -> void:
 	main = _open_world()
 	await process_frame
 	_check(main.world.is_new and not knows.call(main.world), "a new world is another one")
+	main.world.strain.most = 5
+	main.world.strain.count(4)
+	_check(not main.world.strain.is_full, "there's room until it's as big as you said")
+	main.world.strain.count(5)
+	_check(main.world.strain.is_full and main.world.web.has_room("cat"), "then it's full, but nobody has to leave the computer")
+	main.world.strain.count(2)
+	_check(not main.world.strain.is_full, "and when some went, there's room again")
+	main.world.called = "Mossland"
 	_check(not main.world.take_back("../world.json") and not main.world.take_back("old-none.json"), "only worlds that are there can be opened")
 	_check(main.world.take_back(all[0].file), "it goes back to the old one")
 	await _close_world(main)
 	main = _open_world()
 	await process_frame
-	_check(knows.call(main.world) and not main.world.is_new and World.earlier_ones().size() == 1, "which is as it was, and the other one waits now")
+	_check(knows.call(main.world) and not main.world.is_new and World.earlier_ones().size() == 1 and World.earlier_ones()[0].called == "Mossland", "which is as it was, and the other one waits now, with its name")
+	World.next = {"called": "Fernhill", "most": 80}
+	main.world._put_aside()
+	await _close_world(main)
+	main = _open_world()
+	await process_frame
+	_check(main.world.called == "Fernhill" and main.world.strain.most == 80 and World.next.is_empty(), "a new world is what you said it should be")
+	main.world.entered = false
+	main.world.save()
+	main.world._put_aside()
+	_check(World.earlier_ones().size() == 2 and not FileAccess.file_exists(World.folder.path_join("world.json")), "one that nobody was ever in isn't kept")
 	await _close_world(main)
 	_clear_folder()
 
@@ -1735,9 +1753,9 @@ func _check_controls() -> void:
 	var laid := str(ProjectSettings.get_setting("godot_cef/network/adblock_rules_path"))
 	_check(laid.is_absolute_path() and not laid.begins_with("res://") and FileAccess.get_file_as_string(laid) == FileAccess.get_file_as_string("res://web/no_ads.txt") and FileAccess.get_file_as_string(laid).length() > 500, "the browser finds the list of ads as a plain file")
 	_check(computer._shown[1] == web.picture() and computer._shown[2] == its._web.picture() and computer._shown[0] == null, "every side shows what is done there")
-	main.world.strain.is_full = true
+	main.world.strain.is_slow = true
 	_check(not web.has_room("raccoon") and web.has_room("you"), "when it gets too much, they take turns")
-	main.world.strain.is_full = false
+	main.world.strain.is_slow = false
 	_check(web.has_room("raccoon") and web.sit("raccoon", 2) == null and web.sit("raccoon", 3) != null and not web.has_room("another"), "three can sit there at once")
 	its._web.yours["shared.example"] = true
 	_check(web.yours.has("shared.example"), "and what is private for one is private for all")

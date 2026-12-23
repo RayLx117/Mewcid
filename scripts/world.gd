@@ -58,6 +58,9 @@ var gone_for := 0.0       # hours the game was closed
 var you_were := Vector3.INF # where you stood, while you aren't there
 var watched_from := Vector3.INF # where the camera is, while you are only that, see watching.gd
 var is_new := false        # nobody was ever here
+var called := ""          # its name
+var entered := true       # false: only there so that something lives behind the main menu, until you make a world of your own
+static var next := {}     # what the next new world is like: {"called", "most"}
 var away := false         # they're living through the time you missed, see away.gd
 var computer: Computer
 
@@ -124,6 +127,10 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(presents)
 	if not _load():
 		is_new = true
+		entered = not next.is_empty() or not Menu.first
+		called = next.get("called", "")
+		strain.most = next.get("most", 0)
+		next = {}
 		Cards.from_data(null)
 		Pastime.from_data(null)
 		Feast.from_data(null)
@@ -467,6 +474,7 @@ func _take_in(item: Dictionary) -> void:
 		item.id = id
 	_by_id[int(item.id)] = item
 	items.append(item)
+	strain.count(items.size())
 
 
 ## Takes something out of the world for good. keep_node: you get what one sees of it, if there is something.
@@ -482,6 +490,7 @@ func forget(item: Dictionary, keep_node := false) -> Node3D:
 		if is_same(items[i], item):
 			items.remove_at(i)
 			break
+	strain.count(items.size())
 	stacks.clear(item)
 	return node
 
@@ -793,7 +802,7 @@ func save(wait := true) -> void:
 	for c in ground.paved():
 		stones.append_array([c.x, c.y])
 	var data := {
-		"version": VERSION, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
+		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "craze": mind.craze.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
@@ -887,13 +896,15 @@ func _write(data: Dictionary, older: bool) -> void:
 	DirAccess.rename_absolute(fresh, _file(0))
 
 
-## Puts the current world aside (it isn't deleted) and starts an empty one.
-func start_over() -> void:
+## A new one. The one you were in stays in the list. most: at how many things they start to replace instead of add, 0 for no end.
+func start_over(name := "", most := 0) -> void:
+	next = {"called": name, "most": most}
 	_put_aside()
 	get_tree().reload_current_scene()
 
 
-## What there was before, the newest first: {"file", "when", "things", "loves", "age"}
+## All others you have, the one you were in last first: {"file", "called", "when", "things", "loves", "age"}. What is said
+## about them is kept in a small file beside each: the worlds themselves can be big.
 static func earlier_ones() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var form := RegEx.create_from_string("^old-(\\d{4}-\\d\\d-\\d\\d)T(\\d\\d)-(\\d\\d)-\\d\\d\\.json$") # not the copies of them
@@ -902,15 +913,29 @@ static func earlier_ones() -> Array[Dictionary]:
 	names.reverse()
 	for name: String in names:
 		var m := form.search(name)
-		if m == null or out.size() >= 12:
+		if m == null:
 			continue
-		var json := JSON.new()
-		if json.parse(FileAccess.get_file_as_string(folder.path_join(name))) != OK or not json.data is Dictionary or json.data.get("version") != VERSION or not json.data.get("items") is Array:
-			continue
-		var f: Dictionary = json.data.feelings if json.data.get("feelings") is Dictionary else {}
-		var loves := str(f.get("into", ""))
-		out.append({"file": name, "when": "Until %s, %s:%s" % [m.get_string(1), m.get_string(2), m.get_string(3)], "things": json.data.items.size(), "loves": loves if loves != "" else str(f.get("obsession", "")), "age": float(f.get("age", 0.0))})
+		var beside_it := folder.path_join(name.get_basename() + ".about.json")
+		var about: Variant = JSON.parse_string(FileAccess.get_file_as_string(beside_it)) if FileAccess.file_exists(beside_it) else null
+		if not (about is Dictionary and about.get("called") is String and about.get("things") is float and about.get("loves") is String and about.get("age") is float):
+			var json := JSON.new()
+			if json.parse(FileAccess.get_file_as_string(folder.path_join(name))) != OK or not json.data is Dictionary or json.data.get("version") != VERSION or not json.data.get("items") is Array:
+				continue
+			about = _about(json.data)
+			var file := FileAccess.open(beside_it, FileAccess.WRITE)
+			if file:
+				file.store_string(JSON.stringify(about))
+		about.file = name
+		about.when = "%s, %s:%s" % [m.get_string(1), m.get_string(2), m.get_string(3)]
+		about.things = int(about.things)
+		out.append(about)
 	return out
+
+
+static func _about(data: Dictionary) -> Dictionary:
+	var f: Dictionary = data.feelings if data.get("feelings") is Dictionary else {}
+	var loves := str(f.get("into", ""))
+	return {"called": str(data.get("called", "")), "things": float(data.items.size()), "loves": loves if loves != "" else str(f.get("obsession", "")), "age": float(f.get("age", 0.0))}
 
 
 static func in_words(things: int, loves: String, age: float) -> String:
@@ -918,7 +943,7 @@ static func in_words(things: int, loves: String, age: float) -> String:
 	return out + (". The cat can't stop thinking about %s." % Feelings.plural(loves) if loves != "" else ".")
 
 
-## Back to one of them. The one you were in takes its place in the list.
+## Into one of them. The one you were in takes its place in the list.
 func go_to(old: String) -> void:
 	if take_back(old):
 		get_tree().reload_current_scene()
@@ -928,10 +953,28 @@ func take_back(old: String) -> bool:
 	if old != old.get_file() or _read(folder.path_join(old)).is_empty():
 		return false
 	_put_aside()
+	var about := folder.path_join(old.get_basename() + ".about.json")
+	if FileAccess.file_exists(about):
+		DirAccess.remove_absolute(about)
 	return DirAccess.rename_absolute(folder.path_join(old), _file(0)) == OK
 
 
+## Into this computer's trash, with its copies, so even that can be undone.
+static func throw_away(old: String) -> void:
+	if old != old.get_file() or not old.begins_with("old-") or not old.ends_with(".json"):
+		return
+	for name in DirAccess.get_files_at(folder):
+		if name.begins_with(old.get_basename() + "."):
+			OS.move_to_trash(ProjectSettings.globalize_path(folder.path_join(name)))
+
+
 func _put_aside() -> void:
+	if not entered: # nobody lived there, and nobody was ever in it
+		mind = null
+		for i in range(0, BACKUPS + 1):
+			if FileAccess.file_exists(_file(i)):
+				DirAccess.remove_absolute(_file(i))
+		return
 	save()
 	mind = null # so nothing saves over the new one
 	var now := Time.get_unix_time_from_datetime_string(Time.get_datetime_string_from_system())
@@ -981,9 +1024,13 @@ func _load() -> bool:
 				push_warning("%s is damaged; trying an older copy." % _file(copy))
 				DirAccess.copy_absolute(_file(copy), _file(copy) + ".damaged")
 			continue
+		called = str(data.get("called", ""))
+		strain.most = maxi(int(data.most), 0) if data.get("most") is float else 0
+		entered = data.get("entered") != false
+		is_new = not entered
 		style = data.style
 		gone_for = (Time.get_unix_time_from_system() - float(data.saved_at)) / 3600.0 if data.get("saved_at") is float else 0.0
-		away = lives_on and gone_for > 0.5
+		away = lives_on and gone_for > 0.5 and entered
 		if away:
 			mind.with_pictures = false
 			VoxelPiece.skip_meshes = true
