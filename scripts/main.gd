@@ -5,6 +5,7 @@ const DEFAULTS := {
 	"pace": 1.0,
 	"their_search": 0.0,
 	"your_search": 2.0,
+	"clever_talk": 1.0,
 	"block_size": 0.05,
 	"block_soft": 0.3,
 	"shift_speed": 1.0,
@@ -188,6 +189,7 @@ func apply_settings() -> void:
 	mind.pace = settings.pace
 	Web.yours_is = Web.SEARCH.keys()[clampi(int(settings.your_search), 0, 2)]
 	Web.theirs = Web.THEIRS[clampi(int(settings.their_search), 0, 1)]
+	world.far_mind.when = clampi(int(settings.clever_talk), 0, 2)
 	Engine.max_fps = 60 if settings.calm > 0.5 else 0
 	player.look_speed = settings.mouse
 	filter.fine = 0.7 if settings.light > 0.5 else 1.0

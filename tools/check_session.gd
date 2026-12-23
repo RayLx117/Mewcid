@@ -45,6 +45,23 @@ func _run() -> void:
 	ok = _say("it works in the creator folder", log.size() > 0 and log[0].replace("\\", "/").to_lower() == creator._all.folder.to_lower()) and ok
 	var heard := Array(log.slice(1)).filter(func(w: String) -> bool: return not w.begins_with("stdin:")).map(_without_number)
 	ok = _say("every word arrives whole", heard == Array(creator.session_words(ask)).map(_without_number)) and ok
+	# The other way: a session that stays open while you talk.
+	FarMind.unseen = true
+	var far: FarMind = main.world.far_mind
+	for i in 3:
+		var got := [null]
+		var question := "They say: \"caf\u00e9 %d\"\nAnd a second line. " % i + "long ".repeat(400 * i)
+		began = Time.get_ticks_msec()
+		far.ask(question, func(a: Dictionary) -> void: got[0] = a)
+		while got[0] == null and Time.get_ticks_msec() - began < 30000:
+			await process_frame
+		var line := JSON.stringify({"type": "user", "message": {"role": "user", "content": question}})
+		var want := "%d letters, turn %d, %d in the guide" % [line.length(), i + 1, FarMind.guide().replace("\r", "").length()]
+		ok = _say("talking, line %d: %s (%.1f s) %s" % [i + 1, got[0], (Time.get_ticks_msec() - began) / 1000.0, far.note], got[0] is Dictionary and got[0].get("say") == want) and ok
+	var pid := far._pid
+	far.close()
+	OS.delay_msec(500)
+	ok = _say("and it's closed when you leave", pid != 0 and not OS.is_process_running(pid)) and ok
 	quit(0 if ok else 1)
 
 

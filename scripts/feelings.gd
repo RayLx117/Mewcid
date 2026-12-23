@@ -86,7 +86,8 @@ static func newborn(rng: RandomNumberGenerator) -> Feelings:
 	for key: String in NOW:
 		f.now[key] = f.home(key)
 	f.now.energy = 0.8
-	f.you.trust = 0.25 + 0.1 * f.who.open
+	f.you.trust = 0.45 + 0.1 * f.who.open
+	f.you.warmth = 0.35 # it likes you from the start
 	f.you.curiosity = 0.5
 	return f # and nothing it is into yet. That comes from out there, see roller.gd
 
@@ -154,7 +155,7 @@ func home(key: String) -> float:
 		"joy": return 0.08 + 0.14 * who.playful + 0.1 * you.get("warmth", 0.0)
 		"calm": return 0.25 + 0.25 * who.patient
 		"interest": return 0.0
-		"company": return 0.12 - 0.2 * who.open + 0.1 * you.get("warmth", 0.0)
+		"company": return 0.05 - 0.1 * who.open + 0.1 * you.get("warmth", 0.0)
 		"safety": return 0.4 + 0.3 * who.bold
 	return 0.0
 
@@ -247,8 +248,8 @@ func wishes(near: bool, has_work: bool, untidy := 0.0) -> Dictionary:
 		"avoid": 0.0,
 	}
 	if near:
-		w.visit = 0.9 * up.call(you.warmth + 0.4 * you.curiosity + 0.6 * up.call(-now.company) + 0.5 * you.missing + 0.3 * you.gratitude + 0.3 * who.open - 1.3 * you.hurt - up.call(-now.safety) - 0.15)
-		w.avoid = 3.0 * up.call(you.hurt - 0.35 + up.call(-now.safety) * 0.8 - 0.3 * who.bold)
+		w.visit = 0.9 * up.call(you.warmth + 0.4 * you.curiosity + 0.6 * up.call(-now.company) + 0.5 * you.missing + 0.3 * you.gratitude + 0.2 * who.open - 1.3 * you.hurt + 0.4 * up.call(-now.safety) + 0.1)
+		w.avoid = 3.0 * up.call(you.hurt - 0.6 - 0.2 * who.bold)
 	if not has_work:
 		w.revisit = 0.0
 		w.act = 0.0

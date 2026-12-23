@@ -361,6 +361,8 @@ func from_data(d: Variant) -> void:
 			if r is Dictionary and r.get("for") is String and r.for.length() < 60 and r.get("by") is String:
 				r.words = r.words if r.get("words") is String else ""
 				r.building = r.building if r.get("building") is String else ""
+				if r.has("change") and not (r.change is float or r.change is int):
+					continue
 				if r.has("home") and not Architect.is_a_home(r.home):
 					continue
 				requests.append(r)

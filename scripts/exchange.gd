@@ -266,16 +266,6 @@ func takes_in(meant: Dictionary) -> String:
 	return ""
 
 
-## It is going to do it the way you said. Returns the name of what it makes then.
-func as_you_said(meant: Dictionary) -> String:
-	if meant.color != "":
-		_m._with_you.colors_next = meant.color
-	if meant.how == "" or not Vision.can_be_used(about):
-		return about
-	var name := Vision.learn({"base": about, "how": meant.how, "with": ""})
-	return name if name != "" else about
-
-
 ## [what it says, how] without the thinking model. "|" between ways of saying it.
 func by_instinct(meant: Dictionary, will: String) -> Array:
 	var cat := _m.whose == "cat"

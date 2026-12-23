@@ -52,6 +52,8 @@ var url := "":
 			_back.append(_at)
 		_go(value)
 
+static var deaf := false          # Enter in a search box does nothing
+static var boxless := false       # and here there is none
 var _at := ""
 var _back: Array = []
 var _wait := 0.0
@@ -108,7 +110,7 @@ func pass_time(delta: float) -> void:
 		if offline:
 			load_error.emit(url, -106, "no internet")
 			return
-		if url.contains("Unusual_articles") or url == Web.SOMEWHERE:
+		if url.contains("Unusual_articles") or url.begins_with(Web.DICE):
 			_at = "https://en.wikipedia.org/wiki/" + _all().keys()[randi() % _all().size()].replace(" ", "_")
 		_page = _look_up(url)
 		_cells = given
@@ -138,7 +140,7 @@ func _look_up(at: String) -> Dictionary:
 	var host := Page.host_of(at)
 	if Web.is_search(host):
 		if not at.contains("?q="):
-			return {"title": "Search", "rows": [["field", "Search without being tracked", ""]]}
+			return {"title": "Search", "rows": [["button", "Menu", ""]] if boxless else [["field", "Search without being tracked", ""]]}
 		var asked := at.get_slice("?q=", 1).uri_decode()
 		var rows := [["field", "Search", ""], ["link", "About us", "https://search.brave.com/about"], ["button", "Menu", ""]]
 		_typed = asked # it still stands in the box
@@ -299,7 +301,7 @@ func key_down(event: InputEventKey) -> void:
 				if _typed.length() == 5 and FileAccess.get_file_as_string(Guesser.FILE).contains(_typed) and _guesses.size() < 6:
 					_guesses.append(_typed)
 					_typed = ""
-			else:
+			elif not deaf:
 				url = Web.ask_address(_typed, "cat")
 		KEY_BACKSPACE: _typed = _typed.left(-1)
 		_:

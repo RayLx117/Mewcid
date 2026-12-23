@@ -50,6 +50,28 @@ static func read(words: String) -> Array:
 	return ["look up", said]
 
 
+## The family of colors in what you said, or "".
+static func family_in(words: String) -> String:
+	var hits := Pastime._match("(?i)\\b(%s)\\b" % "|".join(PackedStringArray(Reader.COLORS.keys()))).search_all(words)
+	return WithYou.family_near(Color(Reader.COLORS[hits[-1].get_string(1).to_lower()])) if not hits.is_empty() else "" # what you said last counts
+
+
+## "A big red dragon" isn't just any dragon.
+func as_said(name: String, words: String) -> String:
+	if words == "":
+		return name
+	var family := family_in(words)
+	if family != "":
+		_m._with_you.colors_next = family
+	if Vision.can_be_used(name):
+		var rest := RegEx.create_from_string("(?i)\\b%ss?\\b" % name).sub(words, "", true)
+		for how: String in Exchange.SIZES:
+			if Exchange._is(Exchange.SIZES[how], rest):
+				var other := Vision.learn({"base": name, "how": how, "with": ""})
+				return other if other != "" else name
+	return name
+
+
 static func told(p: Dictionary) -> String:
 	return "%s %s" % [p.do, p.about]
 
@@ -83,7 +105,7 @@ func now() -> String:
 			if full and p.do == "make" or p.do == "draw" and _m._easel_is_taken():
 				continue
 			list.erase(p)
-			_m._about = name
+			_m._about = as_said(name, p.words)
 			return {"make": "piece", "draw": "drawing", "act": "act"}[p.do]
 		p.tries = int(p.tries) + 1
 		if p.tries > GIVES_UP:

@@ -10,7 +10,7 @@ extends RefCounted
 ## Doors into the web that lead somewhere else every time or every day. What it is into never comes from here, but from the
 ## roller (roller.gd) and from what it reads. A door that is boring or closed is forgotten, a page it loves becomes a door of its own.
 const DOORS := [
-	["https://en.wikipedia.org/wiki/Special:Random", "a page nobody chose"],
+	["https://en.wikipedia.org/wiki/Special:RandomInCategory/Hobbies", "something people do, nobody chose which"],
 	["https://en.wikipedia.org/wiki/Portal:Current_events", "what happened out there today"],
 	["https://en.wikipedia.org/wiki/Main_Page", "what the big book shows today"],
 	["https://wiby.me/surprise/", "somebody's own old website"],
@@ -94,9 +94,12 @@ var _peeked := false              # at someone else's guesses
 var _next: Callable               # what comes after this press, when it isn't on a page
 var _rolls := 0
 var _rolled := {}                 # what came out of the roller, if that's why it is here
+var _blinds := 0
 var _blind := false               # it let the big book roll, so the page itself is what came out
 var _judging := 0
 var _saw_pictures := false
+var _seeking := ""               # it asked for this and hasn't seen what was found yet. It doesn't wander off before that
+var _asked_for_it := 0           # how often it has tried
 var _answered := {}               # what the search engine said itself, once each
 
 
@@ -252,7 +255,7 @@ func _judge() -> void:
 	var one := _web.desk.result
 	if one.is_empty(): # nobody answered. The big book has dice of its own
 		_blind = true
-		_go(Web.SOMEWHERE)
+		_go(Roller.somewhere(_rng))
 		return
 	var grab := _grab(one)
 	if _judging == 0 and _world.brain.is_there():
@@ -446,7 +449,7 @@ func _go(address: String) -> void:
 func _search(words: String) -> void:
 	_words = _fit_to_type(words)
 	if _words == "":
-		_go(Web.SOMEWHERE)
+		_go(Roller.somewhere(_rng))
 		return
 	if not _web.can_type(): # you are looking at another window, so nothing hears the keys
 		_go(Web.ask_address(_words, _name))
@@ -454,7 +457,25 @@ func _search(words: String) -> void:
 		return
 	_choice = {"do": "search"}
 	_looked_up[_words] = true
+	if words != _seeking:
+		_asked_for_it = 0
+	_seeking = words
 	_go(Web.home(_name))
+
+
+## The box wasn't there, or Enter did nothing, or the page didn't come. Then the words go up into the address, like anyone
+## would do it, and if that's no use, to the other search. Returns false when there is nothing left to try.
+func _insist() -> bool:
+	if _seeking == "" or _asked_for_it >= 3 or _steps > 60:
+		_seeking = ""
+		return false
+	_asked_for_it += 1
+	if _asked_for_it == 3:
+		Web.try_another()
+	_words = ""
+	_choice = {}
+	_go(Web.ask_address(_fit_to_type(_seeking), _name))
+	return true
 
 
 func _go_back_or_on(why: String) -> void:
@@ -484,7 +505,8 @@ func _on_lost(why: String) -> void:
 			_f.feel("the internet didn't answer", {"calm": -0.08, "interest": -0.04}, "The tower is quiet today. I'll think my own things.|Nobody answers in there. I still have my own head.")
 		_state = "over"
 		return
-	_go_back_or_on("the page didn't come")
+	if not _insist():
+		_go_back_or_on("the page didn't come")
 
 
 func _enough() -> bool:
@@ -519,6 +541,11 @@ func _on_arrived(page: Page) -> void:
 			_tried_at[page_key(page.address)] = {}
 		_tried = _tried_at[page_key(page.address)]
 		_puzzling = Puzzling.new(self)
+	if Web.is_search(page.host()): # there is a bit of everything. It only sees what is nice
+		var nice := func(t: Dictionary) -> bool: return Gate.kind_words(t.words)
+		page.text = page.text.filter(nice)
+		page.things = page.things.filter(func(t: Dictionary) -> bool: return t.kind == "field" or nice.call(t))
+		page.answer = "\n".join(PackedStringArray(Array(Life.sentences(page.answer)).filter(func(s: String) -> bool: return Gate.kind_words(s)))) if not Gate.kind_words(page.answer) else page.answer
 	if not is_kind(page) or page.secret:
 		_f.feel("it saw a page it didn't like", {"calm": -0.03})
 		_forget_door(page.address)
@@ -544,6 +571,12 @@ func _on_arrived(page: Page) -> void:
 		_state = "settling"
 		_timer = 1.5
 		return
+	var its_search := page.host() == Page.host_of(Web.home(_name))
+	if its_search and page.address.contains("q="):
+		_seeking = ""
+	elif _seeking != "" and (_asked_for_it > 0 or _choice.get("do") != "search" or not its_search or not page.things.any(func(t: Dictionary) -> bool: return t.kind == "field")):
+		if _insist():
+			return
 	if _choice.get("do") == "search" and _words != "":
 		for t in page.things:
 			if t.kind == "field":
@@ -607,7 +640,13 @@ func _first_look() -> void:
 	pages += int(not Web.is_search(_page.host())) # looking something up isn't a page yet
 	if _blind: # that's what came out
 		_blind = false
-		_rolled = {"number": "", "name": short_title(_page.title), "is": _page.about.left(110), "to": _page.address}
+		var name := short_title(_page.title).trim_prefix("Category:")
+		if _blinds < 3 and not Roller.is_something({"name": name, "is": _page.about.left(110)}): # somebody or some place. Again
+			_blinds += 1
+			_blind = true
+			_go(Roller.somewhere(_rng))
+			return
+		_rolled = {"number": "", "name": name, "is": _page.about.left(110), "to": _page.address}
 		_goal = _rolled.name
 		_f.takes_up(_goal, _rng.randf_range(0.55, 0.9), _rolled)
 		_mind.craze.strike(_goal, 0.4, "I landed on \"%s\"" % _goal)

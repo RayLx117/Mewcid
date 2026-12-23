@@ -22,7 +22,7 @@ const SEARCH := {
 	"Google": ["https://www.google.com/", "https://www.google.com/search?q="],
 }
 const THEIRS := ["Brave", "DuckDuckGo"]
-const SOMEWHERE := "https://en.wikipedia.org/wiki/Special:Random"       # its own dice, when ours can't ask
+const DICE := "https://en.wikipedia.org/wiki/Special:RandomInCategory/" # its own dice, when ours can't ask. See roller.gd
 const MOST := 3                                  # pages at once: you, the cat and the raccoon
 const SLEEPS_AFTER := 90.0                       # seconds of nobody using it
 ## Places where people keep their own things. No animal goes there, and none goes where you signed in.
@@ -484,7 +484,7 @@ func may_go(url: String) -> bool:
 				return false
 	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
 		return false
-	if url.contains("action=edit") or url.contains("Special:") and url != SOMEWHERE: # it reads, it doesn't write into other people's books
+	if url.contains("action=edit") or url.contains("Special:") and not (url.begins_with(DICE) and not url.contains("?")): # it reads, it doesn't write into other people's books
 		return false
 	var file := url.get_slice("?", 0).get_extension().to_lower()
 	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:

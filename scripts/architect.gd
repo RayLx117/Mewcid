@@ -277,9 +277,15 @@ func _manner_for(what: String) -> Dictionary:
 func _next_job(only_look := false) -> Dictionary:
 	var world := _m._world
 	var all := _all()
+	for r in all.requests.duplicate():
+		if r.has("change"): # you want one of them to be different
+			var b := all.by_id(int(r.change))
+			if not b.is_empty() and b.phase == "done" and not b.plan.is_empty():
+				return {"what": "better", "b": b, "request": r}
+			all.requests.erase(r)
 	if all.list.size() < Buildings.MOST: # you, then what holds the place together, then whoever wants something
 		for r in all.requests:
-			if r.by == "you":
+			if r.by == "you" and not r.has("change"):
 				return {"what": "room", "request": r}
 		if is_beginning():
 			return {"what": "street"}
@@ -407,7 +413,7 @@ func _go_on() -> bool:
 	_flaw = -1
 	if _b.is_empty() and not _all().requests.is_empty() and _m._can_surf():
 		var r: Dictionary = _all().requests[0]
-		if r.by == "you" and not r.has("looked"): # he looks at some real ones first
+		if r.by == "you" and not r.has("looked") and not r.has("change"): # he looks at some real ones first
 			r.looked = true
 			_since.build = _f().age - 400.0
 			_m.go_surfing("%s architecture" % (r.building if r.get("building", "") != "" else r.for))
@@ -508,6 +514,13 @@ func _begin(job: Dictionary) -> bool:
 		"great": return _new_great_one()
 		"better":
 			_b = job.b
+			if job.has("request"):
+				all.requests.erase(job.request)
+				if not redraw(_b, job.request.words):
+					return false
+				_b.changed = f.age
+				_b.why = "better"
+				return true
 			var plan: Dictionary = _b.plan.duplicate(true)
 			plan.manner = _manner_for(_b.for)
 			plan.manner.high = _b.plan.manner.high # the stairs still have to fit
@@ -643,6 +656,56 @@ func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 		return b
 	_f().feel("he found his next building", {"interest": 0.25, "joy": 0.1}, ("The cat wants a room for %s. I know exactly how. No I don't. But I will.|A room for %s! I've been waiting for somebody to ask." % [about, about]) if by == "cat" else ("%s asked for a room for %s. A real order!" % [Senses._first(_f().your_name()), about] if by == "you" else "\"%s\" stands out in the open like a table in a field. It needs walls.|There's no roof over \"%s\". That can't stay like that." % [p.name, p.name]))
 	return b
+
+
+## You want it different, whether it stands already or not: what you said changes, the rest stays. false if it can't be.
+func redraw(b: Dictionary, words: String) -> bool:
+	var all := _all()
+	var rng := _m._rng
+	var p := _m._world.order.part(int(b.get("part", -1)))
+	var old := Buildings.plan_of(b)
+	if p.is_empty() or old.is_empty() or not old.kind in ["house", "garden"]:
+		return false
+	var color := YourWords._has("\\b(%s)\\b" % "|".join(PackedStringArray(Manner.PAINTS.keys())), words)
+	var asked := Manner.read(words + (". %s walls" % color.get_string(1).to_lower() if color and not YourWords._has("\\b(?:roof|door|window|column|tile|dome)", words) else ""), b.get("building", ""))
+	var plan := {}
+	if old.kind == "garden":
+		plan = all.plan_garden(p, Manner.with(old.manner, asked, 1.0, rng) if not asked.is_empty() else _manner_for(b.get("for", "")), rng, asked.get("garden", old.get("style", "")))
+	else:
+		plan = old.duplicate(true)
+		var high: float = old.manner.high
+		if not asked.is_empty():
+			plan.manner = Manner.with(old.manner, asked, 1.0, rng)
+		if YourWords._has("\\b(?:bigger|taller|higher|tall|high|huge|floors?|stor(?:y|ey|ies)|upstairs|stairs)\\b", words):
+			if plan.has("rise"):
+				plan.rise = mini(int(plan.rise) + 1, 3)
+			elif plan.get("loft", {}).is_empty() and not b.has("model"):
+				all.add_loft(plan, p, rng)
+		else:
+			plan.manner.high = high # the stairs still have to fit
+		plan.openings = all.openings_of(p)
+		if asked.is_empty() and plan == old: # he heard that you want something, but not what
+			plan.manner = _manner_for(b.get("for", ""))
+			plan.manner.high = high
+	if plan.is_empty() or not all.could_stand(plan, []) and b.plan.is_empty():
+		return false
+	b.words = (str(b.get("words", "")) + " " + words).strip_edges().right(200)
+	all.change(b, plan)
+	if is_same(b, _b) and (GOING.has(_m.doing) or STATES.has(_m.doing)):
+		_m._stand_still()
+		_m._rest()
+	_f().feel("you want it different", {"interest": 0.25, "company": 0.1}, "%s wants \"%s\" different. Good. The first drawing is only for warming up." % [Senses._first(_f().your_name()), b.name])
+	return true
+
+
+## It isn't built after all. Whatever he was doing there, he stops.
+func dropped(b: Dictionary) -> void:
+	if not is_same(b, _b):
+		return
+	_b = {}
+	if GOING.has(_m.doing) or STATES.has(_m.doing):
+		_m._stand_still()
+		_m._rest()
 
 
 ## Tries a few until one fits. Nothing if none does.

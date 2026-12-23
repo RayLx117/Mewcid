@@ -131,8 +131,11 @@ var quirks := Quirks.new(self)    # what it believes, does every time, and goes 
 var counting := Counting.new(self)    # whether what it made has as many legs as it read
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
 var other_door := OtherDoor.new(self)  # the link it nearly took
+var deeds := Deeds.new(self)      # what it can do about something you say
+var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
+var _wonders_back := 0.0
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait
 var _try: Trying           # what it is trying to bring in, see trying.gd
 var _goes := 0                # how often in a row it tried its luck
@@ -238,7 +241,7 @@ func lets_go_of(item: Dictionary) -> void:
 
 ## Could it do something with you right now?
 func is_free_for_you() -> bool:
-	return doing != "sleep" and not feelings.asleep and _hold.is_empty() and (doing in Petting.AT_REST or doing in ["wander", "visit_go", "petted", "beside", "admire"])
+	return doing != "sleep" and not feelings.asleep and _hold.is_empty() and (doing in Petting.AT_REST or doing in ["wander", "visit_go", "petted", "beside", "admire", "tell", "show", "follow", "lead"])
 
 
 func _stand_still() -> void:
@@ -300,11 +303,11 @@ func tick(delta: float) -> void:
 		if whose == "cat":
 			_player.field = _world.life.field_at(_flat(_player.position))
 		if senses.startled:
-			cat.hop = 1.0 # even a bold cat jumps
-			call_out("squeak", 0.9)
-		if feelings.now.safety < -0.3 and _flight <= 0.0 and doing in ["work", "imagine"] and job.get("type") != "drawing":
-			_get_away()
-		elif feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "visit", "visit_go", "revisit", "revisit_go", "tap", "tap_go"]:
+			cat.hop = 1.0
+			call_out("trill", 0.8)
+			looks_at_you = 4.0
+		_answers_you()
+		if feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "revisit", "revisit_go"]: # something is wrong. It wants to be where you are
 			_get_away()
 	var cell := Vector2i((_here() / Ground.CELL).round())
 	if cell != _step:
@@ -324,6 +327,9 @@ func tick(delta: float) -> void:
 		_world.playing.tick(delta)
 	petting.tick(delta)
 	talking.tick(delta)
+	deeds.tick(delta)
+	showing.tick(delta)
+	sharing.tick(delta)
 	quirks.tick(delta)
 	looks_at_you = maxf(looks_at_you - delta, 0.0)
 	if _company.helped > 0.0 and doing == "work" and _flight <= 0.0: # four paws are faster than two
@@ -446,6 +452,8 @@ func _next() -> void:
 				architect.next(doing)
 			elif Wanting.STATES.has(doing) or Wanting.GOING.has(doing):
 				_wanting.next(doing)
+			elif Deeds.STATES.has(doing) or Deeds.GOING.has(doing):
+				deeds.next(doing)
 			elif doing in ["host", "host_go"]:
 				_hosting.next(doing)
 			elif doing in ["feast", "feast_go"]:
@@ -1049,7 +1057,7 @@ func _sit_with_you() -> void:
 	elif feelings.you.missing > 0.3:
 		call_out("mew")
 		feelings.say("you were gone.", "plain", 0.6 + 0.4 * feelings.you.missing)
-	elif petting.welcome() > 0.75:
+	elif petting.welcome() > 0.5:
 		call_out("trill", 0.45)
 		var may := petting.invitation()
 		if may != "":
@@ -1076,6 +1084,50 @@ func _leave_you() -> void:
 	_rest()
 
 
+## You came back, ran around it or just looked at it. All of that is an invitation.
+func _answers_you() -> void:
+	var free: bool = is_free_for_you() and not petting.is_on() and sharing.mad < 0.4 and feelings.you.hurt < 0.5 and deeds.following <= 0.0
+	if senses.came_back:
+		senses.came_back = false
+		if free:
+			_stand_still()
+			cat.hop = 0.8
+			looks_at_you = 8.0
+			doing = "visit_go"
+			_go(_beside_you())
+	elif senses.wants_to_chase:
+		senses.wants_to_chase = false
+		if free:
+			cat.hop = 1.0
+			call_out("trill", 0.8)
+			deeds.following = 12.0
+	elif senses.looks_back:
+		senses.looks_back = false
+		if free and not _walking:
+			looks_at_you = 5.0
+			cat.wonder = 1.0
+			_wonders_back = 2.4
+			if _rng.randf() < 0.5:
+				call_out("mew", 0.5)
+	if _wonders_back > 0.0:
+		_wonders_back -= 0.25
+		if _wonders_back <= 0.0 and doing in Petting.AT_REST:
+			cat.wonder = 0.0
+
+
+## It turns its back on you, close enough that you notice.
+func _sulk() -> void:
+	_stand_still()
+	thought.forget()
+	var away := (_here() - _flat(_player.position)).normalized()
+	_side_look = away * 5.0
+	cat.pose = Vector4(0, 0, 0, 0.16)
+	var line := "i'm mad. about %s. i'm sitting here now." % Feelings.the(sharing.mad_about) if whose == "cat" else "i'm not talking to you. this is me not talking."
+	feelings.say(line, "angry", 1.0)
+	_be("ponder", 12.0)
+	looks_at_you = 0.0
+
+
 func _get_away() -> void:
 	if cat.typing > 0.0 or _desk:
 		_leave_desk()
@@ -1083,7 +1135,16 @@ func _get_away() -> void:
 	cat.pose = Vector4.ZERO
 	thought.forget()
 	doing = "avoid"
-	feelings.say("leave me alone." if feelings.you.hurt > 0.4 else "too close.", "angry" if feelings.you.hurt > 0.4 else "scared", maxf(feelings.you.hurt * 1.4, -feelings.now.safety * 1.3))
+	if feelings.you.hurt < 0.6: # it isn't you. Next to you it's better
+		if _around_player(40.0) and senses.ready_for("came to you for safety", 120.0):
+			feelings.say("something is strange. can i stand here?|i'll stay with you for a bit.", "scared", 1.0)
+			feelings.feel("it came to you, because it's safe there", {"safety": 0.4, "company": 0.2, "you.trust": 0.03, "you.warmth": 0.02}, "I didn't feel right. So I went where %s was." % feelings.your_name())
+			doing = "visit_go"
+			_go(_beside_you())
+		else:
+			_rest()
+		return
+	feelings.say("leave me alone.|not now. you were mean.", "angry", feelings.you.hurt * 1.4)
 	var away := (_here() - _flat(_player.position)).normalized()
 	_go(_world.ground.random_place(_here() + away * 7.0, 2.5, _rng))
 
@@ -1621,7 +1682,7 @@ func _work() -> void:
 	if _in_the_way():
 		_timer = 0.5 # someone is standing where it goes; wait for them to move
 		if senses.ready_for("in the way", 60.0):
-			feelings.feel("you stood where it was building", {"calm": -0.22, "you.trust": -0.02}, "%s is standing right where it goes." % Senses._first(feelings.your_name()))
+			feelings.feel("you stood where it was building", {"calm": -0.08}, "%s is standing right where it goes." % Senses._first(feelings.your_name()))
 			feelings.say("could you move?|you're where it goes.", "plain", 0.95)
 		return
 	if _other_in_the_way():
@@ -1944,7 +2005,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing) or Deeds.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -2632,7 +2693,8 @@ func _poke() -> void:
 			feelings.feel("you knocked its toys over, and it was funny", {"joy": 0.3, "interest": 0.2, "you.warmth": 0.05}, who + " knocked it all over! That was my job.")
 			feelings.say("ha! that was my job.|ha! again!", "happy", 0.85)
 		else:
-			feelings.feel("you knocked its toys over", {"calm": -0.4, "you.hurt": 0.14, "you.trust": -0.06}, who + " knocked it over before I could try.")
+			feelings.feel("you knocked its toys over", {"calm": -0.3, "you.hurt": 0.05}, who + " knocked it over before I could try.")
+			sharing._gets_mad(0.4, "my game")
 			feelings.say("hey. i was using that.|why did you do that?", "angry", 0.95)
 		if _gone_wrong > 2:
 			_end_play()
@@ -3115,7 +3177,7 @@ func _show(delta: float) -> void:
 	if looks_at_you > 0.0 and doing != "sleep" and _flight <= 0.0:
 		look = _player.position + Vector3(0, 1.5, 0)
 	if doing == "petted":
-		look = cat.nuzzle if petting.full > 0.7 or petting.good < -0.1 else Vector3.INF
+		look = cat.nuzzle if petting.seconds < 1.2 else Vector3.INF
 	if look.is_finite() and look.distance_to(cat.position) > 1000.0: # you aren't there at all
 		look = Vector3.INF
 	cat.look_target = look

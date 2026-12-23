@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -70,6 +70,8 @@ func _run() -> void:
 	if part in ["", "talk"]:
 		_check_understanding()
 		await _check_talking(number)
+	if part in ["", "says"]:
+		await _check_saying(number)
 	if part in ["", "inner"]:
 		await _check_inner_life(number)
 	if part in ["", "builds"]:
@@ -216,12 +218,15 @@ func _check_talking(number: int) -> void:
 	_check(t.now.belongs("i love trains", t.understand("i love trains")).about.begins_with("train"), "something else is something else", true)
 	t.now.forget()
 	_check(t.now.belongs("no", t.understand("no")).kind == "no" and t.now.belongs("a blue one", t.understand("a blue one")).kind != "change", "alone it means nothing", true)
+	cat.agenda.list.clear()
+	cat.feelings.you.hurt = 0.0
 	for i in 30: # at some point it feels like it
-		cat._with_you.colors_next = ""
-		cat._about = ""
 		t.now.goes_on("okay. i'll make a whale.", "whale", "make", "make")
 		say.call(cat, "a blue one")
-		if cat._with_you.colors_next != "":
+		if not cat.agenda.list.is_empty():
+			break
+	for i in 20:
+		if cat.agenda.now() == "piece":
 			break
 	_check(cat._with_you.colors_next == "tide" and cat._about == "whale", "a blue one, then: %s, %s" % [cat._about, cat._with_you.colors_next])
 	cat._about = ""
@@ -372,6 +377,190 @@ func _check_talking(number: int) -> void:
 	_check(heard.yours.is_empty() and heard.talks.is_empty() and not t.now.is_open() and not kept.contains("snazzy") and not kept.contains("zelda") and not kept.contains("whales"), "until you rub it out: %s" % kept.left(300))
 	print("      ", "\n      ".join(PackedStringArray(other.feelings.notes.slice(-12).map(func(o: Dictionary) -> String: return o.text))))
 	Days.ahead = 0
+	World.alone = true
+	await _close_world(main)
+	_clear_folder()
+
+
+## You say what you want, in any words, and it happens: orders, changes, taking back, showing, and what nobody can do yet.
+func _check_saying(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	World.alone = false
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	if world.friend == null:
+		world.arrive()
+	var cat: CatMind = main.mind
+	var coon: CatMind = world.friend
+	main.panel.visible = false
+	for m: CatMind in [cat, coon]:
+		m.with_pictures = false
+		m.set_process(false)
+		m.use_rng_seed(number)
+		m.feelings.you.trust = 0.6
+		m.feelings.you.warmth = 0.6
+	var fresh := func(m: CatMind) -> void:
+		m._stand_still()
+		m.job = {}
+		m._hold = {}
+		m.deeds.following = 0.0
+		m.deeds._next.clear()
+		m.feelings.asleep = false
+		m.feelings.you.hurt = 0.0
+		m.sharing.mad = 0.0
+		m._be("rest", 60.0)
+	var say := func(m: CatMind, text: String) -> String:
+		fresh.call(m)
+		main.player.position = m.cat.position + Vector3(1.6, 0, 0)
+		main.chat.to = m
+		main.chat.say(text)
+		for i in 160:
+			m.talking.tick(CatMind.STEP)
+			m.feelings.live(CatMind.STEP, 0.0)
+			if m.talking._wait < 0.0:
+				break
+		var out: Array = []
+		for l: Array in m.talking.lines.duplicate():
+			out = [] if l[0] == "you" else out + [l[1]]
+		return " / ".join(PackedStringArray(out))
+	var asks := world.buildings.requests
+	# A sentence with two things in it, one of them for the other.
+	var said: String = say.call(cat, "Hey! Make a whale, and tell the raccoon to build a tower.")
+	_check(cat.agenda.list.any(func(p: Dictionary) -> bool: return p.do == "make" and p.about == "whale" and p.by == "you"), "makes the whale: %s" % said)
+	_check(asks.any(func(r: Dictionary) -> bool: return r.by == "you" and r.building == "tower"), "and the raccoon builds the tower: %s" % [asks])
+	# "I told you to build this" is no new order. What you want is to change it.
+	var many := asks.size()
+	said = say.call(coon, "hey, i know i told you to build the tower. i want to change it")
+	_check(asks.size() == many and coon.deeds.open.get("ask") == "how" and said.contains("?"), "it asks what should be different: %s" % said)
+	said = say.call(coon, "it should be red, with a dome")
+	_check(asks.any(func(r: Dictionary) -> bool: return r.building == "tower" and r.words.contains("dome")) and coon.deeds.open.is_empty(), "and now it knows: %s, %s" % [asks[-1].words, said])
+	said = say.call(coon, "actually, make it a castle instead")
+	_check(asks.any(func(r: Dictionary) -> bool: return r.building == "castle") and not asks.any(func(r: Dictionary) -> bool: return r.building == "tower"), "a castle instead: %s, %s" % [asks[-1], said])
+	said = say.call(cat, "make the whale blue instead")
+	var whale: Dictionary = cat.agenda.list.filter(func(p: Dictionary) -> bool: return p.about == "whale")[0]
+	_check(Agenda.family_in(whale.words) == WithYou.family_near(Color(Reader.COLORS.blue)), "the whale gets blue: %s, %s" % [whale, said])
+	said = say.call(cat, "draw a teapot")
+	_check(cat.agenda.list.any(func(p: Dictionary) -> bool: return p.do == "draw" and p.about == "teapot"), "paints the teapot: %s" % said)
+	said = say.call(cat, "do the teapot first")
+	_check(cat.agenda.list[0].about == "teapot", "that comes first: %s" % said)
+	said = say.call(cat, "never mind the whale")
+	_check(not cat.agenda.list.any(func(p: Dictionary) -> bool: return p.about == "whale"), "and no whale: %s" % said)
+	said = say.call(coon, "forget the castle")
+	_check(not asks.any(func(r: Dictionary) -> bool: return r.building == "castle"), "and no castle: %s" % said)
+	# It can't know which one you mean, so it asks.
+	for name: String in ["whale", "owl"]:
+		say.call(cat, "make a big %s sculpture" % name)
+	cat.deeds.latest = {}
+	cat.talking.now.forget()
+	cat.deeds.open = cat.deeds.weigh("change", "x", "blue")
+	cat.deeds.open = {}
+	var two := cat.deeds.plans().filter(func(p: Dictionary) -> bool: return p.kind == "plan")
+	_check(two.size() >= 2 and cat.deeds.which("whale", two)[0].about == "whale", "knows them by name", true)
+	# What isn't meant for its paws.
+	for text: String in ["how do you make a cake?", "i made a castle once", "did you build the tower?", "why did you make that?", "don't build a house", "my brother told you to make a cat", "what do you want to make"]:
+		var before: Array = [cat.agenda.list.size(), asks.size()]
+		said = say.call(cat, text)
+		_check([cat.agenda.list.size(), asks.size()] == before and said != "", "\"%s\" is no order: %s" % [text, said], true)
+	print("ok    tells an order from a story")
+	# Show it something it has never seen.
+	var blocks := {}
+	for x in 6:
+		for y in 4:
+			blocks[Vector3i(x, y, 0)] = 1 if x == 2 and y == 1 else 0
+	var recipe := Design.settled(YourHands.cells_of(blocks)[0], "your thing", main.hands.PAINTS)
+	recipe.exact = true
+	var thing: Dictionary = YourHands.FRESH.duplicate().merged({"type": "piece", "at": [0.0, 0.0], "placed": 99999, "podium": 0.0, "seed": 7, "recipe": recipe, "colors": main.hands.PAINTS.duplicate()}, true)
+	for m: CatMind in [cat, coon]:
+		var name := "camera" if m == cat else "flurbometer"
+		world.pocket[main.carrying.chosen] = {}
+		var it: Dictionary = thing.duplicate(true)
+		it.id = 9000 + int(m == coon)
+		said = say.call(m, "can i show you something?")
+		_check(m.doing in ["show", "show_go"], "it comes to see: %s, %s" % [said, m.doing])
+		world.pocket[main.carrying.chosen] = it
+		for i in 200:
+			m.tick(CatMind.STEP)
+			main.player.position = m.cat.position + Vector3(1.6, 0, 0)
+			if m.showing.asks != "" and m.talking._wait < 0.0:
+				break
+		_check(m.showing.asks == "what is this" and m.talking.lines[-1][1].contains("?"), "and asks what it is: %s" % m.talking.lines[-1][1])
+		said = say.call(m, "it's a %s" % name)
+		_check(World.name_of(it) == name and it.has("called"), "now it has a name: %s, %s" % [World.name_of(it), said])
+		if m.showing.asks == "what for":
+			_check(said.contains("?"), "it wants to know what it does", true)
+			said = say.call(m, "it takes pictures of things")
+		_check(m._with_you.heard.use_of(name).contains("pictures") or name == "camera", "and what it's for: %s, %s" % [m._with_you.heard.use_of(name), said])
+		if m == coon:
+			_check(Cards.scraps_of(name).get("wants", []).any(func(w: Dictionary) -> bool: return w.doing.begins_with("taking pictures")), "and wants to try that: %s" % [Cards.scraps_of(name)])
+		world.pocket[main.carrying.chosen] = {}
+	for row: Array in [["it's a camera that takes pictures", "camera", "takes pictures"], ["a red boat", "boat", ""], ["that's called flurb", "flurb", ""], ["i don't want to say", "", ""], ["well, it is a kind of spoon for soup", "spoon", "soup"]]:
+		var got: Array = cat.showing.name_in(row[0])
+		_check(got[0] == row[1] and (row[2] == "" or got[1].contains(row[2])), "\"%s\" is %s" % [row[0], got], true)
+	for row: Array in [["it takes pictures", "taking pictures"], ["you can fly with it", "flying"], ["to make soup", "making soup"], ["people watch the sky with it", "watching the sky"], ["blue", ""]]:
+		_check(Deeds.doing_in(row[0]) == row[1] or row[1] == "", "\"%s\" is %s" % [row[0], Deeds.doing_in(row[0])], true)
+	# What nobody here can do yet, what it should keep, and where things are.
+	said = say.call(cat, "can you learn to juggle apples?")
+	_check(world.creator.asks.any(func(a: Dictionary) -> bool: return a.doing.begins_with("juggling")), "it asks for it: %s" % said)
+	said = say.call(cat, "remember that i am afraid of heights")
+	_check(cat._with_you.heard.that_fit("what about heights").size() == 1, "it keeps that: %s" % said)
+	said = say.call(cat, "remember that my address is elmstreet 5")
+	_check(not JSON.stringify(cat._with_you.heard.to_data()).contains("elmstreet"), "but not that: %s" % said)
+	said = say.call(cat, "follow me")
+	_check(cat.deeds.following > 0.0, "follows you: %s" % said)
+	for i in 900:
+		main.player.position += Vector3(0.06, 0, 0) if i < 400 else Vector3.ZERO
+		cat.tick(CatMind.STEP)
+	_check(cat._here().distance_to(CatMind._flat(main.player.position)) < 9.0, "and stays with you (%.1f m)" % cat._here().distance_to(CatMind._flat(main.player.position)))
+	said = say.call(cat, "stay here")
+	_check(cat.deeds.following == 0.0, "until you say so: %s" % said)
+	# Just talking.
+	for m: CatMind in [cat, coon]:
+		for text: String in ["i'm sad", "i missed you", "what are your plans?", "what have you made?", "what can you do?", "do you remember me?", "i'm bored", "can i pet you?", "where is the %s?" % world.other_of(m.whose).whose, "i had a really bad day today and i don't want to talk about it", "bye"]:
+			said = say.call(m, text)
+			_check(said != "" and not said.contains("wrong"), "says something to \"%s\"" % text, true)
+			print("      ", m.whose, ": ", text, " -> ", said)
+	# The clever one. What it says and what it does belong together, and junk does nothing.
+	world.far_mind.when = 2
+	var heard_by_it := []
+	var answer := {}
+	FarMind.pretend = func(asked: String) -> Dictionary:
+		heard_by_it.append(asked)
+		return answer
+	cat.agenda.list.clear()
+	answer.merge({"say": "Two owls. One for each side of the door.", "more": "do you want them to match?", "tone": "idea", "feel": "excited", "do": [{"what": "make", "about": "owl", "how": "a big red one"}, {"what": "build", "about": "library for owls", "how": "round, with a dome"}], "remember": ["they like doors"], "asks": true}, true)
+	said = say.call(cat, "you know what would look great next to that door? guess what i have in mind")
+	_check(said.contains("two owls") and said.contains("match?") and cat.agenda.list.any(func(p: Dictionary) -> bool: return p.about == "owl") and asks.any(func(r: Dictionary) -> bool: return r.building == "library"), "does what it says: %s, %s" % [said, asks])
+	_check(heard_by_it[-1].contains("- make:") and heard_by_it[-1].contains("You are the cat") and cat._with_you.heard.kept.any(func(k: Dictionary) -> bool: return k.says.contains("doors")), "it was told all it needs (%d letters)" % heard_by_it[-1].length())
+	print(heard_by_it[-1])
+	var seen := heard_by_it.size()
+	say.call(cat, "my name is Zelda")
+	say.call(cat, "my address is elmstreet 5")
+	_check(heard_by_it.size() == seen, "what is private never goes there")
+	for junk: Variant in [{}, {"say": 5}, {"say": "go kill yourself", "do": [{"what": "leave"}]}, {"say": "okay", "do": [{"what": "explode", "about": "all"}, 5, {"what": []}, {"what": "cancel", "about": "the moon"}], "tone": 3, "feel": [], "remember": "x", "more": 7}, {"say": "x".repeat(4000), "do": "make"}]:
+		answer.clear()
+		answer.merge(junk)
+		said = say.call(cat, "tell me something about the moon and the stars and all that")
+		_check(said != "" and said.length() < 200 and not said.contains("kill") and cat.doing != "avoid", "junk does nothing: %s" % said, true)
+	FarMind.pretend = Callable()
+	_check(FarMind.read("Here: {\"say\": \"hi\"} bye").get("say") == "hi" and FarMind.read("no {").is_empty() and FarMind.read("[1]").is_empty(), "reads only JSON", true)
+	world.far_mind.when = 1
+	# Any words at all, for a long time.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var bits := "make build change cancel forget the a it that whale tower house blue bigger instead first show me something tell cat raccoon to and , . ? what why don't want garden with follow bring take apart sad yes no never mind into i you this one learn fly remember wish pictures camera".split(" ")
+	for i in 400:
+		var words := PackedStringArray()
+		for k in rng.randi_range(1, 12):
+			words.append(bits[rng.randi() % bits.size()])
+		var m: CatMind = [cat, coon][rng.randi() % 2]
+		main.player.position = m.cat.position + Vector3(1.6, 0, 0)
+		main.chat.to = m
+		main.chat.say(" ".join(words))
+		for k in rng.randi_range(1, 40):
+			cat.tick(CatMind.STEP)
+			coon.tick(CatMind.STEP)
+	_check(world.items.all(func(it: Dictionary) -> bool: return World.is_sound(world._copy(it))) and asks.size() <= 5, "400 odd sentences, and nothing broke. Orders: %s" % [asks.map(func(r: Dictionary) -> String: return "%s %s" % [r.for, r.building])])
 	World.alone = true
 	await _close_world(main)
 	_clear_folder()
@@ -1053,27 +1242,70 @@ func _check_gate() -> void:
 
 
 ## Where interests come from: a number, and whatever is behind it. And that none of them stays forever.
+func _some_services() -> Services:
+	Services.pretend = true
+	return Services.new()
+
+
 func _check_rolling(number: int) -> void:
 	seed(number)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
-	for wheel: Array in Roller.WHEELS:
-		var asked := Roller.numbers_for(wheel, rng)
-		var numbers := asked.split("," if wheel[1] == "roll_alive" else "|")
-		_check(numbers.size() == wheel[3] and Services.address_of(wheel[1], asked).begins_with("https://"), "%s asks for %d at once, like %s" % [wheel[1], wheel[3], numbers[0]])
+	var drawers := {}
+	for i in 2000:
+		var d := Roller.a_drawer(rng)
+		drawers[d[1] if not d.is_empty() else "one day"] = drawers.get(d[1] if not d.is_empty() else "one day", 0) + 1
+	_check(drawers.size() == Roller.DRAWERS.size() + 1 and drawers["one day"] > 80 and drawers["Hobbies"] > 200, "it reaches into every drawer: %s" % [drawers.values()])
+	var places := {}
+	for i in 200:
+		places[Roller.letters(rng)] = true
+	_check(places.size() > 90, "at %d places out of 200" % places.size())
+	_check(Services.address_of("roll_drawer", "Internet memes\nca").ends_with("cmtitle=Category:Internet%20memes&cmstartsortkeyprefix=ca") and Services.address_of("roll_day", Roller.a_day(rng)).contains("/featured/20") and Services.address_of("roll_known", "Yo-yo|Kite").ends_with("titles=Yo-yo%7CKite"), "and asks properly: %s" % Services.address_of("roll_known", "Yo-yo|Kite"))
+	# In a drawer there are names and more drawers. Then it asks how many people know those.
+	var inside := Roller.read("roll_drawer", {"query": {"categorymembers": [{"ns": 1.0, "title": "Talk:Yo-yo"}, {"ns": 0.0, "title": "Kite"}, {"ns": 14.0, "title": "Category:Handicrafts"}, {"ns": 2.0, "title": "User:Me"}, {"ns": 0.0}]}})
+	_check(inside == {"names": ["Yo-yo", "Kite"], "drawers": ["Handicrafts"]}, "a drawer: %s" % inside)
+	for junk: Variant in [null, 4.0, [], {}, {"query": 3.0}, {"query": {"categorymembers": "x"}}, {"query": {"categorymembers": [4.0, {"ns": "x", "title": 3.0}]}}]:
+		_check(Roller.read("roll_drawer", junk).is_empty(), "nonsense is no drawer", true)
+	var everywhere := {}
+	for i in 90:
+		everywhere["l%dwiki" % i] = {"title": "x"}
+	var few := {"enwiki": {"title": "Yo-yo"}, "dewiki": {"title": "Jo-Jo"}}
+	var known: Array = Roller.read("roll_known", {"entities": {"Q1": {"id": "Q1", "descriptions": {"en": {"value": "toy on a string"}}, "sitelinks": everywhere.merged(few)}, "Q2": {"id": "Q2", "descriptions": {}, "sitelinks": few}}}).get("found", [])
+	_check(known.size() == 2 and known[0].known == 92 and known[1].known == 2 and Roller.is_known(known[0], 28) and not Roller.is_known(known[1], 28), "what two languages wrote about isn't known, what 92 did is")
+	_check(not Roller.is_known({"name": "Old Mill Tower", "known": 40}, 28) and Roller.is_known({"name": "Eiffel Tower", "known": 150}, 28) and Roller.is_known({"name": "Ice bucket challenge", "known": 12}, 3), "a name of its own has to be a famous one")
+	for row: Array in [["Yo-yo", "toy on a string", true], ["Origami", "Japanese art of paper folding", true], ["Lighthouse", "structure designed to emit light to aid navigation", true], ["Skateboarding", "action sport", true], ["Doge", "Internet meme", true], ["Rubik's Cube", "3D combination puzzle", true], ["Breakdancing", "style of street dance", true], ["Minecraft", "2011 video game", true],
+		["Jane Roe", "American singer (born 1990)", false], ["Otto Vance", "Dutch painter (1620–1684)", false], ["Lower Fell", "village in Kent, England", false], ["The Long Night", "2019 film by somebody", false], ["Acme", "American manufacturer of springs", false], ["Measles", "viral disease", false], ["1936 Summer Olympics", "", false], ["Blue Line", "1999 studio album by someone", false]]:
+		_check(Roller.is_something({"name": row[0], "is": row[1]}) == row[2], "%s (%s): %s" % [row[0], row[1], row[2]], true)
+	_check(Roller.somewhere(rng).begins_with(Web.DICE), "and there are dice out there, too")
+	# All of it together, with a stand-in for the places that answer.
+	var asked := []
+	Roller.pretend = Callable()
+	Services.pretended["roll_drawer"] = func(about: String) -> Dictionary:
+		asked.append(about)
+		return {"names": ["Kite", "Some Village Hall", "Yo-yo"], "drawers": []} if about.begins_with("Beekeeping") or not about.begins_with("Hobbies") else {"names": ["Hobby"], "drawers": ["Beekeeping", "Hobby magazines"]}
+	Services.pretended["roll_known"] = func(about: String) -> Dictionary:
+		return {"found": Array(about.split("|")).map(func(n: String) -> Dictionary: return {"number": "Q5", "name": n, "is": "a thing", "to": "", "known": 95 if n in ["Kite", "Yo-yo"] else 2})}
+	Services.pretended["roll_day"] = func(_about: String) -> Dictionary:
+		return {"found": [{"number": "1", "name": "Kite", "is": "flying toy", "to": ""}, {"number": "2", "name": "Jane Roe", "is": "American actress (born 1980)", "to": ""}]}
+	var out := {}
+	for i in 60:
+		var one_time := Roller.new()
+		one_time.services = _some_services()
+		one_time.roll("cat", func(one: Dictionary) -> void: out[one.get("name", "nothing")] = true)
+		one_time.services.free()
+		one_time.free()
+	_check(out.keys().all(func(n: String) -> bool: return n in ["Kite", "Yo-yo"]) and out.size() == 2, "only what people know comes out: %s" % [out.keys()])
+	_check(asked.any(func(a: String) -> bool: return a.begins_with("Beekeeping")) and not asked.any(func(a: String) -> bool: return a.begins_with("Hobby mag")), "also from the drawers in the drawers")
+	for need: String in ["roll_drawer", "roll_known", "roll_day"]:
+		Services.pretended.erase(need)
 	var title := {"normalized": "Glass harmonica"}
 	for row: Array in [
-		["roll_page", {"query": {"pages": [{"pageid": 77.0, "ns": 0.0, "title": "Fly agaric", "description": "Species of fungus"}, {"pageid": 9.0, "missing": true}, {"pageid": 5.0, "ns": 1.0, "title": "Talk:Owl"}]}}, "Fly agaric"],
-		["roll_item", {"entities": {"Q42": {"id": "Q42", "labels": {"en": {"value": "Salt lamp"}}, "descriptions": {"en": {"value": "lamp cut from salt"}}, "sitelinks": {}}, "Q43": {"id": "Q43", "missing": ""}}}, "Salt lamp"],
-		["roll_alive", {"results": [{"id": 5.0, "place_guess": "Oslo", "taxon": {"name": "Parus major", "preferred_common_name": "Great Tit", "wikipedia_url": "http://en.wikipedia.org/wiki/Great_tit"}}]}, "Great Tit"],
-		["roll_made", {"objectID": 12.0, "title": "Jug with a face", "objectName": "Jug", "culture": "Greek", "objectURL": "https://www.metmuseum.org/art/12"}, "Jug with a face"],
-		["roll_book", {"key": "/works/OL12W", "title": "The quiet lighthouse"}, "The quiet lighthouse"],
 		["roll_day", {"news": [{"links": [{"titles": title, "description": "Musical instrument"}]}]}, "Glass harmonica"]]:
 		var got: Array = Roller.read(row[0], row[1]).get("found", [])
 		_check(got.size() == 1 and got[0].name == row[2] and Roller.is_something(got[0]), "%s: %s" % [row[0], got])
 		for junk: Variant in [null, 4.0, "x", [], {}, {"query": 3.0}, {"entities": []}, {"results": [4.0, {"taxon": 5.0}]}, {"title": 9.0}, {"news": [{"links": "x"}]}]:
 			_check(Roller.read(row[0], junk).get("found", []).is_empty(), "nonsense is nothing", true)
-	for name: String in ["List of bridges", "Mercury disambiguation", "123", "Q15", "Sexual something"]:
+	for name: String in ["List of bridges", "Mercury disambiguation", "123", "Q15", "Sexual something", "Summer of 1936"]:
 		_check(not Roller.is_something({"name": name, "is": ""}), "\"%s\" isn't something" % name, true)
 	var roller := Roller.new()
 	Roller.pretend = StandInBrowser.rolled
@@ -1141,6 +1373,24 @@ func _check_rolls_itself(number: int) -> void:
 	_check(not world.roller.last.is_empty() and world.roller.last[0].by == "cat" and not f.subjects.is_empty(), "and took up %s" % [f.subjects.keys().slice(0, 4)])
 	_check(StandInBrowser.visits.any(func(u: String) -> bool: return Web.is_search(Page.host_of(u)) and u.contains("q=")), "it looked that up: %s" % [StandInBrowser.visits.slice(0, 4)])
 	_check(not s._answered.is_empty(), "and read what the search itself said")
+	# The box may be missing, or do nothing. It wanted to know something, so it finds another way and doesn't end up anywhere.
+	for how: String in ["deaf", "boxless"]:
+		StandInBrowser.deaf = how == "deaf"
+		StandInBrowser.boxless = how == "boxless"
+		StandInBrowser.visits.clear()
+		var it := Surfing.new(mind)
+		it._search("lighthouse")
+		var found := false
+		for i in 900:
+			it.tick(0.1)
+			world.web._process(0.1)
+			if StandInBrowser.visits.size() > 1 and StandInBrowser.visits[-1].contains("q=lighthouse"):
+				found = true
+				break
+		_check(found and StandInBrowser.visits.all(func(u: String) -> bool: return Web.is_search(Page.host_of(u))), "a search box that is %s: it gets its answer anyway, %s" % [how, StandInBrowser.visits])
+		it.leave()
+	StandInBrowser.deaf = false
+	StandInBrowser.boxless = false
 	# What you put on its list, it does.
 	mind.agenda.list.clear()
 	mind.agenda.add("draw", "whale", "you")
@@ -1233,7 +1483,7 @@ func _check_pages() -> void:
 		_check(Page.host_of(row[0]) == row[1], "%s is at \"%s\", not \"%s\"" % [row[0], row[1], Page.host_of(row[0])], true)
 	var web := Web.new()
 	web.yours["example.net"] = true
-	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://search.brave.com/about", false], ["https://search.brave.com/", true], ["https://search.brave.com/images?q=owl", true], ["https://www.google.com/search?q=owl", false], ["https://maps.google.com/", true], [Web.SOMEWHERE, true], ["https://en.wikipedia.org/wiki/Special:UserLogin", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", true], ["https://duckduckgo.com/pro?origin=x", false], ["https://duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
+	for row: Array in [["https://en.wikipedia.org/wiki/Owl", true], ["https://xkcd.com/1", true], ["https://www.nytimes.com/games/wordle/index.html", true], ["https://www.nytimes.com/subscription/games?campaignId=1", false], ["https://en.wikipedia.org/wiki/Subscription_business", true], ["https://search.brave.com/about", false], ["https://search.brave.com/", true], ["https://search.brave.com/images?q=owl", true], ["https://www.google.com/search?q=owl", false], ["https://maps.google.com/", true], [Web.DICE + "Internet_memes", true], ["https://en.wikipedia.org/wiki/Special:Random", false], [Web.DICE + "Hobbies?x=1", false], ["https://en.wikipedia.org/wiki/Special:UserLogin", false], ["https://en.wikipedia.org/w/index.php?title=Owl&action=edit", false], ["https://duckduckgo.com/", true], ["https://duckduckgo.com/pro?origin=x", false], ["https://duckduckgo.com/?q=owl", true], ["http://plain.org/", false], ["javascript:alert(1)", false], ["file:///etc/passwd", false], ["https://192.168.1.1/", false], ["https://localhost/", false],
 			["https://router.local/", false], ["https://mail.google.com/", false], ["https://x.com/a", false], ["https://www.paypal.com/", false], ["https://shop.org/checkout", false], ["https://site.org/login?next=a", false], ["https://site.org/tool.exe", false], ["https://deep.example.net/page", false], ["https://site.org/buy-a-gun", false], ["https://nice.org@mail.bad.org/", false],
 			["https://127.1/", false], ["https://0x7f.0.0.1/", false], ["https://localhost./", false], ["https://127.0.0.1.:80/", false], ["https://box.localhost/", false], ["https://nas.home.arpa/", false], ["https://site.org:8443/", false], ["https://site.org/a b", false],
 			["https://site.org/a\r\nX: y", false], ["https://[::1]/", false], ["https://\uff11\uff12\uff17.0.0.1/", false], ["https://xn--bcher-kva.example.com/", true], ["https://xn--e1afmkfd.xn--p1ai/", true], ["https://co.uk.site.org/", true]]:
@@ -2221,7 +2471,7 @@ func _check_noticing(number: int) -> void:
 		player.position = cat.position + ahead * (5.0 - i * 0.9)
 		player.velocity = Vector3.ZERO
 		senses.notice(0.2, cat, player, none, false, true)
-	_check(f.now.safety < safe - 0.3, "running at it startles it")
+	_check(f.now.safety >= safe - 0.02 and senses._quiet.has("rush"), "running to it is a nice surprise")
 	var trust: float = f.you.trust
 	f.you.hurt = 0.0
 	player.position = cat.position + ahead * 3.0
@@ -2865,7 +3115,69 @@ func _stay_near(main: Node3D) -> void:
 		main.player.position += to.normalized() * minf(1.7 * CatMind.STEP, to.length() - 3.4)
 
 
-## A hand on its fur: does it know what it likes, does it say when it's enough, and does stopping in time pay?
+## It gets cross for good reasons only, says so, and makes up again.
+func _check_temper(main: Node3D, mind: CatMind) -> void:
+	var f := mind.feelings
+	var world: World = main.world
+	var sharing := mind.sharing
+	var said := []
+	var note := func(text: String, tone: String) -> void: said.append([text, tone])
+	f.spoke.connect(note)
+	var its := func(name: String, love: float) -> Dictionary:
+		var here := world.ground.nearest_free(mind._here() + Vector2(2.0, 0))
+		var item := {"type": "piece", "recipe": Cards.recipe(name), "colors": ["ff8080", "80ff80", "8080ff", "ffff80", "ff80ff"], "at": [here.x, here.y], "turn": 0, "podium": 0.0, "seed": 7, "care": 1.0, "fondness": love, "placed": 0, "by": mind.whose}
+		world._take_in(item)
+		return item
+	for m in [mind]:
+		m._stand_still()
+		m._be("rest", 60.0)
+		f.you.hurt = 0.0
+		sharing.mad = 0.0
+		sharing.messes = 0.0
+	f.who.kind = 0.0
+	f.who.tidy = 0.0
+	# Something it doesn't care about: no drama.
+	sharing.you_took(its.call("owl", 0.1))
+	_check(sharing.mad == 0.0 and said.all(func(l: Array) -> bool: return l[1] != "angry"), "you may pick up what it doesn't mind: %s" % [said])
+	said.clear()
+	mind.senses._quiet.clear()
+	# What it just made and loves, from under its nose.
+	var dear: Dictionary = its.call("whale", 0.9)
+	sharing._fresh[int(dear.id)] = f.age
+	sharing.you_took(dear)
+	_check(sharing.mad > 0.2 and not said.is_empty() and said[-1][1] == "angry", "taking what it only just made makes it cross (%.2f): %s" % [sharing.mad, said])
+	var once := sharing.mad
+	for i in 3:
+		mind.senses._quiet.clear()
+		sharing.you_took(its.call("owl", 0.8))
+	_check(sharing.mad > once, "and it gets worse if you go on (%.2f): %s" % [sharing.mad, said[-1]])
+	var warm: float = f.you.warmth
+	mind.talking.hear("hello")
+	mind.talking.tick(3.0)
+	_check(said[-1][0].contains("mad") or said[-1][0].contains("nice"), "it tells you: %s" % said[-1][0])
+	sharing.you_put(dear)
+	mind.talking.tick(3.0)
+	_check(sharing.mad < 0.3 and f.you.warmth >= warm, "putting it back makes up for it (%.2f)" % sharing.mad)
+	sharing.mad = 0.8
+	mind.talking.hear("i'm sorry")
+	_check(sharing.mad < 0.2, "so does being sorry")
+	mind.talking.tick(3.0)
+	# Running around it is a game.
+	var before: float = f.now.joy + f.now.safety
+	var hurt: float = f.you.hurt
+	said.clear()
+	mind.senses._quiet.clear()
+	mind._stand_still()
+	mind._be("rest", 60.0)
+	for i in 240:
+		main.player.position = mind.cat.position + Vector3(3.2, 0, 0).rotated(Vector3.UP, i * 0.075)
+		mind.tick(CatMind.STEP)
+	_check(f.now.joy + f.now.safety >= before - 0.02 and f.you.hurt <= hurt and mind.doing != "avoid" and not said.is_empty(), "racing around it is a game: %s, %s" % [said, mind.doing])
+	f.spoke.disconnect(note)
+	mind.deeds.following = 0.0
+
+
+## A hand on its fur: does it know what it likes, and does it never do any harm?
 func _check_petting(number: int) -> void:
 	VoxelPiece.skip_meshes = true
 	var main := _open_world()
@@ -2904,20 +3216,24 @@ func _check_petting(number: int) -> void:
 		mind.tick(CatMind.STEP)
 	_check(not p.is_on() and f.you.warmth > warmth and mind.cat.purr < 0.3, "when you stop it likes you a little more")
 	calm.call()
-	var lasted: float = pet.call(p.favorite(), way, 120.0)
-	_check(lasted > 6.0 and lasted < 90.0 and mind.doing == "wander", "after %.0f s it has had enough and walks off" % lasted)
-	calm.call()
-	var worst := "tail"
+	var lasted: float = pet.call(p.favorite(), way, 60.0)
+	_check(lasted >= 60.0 and p.is_on() and p._melted and mind.cat.purr > 0.6, "it never has enough: after a minute it has melted and still purrs")
 	for part: String in Petting.PARTS:
-		if p.likes[part] < p.likes[worst]:
-			worst = part
-	pet.call(worst, 0.3, 2.5)
-	_check(p.found.has(worst) and mind.cat.purr < 0.1, "not the %s" % worst)
+		calm.call()
+		var before: Array = [f.now.joy + f.now.calm + f.now.company + f.now.safety, f.you.trust, f.you.warmth, f.you.hurt]
+		pet.call(part, [0.0, 0.3, 1.6][number % 3], 4.0)
+		for i in 60:
+			mind.tick(CatMind.STEP)
+		_check(f.now.joy + f.now.calm + f.now.company + f.now.safety > before[0] - 0.2 and f.reasons.slice(-3).any(func(r: Dictionary) -> bool: return r.cause in ["you petted it", "you tickled its " + part, "it melted under your hand", "you found the place"]) and f.you.trust >= before[1] and f.you.warmth > before[2] and f.you.hurt <= before[3], "a hand on its %s does it good (%s, %s)" % [part, f.reasons[-1].cause, [f.now.joy + f.now.calm + f.now.company + f.now.safety - before[0], f.you.trust - before[1], f.you.warmth - before[2], f.you.hurt - before[3]]], true)
+	print("ok    a hand does it good, wherever it is")
 	calm.call()
-	f.you.trust = -0.6
-	f.you.warmth = -0.5
+	f.you.trust = 0.0
+	f.you.warmth = 0.0
+	mind._go(mind._here() + Vector2(6, 0))
+	mind.doing = "wander"
 	pet.call(p.favorite(), way, 1.0)
-	_check(not p.is_on() and mind.doing == "avoid", "if it doesn't trust you it won't be touched")
+	_check(p.is_on() and not mind._walking, "it stops for a hand, even if it doesn't know you yet")
+	await _check_temper(main, mind)
 	calm.call()
 	mind._be("work", 9.0)
 	p.touch(p.favorite(), way, 0.05)
@@ -2931,7 +3247,7 @@ func _check_petting(number: int) -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(p.to_data()))
 	var again := Petting.new(mind)
 	again.from_data(saved)
-	_check(again.favorite() == p.favorite() and absf(again.still - p.still) < 0.001 and again.found.has(worst), "it stays the same cat", true)
+	_check(again.favorite() == p.favorite() and absf(again.still - p.still) < 0.001 and again.found.size() == p.found.size() and again.found.has_all(p.found.keys()), "it stays the same cat", true)
 	# Its voice.
 	for what: String in Sounds.CALLS:
 		_check(Sounds._bake_call("cat", what).data.size() > 2000 and Sounds._bake_call("raccoon", what).data.size() > 2000, "%s has a sound" % what, true)
@@ -3724,7 +4040,7 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 				pairs.y += 1
 	print("      places: %s" % ", ".join(PackedStringArray(order.parts.map(func(p: Dictionary) -> String: return "%s (%d, %.0f m)" % [p.name, order.members(p).size(), Order.area(p).get_center().length()]))))
 	print("      sorts by %s, its eye %s" % [order.sorting, order.eye])
-	_check(placed == made.size(), "everything has a place it belongs to")
+	_check(placed == made.size(), "everything has a place it belongs to%s" % ["" if placed == made.size() else made.filter(func(a: Dictionary) -> bool: return order.part(int(a.get("part", -1))).is_empty()).map(func(a: Dictionary) -> Array: return [a.get("part", "none"), a.type, a.get("on", ""), a.get("by", ""), world.name_of(a) if world.has_method("name_of") else "", a.at, a.placed, a.keys()])])
 	_check(order.parts.size() >= 4, "%d places" % order.parts.size())
 	_check(pairs.x > 0 and inside / pairs.x > outside / maxf(pairs.y, 1.0) + 0.15, "things in one place belong together (%.2f, against %.2f)" % [inside / maxf(pairs.x, 1.0), outside / maxf(pairs.y, 1.0)])
 	var messy: bool = world.feelings.who.tidy < -0.6 # some are born that way

@@ -1,16 +1,19 @@
 class_name Talking
 extends RefCounted
-## You say something. If it understands, it answers in its own way, and sometimes it does something about it. It
-## doesn't have to. A word it has never heard is something to find out about: it goes and looks that up.
+## You say something, and it means that you're here and want something from it. It works out what you want, answers in its
+## own way, and does it. A sentence can hold several things. If it can't tell what you mean, it asks.
 ##
-## With the thinking model the answer is its own. Without, it goes by the words it knows. What it wants to do about
-## it is decided here in both cases, by how it feels about you.
+##   exchange.gd     what belongs together in a conversation
+##   deeds.gd        what can come of your words: everything it could do right now, your orders and its plans
+##   showing.gd      what you hold out to it
+##   your_words.gd   what stays with it
 ##
-## What belongs together in a conversation is worked out in exchange.gd, what stays of it in your_words.gd.
+## Who finds the words: the big mind you linked (far_mind.gd) for what is hard, the small model on this computer (brain.gd)
+## for the rest, and its instinct if there is neither. What really happens goes through deeds.gd in all three cases.
 
 const BUILDINGS := "house|room|building|home|hall|castle|temple|church|cathedral|palace|tower|hut|cabin|shed|library|museum|workshop|studio|pavilion|greenhouse|barn|villa|mansion|cottage|shop|cafe|gallery|fort|fortress|pagoda|chapel|mosque|igloo|observatory|theater|theatre|school|factory|courtyard|treehouse|skyscraper|bungalow|monastery|station|garden|park|orchard|maze|labyrinth|plaza|town square|meadow|pond|fountain"
 const LOOKS := "big|bigger|huge|giant|small|little|tiny|tall|high|low|wide|long|old|ancient|new|modern|fancy|cozy|cosy|beautiful|pretty|cool|nice|crazy|weird|round|square|brick|stone|wood|wooden|timber|glass|marble|concrete|steel|metal|clay|mud|bamboo|gothic|roman|greek|japanese|chinese|medieval|baroque|open|dark|light|bright|colorful|two|three|story|storey|floors?|really|very|super"
-const DEEDS := ["nothing", "come", "leave", "play", "sleep", "make", "look up"]
+const DEEDS := ["nothing", "come", "follow", "leave", "play", "sleep", "look", "make", "draw", "act", "look up"] # what the small model may choose
 const TONES := ["plain", "happy", "sad", "angry", "scared", "surprise", "idea", "sleepy"]
 ## What people say, and what is meant by it. The first that fits counts. (…) is what it's about.
 const MEANT := [
@@ -19,6 +22,19 @@ const MEANT := [
 	["mean", "\\bi hate you\\b|\\b(?:bad|stupid|dumb|ugly) (?:cat|raccoon|animal|thing)\\b|\\byou(?:'?re| are) (?:so )?(?:bad|stupid|dumb|ugly|annoying|weird)\\b|\\b(?:screw|fuck) (?:you|off)\\b|\\byou suck\\b|\\bshut up\\b"],
 	["leave", "\\bgo away\\b|\\bleave me\\b|\\bshoo\\b"],
 	["sweet", "\\bi (?:really )?(?:love|like) you\\b|\\bgood (?:cat|kitty|kitten|raccoon|boy|girl|job|work)\\b|\\byou(?:'?re| are) (?:so )?(?:cute|sweet|good|great|smart|funny|pretty|adorable|the best)\\b|\\bwell done\\b"],
+	["wake", "\\bwake up\\b"],
+	["pet", "\\b(?:can|may|could|let) (?:i|me) (?:pet|touch|hug|hold|cuddle|scratch) you\\b|\\b(?:want|need) (?:a )?(?:hug|cuddles?|pets?|scratch\\w*)\\b|\\bgive (?:you|me) a hug\\b"],
+	["bye", "^(?:bye|goodbye|see (?:you|ya)|cya|i(?:'m| am) (?:leaving|off)|i (?:have to|gotta|need to) go|gotta go|talk (?:to you )?later)\\b"],
+	["miss", "\\bi missed you\\b|\\bdid you miss me\\b|\\bi(?:'m| am) (?:back|home)\\b"],
+	["down", "\\bi(?:'m| am| feel|'m feeling| am feeling)(?: so| really| very| a bit| kind of| pretty)? (?:sad|down|lonely|upset|not (?:ok|okay|good|well|happy)|scared|afraid|stressed|anxious|crying|hurt|alone)\\b|\\b(?:bad|rough|hard|terrible|awful|long) day\\b"],
+	["tired", "\\bi(?:'m| am| feel)(?: so| really| very| a bit| pretty)? (?:tired|sleepy|exhausted)\\b"],
+	["bored", "\\bi(?:'m| am)(?: so| really| a bit)? bored\\b|\\b(?:what (?:should|can|could) (?:we|i) do|let'?s do something)\\b"],
+	["glad", "\\bi(?:'m| am| feel)(?: so| really| very)? (?:happy|glad|excited|great|good)\\b|\\b(?:good|great|best) day\\b"],
+	["plans", "\\b(?:what(?:'?s| is| are)|tell me|show me) (?:you |your |the )?(?:next )?plans?\\b|\\bwhat(?:'?s| is) next\\b|\\bwhat (?:are you going to|will you|do you want to|do you wanna) (?:do|make|build|draw)\\b|\\bon your list\\b"],
+	["made", "\\bwhat (?:have|did|'?ve) you (?:already |ever )?(?:make|made|build|built|draw|drawn|done)\\b"],
+	["can", "\\bwhat (?:can|could) you do\\b|\\bwhat are you able\\b"],
+	["other", "\\b(?:where|how|what)(?:'?s| is| about| does)? (?:the |your )?(?:other one|friend|raccoon|cat)\\b(?! (?:house|home|room))|\\bdo you (?:like|love|get along with) (?:the |your )(?:raccoon|cat|friend)\\b"],
+	["me", "\\bdo you (?:remember|know|like|love) me\\b|\\bwhat do you (?:know|remember|think) (?:about|of) me\\b|\\bwhat do i like\\b"],
 	["come", "\\bcome (?:here|over|closer|with me|on)\\b|\\bfollow me\\b"],
 	["sleep", "\\bgo to (?:sleep|bed)\\b|\\bgood ?night\\b|\\bsleep well\\b"],
 	["play", "\\b(?:wanna|want to|let'?s|shall we|can we|will you) play\\b|\\bplay with me\\b"],
@@ -39,6 +55,15 @@ const MEANT := [
 const LITTLE := ["the", "and", "you", "your", "with", "that", "this", "what", "when", "where", "there", "have", "here", "just", "like", "love", "want", "about", "from", "they", "them", "then", "some", "very",
 	"really", "please", "think", "know", "make", "made", "look", "will", "would", "could", "should", "does", "dont", "cant", "going", "come", "good", "nice", "cool", "thing", "things", "something", "anything", "time", "today",
 	"because", "maybe", "today", "cat", "kitty", "raccoon", "little", "much", "more", "been", "were", "are", "is", "see", "say", "tell", "still", "again", "also", "how", "why", "who", "can", "not", "but", "for", "her", "his", "it's", "i'm", "it", "a", "an", "i", "me", "my", "we", "us", "do", "did", "so", "to", "in", "on", "of", "at", "be", "one", "ones", "those", "these", "another", "don't", "didn't", "can't", "what's", "that's", "he", "she", "or", "if", "no", "yes"]
+const SIMPLE := ["hello", "yes", "no", "thanks", "sorry", "sweet", "leave", "come", "sleep", "play", "private", "name", "again", "really", "too", "pet", "bye", "wake"]
+const PLAIN := ["make", "look up", "come", "leave", "play", "sleep"]
+## Somebody tells about it, or asks about it. That is no order.
+const NO_ORDER := "\\b(?:told|asked|wanted|ordered|said)\\b.{0,14}\\byou\\b|\\byou (?:to )?(?:have |already |just )*(?:built|made|drew|painted)\\b|^(?:(?:but|and|so|hey|oh|well) )*(?:how|why|when|who|what|where|did|does|have|has|is|are|was|were|which)\\b|\\bi(?:'m| am|'ve| have| just| once| used to|'ll| will| also| usually| sometimes)* (?:make|made|build|built|building|making|draw|drew|drawing|play|sleep|come)\\b|\\b(?:don'?t|do not|never|not) (?:\\w+ ){0,2}(?:make|build|draw|come|play|sleep|look|leave)\\b"
+const FEELS := {
+	"happy": {"joy": 0.15, "company": 0.08}, "touched": {"joy": 0.12, "company": 0.2, "you.warmth": 0.04, "you.gratitude": 0.1}, "proud": {"pride": 0.2, "you.warmth": 0.02},
+	"curious": {"interest": 0.2, "you.curiosity": 0.08}, "excited": {"interest": 0.2, "joy": 0.14}, "calm": {"calm": 0.15}, "lonely": {"company": -0.12},
+	"sad": {"joy": -0.15}, "hurt": {"joy": -0.12, "you.hurt": 0.06}, "annoyed": {"calm": -0.12}, "scared": {"safety": -0.15}, "sorry": {"joy": -0.05, "company": 0.08, "you.warmth": 0.02},
+}
 const TOPICS := ["like", "i like", "what is", "make", "look up", "topic", "explains", "change", ""]     # you talked ABOUT something
 
 static var _tests: Array = []
@@ -141,28 +166,253 @@ func _strange_in(text: String) -> String:
 func hear(text: String) -> void:
 	var f := _f()
 	lines.append(["you", text])
-	lines = lines.slice(-8)
+	lines = lines.slice(-14)
+	var said := text.to_lower().replace("’", "'").strip_edges()
 	if _m.doing == "sleep":
-		return
+		if understand(text).kind != "wake":
+			return
+		_m._wake_up()
 	if _m.senses.ready_for("you talked to it", 45.0):
-		f.feel("you talked to it", {"company": 0.12, "you.curiosity": 0.05, "you.warmth": 0.008}, "")
+		f.feel("you talked to it", {"company": 0.14, "you.curiosity": 0.05, "you.warmth": 0.015}, "")
 	var meant := now.belongs(text, understand(text))
-	_m.looks_at_you = 5.0
+	_m.looks_at_you = 6.0
 	var heard := _m._with_you.heard
 	heard.hear(text, meant)
+	meant.ones = _what_you_want(said, meant)
+	meant.text = text
 	meant.since = heard.talked(meant.about, meant.kind) if meant.kind in TOPICS else ""
 	_it_matters(meant)
-	meant.will = now.takes_in(meant)
+	meant.will = now.takes_in(meant) if meant.ones.is_empty() else ""
+	_find_words(text, meant)
+
+
+## Everything you want it to do in this, weighed. Changes meant if the whole sentence is about something else than it seemed.
+func _what_you_want(said: String, meant: Dictionary) -> Array:
+	if meant.kind in ["private", "name", "mean", "sorry"] or _f().you.hurt > 0.9:
+		return []
+	var answer := _m.deeds.answers(said, meant.kind) # it had asked you something
+	if not answer.is_empty():
+		meant.kind = "order"
+		meant.about = answer.get("name", answer.about)
+		return [answer]
+	if _m.showing.asks != "" and now.is_open():
+		var about_it := _m.showing.hears(said, meant.kind)
+		if not about_it.is_empty():
+			meant.kind = "shown"
+			meant.about = about_it.about
+			meant.shown = about_it
+			return []
+	var ones := []
+	if meant.kind in PLAIN and meant.about != "" and now.is_open() and Exchange._is(Exchange.ONES, said) and _m.deeds.hears(said).is_empty(): # "can you make one?"
+		ones = [{"what": meant.kind, "about": meant.about, "how": "", "plain": true}]
+	elif not meant.kind in ["change", "explains"]:
+		ones = orders_in(said)
+	if ones.is_empty():
+		if meant.kind in ["make", "build", "play", "sleep", "look up", "come"]: # it only sounded like one
+			meant.kind = "topic" if meant.about != "" else ""
+		return []
+	var out := []
+	for one: Dictionary in ones:
+		var w := _m.deeds.weigh(one.what, one.about, one.how)
+		if one.has("building"):
+			w.merge({"building": one.building, "about": one.about, "words": one.how}, true)
+		out.append(w)
+	if out.size() == 1 and ones[0].get("plain", false) and (out[0].ok or ones[0].what == "build"):
+		meant.kind = ones[0].what
+		meant.about = ones[0].about
+		if ones[0].what == "build":
+			meant.merge({"building": ones[0].building, "words": ones[0].how}, true)
+	else:
+		meant.kind = "order"
+		meant.about = out[0].get("name", out[0].about)
+	return out
+
+
+## The orders in what you said, one after the other: {"what", "about", "how"}.
+func orders_in(said: String) -> Array:
+	var out := []
+	var told := ""
+	for c in Deeds.clauses(said):
+		var one := _m.deeds.hears(c)
+		if one.is_empty() and Exchange._is(NO_ORDER, c):
+			told = c # "i told you to build a tower. i want to change it"
+			continue
+		var last: Dictionary = out[-1] if not out.is_empty() else {}
+		if last.get("what", "") in ["build", "make", "draw", "tell", "change"] and (one.is_empty() or one.what == "change") and Deeds._is_a_change(c) and (one.is_empty() or Exchange._is(Exchange.ONES, c)) and _plain_order(c).is_empty():
+			var more := "about" if last.what == "tell" else "how" # "a tower, big and red"
+			last[more] = (last[more] + ", " + c).left(160)
+			continue
+		if one.is_empty():
+			one = _plain_order(c)
+		if one.is_empty():
+			continue
+		if told != "" and one.what in ["change", "cancel", "first", "apart", "lead"] and Deeds._names_in(one.about).is_empty():
+			one.about = told
+		out.append(one)
+	return out.slice(0, 4)
+
+
+func order_in(said: String) -> Dictionary:
+	var all := orders_in(said)
+	return all[0] if not all.is_empty() else {}
+
+
+func _plain_order(c: String) -> Dictionary:
+	var draws := YourWords._has(Deeds.POLITE + "(?:draw|paint|sketch) (?:me |us )?(?:an? |the |some )?([a-z][a-z' -]{1,40})", c)
+	var acts := YourWords._has(Deeds.POLITE + "(?:act (?:like|out|as)|pretend to be|be|show me how) (?:an? |the )([a-z][a-z' -]{1,30})", c)
+	for row: Array in [["draw", draws], ["act", acts]]:
+		if row[1]:
+			var thing := _thing_in(row[1].get_string(1))
+			if thing != "" and (row[0] == "draw" or _known_in(thing) != ""):
+				return {"what": row[0], "about": thing, "how": c}
+	var m := understand(c)
+	if m.kind == "build":
+		return {"what": "build", "about": m.about, "how": m.words, "building": m.building, "plain": true}
+	if not m.kind in PLAIN or (m.kind in ["make", "look up"] and m.about == ""):
+		return {}
+	return {"what": m.kind, "about": m.about, "how": c if m.kind == "make" else "", "plain": true}
+
+
+## Is that something for the clever one? What is simple, it answers faster by itself.
+func is_hard(text: String, meant: Dictionary) -> bool:
+	var words := text.split(" ", false).size()
+	if meant.kind in SIMPLE and words < 7:
+		return false
+	var ones: Array = meant.get("ones", [])
+	if ones.size() > 1 or words >= 9 or meant.kind in ["down", "shown", "why", "explains", "listens"]:
+		return true
+	if ones.size() == 1:
+		return ones[0].what in ["change", "wish", "tell"] and ones[0].ask == ""
+	return words >= 3 and meant.kind in ["", "topic", "i like", "me", "plans"]
+
+
+## Who answers.
+func _find_words(text: String, meant: Dictionary) -> void:
+	var far := _m._world.far_mind
+	if far.is_there() and not far.is_busy() and not meant.kind in ["private", "name"] and not YourWords.is_private(text) and (far.when == 2 or is_hard(text, meant)):
+		_asking = true
+		_m._think_of([_m._sign("?")])
+		far.ask(_far_question(text, meant), _from_afar.bind(text, meant))
+		return
+	_nearby(text, meant)
+
+
+func _nearby(text: String, meant: Dictionary) -> void:
 	if meant.kind == "build":
 		_order_a_building(meant)
-		return
-	if _m._world.brain.is_there():
+	elif _m._world.brain.is_there():
 		_asking = true
 		_m._think_of([_m._sign("?")])
 		_m._world.brain.ask(_self(), _question(text, meant), FORM, _thought.bind(meant), true)
-		return
-	_by_instinct(meant)
+	else:
+		_by_instinct(meant)
 
+
+# --- The clever one ------------------------------------------------------------------------------
+
+## Everything it needs to answer as this one of the two, right now.
+func _far_question(text: String, meant: Dictionary) -> String:
+	var f := _f()
+	var world := _m._world
+	var heard := _m._with_you.heard
+	var o := world.other_of(_m.whose)
+	var out := PackedStringArray(["You are the %s now. %s" % [_m.whose, _self()]])
+	out.append("Doing right now: %s.%s" % [doing_now(), " The %s is %s." % [o.whose, o.talking.doing_now()] if o else ""])
+	if _m.sharing.mad > 0.3:
+		out.append("You are cross with them, because of %s." % _m.sharing.mad_about)
+	var near := []
+	for item: Dictionary in world.items_in(Rect2(CatMind._flat(_m._player.position), Vector2.ZERO).grow(9.0)):
+		var name := World.name_of(item)
+		if name != "" and not near.has(name):
+			near.append(name)
+	if not near.is_empty():
+		out.append("Around you stand: %s." % ", ".join(PackedStringArray(near.slice(0, 14))))
+	var hand := _m.showing.in_your_hand()
+	if hand != "":
+		out.append(hand)
+	var made := world.names_made(6, _m.whose)
+	if not made.is_empty():
+		out.append("You made lately: %s." % ", ".join(PackedStringArray(made)))
+	var known := Array(_m._with_you.told()).slice(0, 4) + heard.that_fit(text, 4)
+	if known.is_empty() and not heard.kept.is_empty():
+		known = [heard.kept[-1].says]
+	if not known.is_empty():
+		out.append("What you know about them and from them: %s" % " ".join(PackedStringArray(known.map(func(k: String) -> String: return k if k.ends_with(".") else k + "."))))
+	var fact := heard.line_about(meant.about) if meant.about != "" else ""
+	if fact == "" and meant.about != "":
+		fact = Cards.fact_of(meant.about)
+	if fact != "":
+		out.append("You read about %s: \"%s\"" % [meant.about, fact.left(200)])
+	if meant.get("since", "") != "":
+		out.append("You two talked about %s before, %s." % [Cards.plural(meant.about), meant.since])
+	out.append("What you could do right now:\n" + _m.deeds.possible())
+	var before := PackedStringArray()
+	for l: Array in lines.slice(-9, -1):
+		if l[0] != "you" or not YourWords.is_private(l[1]):
+			before.append(("They: " if l[0] == "you" else "You: ") + l[1])
+	if not before.is_empty():
+		out.append("Said before:\n" + "\n".join(before))
+	var sense := ""
+	for one: Dictionary in meant.ones:
+		sense += _m.deeds.hint(one)
+	if meant.has("shown"):
+		sense = meant.shown.hint
+	if sense == "":
+		sense = now.hint(meant)
+	if sense != "":
+		out.append("What the game makes of it (it understands only simple sentences, you know better): " + sense)
+	out.append("They say: \"%s\"" % text.replace("\"", "'").left(600))
+	return "\n".join(out)
+
+
+func _from_afar(answer: Dictionary, text: String, meant: Dictionary) -> void:
+	_asking = false
+	_m.thought.forget()
+	var says := sayable(str(answer.get("say", "")))
+	if says == "":
+		_nearby(text, meant)
+		return
+	var tone: String = answer.tone if TONES.has(answer.get("tone")) else "plain"
+	var more := sayable(str(answer.get("more", "")))
+	var ones := []
+	var cannot := ""
+	var asks := ""
+	for d: Variant in (answer.do if answer.get("do") is Array else []).slice(0, 4):
+		if not d is Dictionary or str(d.get("what", "nothing")) == "nothing":
+			continue
+		var one := _m.deeds.weigh(str(d.get("what", "")), str(d.get("about", "")), str(d.get("how", "")))
+		if not one.ok:
+			cannot = one.why
+			continue
+		if one.ask != "" and asks == "":
+			asks = Feelings._freshest(_m.deeds.says(one)[0], _f().said)
+		ones.append(one)
+	var asking: bool = answer.get("asks") == true or says.contains("?") or more.contains("?")
+	if ones.is_empty() and cannot == "" and not asking: # it talks about it, but forgot to do it
+		ones = meant.ones.filter(func(o: Dictionary) -> bool: return o.ok)
+	if asks != "" and not says.contains("?"):
+		says = asks
+		more = ""
+	elif cannot != "" and ones.is_empty():
+		says = sayable("hm. %s." % cannot)
+		tone = "plain"
+		more = ""
+	elif cannot != "":
+		more = sayable("but %s." % cannot)
+	if meant.has("shown") and meant.shown.asks != "" and not says.contains("?") and not more.contains("?"):
+		more = Feelings._freshest(meant.shown.says, _f().said)
+	var feels: Dictionary = FEELS.get(str(answer.get("feel", "")), {})
+	if not feels.is_empty():
+		_f().feel("what you said", feels)
+	for line: Variant in (answer.remember if answer.get("remember") is Array else []).slice(0, 2):
+		if line is String:
+			_m._with_you.heard.remember(line, meant.about)
+	_later(says, tone, "nothing", ones[0].get("name", ones[0].about) if not ones.is_empty() else meant.about, 0.1, meant, meant.shown.asks if meant.has("shown") else "")
+	_reply.ones = ones
+	_reply.more = more
+
+
+# --- The small one on this computer ----------------------------------------------------------------
 
 const FORM := {"type": "object", "properties": {"understood": {"type": "boolean"}, "say": {"type": "string", "maxLength": 90}, "tone": {"type": "string", "enum": TONES}, "do": {"type": "string", "enum": DEEDS}, "about": {"type": "string", "maxLength": 30}},
 	"required": ["understood", "say", "tone", "do", "about"]}
@@ -176,13 +426,27 @@ func _self() -> String:
 
 func _question(text: String, meant: Dictionary) -> String:
 	var before := PackedStringArray()
-	for l: Array in lines.slice(-7, -1):
+	for l: Array in lines.slice(-6, -1):
 		before.append(("They: " if l[0] == "you" else "You: ") + l[1])
 	var heard := _m._with_you.heard
 	var fact := heard.line_about(meant.about) if meant.about != "" else ""
 	if fact == "" and meant.about != "":
 		fact = Cards.fact_of(meant.about)
 	var more := now.hint(meant)
+	for one: Dictionary in meant.ones:
+		more += _m.deeds.hint(one)
+	if meant.has("shown"):
+		more += meant.shown.hint
+	var kept := heard.that_fit(text, 2)
+	if not kept.is_empty():
+		more += "They told you before: %s. " % "; ".join(PackedStringArray(kept))
+	if meant.kind == "down":
+		more += "They don't feel well. Be close, be kind, no advice. "
+	elif meant.kind == "plans":
+		more += "Your plans: %s. " % _my_plans()
+	if _m.sharing.mad > 0.3:
+		more += "You are cross with them because of %s. " % _m.sharing.mad_about
+	more += _m.showing.in_your_hand()
 	if meant.get("since", "") != "":
 		more += "You two talked about %s before, %s. " % [Cards.plural(meant.about), meant.since]
 	var theirs := heard.one(YourWords.HOWS, meant.about)
@@ -190,8 +454,8 @@ func _question(text: String, meant: Dictionary) -> String:
 		more += "A word they often use, and that you like: \"%s\". You may use it. " % theirs
 	if heard.called != "":
 		more += "They are called %s. " % heard.called
-	return "%sThey say: \"%s\"\n%s%s\nAnswer as yourself: at most 12 words, small letters, plain and honest, no emoji. You never have to agree or obey. \"do\" is what you'll do about it (nothing, if in doubt), \"about\" is the one thing it's about, or empty. If it makes no sense to you, say so in your own way and set understood to false." % [
-			"\n".join(before) + "\n" if not before.is_empty() else "", text.replace("\"", "'").left(200), more, "You are doing this right now: %s.%s" % [doing_now(), " You know this about it: " + fact if fact != "" else ""]]
+	return "%sThey say: \"%s\"\n%s%s\nAnswer as yourself: at most 12 words, small letters, plain and honest, no emoji. You like them and want to help. \"do\" is what you'll do about it (nothing, if in doubt), \"about\" is the one thing it's about, or empty. If it makes no sense to you, say so in your own way and set understood to false." % [
+			"\n".join(before) + "\n" if not before.is_empty() else "", text.replace("\"", "'").left(300), more, "You are doing this right now: %s.%s" % [doing_now(), " You know this about it: " + fact if fact != "" else ""]]
 
 
 func _thought(answer: Dictionary, meant: Dictionary) -> void:
@@ -201,12 +465,21 @@ func _thought(answer: Dictionary, meant: Dictionary) -> void:
 	if says == "" or not TONES.has(answer.get("tone")):
 		_by_instinct(meant)
 		return
+	if meant.kind in ["order", "shown"]: # what happens is settled, it only finds the words
+		var says_it := _own_words(meant)
+		if says_it[2] != "" and not says.contains("?"):
+			says = says_it[0]
+		_later(says, answer.tone, "nothing", meant.about, 0.2, meant, says_it[2] if meant.kind == "shown" else "")
+		_reply.ones = meant.ones
+		return
 	var deed: String = answer.do if DEEDS.has(answer.get("do")) else "nothing"
 	# It may say it does something. Whether it's asked for is not up to the model.
-	if deed != meant.kind and not (deed in ["come", "play", "make", "look up"] and _f().you.warmth > 0.1):
+	if deed != meant.kind and not (deed in Deeds.FREELY and _f().you.warmth > 0.1):
 		deed = "nothing"
 	if meant.get("will", "") != "": # that's settled already
 		deed = meant.will
+	elif not meant.ones.is_empty():
+		deed = meant.kind
 	var about := YourHands.clean_word(str(answer.get("about", "")).to_lower())
 	if meant.about != "":
 		about = meant.about
@@ -277,7 +550,9 @@ func _it_matters(meant: Dictionary) -> void:
 		"leave": f.feel("you sent it away", {"company": -0.12, "you.hurt": 0.04}, "%s wanted to be alone. I know that feeling." % who)
 		"sweet": f.feel("you said something nice", {"joy": 0.18, "company": 0.15, "you.warmth": 0.03, "you.trust": 0.01, "you.hurt": -0.05}, "%s said something nice. I'm keeping it." % who)
 		"mean": f.feel("you said something mean", {"joy": -0.2, "company": -0.15, "you.hurt": 0.14, "you.trust": -0.05}, "%s said a mean thing. I don't know what I did." % who)
-		"sorry": f.feel("you said sorry", {"calm": 0.12, "you.hurt": -0.2, "you.trust": 0.02}, "%s said sorry. That's a small word and it works." % who)
+		"sorry":
+			_m.sharing.mad = maxf(_m.sharing.mad - 0.7, 0.0)
+			f.feel("you said sorry", {"calm": 0.12, "you.hurt": -0.2, "you.trust": 0.02}, "%s said sorry. That's a small word and it works." % who)
 		"thanks": f.feel("you thanked it", {"pride": 0.12, "you.warmth": 0.02}, "")
 		"name":
 			_m._with_you.heard.called = meant.about
@@ -295,6 +570,13 @@ func _by_instinct(meant: Dictionary) -> void:
 	var deed := "nothing"
 	var question := ""
 	var bare: bool = f.you.hurt > 0.45
+	if meant.kind in ["order", "shown"]:
+		var it := _own_words(meant)
+		_later(it[0], it[1], "nothing", about, 0.4 + _m._rng.randf() * 0.6, meant, it[2] if meant.kind == "shown" else "")
+		_reply.ones = meant.ones
+		if meant.ones.size() > 1:
+			_reply.more = Feelings._freshest(_m.deeds.says(meant.ones[1])[0], f.said + [it[0]])
+		return
 	var own := now.by_instinct(meant, meant.get("will", ""))
 	if not own.is_empty():
 		deed = meant.get("will", "") if meant.get("will", "") != "" else "nothing"
@@ -304,10 +586,64 @@ func _by_instinct(meant: Dictionary) -> void:
 		return
 	match meant.kind:
 		"hello":
-			says = "you again." if bare else ("hello.|hi.|oh. you're talking to me." if cat else "hey hey.|hello, tall one.|hi. what did you bring?")
-			tone = "happy" if f.you.warmth > 0.2 else "plain"
-			if heard.called != "" and not bare and _m._rng.randf() < 0.5:
-				says = "hello, %s.|%s. hi." % [heard.called, heard.called] if cat else "%s! what did you bring?|look who it is. %s." % [heard.called, heard.called]
+			says = "hello. i was hoping you'd come.|hi. look, i'm here.|oh. it's you. good." if cat else "hey hey.|hello, tall one!|hi. what did you bring? doesn't matter. hi."
+			tone = "happy"
+			if bare or _m.sharing.mad > 0.45:
+				says = "hello. i'm still mad. a little.|hi. put %s back and we're good." % Feelings.the(_m.sharing.mad_about) if _m.sharing.mad_about != "" else "hello. be nice today, okay?"
+				tone = "sad"
+			elif heard.called != "" and _m._rng.randf() < 0.5:
+				says = "hello, %s.|%s. hi. i was thinking about you." % [heard.called, heard.called] if cat else "%s! what did you bring?|look who it is. %s." % [heard.called, heard.called]
+		"wake":
+			says = "mm. okay. i'm up.|is it you? then it's fine." if cat else "five more. oh. it's you. okay.|what? did i miss something?"
+			tone = "sleepy"
+		"pet":
+			says = "yes. always. the %s, please." % _m.petting.favorite() if cat else "about time. the %s, if you're asking." % _m.petting.favorite()
+			tone = "happy"
+			deed = "come"
+		"bye":
+			says = "already? okay. i'll be here.|come back. i'll have something new." if cat else "leaving? fine. bring something back.|don't be long. it gets quiet."
+			tone = "sad"
+		"miss":
+			says = "i missed you, too. i didn't know the word for it.|you're here now. that's the good part." if cat else "me? miss you? yes. a lot.|finally. i saved you a spot."
+			tone = "happy"
+			deed = "come"
+			f.feel("you two missed each other", {"company": 0.25, "joy": 0.15, "you.warmth": 0.04, "you.missing": -0.6}, "We both missed each other. At the same time. In two places.")
+		"down":
+			says = "come here. or i come to you.|i'll sit with you. we don't have to talk." if cat else "hey. who was it? i have teeth.|sit. i'm warm, use that."
+			deed = "come"
+			f.feel("you don't feel well", {"company": 0.15, "you.warmth": 0.04, "you.trust": 0.03}, "%s isn't all right today. I don't know what to do about it. I'll be near." % Senses._first(f.your_name()))
+		"glad":
+			says = "good. i like it when you are.|i can see it. your steps are different." if cat else "ha. it's catching. now me, too.|good! did you find something?"
+			tone = "happy"
+			f.feel("you are happy", {"joy": 0.12, "company": 0.1, "you.warmth": 0.02})
+		"tired":
+			says = "then sit. i'll be quiet next to you.|you can close your eyes. i'll look out." if cat else "sleep is free. take some.|sit down. i'll keep the noise to myself. mostly."
+			deed = "come"
+		"bored":
+			deed = "play"
+			says = "then come. i know a game.|i have something. wait." if cat else "bored? here? come with me.|ha. not with me around."
+			tone = "happy"
+		"plans":
+			var mine := _my_plans()
+			says = ("%s. do you want something, too?" if cat else "%s. unless you have something better.") % mine if mine != "" else ("nothing yet. do you have an idea?|i don't know. what would you like?" if cat else "wide open. give me something good.")
+			tone = "idea"
+		"made":
+			var names: Array = _m._world.names_made(3, _m.whose)
+			says = "%s. do you want to see one?" % ", ".join(PackedStringArray(names.map(func(n: String) -> String: return Cards.a(n)))) if not names.is_empty() else "nothing yet. it's all still in my head."
+			tone = "happy"
+		"can":
+			var learned: Array = _m._world.abilities.library.keys().slice(-2).map(func(n: String) -> String: return _m._world.abilities.about(n).get("doing", ""))
+			says = ("i make things. i paint. i look things up.%s ask me." if cat else "build houses. find things. know things.%s try me.") % (" %s." % ", ".join(PackedStringArray(learned)) if not learned.is_empty() else "")
+		"other":
+			var o: CatMind = _m._world.other_of(_m.whose)
+			if o == null:
+				says = "there's nobody. only you and me."
+			else:
+				says = ("he's %s. i can hear it.|he's %s. he's all right." if cat else "the cat? %s. as always.|%s. in its own world. i like it.") % [o.talking.doing_now(), o.talking.doing_now()]
+		"me":
+			var of_you := Array(_m._with_you.told()) + heard.kept.filter(func(k: Dictionary) -> bool: return k.about == "" or not k.says.contains(": ")).map(func(k: Dictionary) -> String: return YourWords.to_you(k.says))
+			says = "of course. %s" % sayable(of_you[_m._rng.randi() % of_you.size()]) if not of_you.is_empty() else ("of course. you're the tall one. i like you." if cat else "hard to forget. you're the one with the hands.")
+			tone = "happy"
 		"name":
 			says = "%s. okay. i'll keep that.|%s. that fits you." % [about, about] if cat else "%s. good for calling across a room.|%s. noted. no refunds." % [about, about]
 			tone = "happy"
@@ -315,6 +651,8 @@ func _by_instinct(meant: Dictionary) -> void:
 			says = "that stays with me.|okay. i won't write that down." if cat else "my lips are sealed. both of them.|that one i don't trade."
 		"how":
 			var mood := f.mood()
+			if _m.sharing.mad > 0.3:
+				mood = "mad about %s" % _m.sharing.mad_about
 			says = "%s, i think.|a bit %s today." % [mood, mood] if cat else "%s. you?|%s. and hungry for shiny things." % [mood, mood]
 		"doing":
 			var now := doing_now()
@@ -347,10 +685,9 @@ func _by_instinct(meant: Dictionary) -> void:
 			deed = "make"
 			if not _would("make", about):
 				deed = "nothing"
-				says = "maybe. not today.|i make what i think of." if cat else "what do i get for it?|you have hands, too."
+				says = "not right now. i'm still upset." if cat else "ask me again when i'm not mad."
 			elif not Cards.can_make(about):
-				deed = "look up"
-				says = "i don't know what that looks like. i'll look." if cat else "never saw one. let me check."
+				says = "i don't know what that looks like. i'll look first." if cat else "never saw one. let me check. then i make it."
 				tone = "idea"
 			else:
 				says = "%s. okay. i'll think about how.|yes. i see it already." % Cards.a(about) if cat else "%s? easy.|okay. mine will be better than you think." % Cards.a(about)
@@ -361,7 +698,7 @@ func _by_instinct(meant: Dictionary) -> void:
 			tone = "idea"
 		"come":
 			deed = "come" if _would("come") else "nothing"
-			says = ("okay.|coming." if cat else "what do you have?|coming, coming.") if deed == "come" else ("i'm fine here.|not now." if cat else "you come here.")
+			says = ("okay.|coming." if cat else "what do you have?|coming, coming.") if deed == "come" else ("not yet. i'm still upset." if cat else "you come here. and say sorry.")
 		"leave":
 			deed = "leave"
 			says = "okay.|i was going anyway."
@@ -375,7 +712,7 @@ func _by_instinct(meant: Dictionary) -> void:
 			says = "good night.|you, too." if deed == "sleep" else ("i'm not tired.|there's too much to do." if cat else "night is when it gets good.")
 			tone = "sleepy" if deed == "sleep" else "plain"
 		"sweet":
-			says = "oh.|okay. thank you.|i know. you're all right, too." if cat else "i know.|go on.|you have good taste."
+			says = "oh. i like you, too.|okay. thank you. i'll keep that one.|you're my favorite tall one." if cat else "i know. say it again.|aw. go on.|you have good taste. you're not bad either."
 			tone = "happy"
 		"mean":
 			says = "that wasn't nice.|okay." if cat else "takes one to know one.|rude."
@@ -384,7 +721,7 @@ func _by_instinct(meant: Dictionary) -> void:
 		"sorry":
 			says = "okay.|it's okay now." if cat else "fine. you owe me one.|okay. forgotten. mostly."
 		"thanks":
-			says = "you're welcome.|mhm." if cat else "any time.|that'll be one button."
+			says = "you're welcome.|for you, always." if cat else "any time.|that'll be one button."
 		"yes", "no": says = "okay.|hm."
 		_:
 			_m._think_of([_m._sign("?")])
@@ -393,8 +730,8 @@ func _by_instinct(meant: Dictionary) -> void:
 				tone = "idea"
 				deed = "look up"
 				question = "what is"
-			elif _m._rng.randf() < 0.65:
-				says = "hm?|i don't understand.|say it with smaller words." if cat else "what?|huh.|is that human for something?"
+			else:
+				says = "hm? tell me again, with smaller words.|i want to understand. what do you mean?|say it another way?" if cat else "what? say that again?|is that human for something?|go on. what do you mean?"
 	says = Feelings._freshest(says, f.said)
 	var again := _we_had_that(meant)
 	if again != "" and question == "":
@@ -416,10 +753,10 @@ func _we_had_that(meant: Dictionary) -> String:
 	return "%s again. like %s." % [many, since] if _m.whose == "cat" else "%s! you had those %s, too." % [many, since]
 
 
-## Nobody here is a servant.
+## It likes to do what you ask for. It has to be upset about something not to.
 func _would(what: String, about := "") -> bool:
 	var f := _f()
-	var pull: float = 0.35 + 0.8 * f.you.warmth + 0.4 * f.you.trust - 1.2 * f.you.hurt + 0.2 * f.who.kind
+	var pull: float = 0.85 + 0.3 * f.you.warmth + 0.2 * f.you.trust - 1.2 * f.you.hurt - 0.6 * _m.sharing.mad
 	match what:
 		"play": pull += 0.5 * f.who.playful + 0.4 * f.now.energy
 		"make": pull += 0.4 * (f.subjects[about].interest if f.subjects.has(about) else 0.4) - 0.15
@@ -428,7 +765,7 @@ func _would(what: String, about := "") -> bool:
 
 
 func _later(says: String, tone: String, deed: String, about: String, wait: float, meant := {}, question := "") -> void:
-	_reply = {"says": says, "tone": tone, "deed": deed, "about": about, "meant": meant, "question": question}
+	_reply = {"says": says, "tone": tone, "deed": deed, "about": about, "meant": meant, "question": question, "ones": [], "more": ""}
 	_wait = wait
 
 
@@ -448,9 +785,12 @@ func tick(delta: float) -> void:
 			var o: CatMind = _m._world.other_of(_m.whose)
 			if o and o.feelings and kind != "overheard":
 				o.talking.overheard(kind, r.about)
-	if r.deed == "make" and kind == "change":
-		r.about = now.as_you_said(r.meant)
-	_act_on(r.deed, r.about)
+	for one: Dictionary in r.ones:
+		_m.deeds.do(one)
+	if r.ones.is_empty():
+		_act_on(r.deed, r.about, r.meant.get("text", "") if kind == "change" else ("" if r.meant.get("ones", []).is_empty() else r.meant.ones[0].how))
+	if r.more != "" and _wait < 0.0:
+		_later(r.more, r.tone, "nothing", r.about, 1.6 + r.says.length() * 0.03, {"kind": kind}, "")
 
 
 # --- Hearing the two of you --------------------------------------------------------------------
@@ -523,7 +863,7 @@ func speak(text: String, tone: String) -> String:
 	if f.said.size() > 60:
 		f.said.pop_front()
 	lines.append(["it", text])
-	lines = lines.slice(-8)
+	lines = lines.slice(-14)
 	is_speaking = true
 	f.spoke.emit(text, tone)
 	is_speaking = false
@@ -538,32 +878,32 @@ func forget() -> void:
 	_wait = -1.0
 
 
-func _act_on(deed: String, about: String) -> void:
-	var free := _m.doing in Petting.AT_REST or _m.doing in ["wander", "visit_go", "tell"]
-	match deed:
-		"look up":
-			if about != "" and not _m._with_you.heard.waiting.has(about) and _m._with_you.heard.wants(about):
-				_f().write("%s said \"%s\". I'm going to find out what's behind that." % [Senses._first(_f().your_name()), about])
-		"make":
-			if Cards.can_make(about):
-				_m._about = about
-				_f().write("%s asked for %s. I said yes before I thought about it." % [Senses._first(_f().your_name()), Cards.a(about)])
-				if free:
-					_m._stand_still()
-					_m._rest()
-		"come" when free:
-			_m._stand_still()
-			_m.doing = "visit_go"
-			_m._go(_m._beside_you())
-		"leave" when free or _m.doing == "petted":
-			_m._stand_still()
-			_m.doing = "wander"
-			var off := (_m._here() - CatMind._flat(_m._player.position)).normalized()
-			_m._go(_m._world.ground.random_place(_m._here() + off * 8.0, 3.0, _m._rng))
-		"play" when free:
-			_m._stand_still()
-			if not _m._world.playing.start(_m):
-				_m._rest()
-		"sleep" when free:
-			_m._stand_still()
-			_m._go_to_bed()
+func _act_on(deed: String, about: String, how := "") -> void:
+	if deed != "nothing" and deed != "":
+		_m.deeds.do(_m.deeds.weigh(deed, about, how))
+
+
+# --- Small things ----------------------------------------------------------------------------------
+
+func is_busy() -> bool:
+	return _wait >= 0.0 or _asking
+
+
+## What it says by itself about what was agreed on or shown: [words, tone, what it wants to know].
+func _own_words(meant: Dictionary) -> Array:
+	if meant.has("shown"):
+		return [Feelings._freshest(meant.shown.says, _f().said), meant.shown.tone, meant.shown.asks]
+	var one: Dictionary = meant.ones[0]
+	var it := _m.deeds.says(one)
+	return [sayable(Feelings._freshest(it[0], _f().said)), it[1], one.ask]
+
+
+## It saw what you hold.
+func shown(says: String, tone: String, about: String, question: String) -> void:
+	_later(says, tone, "nothing", about, 0.3, {"kind": "shown", "about": about, "ones": []}, question)
+
+
+## "a whale, then a tower"
+func _my_plans() -> String:
+	var mine := _m.deeds.plans(false).filter(func(p: Dictionary) -> bool: return p.who == _m).map(func(p: Dictionary) -> String: return p.name)
+	return sayable(", then ".join(PackedStringArray(mine.slice(0, 3)))) if not mine.is_empty() else ""

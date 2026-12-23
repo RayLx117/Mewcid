@@ -1,7 +1,8 @@
 class_name YourWords
 extends RefCounted
 ## What stays with one animal of what you say: the words you use again and again, what you two talked about, and what
-## it went and read because of you. Never your sentences, only single words and what they were about.
+## it went and read because of you. Never your sentences, only single words and what they were about. What you tell it to
+## remember, or what you say a thing is for, stays as one short line. Nothing private does.
 ##
 ## A word of yours becomes one of its own, in its own way: it says it, calls a place after it, builds what it stands
 ## for. If nobody out there knows the word, it decides for itself what that is. All of this stands in the back of the
@@ -12,6 +13,7 @@ const KEPT := 12                # words that became its own
 const TALKS := 16
 const NEWS := 3
 const WAITING := 3              # things you want to know that it hasn't looked up yet
+const KEEPS := 40               # short lines you told it
 const TOO_OLD := 4              # days after which news isn't news
 const OFTEN := 3
 const HOWS := ["thing", "how", "call"]     # the ways you use a word: a flurbish, so flurbish, flurbish!
@@ -32,6 +34,7 @@ var yours := {}                 # word -> {"how", "why": "often", "read", "nobod
 var talks := {}                 # what it was about -> {"kind", "times", "day", "asked": day, "lines": what it read about it}
 var news: Array = []            # [{"word", "lines", "found", "own", "day"}], what it still has to tell you
 var waiting := {}               # what you want to know -> how often it went for it
+var kept: Array = []            # {"says", "about", "day"}: what you told it
 var recalled := 0               # the day it last began about something old
 var told := 0
 
@@ -389,6 +392,47 @@ func ask_again(about: String) -> String:
 	return "did you find out more about %s?|is %s still in your head, too?" % [many, about] if cat else "any news about %s?|%s. did you ever find out more?" % [many, about]
 
 
+# --- What you told it ------------------------------------------------------------------------------
+
+## Keeps a short line: "camera: takes pictures", "they are afraid of heights". false if it's nobody's business.
+func remember(says: String, about := "") -> bool:
+	says = Gate.cut(Gate.plain(says).strip_edges(), 120)
+	if says.length() < 4 or is_private(says) or is_rude(says) or not Gate.kind_words(says) or name_in(says) != "":
+		return false
+	kept = kept.filter(func(k: Dictionary) -> bool: return k.says.to_lower() != says.to_lower())
+	kept.append({"says": says, "about": about, "day": Days.day_number()})
+	while kept.size() > KEEPS:
+		kept.pop_front()
+	return true
+
+
+## "i am afraid of heights" -> "you are afraid of heights"
+static func to_you(line: String) -> String:
+	for row: Array in [["\\bi am\\b|\\bi'm\\b", "you are"], ["\\bi was\\b", "you were"], ["\\bi\\b|\\bme\\b", "you"], ["\\bmy\\b", "your"], ["\\bmine\\b", "yours"]]:
+		line = RegEx.create_from_string("(?i)" + row[0]).sub(line, row[1], true)
+	return line
+
+
+## What you said a thing is for, or "".
+func use_of(name: String) -> String:
+	for k: Dictionary in kept:
+		if k.about == name and k.says.begins_with(name + ": "):
+			return k.says.trim_prefix(name + ": ")
+	return ""
+
+
+## The lines that belong to what you say now, the newest first.
+func that_fit(said: String, most := 3) -> Array:
+	var words := Array(said.to_lower().split(" ", false)).map(func(w: String) -> String: return YourHands.clean_word(w)).filter(func(w: String) -> bool: return w.length() > 2 and not is_ordinary(w))
+	var out := []
+	for i in range(kept.size() - 1, -1, -1):
+		if words.any(func(w: String) -> bool: return Abilities.is_a(kept[i].says.replace(":", ""), w)):
+			out.append(kept[i].says)
+			if out.size() >= most:
+				break
+	return out
+
+
 # --- What you wanted to know --------------------------------------------------------------------
 
 ## It wants to find out about this, because of you.
@@ -623,6 +667,7 @@ func forget() -> void:
 	talks = {}
 	news = []
 	waiting = {}
+	kept.clear()
 	recalled = 0
 	_on = ""
 	_lines = {}
@@ -632,7 +677,7 @@ func forget() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"called": called, "counted": counted.duplicate(true), "yours": yours.duplicate(true), "talks": talks.duplicate(true), "news": news.duplicate(true), "waiting": waiting.duplicate(), "recalled": recalled}
+	return {"called": called, "counted": counted.duplicate(true), "yours": yours.duplicate(true), "talks": talks.duplicate(true), "news": news.duplicate(true), "waiting": waiting.duplicate(), "recalled": recalled, "kept": kept.duplicate(true)}
 
 
 static func _is_word(w: Variant) -> bool:
@@ -680,4 +725,8 @@ func from_data(d: Variant) -> void:
 			if n is Dictionary and _is_word(n.get("word")) and n.get("found") is bool:
 				news.append({"word": n.word, "lines": _good_lines(n.get("lines")), "found": n.found, "own": Talking.sayable(n.own) if n.get("own") is String else "", "day": _whole(n.get("day"))})
 	recalled = _whole(d.get("recalled"))
+	if d.get("kept") is Array:
+		for k: Variant in d.kept.slice(-KEEPS):
+			if k is Dictionary and k.get("says") is String and remember(k.says, k.about if _is_word(k.get("about")) else ""):
+				kept[-1].day = _whole(k.get("day"))
 	next_errand()

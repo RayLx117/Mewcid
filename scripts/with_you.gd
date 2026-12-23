@@ -43,6 +43,7 @@ var _bring_soon := false
 var reading := ""              # something it loves, that you have on your screen right now
 var _reading_at := -1e6
 var _recall := {}              # something from another day it wants to ask you about: {"about", "says"}
+var _asked_for := false        # you wanted it to bring this
 var _botched := 0              # presents that didn't come out right. The second one it gives you anyway
 
 
@@ -892,11 +893,31 @@ func _put_it_here(sad := true) -> void:
 		_f().feel("you didn't take it", {"joy": -0.06, "calm": -0.03}, "%s didn't take %s. Maybe hands were busy. It stands right here, for whenever." % [Senses._first(_f().your_name()), Feelings.the(World.name_of(item))])
 
 
+## You asked for this one. It gets it and holds it out to you.
+func fetch(item: Dictionary) -> bool:
+	var world := _m._world
+	if not World.is_handy(item) or world.is_in_use(item):
+		return false
+	_thing = item
+	_asked_for = true
+	if world.pocket.any(func(p: Dictionary) -> bool: return p.is_empty()):
+		_go("fetch_go", _m._in_front_of(item))
+	else:
+		_go("bring_go", _m._beside_you())
+	return true
+
+
 func _give() -> void:
 	if not _m._around_player(5.0):
 		_bring_soon = true # you walked off. Another time, then
 		_put_it_here(false)
 		_m._rest()
+		return
+	if _asked_for:
+		_asked_for = false
+		_m.talking.speak("here. %s.|here it is." % Cards.the(World.name_of(_thing)) if _m.whose == "cat" else "one %s. as ordered.|there. careful with it." % World.name_of(_thing), "happy")
+		_m._be("hand_over" if _m._hold.has("node") else "bring", 18.0 if _m._hold.has("node") else 5.0)
+		_m.looks_at_you = 12.0
 		return
 	gave += 1
 	var f := _f()

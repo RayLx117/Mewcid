@@ -5,7 +5,25 @@ using System.IO;
 using System.Text;
 
 class StandIn {
+	// The session that stays open: one line in, one line out.
+	static int Talk(string[] args) {
+		var guide = "";
+		foreach (var arg in args)
+			if (arg.StartsWith("--system-prompt-file=")) guide = File.ReadAllText(arg.Substring(21), new UTF8Encoding(false)).Replace("\r", "");
+		var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+		Console.OutputEncoding = new UTF8Encoding(false);
+		Console.WriteLine("{\"type\":\"system\",\"subtype\":\"init\"}");
+		string line;
+		for (var turn = 1; (line = input.ReadLine()) != null; turn++) {
+			Console.Error.WriteLine("thinking");
+			Console.WriteLine("{\"type\":\"result\",\"is_error\":false,\"result\":\"Here: {\\\"say\\\": \\\"" + line.Length + " letters, turn " + turn + ", " + guide.Length + " in the guide\\\"}\"}");
+			Console.Out.Flush();
+		}
+		return 0;
+	}
+
 	static int Main(string[] args) {
+		if (Array.IndexOf(args, "--input-format=stream-json") >= 0) return Talk(args);
 		var log = new StringBuilder(Directory.GetCurrentDirectory() + "\n");
 		foreach (var arg in args) log.Append(arg + "\n");
 		log.Append("stdin:" + Console.In.ReadToEnd().Trim() + "\n");
