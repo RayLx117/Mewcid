@@ -1,0 +1,126 @@
+# What everyday things are like, for twenty questions. What an animal didn't know, it learns from you (saved with the world).
+cat: animal legs4 fur pet quiet small house purr tail
+dog: animal legs4 fur pet loud medium house tail outside
+rabbit: animal legs4 fur pet small ears jump quiet outside
+mouse: animal legs4 fur small gray tail quiet house
+horse: animal legs4 fur big fast farm ride outside tail
+cow: animal legs4 fur big farm loud outside tail
+pig: animal legs4 farm medium pink outside loud tail
+sheep: animal legs4 fur farm medium white soft outside
+elephant: animal legs4 big gray ears wild outside loud heavy
+lion: animal legs4 fur big wild loud danger outside yellow
+tiger: animal legs4 fur big wild danger stripes outside
+bear: animal legs4 fur big wild danger brown outside
+fox: animal legs4 fur wild medium red tail outside
+wolf: animal legs4 fur wild danger gray outside loud medium
+giraffe: animal legs4 big tall wild yellow outside quiet
+zebra: animal legs4 fur big wild stripes outside
+monkey: animal fur wild climb tail outside medium loud
+raccoon: animal legs4 fur wild small tail outside stripes gray
+squirrel: animal legs4 fur wild small climb tail outside brown fast
+hedgehog: animal legs4 small spikes outside brown quiet wild
+frog: animal legs4 small green water jump outside loud
+turtle: animal legs4 small green shell slow water outside quiet
+snake: animal long danger wild outside quiet
+owl: animal bird fly night wild outside loud small
+penguin: animal bird water cold black white outside medium
+duck: animal bird fly water farm loud small outside
+chicken: animal bird farm loud small outside
+parrot: animal bird fly colorful loud small pet talk
+eagle: animal bird fly wild outside big danger
+bee: animal insect fly small stripes yellow outside loud danger
+butterfly: animal insect fly small colorful outside quiet
+spider: animal insect small climb quiet house
+ant: animal insect small outside quiet
+snail: animal small shell slow outside quiet
+fish: animal water small quiet pet
+shark: animal water big danger wild gray
+whale: animal water big heavy wild blue
+dolphin: animal water big smart wild gray
+octopus: animal water legs8 smart wild medium
+dragon: made-up animal fly big fire danger green
+unicorn: made-up animal legs4 big white horn ride
+dinosaur: animal big old danger gone outside
+apple: food round red sweet small tree crunchy
+banana: food yellow long sweet small
+orange: food round orange sweet small tree
+strawberry: food red sweet small
+lemon: food yellow sour small tree
+watermelon: food round green big sweet water
+carrot: food orange long crunchy small
+potato: food brown round small
+pizza: food round hot flat cheese
+burger: food round hot meat
+bread: food brown soft house
+cake: food sweet soft party
+ice cream: food sweet cold soft
+cookie: food sweet round small crunchy
+egg: food round white small farm
+cheese: food yellow farm small
+chocolate: food sweet brown small
+soup: food hot wet
+tree: plant tall green outside big wood
+flower: plant colorful outside small smell
+cactus: plant green spikes outside
+grass: plant green outside small
+mushroom: outside small round food
+sun: sky round hot yellow big outside light
+moon: sky round night white big outside light
+star: sky night light outside big
+cloud: sky white soft outside big
+rainbow: sky colorful outside big
+rain: sky wet outside weather
+snow: white cold outside weather soft
+mountain: outside big tall heavy
+sea: outside big water blue wet
+fire: hot light danger orange
+car: vehicle wheels fast metal outside big machine
+bicycle: vehicle wheels metal outside ride medium
+train: vehicle wheels fast metal long loud big machine outside
+bus: vehicle wheels metal big outside machine
+airplane: vehicle fly metal big fast loud machine
+boat: vehicle water big outside
+rocket: vehicle fly sky metal big fast loud fire machine
+ball: toy round small
+teddy bear: toy soft small brown
+kite: toy fly outside colorful
+balloon: toy round fly colorful party
+robot: machine metal
+phone: machine small talk house screen
+computer: machine house screen smart
+television: machine house screen
+lamp: light house hot
+clock: house round time machine
+camera: machine small
+guitar: music wood medium loud strings
+piano: music big heavy house loud
+drum: music round loud
+chair: furniture house wood sit legs4
+table: furniture house wood legs4
+bed: furniture house soft big sleep
+sofa: furniture house soft big sit
+door: house wood open
+window: house glass open
+mirror: house glass
+book: read paper small house
+pencil: small wood long write
+key: small metal house open
+cup: small house drink
+spoon: small metal house kitchen
+knife: small metal house kitchen danger
+teapot: small house drink hot kitchen
+umbrella: outside rain open wet
+hat: clothes head
+shoe: clothes feet
+sock: clothes feet soft
+glasses: clothes glass small head eyes
+castle: building big old stone
+house: building big
+lighthouse: building tall light sea
+bridge: building long outside big
+ghost: made-up white scary night fly
+snowman: cold white outside round
+money: paper small
+bone: white hard dog
+diamond: small shiny hard stone
+sword: metal long danger old

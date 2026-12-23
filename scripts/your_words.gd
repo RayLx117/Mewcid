@@ -693,7 +693,7 @@ func forget() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"called": called, "counted": counted.duplicate(true), "yours": yours.duplicate(true), "talks": talks.duplicate(true), "news": news.duplicate(true), "waiting": waiting.duplicate(), "recalled": recalled, "kept": kept.duplicate(true)}
+	return {"called": called, "taught": _m.games.to_data(), "counted": counted.duplicate(true), "yours": yours.duplicate(true), "talks": talks.duplicate(true), "news": news.duplicate(true), "waiting": waiting.duplicate(), "recalled": recalled, "kept": kept.duplicate(true)}
 
 
 static func _is_word(w: Variant) -> bool:
@@ -712,6 +712,7 @@ static func _good_lines(v: Variant) -> Array:
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
+	_m.games.from_data(d.get("taught"))
 	if _is_word(d.get("called")):
 		called = d.called
 	for list: String in ["counted", "yours", "talks", "waiting"]:

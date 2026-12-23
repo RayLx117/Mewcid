@@ -15,9 +15,38 @@ const RATHER := [
 	["glow at night", "hum when you walk"], ["have a robot that cooks", "have a robot that tells jokes"], ["find gold", "find a door nobody knows"],
 ]
 
-static var _riddles: Array[Dictionary] = []
+## Twenty questions: what it asks -> what of data/twenty.txt that is.
+const ASKS_ABOUT := [
+	["animal", "is it an animal?", "does it breathe?"], ["food", "can one eat it?", "do i want to eat it?"], ["house", "does one find it in a house?", "is it in a house?"], ["outside", "is it outside?", "do you meet it outside?"],
+	["big", "is it bigger than you?", "is it big? like, big big?"], ["small", "does it fit on a paw?", "could i carry it off in one paw?"], ["fly", "can it fly?", "does it fly?"], ["water", "does it live in water, or go on it?", "is it something with water?"],
+	["legs4", "does it have four legs?", "four legs?"], ["fur", "does it have fur?", "is it furry? be honest."], ["wild", "does it live out in the wild?", "is it wild?"], ["pet", "do people live with it?", "do people keep it at home?"],
+	["round", "is it round?", "does it roll?"], ["metal", "is it made of metal?", "metal? is it metal?"], ["machine", "is it a machine?", "does it have a plug or an engine?"], ["wheels", "does it have wheels?", "wheels?"],
+	["loud", "is it loud?", "does it make a racket?"], ["soft", "is it soft?", "could i sleep on it?"], ["wood", "is it made of wood?", "wood?"], ["sweet", "is it sweet?", "is it sweet? say yes."],
+	["sky", "is it up in the sky?", "do i have to look up for it?"], ["light", "does it make light?", "does it shine?"], ["music", "does it make music?", "can one play a song on it?"], ["furniture", "does it stand around in a room?", "is it furniture?"],
+	["danger", "is it dangerous?", "could it hurt me?"], ["farm", "does one find it on a farm?", "is it a farm thing?"], ["green", "is it green?", "green?"], ["red", "is it red?", "red?"], ["yellow", "is it yellow?", "yellow?"], ["white", "is it white?", "white?"], ["gray", "is it gray?", "gray?"], ["brown", "is it brown?", "brown?"],
+	["stripes", "does it have stripes?", "stripes? like me?"], ["bird", "is it a bird?", "bird?"], ["insect", "is it a very small one, with many legs?", "is it a bug?"], ["clothes", "does one wear it?", "do you wear it?"], ["hot", "is it hot?", "does it burn my paws?"], ["cold", "is it cold?", "is it cold?"],
+	["made-up", "is it only in stories?", "is it from a story?"], ["building", "can one live in it?", "is it a building? please be a building."], ["toy", "does one play with it?", "is it a toy?"], ["tall", "is it tall?", "is it tall? i like tall."], ["glass", "is it made of glass?", "glass?"], ["long", "is it long?", "is it long?"],
+	["fast", "is it fast?", "is it faster than me?"], ["slow", "is it slow?", "slow?"], ["sleep", "does one sleep in it?", "for sleeping?"], ["sit", "does one sit on it?", "for sitting?"], ["kitchen", "is it in a kitchen?", "kitchen thing?"], ["sharp|spikes", "does it have spikes?", "ouch? spikes?"], ["smart", "is it clever?", "is it smarter than the cat?"],
+]
+## What you may ask about its thing -> what of data/twenty.txt that is.
+const MEANS := {
+	"animal|alive|living|creature|breathe": "animal", "food|eat|edible|tasty|eaten": "food", "drink": "drink", "house|inside|indoors?|home|room": "house", "outside|outdoors?|nature": "outside", "big|bigger|large|huge": "big", "small|smaller|tiny|little": "small",
+	"fly|flies|wings": "fly", "water|swim|swims|sea|ocean": "water", "four legs|4 legs|legs": "legs4", "fur|furry|fluffy|hairy": "fur", "wild|jungle|forest": "wild", "pet|pets": "pet", "round|circle|ball": "round", "metal|steel|iron": "metal", "machine|electric|electronic|electricity|battery|plug": "machine",
+	"wheels|drive": "wheels", "loud|noise|noisy|sound": "loud", "quiet|silent": "quiet", "soft|cuddly": "soft", "wood|wooden": "wood", "sweet": "sweet", "sour": "sour", "sky|space": "sky", "light|shine|glow|bright": "light", "music|instrument": "music", "furniture": "furniture", "dangerous|danger|deadly|hurt|scary": "danger",
+	"farm": "farm", "green": "green", "red": "red", "yellow": "yellow", "white": "white", "gray|grey": "gray", "brown": "brown", "blue": "blue", "black": "black", "orange": "orange", "pink": "pink", "stripes|striped": "stripes", "bird|feathers|beak": "bird", "insect|bug": "insect", "wear|clothes|clothing": "clothes", "hot|warm": "hot", "cold": "cold",
+	"real|exist|made up|imaginary|magic|magical": "made-up", "building|live in": "building", "toy|play with": "toy", "tall|high": "tall", "glass": "glass", "long": "long", "fast|quick": "fast", "slow": "slow", "sleep": "sleep", "sit": "sit", "kitchen|cook": "kitchen", "spikes|spiky|prickly|sharp": "spikes", "plant|grow|grows": "plant", "vehicle|ride": "vehicle", "tail": "tail", "tool|use": "",
+	"smart|clever": "smart", "old|ancient|extinct": "old", "stone|rock": "stone", "paper": "paper", "write": "write", "money|expensive": "shiny",
+}
+const HAS_DONE := ["stared at a wall for a whole hour", "eaten something off the floor", "hidden from the rain in a box", "forgotten why i walked somewhere", "talked to a lamp", "fallen asleep in the middle of a", "waved back at somebody who meant somebody else", "blamed the other one", "stayed up all night for no reason", "sung when i thought nobody was there", "named a rock", "gotten lost in my own house", "laughed at the wrong moment", "said 'you too' to somebody who said 'enjoy your meal'"]
+const TRUTHS := ["what's something small that made you happy this week?", "when did you last laugh so hard it hurt?", "what are you secretly good at?", "what's the last thing you pretended to like?", "who do you think about when it's quiet?", "what did you want to be when you were small?", "what's a thing you never told anybody? you may say 'pass'.", "what would you do if nobody could see you for a day?", "what are you a little bit afraid of?", "what's the silliest thing you ever cried about?"]
+const YOUR_DARES := ["jump three times and say 'i'm a bean'.", "run once around me. fast.", "don't say anything for ten seconds. ... go.", "say something nice to %s.", "walk backwards until you hit something.", "do your best owl. type it out.", "make up a word and tell me what it means.", "tell me a joke. a bad one."]
 
-var on := ""                    # "riddle", "spy", "you spy", "number", "my number", "hands", "rather"
+static var _riddles: Array[Dictionary] = []
+static var _things := {}        # what everyday things are like: name -> its words
+
+var on := ""                    # "riddle", "spy", "you spy", "number", "my number", "hands", "rather", "truth", "twenty", "my twenty", "lies", "its lies", "never", "kiss", "simon"
+var learned := {}               # what you taught it at twenty questions: name -> its words
+var _simon := false             # "simon says" stood in front of it
 var asked := {}                 # riddles you had already: question -> true
 var won := 0
 var _last := ""                 # the game before: for "another one"
@@ -39,6 +68,20 @@ static func riddles() -> Array[Dictionary]:
 	return _riddles
 
 
+func to_data() -> Dictionary:
+	var out := {}
+	for name: String in learned:
+		out[name] = " ".join(learned[name])
+	return out
+
+
+func from_data(d: Variant) -> void:
+	if d is Dictionary:
+		for name: Variant in d.keys().slice(0, 200):
+			if name is String and name.length() < 28 and d[name] is String and d[name].length() < 300 and Gate.kind_words(name):
+				learned[name] = d[name].split(" ", false)
+
+
 func is_on() -> bool:
 	return on != "" and _m.feelings.age - _at < FORGETS * maxf(_m.pace, 1.0)
 
@@ -54,7 +97,7 @@ func _one_of(some: Array) -> Variant:
 ## [what it says, tone] or [] if you aren't talking about a game.
 func hears(said: String) -> Array:
 	var bare := RegEx.create_from_string("^(?:(?:ok|okay|um+|uh+|hm+|well|so|oh|haha\\w*|lol|yes|yeah|hey|i think|i guess|maybe|is it|it's|its|it is)\\b[,.! ]*)+(?=\\S)").sub(said.strip_edges().rstrip("?!., "), "")
-	var wants := _begins(said.strip_edges().rstrip("?!., "))
+	var wants := _begins(said.strip_edges().rstrip("?!., ")) if not (is_on() and on == "truth" and YourWords._has("^(?:ok |now |so )*truth or dare", said)) else []
 	if not wants.is_empty():
 		_last = on
 		_at = _m.feelings.age
@@ -69,12 +112,29 @@ func hears(said: String) -> Array:
 				"number", "my number": return _begins("guess the number" if _last == "number" else "guess my number")
 				"hands": return _begins("rock paper scissors")
 				"rather": return _new_rather()
+				"truth": return _begins("truth or dare")
+				"twenty", "my twenty": return _begins("twenty questions" if _last == "twenty" else "guess what i'm thinking of")
+				"lies", "its lies": return _its_lies() if _last == "lies" else _begins("two truths and a lie")
+				"never": return _my_never()
 		_last = "" if _m.feelings.age - _at > 45.0 * maxf(_m.pace, 1.0) else _last
 		return []
 	_last = on
 	if YourWords._has("^(?:no more(?: games)?|stop(?: it| the game)?|enough|i don't want to(?: play)?(?: anymore)?|let's stop|never ?mind|not now|boring|this is boring|end(?: the)? game|quit)\\b", bare):
 		on = ""
 		return ["okay. it was a good one.|okay. we can go on another day." if _cat() else "quitting while i'm ahead? smart.|fine. i was winning, though.", "plain"]
+	if on == "its lies":
+		var which := _its_lies_hears(said)
+		if which < 0:
+			return [] if YourWords._has("^(?:hm+|idk|no idea|i don't know|give up|i give up|tell me)\\b", said) == null else _tells_lie(false)
+		return _tells_lie(which == int(_g.lie))
+	if on == "simon":
+		_at = _m.feelings.age
+		if _simon:
+			_simon = false
+			return []
+		if YourWords._has("^(?:jump|hop|dance|sit|spin|turn|stretch|sing|come|stay|wave|clap|stop|go|touch|run|walk|stand|look|lie|roll|close|freeze)\\b", bare):
+			return _simon_no(bare)
+		return []
 	var out: Array = call("_" + on.replace(" ", "_"), bare, said)
 	if not out.is_empty():
 		_at = _m.feelings.age
@@ -105,7 +165,318 @@ func _begins(said: String) -> Array:
 		return _next_number("")
 	if YourWords._has(ASKS + "(?:an?(?:other)? |some |one more |more )*would you rather(?: questions?| game)?(?: please)?$", said):
 		return _new_rather()
+	if YourWords._has(ASKS + "(?:a round of |some )?truth or dare(?: with (?:me|you))?(?: please| again)?$", said):
+		on = "truth"
+		_g = {"turn": "you", "used": []}
+		return ["yes. you first, i'm shy. truth or dare?|okay. i sit down for that. truth or dare?" if _cat() else "ha! you'll regret that. truth or dare?|finally, some drama. you first: truth or dare?", "happy"]
+	if YourWords._has(ASKS + "(?:a round of |some )?(?:twenty|20) questions(?: with (?:me|you))?(?: please| again)?$|^(?:ok |now |my turn |let me guess )*(?:think of (?:something|a thing|an animal|an object)|you think of (?:something|a thing))(?: and i(?:'ll)? guess.*)?$", said):
+		return _new_twenty()
+	if YourWords._has("^(?:ok |okay |hey |so |now |then |my turn |can you )*(?:i(?:'m| am) thinking of (?:something|a thing|an animal|an object)|i have (?:something|a thing) in (?:my )?mind|(?:try to )?(?:guess|read) (?:what(?:'s| is| i(?:'m| am)) (?:in my (?:mind|head)|thinking(?: (?:of|about))?)|my mind|my thing))$", said):
+		on = "my twenty"
+		_g = {"yes": ["animal"] if said.contains("an animal") else [], "no": [], "asked": ["animal"] if said.contains("an animal") else [], "guessed": [], "now": ""}
+		var first := _next_question()
+		return [("okay. don't say it. %s" if _cat() else "i'll have it in ten. %s") % first, "idea"]
+	if YourWords._has(ASKS + "(?:a round of |some )?(?:two|2) truths and (?:a|one|1) lie(?: with (?:me|you))?(?: please| again)?$", said):
+		on = "lies"
+		_g = {}
+		return ["oh. yes. you say three, and i look at your ears. go.|okay. three things. one is bent. i find it." if _cat() else "i smell lies for a living. three things, go.|bring it. three things, one's a lie. i'm watching your eyebrows.", "idea"]
+	if YourWords._has(ASKS + "(?:a round of |some )?never have i ever(?: with (?:me|you))?(?: please| again)?$", said):
+		return _my_never()
+	var never := YourWords._has("^(?:ok |so |my turn |hm+ )*never have i ever (.{3,60})$", said)
+	if never:
+		on = "never"
+		return _did_it(never.get_string(1))
+	if YourWords._has(ASKS + "(?:a round of |some )?(?:(?:kiss|marry|kill|fuck|date|hug),? ?(?:or |and )?){3}(?: with (?:me|you))?(?: please| again)?$", said):
+		on = "kiss"
+		return ["who are the three? say them, and i put each one somewhere.|okay. give me three names. or three things. things are easier." if _cat() else "ooh, dangerous. give me three names.|i love this one. it ends friendships. who are the three?", "idea"]
+	if YourWords._has(ASKS + "(?:a round of |some )?simon says(?: with (?:me|you))?(?: please| again)?$", said):
+		on = "simon"
+		return ["okay. i only do it when simon says it. i don't know him, but okay.|yes. i'm listening for simon. go." if _cat() else "simon who? kidding. i'm unbeatable. go.|you won't catch me. go, simon.", "happy"]
+	var simon := YourWords._has("^(?:ok |and |now |then )*simon says,? (.{2,60})$", said)
+	if simon:
+		on = "simon"
+		_simon = true
+		return ["", "", simon.get_string(1)]
 	return []
+
+
+# --- Truth or dare --------------------------------------------------------------------------------------
+
+func _truth(bare: String, said: String) -> Array:
+	if _g.turn == "its":
+		if YourWords._has("^(?:truth or dare|t or d|your turn|now you|and you|you)$", bare) or YourWords._has("^(?:truth or dare)\\b", bare):
+			_g.turn = "you"
+			if _m._rng.randf() < 0.5:
+				return [("truth. sometimes i sit on your place when you're gone. it's still warm, in my head. now you: truth or dare?|truth. i was once afraid of my own tail. it came from behind. you: truth or dare?" if _cat() else "truth: one of my walls is only standing because of paint. now you. truth or dare?|truth. i cried at a door once. beautiful hinges. your turn: truth or dare?"), "idea"]
+			return ["", "", "hop", "dare. there, i did it. now you: truth or dare?" if _cat() else "dare! always dare. watch this! ... okay. you: truth or dare?"]
+		if YourWords._has("^(?:truth|dare)$", bare) == null:
+			return []
+	if _g.turn == "you":
+		var which := YourWords._has("^(?:(?:i (?:pick|choose|take|want)|hm+|uh+|um+|ok|let's say) )*(truth|dare)(?: (?:please|i guess|then))?$", bare)
+		if which:
+			var some := (TRUTHS if which.get_string(1) == "truth" else YOUR_DARES).filter(func(t: String) -> bool: return not _g.used.has(t))
+			var one: String = _one_of(some if not some.is_empty() else TRUTHS)
+			_g.used.append(one)
+			_g.turn = "answers"
+			return [one.replace("%s", "the raccoon" if _cat() else "the cat"), "idea"]
+		if YourWords._has("^(?:your turn|you first|you go|you|now you|truth or dare)\\b", bare):
+			_g.turn = "its"
+			return _truth("your turn", said)
+		return []
+	_g.turn = "its"
+	if YourWords._has("^(?:pass|no|nope|i (?:don't|won't|can't)|skip|next)\\b", bare):
+		return ["okay. you can keep it. now you ask me.|that's fine. some things like it where they are. your turn to ask." if _cat() else "chicken! i respect that. okay, ask me.|booo. fine. your turn. ask me. i'm ready.", "happy"]
+	if YourWords._has("^(?:done|did it|i did|there|ok done|i did it|ta-?da)\\b", bare):
+		return ["i saw it. nearly all of it. now ask me.|you did it. now you ask me: truth or dare?" if _cat() else "ha! no way you did it. okay, i'm ready. ask me!|and nobody filmed it. shame. my turn! ask me.", "happy"]
+	return ["oh. that's a real one. thank you. now you ask me.|i put that somewhere safe. now you: ask me truth or dare." if _cat() else "ha! i'm keeping that. okay, ask me.|now THAT was honest. my turn. ask me, i dare you.".to_lower(), "happy"]
+
+
+# --- Twenty questions ---------------------------------------------------------------------------------
+
+func things_known() -> Dictionary:
+	if _things.is_empty():
+		for line in FileAccess.get_file_as_string("res://data/twenty.txt").split("\n", false):
+			if not line.begins_with("#") and line.contains(":"):
+				_things[line.get_slice(":", 0)] = line.get_slice(":", 1).strip_edges().split(" ", false)
+	return _things.merged(learned)
+
+
+## It thinks of a thing, and you ask.
+func _new_twenty() -> Array:
+	on = "twenty"
+	var all := things_known()
+	var here := _around().map(func(i: Dictionary) -> String: return World.name_of(i)).filter(func(n: String) -> bool: return all.has(n))
+	_g = {"it": _one_of(here) if not here.is_empty() and _m._rng.randf() < 0.4 else _one_of(all.keys()), "asked": 0}
+	return ["okay. i have one. it's quite calm in there. ask me yes or no.|i'm thinking of a thing. ask. i only say yes or no, or i make a face." if _cat() else "got one! oh, that's a good one. ask me yes or no things.|okay. locked in. twenty questions, go!", "idea"]
+
+
+func _twenty(bare: String, said: String) -> Array:
+	var it: String = _g.it
+	if YourWords._has("give up|^(?:tell me|what is it|the answer|say it|i don't know|no idea|idk)$", said.rstrip("?!., ")):
+		on = ""
+		return [("%s. it sat behind my ears the whole time." % Cards.a(it) if _cat() else "%s! ha! i win. again?" % Cards.a(it)), "happy"]
+	if YourWords._has("\\b(?:hint|clue|help)\\b", bare):
+		return ["it's something %s." % _word_for(_one_of(Array(things_known()[it]))), "idea"]
+	var asked := said.rstrip("?!., ")
+	var plain := RegEx.create_from_string("^(?:(?:ok|so|hm+|then|and|is|it|does|do|can|could|would|a|an|the|you|i|one|have|has|made|of|like|kind|type|in|on|my|guess|think|maybe|that|this)\\b ?)+").sub(asked, "")
+	var all := things_known()
+	if plain == it or plain == Cards.plural(it) or Kinds.one(plain) == it:
+		on = ""
+		won += 1
+		return [("yes. %s. now i can stop holding my face." if _cat() else "%s! yes! who told you? the cat told you.") % Cards.a(it), "happy"]
+	if YourWords._has("^(?:ok |so |hm+ |and |then )*(?:is|does|do|can|could|would|has|are|was|did|will|a|an|the|it's|i think|maybe)\\b", asked) == null and not all.has(plain):
+		return []
+	_g.asked += 1
+	if _g.asked > 20:
+		on = ""
+		return ["that was twenty. it was %s." % Cards.a(it), "happy"]
+	if YourWords._has("\\b(?:here|this room|see it|around here|in this (?:world|place))\\b", asked):
+		return ["yes. it's here somewhere." if _around().any(func(i: Dictionary) -> bool: return World.name_of(i) == it) else "not here, no.", "idea"]
+	for said_as: String in MEANS:
+		if YourWords._has("\\b(?:%s)\\b" % said_as, asked) and MEANS[said_as] != "":
+			var yes: bool = Array(all[it]).has(MEANS[said_as])
+			if YourWords._has("\\b(?:real|exist)\\b", asked):
+				yes = not yes
+			return _yes_or_no(yes)
+	if all.has(plain) or Kinds.is_a_thing(plain):
+		if Kinds.fits(it, plain) > 0.0:
+			return _yes_or_no(true)
+		return [("no. not %s." if _cat() else "%s? nope!") % Cards.a(plain), "idea"]
+	return ["hm. sometimes. it depends on the day.|i don't know that about it. ask something else." if _cat() else "ehh. kind of? don't build on it.|no idea! i only know it from outside. next question.", "idea"]
+
+
+func _yes_or_no(yes: bool) -> Array:
+	if yes:
+		return ["yes.|yes. you're near it.|mhm. yes, it does that.".replace("it does that", "that's so") if _cat() else "yep.|yes! careful, you're getting warm.|yes. ugh. good question.", "idea"]
+	return ["no.|no. not that one.|no. but i like that you asked." if _cat() else "nope.|nope! keep digging.|no. ha.", "idea"]
+
+
+static func _word_for(w: String) -> String:
+	return {"legs4": "with four legs", "legs8": "with many legs", "house": "in a house", "water": "with water", "fly": "that flies", "wheels": "with wheels", "sky": "in the sky", "fur": "with fur", "outside": "outside", "machine": "with a plug or an engine", "food": "one can eat", "animal": "that breathes", "wood": "made of wood", "metal": "made of metal", "danger": "dangerous", "stripes": "with stripes", "pet": "people live with", "tail": "with a tail", "farm": "on a farm", "ears": "with ears", "shell": "with a shell", "horn": "with a horn", "light": "that shines", "music": "that makes music", "furniture": "that stands in a room", "clothes": "one wears", "building": "with walls", "vehicle": "that takes you somewhere", "stone": "made of stone", "glass": "made of glass", "paper": "made of paper"}.get(w, w)
+
+
+## You think of a thing, and it asks: always what splits best what it could still be.
+func _left() -> Array:
+	var all := things_known()
+	return all.keys().filter(func(n: String) -> bool:
+		if _g.guessed.has(n):
+			return false
+		var wrong := 0
+		for w: String in _g.yes:
+			wrong += int(not Array(all[n]).has(w))
+		for w: String in _g.no:
+			wrong += int(Array(all[n]).has(w))
+		return wrong <= int(_g.get("slack", 0)))
+
+
+func _next_question() -> String:
+	var all := things_known()
+	var left := _left()
+	if left.is_empty() and int(_g.get("slack", 0)) < 1:
+		_g.slack = 1 # one answer was a matter of taste
+		left = _left()
+	if left.is_empty() or _g.asked.size() >= 20:
+		_g.now = "gives up"
+		return "i don't know it. what was it?" if _cat() else "okay, okay. you win. what is it?"
+	var best := []
+	var how := 0.0
+	for row: Array in ASKS_ABOUT:
+		if _g.asked.has(row[0]):
+			continue
+		var yes := left.filter(func(n: String) -> bool: return Array(all[n]).has(row[0].get_slice("|", 0))).size()
+		var good := float(mini(yes, left.size() - yes)) / left.size() + _m._rng.randf() * 0.06
+		if yes > 0 and yes < left.size() and good > how:
+			how = good
+			best = row
+	if left.size() <= 2 or best.is_empty():
+		var n: String = _one_of(left)
+		_g.now = "is it " + n
+		_g.guessed.append(n)
+		return ("is it %s?" if _cat() else "it's %s! right?") % Cards.a(n)
+	_g.now = best[0]
+	_g.asked.append(best[0])
+	return best[1] if _cat() else best[2]
+
+
+func _my_twenty(bare: String, said: String) -> Array:
+	said = said.strip_edges().rstrip("?!., ")
+	if _g.now == "gives up" or YourWords._has("^(?:it's|it is|it was|the answer (?:is|was)|i was thinking of|no,? it(?:'s| was)) (?:an? |the |my )?([a-z][a-z -]{1,24})$", said) and not YourWords._has("\\b(?:big|small|both|kind of|sometimes)\\b", said):
+		var what := RegEx.create_from_string("^(?:(?:it's|it is|it was|it|the answer|is|was|i was thinking of|no|a|an|the|my)\\b,? ?)+").sub(said, "")
+		if what == "" or what.split(" ").size() > 3:
+			return []
+		var name := Talking.sayable(Kinds.one(what))
+		on = ""
+		if YourWords.is_private("my " + name) or not Gate.kind_words(name):
+			return ["oh. okay. you win.", "happy"]
+		var words: Array = _g.yes.duplicate()
+		learned[name] = PackedStringArray(words)
+		return [("%s. oh. of course. i know that for next time." if _cat() else "%s?! i was so close! i'm writing that down. rematch?") % Cards.a(name), "happy"]
+	var yes := YourWords._has("^(?:yes+|yeah|yep|yup|ye|yea|correct|right|sure|it (?:is|does|can|has)|kind of|kinda|sort of|mostly|usually|of course|i think so|exactly|bingo|you got it|that's it|how did you)\\b", said) != null
+	var no := YourWords._has("^(?:no+|nope|nah|not|it (?:isn't|doesn't|can't)|never|wrong|negative)\\b", said) != null
+	if str(_g.now).begins_with("is it "):
+		if yes:
+			on = ""
+			won += 0
+			return [("yes? oh. i saw it standing behind your words. it took me %d." if _cat() else "ha! %d questions! i'm a genius. a fluffy one.") % maxi(_g.asked.size() + 1, 1), "happy"]
+		if no:
+			return [("not %s. okay. %s" if _cat() else "not %s? hm! %s") % [Cards.a(str(_g.now).trim_prefix("is it ")), _next_question()], "idea"]
+		return []
+	if yes or no:
+		_g["yes" if yes else "no"].append(str(_g.now).get_slice("|", 0))
+		return [("okay. %s|good. %s" if _cat() else "aha. %s|got it. %s").replace("%s", _next_question()), "idea"]
+	if YourWords._has("^(?:sometimes|maybe|i don't know|not sure|depends|it depends|hard to say|both|idk|dunno|could be)\\b", said):
+		return [("then i ask another way. %s" if _cat() else "useless. fine. %s") % _next_question(), "idea"]
+	return []
+
+
+# --- Two truths and a lie, never have i ever, and the others ---------------------------------------------------
+
+func _lies(bare: String, said: String) -> Array:
+	said = said.rstrip("?!., ")
+	if _g.has("guess"):
+		if YourWords._has("^(?:yes+|yeah|yep|right|correct|that's (?:it|the lie|right)|you got it|bingo|how did)\\b", said):
+			return _its_lies(("i knew it. your voice went round there. my turn: " if _cat() else "ha! human lie detector. raccoon lie detector. my turn: "))
+		if YourWords._has("^(?:no+|nope|nah|wrong|that's true|it's true|that one's true)\\b", said):
+			return _its_lies(("no? then you're good at it. now me: " if _cat() else "what?! you did that? respect. okay, my turn: "))
+		return []
+	if YourWords._has("^(?:your turn|you first|you go|you start)\\b", bare):
+		return _its_lies()
+	var three := Array(RegEx.create_from_string("\\s*(?:[,;.]|\\b(?:and|one|two|three|first|second|third|1|2|3)\\b[.:)]?)\\s*(?=(?:i|my|i'm|i've|and|once)\\b)").sub(said, "\n", true).split("\n", false)).map(func(t: String) -> String: return t.strip_edges().trim_prefix("and ")).filter(func(t: String) -> bool: return t.length() > 4)
+	if three.size() == 1 and said.split(" ").size() < 14 and YourWords._has("^(?:i|my|i'm|i've|once)\\b", said): # one at a time
+		_g.some = _g.get("some", []) + [said]
+		if _g.some.size() < 3:
+			return [["one. hm. go on.", "two. and the last one?"][_g.some.size() - 1] if _cat() else ["okay. that's one. next!", "suspicious. and the third?"][_g.some.size() - 1], "idea"]
+		three = _g.some
+	if three.size() < 3:
+		return []
+	var odd := func(t: String) -> float: return _m._rng.randf() * 1.2 + float(YourWords._has("\\b(?:space|famous|million|president|lion|shark|won|celebrity|king|queen|moon|broke|never|twice|hundred|snake|movie|tv|plane|jumped)\\b", t) != null)
+	var at := 0
+	for i in 3:
+		if odd.call(three[i]) > odd.call(three[at]):
+			at = i
+	_g.guess = at
+	var nth: String = ["first", "second", "last"][at]
+	return [("the %s one. it walks a bit crooked. is that the lie?|hm. i think the %s one is bent. yes?" if _cat() else "the %s one! i smell it from here! that's the lie!|the %s one. nobody does that. lie!").replace("%s", nth), "idea"]
+
+
+## Three things about itself, out of what it really did here.
+func _its_lies(before := "") -> Array:
+	on = "its lies"
+	var names := _m.refer.things().filter(func(i: Dictionary) -> bool: return World.name_of(i) != "" and Gate.kind_words(World.name_of(i)))
+	var mine := names.filter(func(i: Dictionary) -> bool: return World.maker_of(i) == _m.whose).map(func(i: Dictionary) -> String: return "i made the " + World.name_of(i))
+	var others := names.filter(func(i: Dictionary) -> bool: return World.maker_of(i) != "" and World.maker_of(i) != _m.whose).map(func(i: Dictionary) -> String: return "i made the " + World.name_of(i))
+	var true_ones: Array = mine.slice(0, 40) + (["i can purr with my whole back", "i once stared at a wall for an hour", "i like corners"] if _cat() else ["i fell off my own roof once", "i eat bread out of the bin", "i can hold a hammer"])
+	true_ones.shuffle()
+	var lie: String = _one_of(others) if not others.is_empty() and _m._rng.randf() < 0.6 else _one_of(["i can drive a bus", "i have a brother in paris", "i don't like snacks", "i was on tv", "i can count to a million", "i'm afraid of soup"])
+	var three := [true_ones[0], true_ones[1], lie]
+	var at := _m._rng.randi() % 3
+	three[2] = three[at]
+	three[at] = lie
+	_g = {"lie": at, "three": three}
+	return [before + "%s. %s. %s." % three, "idea"]
+
+
+func _tells_lie(right: bool) -> Array:
+	on = ""
+	var it: String = str(_g.three[int(_g.lie)])
+	var fact := RegEx.create_from_string("^i made (the .+)$").sub(it, "$1 isn't from me") if it.begins_with("i made ") else "'%s' was the lie" % it
+	if right:
+		won += 1
+		return [("yes. %s. my ears told you, didn't they?" if _cat() else "ugh. yes. %s. i need a better face.") % fact, "happy"]
+	return [("no, that one's true. %s." if _cat() else "ha! nope! %s. i'm an artist.") % fact, "happy"]
+
+
+func _its_lies_hears(said: String) -> int:
+	if YourWords._has("\\b(?:first|1st|one|1)\\b(?! (?:two|three))", said) and not YourWords._has("\\b(?:second|last|third|two|three|2|3)\\b", said):
+		return 0
+	if YourWords._has("\\b(?:second|2nd|two|2|middle)\\b", said):
+		return 1
+	if YourWords._has("\\b(?:third|3rd|three|3|last)\\b", said):
+		return 2
+	var best := -1
+	var how := 0
+	for i in 3:
+		var like := _alike(said, str(_g.three[i]).replace("made ", ""))
+		if like > how:
+			how = like
+			best = i
+	return best
+
+
+func _never(_bare: String, said: String) -> Array:
+	said = said.strip_edges().rstrip("?!., ")
+	if YourWords._has("^(?:i have|i did|yes+|yeah|yep|guilty|me too|same|of course|once|many times|maybe once)\\b", said):
+		return ["you did? how was it? ... now you say one.|oh. then you win that one. your turn." if _cat() else "ha! i knew it! tell me everything. then it's your turn.|same, honestly. your turn!", "happy"]
+	if YourWords._has("^(?:me neither|neither have i|no+|nope|never|i haven't|i never|nah)\\b", said):
+		return ["me neither. we could, one day. now you.|then we both still have it in front of us. your turn." if _cat() else "never? we fix that tomorrow. your turn.|boring! no, kidding. you go.", "happy"]
+	if YourWords._has("^(?:your turn|you|you go|another|another one|next|go)$", said):
+		return _my_never()
+	return []
+
+
+func _my_never() -> Array:
+	on = "never"
+	var one: String = _one_of(["seen the sea", "been on a bus", "worn shoes", "eaten a whole cake alone", "been in an elevator", "had a phone", "gotten a letter", "slept in a real bed at a hotel", "met a cow", "ridden a bicycle"])
+	return ["never have i ever %s. and you?" % one, "idea"]
+
+
+func _did_it(what: String) -> Array:
+	if absi(hash(what + _m.whose)) % 2 == 0:
+		return ["i have. it was on a quiet day. i'd do it again.|oh. i have. don't tell him." if _cat() else "oh, i have. twice. no regrets.|i plead the fifth. ... yes. yes, i have.", "happy"]
+	return ["me neither. now i want to.|not me. we're even." if _cat() else "me neither, and i'm shocked at myself.|not yet! what's your friday like?", "happy"]
+
+
+func _kiss(_bare: String, said: String) -> Array:
+	var three := Array(RegEx.create_from_string("\\s*(?:,|\\band\\b|\\bor\\b)\\s*").sub(said.strip_edges().rstrip("?!., "), "\n", true).split("\n", false)).map(func(t: String) -> String: return Talking.sayable(t.strip_edges()).left(22)).filter(func(t: String) -> bool: return t != "")
+	if three.size() != 3:
+		return []
+	on = ""
+	three.sort_custom(func(a: String, b: String) -> bool: return hash(a + _m.whose) < hash(b + _m.whose))
+	return [("i'd marry %s. %s gets one small kiss. and %s has to go for a very long walk." if _cat() else "marry %s, for the kitchen. kiss %s, why not. and %s ... sorry. it's just business.") % three, "happy"]
+
+
+func _simon_no(what: String) -> Array:
+	return [("simon didn't say it. i'm still sitting. nearly." if _cat() else "ha! simon didn't say that! nice try.") if what != "" else "", "happy"]
 
 
 # --- Riddles ---------------------------------------------------------------------------------------

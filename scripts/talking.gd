@@ -25,7 +25,7 @@ const MEANT := [
 	["computer", "\\b(?:get|move|come|step) (?:off|away from) (?:of )?(?:the|that|your) (?:computer|screens?|keyboard)\\b|\\bmy turn\\b.{0,12}\\b(?:computer|screens?|browser)\\b|\\b(?:let me|can i|may i|could i|i want to|i need to) (?:please )?(?:use|have|get on|go on|try) the (?:computer|browser)\\b|\\bi need the (?:computer|browser)\\b"],
 	["funny", "\\b(?:hilarious|lmao|lmfao|rofl)\\b|^(?:lol|(?:ha){2,}|hehe\\w*|hihi\\w*)\\b|\\b(?:that|this|it|you)(?:'?s| is| was| are|'re) (?:so |really |very |too |pretty )*funny\\b|\\byou (?:made|make) me laugh\\b"],
 	["quiet", "\\b(?:be|stay|keep) (?:quiet|silent)\\b|\\bhush\\b|\\b(?:stop|quit) talking\\b|\\bnot so loud\\b"],
-	["sorry", "\\b(?:i'?m |i am )?(?:so )?sorry\\b|didn'?t mean to|forgive me|^(?:oops|my bad|my fault|apologies)\\b|\\b(?:my apologies|i apologi[sz]e|that was my (?:bad|fault))\\b"],
+	["sorry", "^my b$|\\b(?:i'?m |i am )?(?:so )?sorry\\b|didn'?t mean to|forgive me|^(?:oops|my bad|my fault|apologies)\\b|\\b(?:my apologies|i apologi[sz]e|that was my (?:bad|fault))\\b"],
 	["no", "^no,? thank(?:s| you)\\b|^(?:nah|nope),? (?:thanks|i'?m good)\\b"],
 	["thanks", "\\bthank(?:s| you)\\b|\\b(?:much )?appreciate (?:it|that|you|this)\\b|\\bmuch appreciated\\b"],
 	["mean", "\\bi hate you\\b|\\b(?:bad|stupid|dumb|ugly) (?:cat|kitty|kitten|raccoon|animal|thing|boy|girl)\\b|\\byou(?:'?re| are) (?:so )?(?:bad|stupid|dumb|ugly|annoying|weird)\\b|\\b(?:screw|fuck) (?:you|off)\\b|\\byou suck\\b|(?<!won't )(?<!not )(?<!never )(?<!doesn't )(?<!can't )(?<!to )\\bshut up\\b"],
@@ -736,6 +736,10 @@ func hear(text: String, the_rest := false) -> void:
 		right = right.substr(first.get_string().length()) if right.to_lower().replace("’", "'").begins_with(first.get_string()) else right
 		said = said.substr(first.get_string().length())
 	var trail := YourWords._has("[ ,.!]+(?:lol|lmao|haha\\w*|hehe\\w*|xd|rofl|pls|plz|bro|dude|man|:\\)|:d|tho|though|ngl|tbh|rn|fr|no cap|btw|idk|or whatever|or smth|or something like that|if you (?:can|want|like)|if that's ok(?:ay)?)[ .!?]*$", said)
+	var dared := YourWords._has("^i (?:double |triple )?dare (?:you|ya) to (.{2,60})$", said)
+	if dared: # "i dare you to spin"
+		right = dared.get_string(1)
+		said = right
 	if trail and said.length() - trail.get_string().length() > 5: # "then make one lol"
 		var ends := said.strip_edges().right(1) if said.strip_edges().right(1) in ["?", "!"] else ""
 		said = said.left(trail.get_start()) + ends
@@ -759,6 +763,13 @@ func hear(text: String, the_rest := false) -> void:
 	if _names_me(said):
 		return
 	var played := _m.games.hears(said) if f.you.hurt < 0.8 else []
+	if played.size() > 2: # "simon says hop"
+		f.feel("we played a game with words", {"joy": 0.06, "company": 0.08}, "")
+		if played.size() > 3 and _m.smalltalk.does(played[2]):
+			_later(f.pick(played[3]), "happy", played[2], "", 0.5, {"kind": "talk"})
+			return
+		hear(played[2], true)
+		return
 	if not played.is_empty():
 		f.feel("we played a game with words", {"joy": 0.06, "company": 0.08}, "")
 		_later(f.pick(played[0]), played[1], "nothing", "", 0.5, {"kind": "talk"})
@@ -839,15 +850,17 @@ func hear(text: String, the_rest := false) -> void:
 	meant.ones = []
 	_m.telling.mind_the_words(said)
 	var sure := _m.smalltalk.hears(said, {})
-	var told := _m.telling.hears(said, meant) if search.is_empty() and not (sure.get("firm", false) and sure.score >= 0.97) and (not meant.kind in ["in need", "name", "sorry", "mean"] or meant.kind == "sorry" and _m.telling.is_on() and YourWords._has("\\b(?:say|said|saying|says|told|tell|write|call|text)\\b", said)) and not (_m.deeds.open.size() > 0 and meant.kind in ["yes", "no", "no idea", "please", "change"]) and f.you.hurt < 0.7 else {}
+	var told := _m.telling.hears(said, meant) if search.is_empty() and not (sure.get("firm", false) and sure.score >= 0.97 and not sure.kind in Telling.INSTEAD) and (not meant.kind in ["in need", "name", "sorry", "mean"] or meant.kind == "sorry" and _m.telling.is_on() and YourWords._has("\\b(?:say|said|saying|says|told|tell|write|call|text)\\b", said)) and not (_m.deeds.open.size() > 0 and meant.kind in ["yes", "no", "no idea", "please", "change"]) and f.you.hurt < 0.7 else {}
 	if not told.is_empty():
 		meant.saying = told
 		meant.kind = "talk" if meant.kind != "private" else "private"
-		meant.about = ""
+		meant.about = str(told.get("about", "")) if meant.kind == "talk" and meant.about != "" else ""
 	else:
 		meant.ones = _what_you_want(said, meant, search)
 	if told.is_empty() and meant.ones.is_empty() and not meant.has("shown"):
 		_listen(said, meant, alone)
+		if meant.kind in ["talk", "", "topic", "glad", "down", "tired", "private", "i like", "dislike", "bye"] and not meant.has("shown"):
+			_m.telling.opens(said)
 	heard.hear(right, meant)
 	meant.text = text
 	meant.since = heard.talked(meant.about, meant.kind) if meant.kind in TOPICS else ""

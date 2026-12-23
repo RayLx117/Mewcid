@@ -119,6 +119,32 @@ func _going_on(said: String) -> Dictionary:
 	return {}
 
 
+## "Did you know octopuses have three hearts?" "Honey never goes bad." Something about the world: it's amazed, and thinks on.
+func _a_fact(bare: String) -> Dictionary:
+	if YourWords._has("\\b(?:you|your|you're|my|i'm|we|our|us|me|this|here)\\b", RegEx.create_from_string("^(?:did you know|do you know|i (?:just )?(?:read|heard|learned|found out)|guess what|you know what|fun fact)").sub(bare, "")):
+		return {}
+	var hit := YourWords._has("^(?:hey |ok |so |and |also |oh |well )*(?:(?:did|do) you know(?: that)?|fun fact|random fact|you know what|apparently|supposedly|they say(?: that)?|scientists (?:say|found(?: out)?)(?: that)?|i (?:just |once )?(?:read|heard|learned|found out)(?: somewhere| today)?(?: that)?|it turns out(?: that)?|turns out)[,:]? (?!what|how|who|where|when|why|if|any|something|somebody|about|a (?:song|noise|joke|story|book)|it$|that$)((?:[a-z0-9'-]+ ?){3,20})$", bare)
+	var told := hit.get_string(1) if hit else ""
+	if hit == null:
+		var plain := YourWords._has("^(?:the |a |an )?([a-z]+)(?: [a-z]+)? (?:have|has|are|is|can|can't|never|always|only|don't|doesn't|sleeps?|eats?|lives?|live|weighs?|used to|taste|see|make|makes) (?:[a-z0-9'-]+ ?){1,12}$", bare)
+		if plain == null or not Kinds.is_a_thing(plain.get_string(1)) or YourWords._has("\\b(?:nice|cool|cute|pretty|ugly|good|great|bad|beautiful|awesome|amazing|boring|the best|the worst|funny|weird|soft|shiny|cold|hot|broken|gone|dead|he|she|it|so|too|very)\\b", bare) or bare.begins_with("the ") and not YourWords._has("^the (?:moon|sun|sea|ocean|sky|brain|heart|universe|earth)\\b", bare) or _m.refer.things().any(func(i: Dictionary) -> bool: return Kinds.fits(World.name_of(i), plain.get_string(1)) > 0.8):
+			return {}
+		told = bare
+	if YourWords._has("^(?:the |a |some )?(?:cat|raccoon|guy|girl|man|woman|friend)\\b (?:is|has|was)\\b", told):
+		return {}
+	var out := {"kind": "fact told", "firm": true, "tone": "surprise", "deed": "", "question": "own", "score": 1.0}
+	if YourWords._has("\\b(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|half|twice)\\b", told):
+		out.cat = "really? who counted that? they must have sat there very quietly.|so many? now i have to think about it all evening.|oh. that's a good number. i put it with my other numbers."
+		out.raccoon = "get out. who counted? is that a job? can i have that job?|no way. okay. i'm telling the cat like i always knew it.|that's more than i'd have built in. bold design."
+	elif YourWords._has("\\b(?:die|dies|dead|kill|kills|eat|eats|blood|poison\\w*|hell|extinct|danger\\w*)\\b", told):
+		out.cat = "oh. is that sad, or only how it's done there?|hm. nature is quite direct sometimes."
+		out.raccoon = "dark! i love it. more.|yikes. remind me to be nice to them."
+	else:
+		out.cat = "really? i didn't know that. it changes how i look at them now.|oh. that's a very good one. does it know that about itself?|i'll think that over. it has a nice corner in it.|mhm. the world is more careful than it looks."
+		out.raccoon = "no way. is that true? don't check. i want it to be true.|ha! i'm using that. i'll say i read it.|see, that's the stuff they should print on cereal boxes.|okay, that beats every fact i have. and mine are made up."
+	return out
+
+
 ## Knock knock.
 func _right_now(said: String) -> Dictionary:
 	var bare := said.strip_edges().rstrip("?!., ")
@@ -133,6 +159,9 @@ func _right_now(said: String) -> Dictionary:
 			return row.call("%s who?" % Talking.sayable(bare), "idea")
 		if _m.talking.now.says.ends_with(" who?"):
 			return row.call("oh. oh! i get it. ... no. now i get it." if _m.whose == "cat" else "ha! terrible. tell it to the cat. tell it right now.")
+	var fact := _a_fact(bare)
+	if not fact.is_empty():
+		return fact
 	var sum := _sum(bare)
 	if sum != "":
 		var out: Dictionary = row.call("%s. i counted it on my paws." % sum, "idea")
