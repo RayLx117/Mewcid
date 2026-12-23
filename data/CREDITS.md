@@ -23,6 +23,7 @@ and every find remembers the page it came from.
 ## Asked while it runs
 | Place | For |
 |---|---|
+| [Free 3D Models by Mint](https://github.com/mintdotgg/free-3d-models) (CC0) | What things look like from all sides. `data/models.txt` lists their names, each file is fetched when somebody wants it |
 | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) | Real shapes: spacecraft, craters, asteroids, storms |
 | [Terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | The ground of real places |
 | [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (with Freesound) | Recordings. Only ones that are free to use and change; who made it is written on the thing that uses it |

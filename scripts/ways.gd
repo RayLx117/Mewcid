@@ -267,12 +267,24 @@ func _bring_shape(address: String, about: String, by: String, back: Callable) ->
 
 ## Somebody may have measured or built one and shared it with everyone.
 func _find_shape(title: String, about: String, step: int, back: Callable) -> void:
+	var model := ModelShelf.find(title, "", _world.rng) if step == 0 else {}
+	if not model.is_empty():
+		ModelShelf.bring(_world, model, about, func(solid: Dictionary) -> void:
+			if solid.is_empty():
+				_find_shape_elsewhere(title, about, 0, back)
+			else:
+				back.call({"recipe": solid, "shape_by": "Mint, CC0"}))
+		return
+	_find_shape_elsewhere(title, about, step, back)
+
+
+func _find_shape_elsewhere(title: String, about: String, step: int, back: Callable) -> void:
 	_world.services.ask(["model", "model_too"][step], title, func(found: Dictionary) -> void:
 		var pick := best_named(title, found.get("models", []))
 		if not pick.is_empty():
 			_bring_shape(pick.address, about, pick.credit, back)
 		elif step == 0:
-			_find_shape(title, about, 1, back)
+			_find_shape_elsewhere(title, about, 1, back)
 		else:
 			why_not = "Nobody has shared the shape of one."
 			back.call({}))

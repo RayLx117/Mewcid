@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "stacks", "inner", "builds", "walls" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -45,6 +45,9 @@ func _run() -> void:
 		await _check_threads(number)
 		await _check_visitors(number)
 		await _check_feasts(number)
+	if part in ["", "errands"]:
+		_check_library()
+		await _check_errands(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -2163,6 +2166,99 @@ func _surf(world: World, s: Surfing) -> float:
 	return t
 
 
+# --- From "what is that?" to a thing that stands there -------------------------------------
+
+## The library of models everybody may use: does it find what is meant, and nothing else?
+func _check_library() -> void:
+	var is_one := func(name: String, what: String, ends: String) -> bool:
+		var m := ModelShelf.find(name, what)
+		return not m.is_empty() and m.name.to_lower().contains(ends) and m.file.begins_with(ModelShelf.FILES) and m.file.length() == ModelShelf.FILES.length() + 64 and m.page.begins_with("https://")
+	for row: Array in [["accordions", "", ""], ["Lighthouse", "", "lighthouse"], ["Zeppelin", "type of rigid airship", "blimp"], ["mouse", "computer pointing device", "gaming"], ["mouse", "small rodent", "pet"], ["crane", "type of bird", "crowned"], ["crane", "machine for lifting", "crawler"],
+			["piñata", "", "pinata"], ["bird house", "", "birdhouse"], ["sushi", "Japanese dish", "sushi"], ["rose", "genus of plants", "rose"], ["Doughnuts", "", "donut"]]:
+		_check(ModelShelf.find(row[0], row[1]).is_empty() if row[2] == "" else is_one.call(row[0], row[1], row[2]), "%s (%s) is %s" % [row[0], row[1], ModelShelf.find(row[0], row[1]).get("name", "not there")], true)
+	_check(ModelShelf.find_like("Sourdough", "type of bread").get("name", "").contains("Bread") and ModelShelf.find_like("Hoax", "false story told on purpose").is_empty(), "what isn't there is like something that is", true)
+	var needs := ModelShelf.things_in("Archery is the sport of using a bow to shoot arrows. The archer draws the bow, with the arrow, at a target. A quiver holds the arrows.").map(func(r: Array) -> String: return r[0])
+	_check(needs[0] == "arrow" and needs.has("target") and needs.has("quiver"), "what one needs for archery: %s" % str(needs))
+	for row: Array in [["https://www.amazon.com/dp/B00X", "", true], ["https://shop.kites.org/", "", true], ["https://kites.org/products/red-kite", "", true], ["https://kites.org/how-to-fly", "Kite for sale, free shipping", true], ["https://www.pinterest.com/pin/1/", "Kites", false], ["https://en.wikipedia.org/wiki/Shop", "Shop", false], ["https://www.instructables.com/Kite/", "How to make a kite", false], ["https://www.instagram.com/kites", "Kites", true]]:
+		_check(Useful.is_waste(row[0], row[1]) == row[2], "%s is %s" % [row[0], "waste" if row[2] else "worth a look"], true)
+	_check(Useful.promise({"to": "https://a.org/x", "words": "How to fold a paper crane, step by step"}, "how to do origami for beginners", "how") > Useful.promise({"to": "https://a.org/y", "words": "Paper news"}, "how to do origami for beginners", "how"), "what promises to help comes first", true)
+	print("ok    the library of models, and what is worth a look")
+
+
+const SUBJECTS := [
+	["Lighthouse", "Tower with a lamp for ships", "A lighthouse is a tall tower with a bright lamp. It shows ships the way at night. Lighthouses stand on rocks and islands."],
+	["Beekeeping", "Practice of keeping bees", "Beekeeping is the practice of keeping bees in beehives. Beekeepers wear gloves and a hat. The bee brings honey to the beehive. They take the honey out in summer."],
+	["Kendama", "Japanese skill toy", "The kendama is a wooden toy with a ball on a string. It has a handle with cups. Players throw the ball and catch it."],
+	["Juggling", "Physical skill of throwing objects", "Juggling is a skill where objects are thrown and caught. Jugglers use balls or a torch. A juggler can stand on a unicycle. The balls are thrown from hand to hand."],
+	["Teapot", "Vessel for making tea", "A teapot is a vessel for making tea. It has a spout and a handle. Teapots are made of clay."],
+	["Taco", "Mexican dish", "A taco is a folded tortilla with a filling. It is eaten by hand. Tacos are sold on the street."],
+	["Yodeling", "Form of singing", "Yodeling is a form of singing that jumps between low and high. It was used in the mountains by herders. Yodeling travels far."],
+	["Ferris wheel", "Amusement ride", "A Ferris wheel is a tall wheel that turns slowly. It has cabins for people. The first one stood in Chicago."],
+	["Knitting", "Craft of making fabric from yarn", "Knitting is a craft that makes fabric from yarn. Knitters use two needles. A sweater or a scarf is made row by row. The yarn is pulled through each loop."],
+	["Alarm clock", "Type of clock", "An alarm clock is a clock that wakes people. It rings in the morning. Alarm clocks stand next to the bed."],
+	["Rickrolling", "Internet meme", "Rickrolling is a prank where people click on a link. It leads to a song video. It began in 2007."],
+	["Sauna", "Room for sweating", "A sauna is a small wooden room that is very hot. People sit on benches and sweat. The sauna has a stove with stones."],
+]
+
+
+## Everything it wonders about has to end up as something it can do, whatever it is. How often, and by which way?
+func _check_errands(number: int) -> void:
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	var asked: Array = []
+	Services.pretended = {"file": func(address: String) -> PackedByteArray:
+		asked.append(address)
+		return pyramid() if address.begins_with(ModelShelf.FILES) else PackedByteArray()}
+	StandInBrowser.visits.clear()
+	var ways := {}
+	var could := 0
+	var long := 0.0
+	var turned := 0
+	for row: Array in SUBJECTS:
+		StandInBrowser.more = {row[0].to_lower(): [row[1], row[2]], "how to do %s for beginners" % row[0].to_lower(): ["Guide", "How to do it. " + row[2]]}
+		var visits := 0
+		for i in 3: # it may be called away. Then it goes on the next time
+			var s := Surfing.new(mind, row[0])
+			long = maxf(long, _surf(world, s))
+			turned += s.pages
+			visits += 1
+			s.leave()
+			world.feelings.live(60.0, 0.0)
+			if mind.errand.of != row[0] or not mind.errand.is_on():
+				break
+		var e := Errand.new()
+		if mind.errand.of == row[0]:
+			e = mind.errand
+		else: # it's at the next one already
+			for p: Dictionary in mind.errand.past:
+				if p.of == row[0]:
+					e.from_data(p)
+					break
+		_check(e.of == row[0] and not e.is_on(), "%s is thought through after %d visits (%s)" % [row[0], visits, str(e.came)], true)
+		could += int(Cards.can_make(e.got))
+		var by := "a model" if e.came.get("shape", "") != "" and e.parts.is_empty() else ("what one needs for it: %s" % ", ".join(PackedStringArray(e.parts)) if not e.parts.is_empty() else ("a picture" if e.came.get("look", "") != "" else "nothing"))
+		ways[row[0]] = "%s (%s, %s)" % [by, e.kind, str(e.came)]
+	StandInBrowser.more = {}
+	for name: String in ways:
+		print("      %s: %s" % [name, ways[name]])
+	_check(could >= SUBJECTS.size() - 4, "without a single picture, %d of %d things it wondered about can be built now, %d pages, the longest visit %.0f minutes" % [could, SUBJECTS.size(), turned, long / 60.0])
+	_check(mind.errand.past.size() >= 10 and mind.errand.kind != "" and not mind.errand.told().is_empty(), "it knows how each went: %s" % mind.errand.told()[0])
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with(ModelShelf.PAGES)) and not asked.is_empty(), "it stood in front of the models themselves, and took %d of them along" % asked.size())
+	_check(not StandInBrowser.visits.any(func(u: String) -> bool: return Useful.is_waste(u)), "and never went into a shop")
+	var kept := mind.errand.to_data()
+	var again := Errand.new()
+	again.from_data(JSON.parse_string(JSON.stringify(kept)))
+	_check(again.of == mind.errand.of and again.came == mind.errand.came and again.next() == mind.errand.next(), "where it was is kept", true)
+	Services.pretended = {}
+	main.free()
+	await process_frame
+
+
 # --- The player ----------------------------------------------------------------------------
 
 ## In front of the game: somebody is in the picture, no key gets through to the world, and from there you walk in.
@@ -2992,6 +3088,8 @@ func _check_doors(number: int) -> void:
 		mind._rest()
 	var brought := [{}]
 	world.ways.fetch("shape", "teapot", mind._rng, func(got: Dictionary) -> void: brought[0] = got)
+	_check(brought[0].get("shape_by") == "Mint, CC0" and Design.from_recipe(brought[0].get("recipe", {})).problem == "", "there is a library for shapes", true)
+	world.ways._find_shape_elsewhere("teapot", "teapot", 0, func(got: Dictionary) -> void: brought[0] = got)
 	_check(brought[0].get("shape_by") == "Somebody, CC0" and Design.from_recipe(brought[0].get("recipe", {})).problem == "", "a shape nobody told it about is found, and whose it is")
 	for t: Array in [[[0.0, 1.0], [12.0, 2.0], [Tune.REST, 1.0], [5.0, 1.0]], Tune.from_values([1.0, 2.0, 3.0, 900.0]), [[3.0, 4.0]]]:
 		_check(Design.from_recipe(SoundShape.of_tune(t, "tune", ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"])).problem == "", "a tune can stand there", true)

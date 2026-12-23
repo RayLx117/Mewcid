@@ -604,6 +604,8 @@ world turns out different and none gets stuck.
 14. **From "what's that?" to "it's here".** One path for anything that comes up, with a goal at every step and another way when one fails: *spark* (roller, a page, you) →
     *what kind is it* → *ask the right place* (what is it, what does it look like, what shape has it, how do people do it) → *leave out what gives them nothing* (shops, sign-ups,
     ads) → *take* what is needed → *make* it here → *look back*. 3D models that people share become cubes. To be researched, measured and improved until it holds.
+    **In since December 23** (`errand.gd`): know → how (for what people do) → shape (8,500 free models, `model_shelf.gd`; for beekeeping that's a bee, a beehive and honey) →
+    look (pictures, then a shape after those) → out of the computer and build it. Painting comes last. No shops, no sign-up places (`useful.gd`). What it's doing now is in its notebook.
 15. **Talking that works.** Really literate: understands what you say, works out what that means in this game, asks back, does it. Slow answers are fine, help from outside is fine.
 
 **Right after, or in between where it fits**

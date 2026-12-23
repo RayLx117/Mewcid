@@ -135,6 +135,7 @@ var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
 var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
+var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var _wonders_back := 0.0
 var looks_at_you := 0.0   # seconds: you said something, or stand there and wait

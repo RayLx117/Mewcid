@@ -1,6 +1,7 @@
 class_name Sculptor
 extends RefCounted
 ## Something it likes and has no shape for. It tries to make one anyway, before it settles for a painting:
+##  0. from a model of it that somebody made for everyone (model_shelf.gd),
 ##  1. from a picture, if the thing stands clear in it,
 ##  2. from the shape it is most like, bent and added to. The small model says which (brain.gd),
 ##  3. from the first word in what it read that has a shape,
@@ -24,6 +25,21 @@ static func could_try(title: String, what: String) -> bool:
 ## picture: a piece of the page, or null. done gets the name it can be made by, or "" when nothing worked.
 static func attempt(world: World, who: String, title: String, what: String, text: String, picture: Image, done: Callable) -> void:
 	var clean := Gate.plain(Gate.opening(title, text))
+	var model := ModelShelf.find(title, what, world.rng)
+	if model.is_empty():
+		model = ModelShelf.find_like(title, what if what != "" else Surfing.meaning(clean, title), world.rng)
+	if not model.is_empty():
+		ModelShelf.bring(world, model, title, func(solid: Dictionary) -> void:
+			var name := as_model(title, what, clean, solid)
+			if name != "":
+				done.call(name)
+			else:
+				_by_itself(world, who, title, what, clean, picture, done))
+		return
+	_by_itself(world, who, title, what, clean, picture, done)
+
+
+static func _by_itself(world: World, who: String, title: String, what: String, clean: String, picture: Image, done: Callable) -> void:
 	var work := func() -> Dictionary: return ShapeReader.from_picture(picture, title) if picture else {}
 	var then := func(solid: Dictionary) -> void:
 		var name := _as_card(title, what, clean, solid)
@@ -58,17 +74,46 @@ static func _aside(work: Callable, then: Callable) -> void:
 		WorkerThreadPool.add_task(func() -> void: then.bind(work.call()).call_deferred())
 
 
+## The same, but it may know the thing already, only not how it really looks.
+static func as_model(title: String, what: String, clean: String, solid: Dictionary) -> String:
+	var known := Cards.named(title)
+	if known == "":
+		return _as_card(title, what, clean, solid)
+	if solid.is_empty() or not wants_model(known):
+		return known
+	var card: Dictionary = Cards.of(known).duplicate(true)
+	var form := form_of(solid)
+	if form == "" or solid.get("colors", []).size() != 6:
+		return known
+	card.colors = solid.colors.duplicate()
+	card.vision = {"how": Vision.YOURS, "base": known, "form": form, "colors": card.colors.duplicate()}
+	if Cards.is_sound(card) and Design.from_recipe(Vision.build(card.vision, known)).problem == "":
+		Cards.learn(card)
+	return known
+
+
+## It only knows roughly what kind of shape that has.
+static func wants_model(name: String) -> bool:
+	return not StarterDesigns.TAGS.has(name) and not Cards.of(name).has("vision")
+
+
+## In cubes, as it can be remembered. "" if there's nothing in it.
+static func form_of(solid: Dictionary) -> String:
+	var d := Design.from_recipe(Design.mended(solid))
+	if d.problem != "":
+		return ""
+	var form := Design.packed(d.cells)
+	return form if form.length() <= 19900 else Design.packed(d.scaled(0.75)) # too fine to be remembered
+
+
 static func _as_card(title: String, what: String, clean: String, solid: Dictionary) -> String:
 	if solid.is_empty():
 		return ""
 	var recipe := Design.mended(solid)
-	var d := Design.from_recipe(recipe)
-	if d.problem != "":
-		return ""
 	var colors: Array = recipe.get("colors", [])
-	var form := Design.packed(d.cells)
-	if form.length() > 19900: # too fine to be remembered
-		form = Design.packed(d.scaled(0.75))
+	var form := form_of(solid)
+	if form == "":
+		return ""
 	if clean.contains(title.to_lower()) or (title.contains(" ") and title.substr(1) == title.substr(1).to_lower()): # Written like this on top of a page, but not a name
 		title = title.to_lower()
 	var card := Reader.card(title, solid.get("plan", "idea"), [], what, clean)

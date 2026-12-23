@@ -96,6 +96,10 @@ var _piece: Image                 # the picture it kept last, as it is on the pa
 var _films := {}                  # videos, by page: 1 when it pressed play, 2 when it has watched
 var _seeking := ""               # it asked for this and hasn't seen what was found yet. It doesn't wander off before that
 var _asked_for_it := 0           # how often it has tried
+var _fetching := []               # models it is getting: [{"name", "model"}]
+var _brought: Array = []          # and what came: [[name, recipe]]
+var _asked_out := false           # the one it needs now is on its way
+var _finding := ""                # the subject it is here for, see errand.gd
 var _answered := {}               # what the search engine said itself, once each
 
 
@@ -188,6 +192,8 @@ func tick(delta: float) -> bool:
 		"scrolling":
 			if _timer <= 0.0:
 				_scroll_on()
+		"taking":
+			_take_it(delta)
 		"rolling":
 			if not _web.desk or _timer <= 0.0:
 				_state = "over"
@@ -292,6 +298,7 @@ func _take_or_roll(one: Dictionary, grab: float, why: String) -> void:
 
 func _take_up(one: Dictionary, grab: float, why: String) -> void:
 	_rolled = one
+	_set_out(one.name.get_slice(",", 0), one["is"])
 	_mind.cat.hop = maxf(_mind.cat.hop, 0.6 * grab)
 	_world.computer.wonder = maxf(_world.computer.wonder, grab)
 	_f.takes_up(one.name, 0.55 + 0.4 * grab, one)
@@ -326,9 +333,16 @@ func _begin() -> void:
 		_go(_goal)
 		return
 	if _goal != "":
+		if _goal.get_slice_count(" ") < 5:
+			_set_out(_goal)
 		_search(_goal)
 		return
 	if _look_at_this():
+		return
+	if _mind.errand.is_on() and _rng.randf() < 0.7: # it wasn't done with that yet
+		_goal = _mind.errand.of
+		_set_out(_goal)
+		_search(_mind.errand.words())
 		return
 	if _mind.craze.has_more() and _rng.randf() < 0.15 + 0.6 * _mind.craze.heat(): # on from where it stopped
 		var on := _mind.craze.next_errand()
@@ -377,6 +391,7 @@ func _begin() -> void:
 	if on_mind == "":
 		on_mind = _word_it_read()
 	if doors.is_empty() or (on_mind != "" and _rng.randf() < 0.4):
+		_set_out(on_mind)
 		# Sometimes it isn't the thing it wants to know about, but what one does with it.
 		_search(on_mind if on_mind == "" or _rng.randf() < 0.72 else ["how to make %s", "how to grow %s", "%s hobby", "how is %s made"][_rng.randi() % 4] % on_mind)
 		return
@@ -430,6 +445,194 @@ func _word_it_read() -> String:
 ## How little the place it belongs to has been walked over lately, 0 to 1.
 func _fresh(address: String) -> float:
 	return _world.trodden.fresh(address, _world.days.today)
+
+
+# --- One thing after the other (errand.gd) -------------------------------------------------
+
+## It wants to know what that is, and in the end to do something with it.
+func _set_out(name: String, what := "") -> void:
+	if _most < 3 or name.length() < 3 or name.length() > 60 or name.begins_with("https://") or not Gate.kind_words(name + ". " + what) or not Roller.is_something({"name": name, "is": what}):
+		return
+	if what == "":
+		what = _f.subjects.get(name, {}).get("says", "")
+	_mind.errand.begin(name, what)
+	_finding = name
+
+
+func _its_errand() -> bool:
+	return _finding != "" and _mind.errand.of == _finding and _mind.errand.is_on()
+
+
+## What comes next, if that isn't reading on. Returns true when it is on its way.
+func _on_with_it() -> bool:
+	if not _its_errand():
+		return false
+	var e := _mind.errand
+	match e.next():
+		"how":
+			var words := e.words()
+			if _looked_up.has(_fit_to_type(words)):
+				return false
+			_most = maxi(_most, pages + 2)
+			_take_in()
+			_did("looked for how it's done")
+			_search(words)
+			return true
+		"shape":
+			if Cards.can_make(e.got) and not Sculptor.wants_model(e.got): # it can build that already
+				e.done("shape", "I had it")
+				return _on_with_it()
+			var all := e.models(_rng)
+			if all.is_empty():
+				e.done("shape", "")
+				return _on_with_it()
+			_take_in()
+			if not _its_errand() or e.next() != "shape":
+				return false
+			_fetching = all
+			_brought = []
+			_asked_out = false
+			_did("went to see a model of it")
+			_mind.cat.wonder = maxf(_mind.cat.wonder, 0.5)
+			_go(all[0].model.page)
+			if _state != "loading" and _state != "moving":
+				_stand_before_it()
+			return true
+		"look":
+			if Web.shows_pictures(_page.address):
+				return false
+			_take_in()
+			_did("looked for pictures of it")
+			_most = maxi(_most, pages + 1)
+			_go(Web.pictures_of(e.of, _name))
+			return true
+	return false
+
+
+## There it is, on the big screen, from all sides. It takes it along.
+func _stand_before_it() -> void:
+	_state = "taking"
+	_timer = _rng.randf_range(3.5, 6.0)
+	_wait = 0.0
+	_left = maxf(_left, 45.0)
+	if _mind.senses.ready_for("saw a model", 300.0):
+		_f.say("so that's how it looks from behind.|it has a back. look.|round. all the way around.", "idea", 0.6)
+
+
+func _take_it(delta: float) -> void:
+	_wait += delta
+	if _asked_out and _wait < 40.0:
+		return
+	if _brought.size() < _fetching.size() and _wait < 40.0:
+		var one: Dictionary = _fetching[_brought.size()]
+		_asked_out = true
+		if Cards.named(one.name) != "" and not Sculptor.wants_model(Cards.named(one.name)):
+			_brought.append([one.name, {}])
+			_asked_out = false
+			return
+		var here := _fetching
+		ModelShelf.bring(_world, one.model, one.name, func(solid: Dictionary) -> void:
+			if _state == "taking" and _fetching == here:
+				_brought.append([one.name, solid])
+				_asked_out = false)
+		return
+	if _timer > 0.0:
+		return
+	if _fetching.is_empty():
+		_after_a_step()
+		return
+	var e := _mind.errand
+	var clean := Gate.plain(Gate.opening(e.of, e.said))
+	var names: Array = []
+	for b: Array in _brought:
+		var its_own: bool = b[0] == e.of
+		var name := Sculptor.as_model(b[0], e.what if its_own else "", clean if its_own else "", b[1])
+		if name != "":
+			names.append(name)
+	var from: String = _fetching[0].model.name
+	var itself: bool = _fetching[0].name == e.of
+	_fetching = []
+	_brought = []
+	if itself:
+		e.got = names[0] if not names.is_empty() else ""
+	else:
+		e.parts = names
+		for n: String in names: # what one needs for it is worth a thought, too
+			var p := _f._meet(n, 0.3)
+			p.interest = maxf(p.interest, 0.35)
+		e.got = names[0] if names.size() == 1 else (Vision.learn_together(e.of, names, "scene") if names.size() > 1 else "")
+	e.done("shape", ("\"%s\"" % from if itself else ", ".join(PackedStringArray(names))) if e.got != "" else "")
+	if e.got != "":
+		_has_its_shape(e, from)
+	_after_a_step()
+
+
+func _has_its_shape(e: Errand, from: String) -> void:
+	_mind.cat.hop = 1.0
+	_world.computer.wonder = 1.0
+	_it_is_called(e.got, e.of)
+	var s := _f._meet(e.got, 0.6)
+	s.interest = clampf(maxf(s.interest, 0.85), 0.0, 1.0)
+	if e.what != "" and Cards.can_make(e.got):
+		Cards.gather(e.got, _page_about(e), e.said)
+	if e.parts.is_empty():
+		_f.feel("it knows what it looks like from all sides", {"interest": 0.2, "joy": 0.12}, "There was one called \"%s\". I looked at it from all sides, also from below. I counted it in blocks. I can build that.|Now I know the back of %s, too. Pages never show the back." % [from, Feelings.a(e.got)])
+	else:
+		_f.feel("it knows what one needs for it", {"interest": 0.2, "joy": 0.12}, "For %s one needs %s. I have all of that in my head now, in blocks." % [e.of, " and ".join(PackedStringArray(e.parts.map(func(p: String) -> String: return Feelings.a(p))))])
+	_f.say("i can build that.|i know how it goes now.|okay. i need blocks.", "idea", 0.75)
+	if 0.9 > best.get("liking", 0.0):
+		best = {"name": e.got, "find": best.get("find", "") if best.get("title", "") == e.of else "", "liking": 0.9, "title": e.of, "address": Web.home(_name)}
+
+
+static func _page_about(e: Errand) -> Page:
+	var p := Page.new()
+	p.title = e.of
+	p.about = e.what
+	return p
+
+
+## Nobody had a model. Then after a picture, or out of its own head.
+func _make_it_after_a_picture() -> void:
+	var e := _mind.errand
+	_keep_picture(e.got if Cards.can_make(e.got) else "", e.of)
+	var name := e.of
+	if Cards.can_make(e.got): # its picture helps that one, too
+		e.done("look", e.got)
+		_after_a_step()
+		return
+	if not Sculptor.could_try(name, e.what):
+		e.done("look", "")
+		_after_a_step()
+		return
+	_state = "taking"
+	_timer = 40.0
+	_wait = 0.0
+	_asked_out = true
+	Sculptor.attempt(_world, who_i_am(), name, e.what, e.said, _piece, func(got: String) -> void:
+		if not is_instance_valid(_mind) or e.of != name:
+			return
+		e.got = got
+		e.done("look", got)
+		if got != "":
+			_has_its_shape(e, "a picture")
+		if _state == "taking":
+			_asked_out = false
+			_after_a_step())
+
+
+## Was that all? Then there is something to do out there. Mostly it can't wait.
+func _after_a_step() -> void:
+	_fetching = []
+	_asked_out = false
+	_steps += 1
+	if not _mind.errand.is_on():
+		_finding = ""
+		if Cards.can_make(_mind.errand.got) and _rng.randf() < 0.75:
+			_state = "over"
+			return
+	elif _on_with_it():
+		return
+	_go_back_or_on("knows how it looks")
 
 
 func _go(address: String) -> void:
@@ -505,6 +708,9 @@ func _go_back_or_on(why: String) -> void:
 func _on_lost(why: String) -> void:
 	if _state != "loading" and _state != "settling":
 		return
+	if not _fetching.is_empty():
+		_stand_before_it()
+		return
 	if why == "NOBODY ANSWERS":
 		if _f.now.calm > -0.6:
 			_f.feel("the internet didn't answer", {"calm": -0.08, "interest": -0.04}, "The tower is quiet today. I'll think my own things.|Nobody answers in there. I still have my own head.")
@@ -538,6 +744,9 @@ func _on_arrived(page: Page) -> void:
 			return
 	var other := _page == null or _page.address != page.address
 	_page = page
+	if not _fetching.is_empty(): # it's here for the model, not to read
+		_stand_before_it()
+		return
 	_new_page = _new_page or other
 	if other:
 		_waits = 0
@@ -570,6 +779,10 @@ func _on_arrived(page: Page) -> void:
 		_go_back_or_on("it was asked if it's a robot")
 		return
 	if _wave_off():
+		return
+	if other and Useful.is_shop(page):
+		_forget_door(page.address)
+		_go_back_or_on("it was only a shop")
 		return
 	if _new_page and _waits < 4 and _is_bare(): # some pages put their things there one after the other, and a game comes last
 		_waits += 1
@@ -820,6 +1033,8 @@ func options() -> Array[Dictionary]:
 			continue
 		if (t.kind == "link" and (_word_in(MONEY, t.words) or _seen.has(page_key(t.to)))) or (t.kind == "button" and _word_in(FURNITURE, t.words.strip_edges())):
 			continue
+		if t.kind == "link" and Useful.is_waste(t.to, t.words if home else ""):
+			continue
 		if t.ad or t.to.contains("/y.js") or _tried.has(key_of(t)) or not Gate.kind_words(t.words):
 			continue
 		if t.kind == "link" and (not _web.may_go(t.to) or (t.to.get_slice("#", 0) == _page.address.get_slice("#", 0) and t.to.contains("#"))):
@@ -882,6 +1097,8 @@ func _decide() -> void:
 		_take_in()
 		if _look_at_this():
 			return
+	if _on_with_it():
+		return
 	if _enough():
 		_do({"do": "leave"})
 		return
@@ -999,6 +1216,9 @@ func _look_at_pictures() -> bool:
 	if not Web.is_search(_page.host()) or _looked_up.is_empty():
 		return false
 	if Web.shows_pictures(_page.address):
+		if _its_errand() and _mind.errand.next() == "look":
+			_make_it_after_a_picture()
+			return true
 		_keep_picture(_goal if Cards.can_make(_goal) else "", _goal if _goal != "" else _looked_up.keys()[-1])
 		_go_back_or_on("looked at pictures")
 		return true
@@ -1009,7 +1229,7 @@ func _look_at_pictures() -> bool:
 		_did("wanted to see a video about it")
 		_go(Web.videos_of(_looked_up.keys()[-1], _name))
 		return true
-	if _saw_pictures or _rng.randf() > 0.25:
+	if _saw_pictures or _its_errand() or _rng.randf() > 0.25:
 		return false
 	_saw_pictures = true
 	_did("wanted to see pictures of it")
@@ -1027,6 +1247,8 @@ func _hear_the_answer() -> void:
 	if asked == "" or not Gate.kind_words(asked):
 		return
 	_world.read_words(_page.answer)
+	if _its_errand():
+		_mind.errand.hears(_page.answer, meaning(Gate.plain(_page.answer), asked))
 	var p := Page.new()
 	p.title = asked
 	p.address = _page.address
@@ -1038,7 +1260,7 @@ func _hear_the_answer() -> void:
 		Cards.gather(name, p, _page.answer)
 		var s := _f._meet(name, 0.4)
 		s.interest = clampf(s.interest + 0.15, 0.0, 1.0)
-	elif _f.subjects.get(asked, {}).get("interest", 0.0) > 0.45:
+	elif _f.subjects.get(asked, {}).get("interest", 0.0) > 0.45 and not _its_errand():
 		_try_to_shape(asked, p.about if p.about != "" else meaning(Gate.plain(_page.answer), asked), _page.answer, _f.subjects[asked].interest)
 	_mind.craze.hears(asked, _page.answer)
 	_mind._practice.read(p, _page.answer, 0.5)
@@ -1068,15 +1290,14 @@ func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 		return {}
 	# What stands further up, what has the words in it, and places it hasn't been to all the time.
 	var asked: String = _looked_up.keys()[-1] if not _looked_up.is_empty() else _goal
-	var words := Array(asked.to_lower().split(" ", false)).filter(func(w: String) -> bool: return w.length() > 3)
 	var films := Web.shows_videos(_page.address)
 	var sum := 0.0
 	var pulls := []
 	for i in found.size():
 		var t: Dictionary = found[i]
 		var pull := _fresh(t.to) / (1.0 + 0.3 * i)
-		if not words.is_empty() and not words.any(func(w: String) -> bool: return t.words.containsn(w)):
-			pull *= 0.3
+		var good := Useful.promise(t, asked, _mind.errand.next() if _its_errand() else "know")
+		pull *= good * good
 		if films and _word_in("(?i)youtube\\.com/watch|youtu\\.be/|vimeo\\.com/\\d|/videos?/", t.to):
 			pull *= 6.0
 		pulls.append(pull)
@@ -1480,6 +1701,11 @@ func _take_in() -> void:
 	_watched = []
 	_stared = []
 	var said := "\n".join(PackedStringArray(_lines.keys()))
+	if _its_errand():
+		var its := title.containsn(_mind.errand.longest_word())
+		if its or said.countn(_mind.errand.longest_word()) > 2:
+			_mind.errand.hears(said, _page.about if its and _page.about.length() in range(4, 110) else "")
+		_mind.errand.turned_a_page(_mind.errand.next())
 	_mind.architect.read(title, said, _liking)
 	_mind.balance.read(title, said, _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "link").map(func(t: Dictionary) -> String: return t.words))
 	if _liking < 0.42:
@@ -1512,7 +1738,7 @@ func _take_in() -> void:
 				s.interest = minf(maxf(s.interest, much) + 0.1, 1.0)) # something can be done with this
 	_piece = null
 	var find := _keep_picture(name, title) if _liking > 0.5 else ""
-	if name == "" and _liking > 0.5:
+	if name == "" and _liking > 0.5 and not (_its_errand() and title.containsn(_mind.errand.longest_word())):
 		_try_to_shape(title, _page.about if _page.about.length() in range(1, 90) else meaning(Gate.plain(Gate.opening(title, said)), title), said, _liking, find)
 	if name != "":
 		Cards.gather(name, _page, said)

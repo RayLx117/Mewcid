@@ -484,7 +484,8 @@ static func _in_patches(cells: Dictionary) -> Dictionary:
 
 ## The colors of this world are a bit happier than the ones out there.
 static func _brighter(c: Color) -> Color:
-	return Color.from_hsv(c.h, minf(c.s * 1.35, 1.0), clampf(0.12 + c.v * 0.95, 0.0, 1.0))
+	var light := clampf(0.12 + c.v * 0.95, 0.0, 1.0)
+	return Color.from_hsv(c.h, minf(c.s * 1.35, 1.0), minf(light, lerpf(0.8, 1.0, clampf(c.s * 3.0, 0.0, 1.0)))) # white would glare in here
 
 
 ## Whatever can't be reached from outside is solid.

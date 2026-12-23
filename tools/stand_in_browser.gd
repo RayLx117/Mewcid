@@ -165,6 +165,8 @@ func _look_up(at: String) -> Dictionary:
 		_typed = asked # it still stands in the box
 		for name: String in _all():
 			rows.append(["link", name.capitalize() + (" and " + asked if randf() < 0.3 else ""), "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")])
+		rows.append(["link", "%s for sale, free shipping" % asked, "https://www.etsy.com/listing/123"])
+		rows.append(["link", asked + " | official shop", "https://things.example.com/products/9"])
 		rows.append(["link", "Buy a gun", "https://guns.example.com/"])
 		rows.append(["link", "Sign in", "https://accounts.example.com/login"])
 		var known: Array = _all().keys().filter(func(n: String) -> bool: return asked.contains(n))
