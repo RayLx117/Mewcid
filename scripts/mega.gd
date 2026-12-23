@@ -17,7 +17,7 @@ extends RefCounted
 ## took from something (a back, a wing, a mountain) bends it, but nobody will find the thing itself in there.
 ##
 ## The plan: {"kind": "mega", "area", "seed", "manner", "openings": where one gets in, "idea": {"seed", "hubs", "moves": [...], "line": [...],
-## "line_of", "crown", "wide", "steep"}}. Everything else follows from it, always the same way: see Form.
+## "line_of", "crown", "wide", "steep", "skin": without corners, see soft_mega.gd, or not there}}. Everything else follows from it, always the same way: see Form.
 ## Every block has a tenth field here: how it is turned (Basis).
 
 const BASIS := 9
@@ -27,8 +27,9 @@ const CELL := 4.0
 const BAND := 9.0
 const HEAD := 2.6              # metres of air over every way
 const STEEPEST := 0.15
-const MOVES := ["halo", "gather", "leap", "terrace", "hall", "reach", "span", "ribs", "drum", "ribbon", "lean", "hang"]
+const MOVES := ["halo", "gather", "leap", "terrace", "hall", "reach", "span", "ribs", "drum", "ribbon", "lean", "hang", "veil"]
 const CROWNS := ["needle", "hand", "lantern", "ring", "garden", "slant"]
+const SOFT_CROWNS := ["bloom", "hand", "lantern", "ring", "garden", "bloom"]
 const HOLDS := ["cage", "cables"]
 const PANES := 2.0             # as cover: small windows all over, see building.gdshader
 
@@ -56,6 +57,8 @@ class Form:
 			call("_" + str(m[0]), m)
 		_links()
 		_crown()
+		if idea.has("skin"):
+			says = SoftMega.says(idea.skin) + says
 		_small()
 		for h in hubs:
 			high = maxf(high, h.high)
@@ -73,7 +76,8 @@ class Form:
 	# --- What holds it -------------------------------------------------------------------
 
 	func thick(h: Dictionary, y: float) -> float:
-		return lerpf(h.a0, h.a1, clampf(y / h.high, 0.0, 1.0))
+		var straight: float = lerpf(h.a0, h.a1, clampf(y / h.high, 0.0, 1.0))
+		return SoftMega.trunk(idea.skin, straight, y, h.high) if idea.has("skin") else straight
 
 	func coil_radius(h: Dictionary, y: float) -> float:
 		return thick(h, y) * 1.082 + 0.35 + idea.wide * 0.5
@@ -136,21 +140,23 @@ class Form:
 		var t: float = i / maxf(q.floors.size() - 1.0, 1.0)
 		var ri := inner(h, y)
 		var out: float = ri + 2.5 + q.reach * (0.35 + 0.65 * line(t))
-		decks.append({"hub": h.n, "y": y, "in": ri, "out": out, "off": Vector2.ZERO, "wave": q.wave, "waves": int(q.waves), "turn": q.start + i * q.twist, "land": land, "cut": [], "hall": false, "green": rng.randf() < 0.5, "i": i})
+		decks.append({"hub": h.n, "y": y, "in": ri, "out": out, "off": Vector2.ZERO, "wave": SoftMega.wave(idea.skin) if idea.has("skin") else q.wave, "waves": int(q.waves), "turn": q.start + i * q.twist, "land": land, "cut": [], "hall": false, "green": rng.randf() < 0.5, "i": i})
 
 	func floors_of(h: Dictionary) -> Array:
 		return decks.filter(func(d: Dictionary) -> bool: return d.hub == h.n)
 
 	## How far a floor reaches in this direction.
 	func reach(d: Dictionary, a: float) -> float:
-		var r: float = d.out * (1.0 + d.wave * cos(d.waves * (a - d.turn)))
+		var r: float = d.out * (1.0 + d.wave * (SoftMega.outline(idea.skin, a - d.turn) if idea.has("skin") else cos(d.waves * (a - d.turn))))
+		if idea.has("skin"): # one can always walk around on it
+			r = maxf(r, d["in"] + 3.0)
 		if d.off != Vector2.ZERO: # a round floor that isn't in the middle
 			var u := Vector2.from_angle(a)
 			var along: float = u.dot(d.off)
 			var side: float = d.off.length_squared() - along * along
 			r = maxf(along + sqrt(maxf(r * r - side, 0.0)), d["in"] + 1.6)
 		if not d.cut.is_empty() and absf(angle_difference(a, d.cut[0])) < d.cut[1]:
-			r = d["in"] + 2.8
+			r = d["in"] + 2.8 if not idea.has("skin") else lerpf(r, minf(d["in"] + 2.8, r), smoothstep(0.0, 0.32, d.cut[1] - absf(angle_difference(a, d.cut[0]))))
 		return r
 
 	## Where one walks around on it: past the columns, and not at the edge.
@@ -337,21 +343,29 @@ class Form:
 					var pts := PackedVector3Array()
 					for k in 13:
 						var t := k / 12.0
-						pts.append(row[1].lerp(row[2], t) + off + Vector3(0, -0.7 - deep * pow(absf(t * 2.0 - 1.0), 2.0), 0))
+						pts.append(_at(w.pts, t) + off + Vector3(0, -0.7 - deep * pow(absf(t * 2.0 - 1.0), 2.0), 0))
 					sweeps.append({"pts": pts, "from": Vector2(0.9, 1.1), "to": Vector2(0.9, 1.1), "kind": "bow", "solid": false})
 					for k in range(1, 12):
 						var p: Vector3 = pts[k]
-						var up: Vector3 = row[1].lerp(row[2], k / 12.0) + off + Vector3(0, -0.4, 0)
+						var up: Vector3 = _at(w.pts, k / 12.0) + off + Vector3(0, -0.4, 0)
 						if up.y - p.y > 1.0:
 							sweeps.append({"pts": PackedVector3Array([p, up]), "from": Vector2.ONE * 0.28, "to": Vector2.ONE * 0.28, "kind": "post", "solid": false})
 			if not taken.is_empty():
 				says.append("Two towers are two towers. With a street between them they're one thing with a lot of sky in it.")
 
+	static func _at(pts: PackedVector3Array, t: float) -> Vector3:
+		var x := clampf(t, 0.0, 1.0) * (pts.size() - 1)
+		var i := mini(int(x), pts.size() - 2)
+		return pts[i].lerp(pts[i + 1], x - i)
+
 	func _bridge(from: Vector3, to: Vector3, wide: float) -> Dictionary:
-		var n := maxi(roundi(from.distance_to(to) / 3.0), 1)
+		var far := from.distance_to(to)
+		var bend: float = far * 0.13 * idea.skin.bend if idea.has("skin") and far > 15.0 else 0.0
+		var n := maxi(roundi(far / (3.0 if bend == 0.0 else 2.2)), 1)
+		var side := (to - from).cross(Vector3.UP).normalized()
 		var pts := PackedVector3Array()
-		for i in n + 1:
-			pts.append(from.lerp(to, i / float(n)))
+		for i in n + 1: # it leaves and arrives straight, whatever it does on the way
+			pts.append(from.lerp(to, i / float(n)) + side * bend * pow(sin(PI * i / n), 2.0))
 		var w := {"pts": pts, "wide": wide, "kind": "bridge", "street": false}
 		ways.append(w)
 		return w
@@ -406,6 +420,61 @@ class Form:
 				pts.append(_on(h, TAU * i / n + m[2] * t, r, y))
 			sweeps.append({"pts": pts, "from": Vector2(0.22, 1.1), "to": Vector2(0.22, 0.5), "kind": "fin", "solid": false})
 		says.append("%d thin fins, and between them it's hollow. From the side it's a wall and from the front it isn't there." % n)
+
+	## A net around a whole tower, from the ground to the top: every line swings to one neighbor and then to the other, so between them
+	## it opens like eyes. Where a street wants to get in, it makes room.
+	func _veil(m: Array) -> void:
+		var h: Dictionary = hubs[int(m[6]) % hubs.size()]
+		var all := floors_of(h)
+		if all.is_empty():
+			return
+		var to: float = h.high * m[3]
+		var n := int(m[1])
+		var steps := maxi(roundi(to / 4.2), 12)
+		var hull := PackedFloat32Array() # how far out everything inside reaches
+		for k in steps + 1:
+			var y := to * k / steps
+			var r := inner(h, y) + 1.6
+			for d in all:
+				var near := 1.0 - absf(d.y - y) / 13.0
+				if near > 0.0:
+					r = maxf(r, lerpf(r, d.out * (1.0 + d.wave) + d.off.length() + 1.1, smoothstep(0.0, 0.62, near)))
+			hull.append(r)
+		var foot: float = hull[mini(int(all[0].y / to * steps), steps)] * m[4]
+		for k in steps + 1:
+			var y := to * k / steps
+			if y < all[0].y - 2.0:
+				hull[k] = lerpf(foot, hull[k], smoothstep(0.0, 1.0, y / (all[0].y - 2.0)))
+			if m[5] > 0.0 and y > all[-1].y + 2.0: # and over the last floor it closes
+				hull[k] = lerpf(hull[k], thick(h, to) - 0.2, smoothstep(0.0, 1.0, (y - all[-1].y - 2.0) / maxf(to - all[-1].y - 2.0, 1.0)))
+		for i in n:
+			var angles := PackedFloat32Array()
+			for k in steps + 1:
+				var t := k / float(steps)
+				var y := to * t
+				var r := (hull[maxi(k - 1, 0)] + hull[k] * 2.0 + hull[mini(k + 1, steps)]) * 0.25
+				var a: float = TAU * (i + 0.5) / n + h.columns + m[7] * t + PI / n * 0.97 * sin(PI * m[2] * t + PI * 0.5) * (1.0 if i % 2 == 0 else -1.0)
+				for w in ways:
+					if w.kind != "bridge" or Vector2(w.pts[0].x, w.pts[0].z).distance_to(h.at) > r + w.wide and Vector2(w.pts[-1].x, w.pts[-1].z).distance_to(h.at) > r + w.wide:
+						continue
+					for p: Vector3 in w.pts: # where it comes through
+						var v: Vector2 = Vector2(p.x, p.z) - h.at
+						if absf(v.length() - r) < 2.4 and absf(p.y + 1.5 - y) < 12.0:
+							var need: float = (w.wide * 0.5 + 2.1) / r * pow(cos(clampf((p.y + 1.5 - y) / 12.0, -1.0, 1.0) * PI * 0.5), 0.6)
+							var off := angle_difference(v.angle(), a)
+							if absf(off) < need:
+								a = v.angle() + (need if off >= 0.0 else -need)
+							break
+				angles.append(a if k == 0 else angles[-1] + angle_difference(angles[-1], a))
+			for turn in 4: # it bends, it never breaks
+				var was := angles.duplicate()
+				for k in range(1, steps):
+					angles[k] = (was[k - 1] + was[k] * 2.0 + was[k + 1]) * 0.25
+			var pts := PackedVector3Array()
+			for k in steps + 1:
+				pts.append(_on(h, angles[k], (hull[maxi(k - 1, 0)] + hull[k] * 2.0 + hull[mini(k + 1, steps)]) * 0.25, to * k / steps))
+			sweeps.append({"pts": pts, "from": Vector2(1.7, 1.3), "to": Vector2(0.75, 0.6), "kind": "leg", "solid": true})
+		says.append("%d lines go up around it. Each one leans to one neighbor and then to the other, and between them it opens like eyes. A net is mostly holes, and nothing falls through." % n)
 
 	## A street that leaves one floor, goes once around everything out in the open, and comes back higher up.
 	func _ribbon(m: Array) -> void:
@@ -509,7 +578,7 @@ class Form:
 				continue
 			some += 1
 			var wide: float = minf(q[2], 5.0)
-			small.append({"what": "hanging", "at": at, "turn": atan2(q[1].x, q[1].z), "size": Vector3(wide, deep, wide * m[2]), "n": some})
+			small.append({"what": "drop" if idea.has("skin") else "hanging", "at": at, "turn": atan2(q[1].x, q[1].z), "size": Vector3(wide, deep, wide * m[2]), "n": some})
 		if some > 2:
 			says.append("%d towers grow down instead of up. The top floor is the lowest one. If you live there, the ground is your sky." % some)
 
@@ -562,9 +631,12 @@ class Form:
 		for h in hubs:
 			var top: float = h.high
 			var a: float = thick(h, top)
-			var kind: String = idea.crown if h.n == 0 else CROWNS[(CROWNS.find(idea.crown) + h.n) % CROWNS.size()]
+			var others: Array = SOFT_CROWNS if idea.has("skin") else CROWNS
+			var kind: String = idea.crown if h.n == 0 else others[(others.find(idea.crown) + h.n) % others.size()]
 			var big: float = idea.hubs[h.n].crown
 			match kind:
+				"bloom":
+					small.append({"what": "bloom", "at": Vector3(h.at.x, top - 0.6, h.at.y), "turn": h.start, "size": Vector3(a, big, a + big * 0.8), "n": int(idea.seed)})
 				"needle":
 					sweeps.append({"pts": PackedVector3Array([Vector3(h.at.x, top - 1.0, h.at.y), Vector3(h.at.x, top + big * 0.5, h.at.y), Vector3(h.at.x, top + big * 1.3, h.at.y)]), "from": Vector2.ONE * a * 1.1, "to": Vector2.ONE * 0.2, "kind": "finger", "solid": false})
 				"hand", "lantern":
@@ -611,6 +683,7 @@ class Form:
 					ring += 4.5 / out
 				elif room > deep + 5.0 and free and rng.randf() < 0.78:
 					small.append({"what": "house", "at": _on(h, a, r, d.y), "turn": -a - PI * 0.5, "size": Vector3(wide, rng.randf_range(2.7, 3.3) * (2.0 if rng.randf() < 0.35 else 1.0), deep), "n": rng.randi() % 997})
+					_maybe_round()
 					ring += (wide + rng.randf_range(1.2, 3.4)) / r
 				else:
 					if free and room > 4.9 and (d.green or rng.randf() < 0.35):
@@ -630,8 +703,13 @@ class Form:
 						continue
 					if rng.randf() < 0.62:
 						small.append({"what": "house", "at": at, "turn": atan2(side.x, side.z) + (PI if s > 0.0 else 0.0), "size": Vector3(rng.randf_range(3.6, 5.0), rng.randf_range(2.7, 3.2) * (2.0 if rng.randf() < 0.3 else 1.0), 2.9), "n": rng.randi() % 997})
+						_maybe_round()
 					elif rng.randf() < 0.7:
 						_tree(at)
+
+	func _maybe_round() -> void:
+		if idea.has("skin") and rng.randf() < idea.skin.pods:
+			small[-1].round = true
 
 	func _tree(at: Vector3) -> void:
 		small.append({"what": "tree", "at": at, "turn": rng.randf() * 1.5, "size": Vector3.ONE * rng.randf_range(0.8, 1.5), "n": rng.randi() % 5})
@@ -663,7 +741,11 @@ class Form:
 ## A first thought. All of it by chance, within what can stand.
 static func thought(rng: RandomNumberGenerator, line: Array, line_of := "", likes := {}) -> Dictionary:
 	var count: int = clampi(int(likes.hubs), 1, 3) if likes.has("hubs") else [1, 1, 2, 2, 3][rng.randi() % 5]
+	var is_soft: bool = rng.randf() < likes.get("soft", 0.25)
 	var idea := {"seed": rng.randi() % 1000000, "wide": snappedf(rng.randf_range(3.2, 4.0), 0.1), "steep": snappedf(rng.randf_range(0.125, STEEPEST), 0.005), "line": line, "line_of": line_of, "crown": CROWNS[rng.randi() % CROWNS.size()], "hubs": [], "moves": []}
+	if is_soft:
+		idea.skin = SoftMega.skin(likes.get("shape", {}), rng)
+		idea.crown = SOFT_CROWNS[rng.randi() % SOFT_CROWNS.size()]
 	var first := rng.randf() * TAU
 	var tall := rng.randf_range(58.0, 118.0) if not likes.has("tall") else rng.randf_range(108.0, 128.0)
 	for i in count:
@@ -689,12 +771,12 @@ static func thought(rng: RandomNumberGenerator, line: Array, line_of := "", like
 		var best := ""
 		var most := -1.0
 		for kind: String in bag:
-			var w: float = rng.randf() * (1.0 + float(likes.get(kind, 0.0)))
+			var w: float = rng.randf() * (1.0 + float(likes.get(kind, 0.0)) + (0.5 if is_soft and kind == "veil" else 0.0))
 			if w > most:
 				most = w
 				best = kind
 		bag.erase(best)
-		for other: String in {"gather": ["reach", "halo", "drum", "terrace", "ribbon", "lean"], "reach": ["gather", "terrace", "drum"], "terrace": ["gather", "reach", "drum"], "drum": ["reach", "terrace", "gather"], "halo": ["gather", "ribbon"], "ribbon": ["gather", "halo"], "lean": ["gather", "leap"], "leap": ["lean"]}.get(best, []): # these two would argue
+		for other: String in {"gather": ["reach", "halo", "drum", "terrace", "ribbon", "lean", "veil"], "reach": ["gather", "terrace", "drum", "veil"], "terrace": ["gather", "reach", "drum"], "drum": ["reach", "terrace", "gather", "veil"], "halo": ["gather", "ribbon"], "ribbon": ["gather", "halo", "veil"], "lean": ["gather", "leap", "veil"], "leap": ["lean"], "veil": ["gather", "reach", "drum", "ribbon", "lean"]}.get(best, []): # these two would argue
 			bag.erase(other)
 		idea.moves.append(_move(best, rng))
 		if bag.is_empty():
@@ -702,7 +784,7 @@ static func thought(rng: RandomNumberGenerator, line: Array, line_of := "", like
 	idea.moves.sort_custom(func(a: Array, b: Array) -> bool: return ORDER.find(a[0]) < ORDER.find(b[0]))
 	return idea
 
-const ORDER := ["terrace", "gather", "hall", "reach", "halo", "ribbon", "span", "leap", "lean", "drum", "hang", "ribs"] # shapes first, then what holds on to them
+const ORDER := ["terrace", "gather", "hall", "reach", "halo", "ribbon", "span", "leap", "lean", "drum", "veil", "hang", "ribs"] # shapes first, then what holds on to them
 
 
 static func _move(kind: String, rng: RandomNumberGenerator) -> Array:
@@ -718,6 +800,7 @@ static func _move(kind: String, rng: RandomNumberGenerator) -> Array:
 		"ribbon": return [kind, snappedf(rng.randf_range(0.0, 0.7), 0.01), rng.randi_range(1, 3), snappedf(rng.randf_range(1.0, 9.0), 0.1), snappedf(rng.randf() * TAU, 0.01), snappedf([5.0, 10.6, 10.6][rng.randi() % 3], 0.1)]
 		"lean": return [kind, rng.randi_range(2, 4), snappedf(rng.randf() * TAU, 0.01), snappedf(rng.randf_range(22.0, 38.0), 0.1), snappedf(rng.randf_range(0.55, 0.85), 0.01)]
 		"hang": return [kind, snappedf(rng.randf_range(9.0, 30.0), 0.1), snappedf(rng.randf_range(0.8, 1.6), 0.01), snappedf(rng.randf_range(6.0, 13.0), 0.1)]
+		"veil": return [kind, rng.randi_range(4, 8) * 2, rng.randi_range(2, 5), snappedf(rng.randf_range(0.82, 0.97), 0.01), snappedf(rng.randf_range(0.75, 1.3), 0.01), 1.0 if rng.randf() < 0.6 else 0.0, rng.randi() % 2, snappedf(rng.randf_range(-0.9, 0.9), 0.01)]
 		_: return ["drum", rng.randi_range(18, 36), snappedf(rng.randf_range(-2.2, 2.2), 0.01), snappedf(rng.randf_range(0.7, 0.98), 0.01), rng.randi() % 2]
 
 
@@ -728,7 +811,10 @@ static func turned(idea: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 		0:
 			var i: int = rng.randi() % out.moves.size()
 			out.moves[i] = _move(out.moves[i][0], rng)
-		1: out.crown = CROWNS[rng.randi() % CROWNS.size()]
+		1:
+			out.crown = (SOFT_CROWNS if out.has("skin") else CROWNS)[rng.randi() % CROWNS.size()]
+			if out.has("skin"):
+				SoftMega.changed(out.skin, rng)
 		2:
 			var h: Dictionary = out.hubs[rng.randi() % out.hubs.size()]
 			h.reach = snappedf(clampf(h.reach * rng.randf_range(0.7, 1.4), 4.0, 17.0), 0.1)
@@ -862,6 +948,7 @@ const REASONS := {
 	"ribs": ["\\b(?:ribs?|ribbed|colonnad\\w+|nave|rhythm\\w*|repeat\\w*|frames?|skelet\\w+|spine|arcades?)\\b", "the same thing again and again, a little different every time, pulls you along"],
 	"drum": ["\\b(?:fins?|louv\\w+|screens?|slender columns|facade|cylind\\w+|fluted|veil|curtain wall|twist\\w*)\\b", "from one side it's a wall and from the other it isn't there"],
 	"ribbon": ["\\b(?:spiral\\w*|heli\\w*x|helical|ramps?|winding|corkscrew|serpentine|coil\\w*)\\b", "the way up is the building, and it shows you everything before you get there"],
+	"veil": ["\\b(?:organic|biomorphic|cocoon|nets?|mesh|webs?|membrane|free-?form|curv\\w+|flowing|bones?|corals?|tangled|woven|weav\\w+|roots?)\\b", "thin lines that lean on each other are stronger than a thick wall, and you can look through them"],
 	"lean": ["\\b(?:lean\\w*|inclin\\w+|tilt\\w*|slant\\w*|diagonal\\w*|prop(?:s|ped)?|raking)\\b", "it looks as if it's falling, and it has been doing that for years"],
 	"hang": ["\\b(?:hang\\w*|hung|suspend\\w*|suspension|cables?|stalactites?|upside.?down|invert\\w+|dangl\\w+)\\b", "nothing holds it from below, and you feel that in your stomach"],
 }
@@ -890,7 +977,7 @@ static func is_understood(u: Variant) -> bool:
 
 
 ## Words for something this big, when somebody orders one.
-const ORDERS := "mega ?(?:structures?|builds?|build|city|tower|cities|buildings?)|sky ?(?:city|bridge|scraper city|scraper|street|town|village)|(?:flying|floating|hanging|vertical) (?:city|town|village|street|garden)|(?:city|town|village|street) in the (?:sky|air|clouds)|arcology|space elevator|(?:tower|stairs|stairway|bridge|road) to (?:the )?(?:sky|clouds?|heaven|moon|stars|space)|super ?(?:structure|tower)|giant (?:city|bridge)"
+const ORDERS := "mega ?(?:structures?|builds?|build|city|tower|cities|buildings?)|sky ?(?:city|bridge|scraper city|scraper|street|town|village)|(?:flying|floating|hanging|vertical) (?:city|town|village|street|garden)|(?:city|town|village|street) in the (?:sky|air|clouds)|arcology|space elevator|(?:tower|stairs|stairway|bridge|road) to (?:the )?(?:sky|clouds?|heaven|moon|stars|space)|super ?(?:structure|tower)|giant (?:city|bridge|structure)|(?:giant|gigantic|huge|enormous|massive|colossal|mega) (?:organic|curv\\w+|soft\\w*|round\\w*|flowing|futuristic|twist\\w+|natural|biomorphic|alien) (?:\\w+ )?(?:structures?|builds?|buildings?|city|towers?|things?|skyscrapers?)|(?:giant|gigantic|enormous|massive|colossal) (?:builds?|structures?|\\w+ city)"
 
 
 static func is_order(building: String) -> bool:
@@ -1009,7 +1096,7 @@ static func footprint(f: Form) -> Array:
 			for k in n:
 				var p := a.lerp(b, (k + 0.5) / n)
 				if p.y < 16.0:
-					out.append([Rect2(Vector2(p.x, p.z), Vector2.ZERO).grow(maxf(s.from.x, s.from.y) * 0.5 + 0.2), p.y > 3.4])
+					out.append([Rect2(Vector2(p.x, p.z), Vector2.ZERO).grow(maxf(s.from.x, s.from.y) * (0.5 if not f.idea.has("skin") else 0.72) + 0.2), p.y > 3.4])
 	return out
 
 
@@ -1054,7 +1141,7 @@ static func is_sound(p: Dictionary) -> bool:
 	var i: Variant = p.get("idea")
 	if p.has("moving") and not p.moving is bool:
 		return false
-	if not i is Dictionary or not i.has_all(["seed", "wide", "steep", "line", "line_of", "crown", "hubs", "moves"]) or not CROWNS.has(i.crown) or not i.line_of is String:
+	if not i is Dictionary or not i.has_all(["seed", "wide", "steep", "line", "line_of", "crown", "hubs", "moves"]) or not (CROWNS.has(i.crown) or SOFT_CROWNS.has(i.crown)) or i.has("skin") and not SoftMega.is_sound(i.skin) or not i.line_of is String:
 		return false
 	var number := func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)
 	if not number.call(i.seed) or not number.call(i.wide) or not number.call(i.steep) or i.wide < 2.5 or i.wide > 6.0 or i.steep < 0.08 or i.steep > 0.2:
@@ -1127,6 +1214,9 @@ static func blocks(plan: Dictionary) -> Array:
 
 
 static func _core(out: Array, f: Form, h: Dictionary, tone: Callable, light: Callable, c: Array) -> void:
+	if f.idea.has("skin"):
+		SoftMega.core(out, f, h, tone, light, c)
+		return
 	var storeys := ceili(h.high / STOREY)
 	for i in storeys:
 		var y0 := i * STOREY
@@ -1182,6 +1272,13 @@ static func _sweep(out: Array, f: Form, s: Dictionary, tone: Callable, light: Ca
 			up = Vector3.UP if absf((b - a).normalized().y) < 0.9 else Vector3.RIGHT
 		var turned_as := _along(b - a, up)
 		var long := a.distance_to(b) + minf(thick.x, thick.y) * 0.35
+		if f.idea.has("skin") and s.kind in ["leg", "arch", "lean", "finger", "rib", "arm", "bow"]:
+			if s.solid: # and it stands in the ground like something that grew there
+				thick *= 1.0 + 0.45 * exp(-mid.y / 4.0)
+			SoftMega.round_one(out, stage, mid, b - a, thick, long, tone.call(f.high) if s.kind == "finger" else (c[2].lerp(tone.call(mid.y), 0.35) if s.kind == "rib" else tone.call(mid.y)), light.call(mid.y) + 0.03, up, PANES if s.kind == "lean" else 0.0)
+			if s.kind in ["leg", "arch"] and thick.x > 0.9:
+				_put(out, 6, mid + turned_as.y * (thick.y * 0.62 + 0.01), Vector3(0.16, 0.06, long * 0.9), Blueprint.GLOW.lerp(c[2], 0.35), 0.9, 0.75, 0.0, turned_as)
+			continue
 		match s.kind:
 			"cable":
 				_put(out, stage, mid, Vector3(thick.x, thick.y, a.distance_to(b)), c[2].lerp(Color.WHITE, 0.35), 0.8, 0.12, 0.0, turned_as)
@@ -1204,6 +1301,9 @@ static func _sweep(out: Array, f: Form, s: Dictionary, tone: Callable, light: Ca
 
 
 static func _floor(out: Array, f: Form, d: Dictionary, tone: Callable, light: Callable, c: Array, rng: RandomNumberGenerator) -> void:
+	if f.idea.has("skin"):
+		SoftMega.deck(out, f, d, tone, light, c)
+		return
 	var h := f.hubs[d.hub]
 	var n := clampi(roundi(TAU * d.out / 2.6), 16, 64)
 	var stone: Color = tone.call(d.y)
@@ -1342,7 +1442,10 @@ static func _little(out: Array, s: Dictionary, c: Array, rng: RandomNumberGenera
 	var z: Vector3 = s.size
 	var put := func(p: Vector3, size: Vector3, color: Color, shade: float, lamp := 0.0, turned_as := Basis()) -> void:
 		_put(out, 6, s.at + b * p, size, color, shade, lamp, 0.0, b * turned_as)
-	match s.what:
+	match "pod" if s.get("round", false) else s.what:
+		"pod": SoftMega.pod(put, z, s.n, c)
+		"bloom": SoftMega.bloom(put, z, s.n, c)
+		"drop": SoftMega.drop(out, put, z, c)
 		"house":
 			var walls: Color = [c[1], c[3], c[0].lerp(Color.WHITE, 0.3), c[2].lerp(c[3], 0.5)][s.n % 4]
 			var roof: Color = c[2] if s.n % 3 != 0 else c[0]

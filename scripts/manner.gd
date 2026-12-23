@@ -62,7 +62,7 @@ const WORDS := [
 	["radial|concentric|ring roads?|star fort|circular city|ideal city", {"layout": "rings"}],
 	["cobble\\w*|setts|old town", {"paving": "cobbles"}], ["mosaic|zellige|terrazzo|tessellat\\w+", {"paving": "mosaic"}], ["sunburst|radiating|compass rose|star-shaped", {"paving": "rays"}],
 	["concentric|circular plaza|amphitheat\\w+", {"paving": "rings"}], ["striped|bands of|piazza del campo|parquet", {"paving": "bands"}], ["chequered|checkered|checkerboard|tiled floor", {"paving": "checks"}],
-	["organic architecture|biomorph\\w+|biomim\\w+|blobitecture|free-?form|expressionist architecture|organic forms?|curvilinear|no straight lines|flowing (?:lines|forms|curves)", {"grown": ""}],
+	["organic architecture|biomorph\\w+|biomim\\w+|blobitecture|zaha hadid|streamline moderne|rounded corners|curved corners|soft edges|futurist architecture|googie|free-?form|expressionist architecture|organic forms?|curvilinear|no straight lines|flowing (?:lines|forms|curves)", {"grown": ""}],
 	["village green|garden city|hamlet|villages?|medieval town|clustered", {"layout": "village", "paving": "checks"}],
 ]
 const PAINTS := {"red": "a8504a", "blue": "5878a8", "green": "6a8f68", "yellow": "d8b860", "white": "dcdad4", "pink": "c88a9c", "orange": "cc8450", "purple": "80669a", "turquoise": "62a8a4", "gold": "c9a24e", "golden": "c9a24e", "black": "3c3e48", "gray": "85888f", "grey": "85888f", "brown": "7c5c44", "cream": "ddd0b4", "ochre": "c08c4a"}
@@ -97,11 +97,6 @@ static func read(text: String, title: String) -> Dictionary:
 			var before: Array = v.get(key, [0.0, row[1][field], found[0].get_string()])
 			before[0] += often
 			v[key] = before
-	for key: String in Grown.ROOTS: # and whether it looks like something that grew
-		var r := RegEx.create_from_string("\\b(?:%s)\\b" % Grown.ROOTS[key][1])
-		var often := r.search_all(all).size() + (6 if r.search(title.to_lower()) else 0)
-		if often >= 5:
-			votes.get_or_add("grown", {})[key] = [float(often), key, r.search(all).get_string()]
 	var out := {}
 	var why := {}
 	for field: String in votes:

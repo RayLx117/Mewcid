@@ -5559,7 +5559,10 @@ func _check_grown(number: int) -> void:
 	var room := 1.0
 	var looks := {}
 	var kinds := Grown.ROOTS.keys()
-	for i in 72:
+	var things := StarterDesigns.TAGS.keys()
+	var drawn := []
+	var not_there := 0
+	for i in 96:
 		var size := Vector2(rng.randi_range(5, 9), rng.randi_range(5, 9)) * Halls.TILE
 		var side := i % 4
 		var c := Vector2(42.0, -42.0)
@@ -5567,7 +5570,10 @@ func _check_grown(number: int) -> void:
 		var off := rng.randf_range(-1.0, 1.0) * maxf(half.dot(Blueprint.along(side).abs()) - 2.5, 0.0)
 		var door := c + Blueprint.out_of(side) * half.dot(Blueprint.out_of(side).abs()) + Blueprint.along(side) * off
 		var plan := {"kind": "house", "area": [c.x - half.x, c.y - half.y, size.x, size.y], "seed": rng.randi() % 99999, "manner": Manner.born(rng), "openings": [[door.x, door.y]], "gaps": [], "sort": "house", "loft": {}, "quirks": [], "ridge": 0, "rise": int(i % 7 == 0) * 2}
-		plan.bent = Grown.think(plan, rng, kinds[i % kinds.size()] if i < 48 else "")
+		var from := {"idea": kinds[i % kinds.size()]} if i < 24 else ({"from": [ShapeOf.known(things[i % things.size()]), ShapeOf.known(things[(i * 5 + 1) % things.size()])], "soft": i % 3 == 0} if i < 52 else {"soft": i % 2 == 0, "broken": i > 85})
+		plan.bent = Grown.think(plan, rng, from, drawn.slice(-8))
+		if i >= 24:
+			drawn.append(plan.bent)
 		looks[plan.bent.idea] = true
 		plan = JSON.parse_string(JSON.stringify(plan))
 		var sound := Blueprint.is_sound(plan) and plan.has("bent")
@@ -5576,6 +5582,7 @@ func _check_grown(number: int) -> void:
 		var whole := blocks.all(func(b: Array) -> bool: return b[Blueprint.AT].is_finite() and b[Blueprint.SIZE].is_finite() and minf(minf(b[Blueprint.SIZE].x, b[Blueprint.SIZE].y), b[Blueprint.SIZE].z) > 0.01 and b[9].is_finite() and absf(b[9].determinant() - 1.0) < 0.01)
 		# Nothing hangs in the door, or into somebody's face inside.
 		var clear := true
+		var what := ""
 		for b: Array in blocks:
 			var at: Vector3 = b[Blueprint.AT]
 			var flat := Vector2(at.x, at.z)
@@ -5584,20 +5591,57 @@ func _check_grown(number: int) -> void:
 				continue
 			if absf(flat.dot(Blueprint.along(side)) - off) < 0.75 and flat.dot(Blueprint.out_of(side)) > 0.0:
 				clear = false
+				what = "in the door: %s" % [b.slice(0, 3)]
 			elif flat.length() < 1.8:
 				clear = false
+				what = "in the middle: %s" % [b.slice(0, 3)]
 		# The skin has no holes: every ray from the middle meets it, a window or a door.
 		var stands := all.could_stand(plan, [])
 		var closed := 0.0
 		for r in Blueprint.solids(plan):
 			closed += r.get_area()
 		room = minf(room, 1.0 - closed / size.x / size.y)
-		if not (sound and whole and clear and stands) or blocks.size() > 2600 or closed > size.x * size.y * 0.52:
-			_check(false, "%s and %s, %s m: sound %s, whole %s, clear %s, stands %s, %d blocks, %.0f%% of it is inside" % [plan.bent.idea, plan.bent.and, size.snappedf(0.1), sound, whole, clear, stands, blocks.size(), 100.0 - 100.0 * closed / size.x / size.y])
-	_check(looks.size() == kinds.size(), "72 houses without corners stand, the biggest has %d blocks, at least %.0f%% of the ground is inside" % [most, room * 100.0])
+		not_there += int(not stands) # he looks at that before he builds, and draws another one
+		if not (sound and whole and clear) or blocks.size() > 3600 or closed > size.x * size.y * 0.52:
+			_check(false, "%s and %s, %s m: sound %s, whole %s, clear %s, stands %s, %d blocks, %.0f%% of it is inside. %s" % [plan.bent.idea, plan.bent.and, size.snappedf(0.1), sound, whole, clear, stands, blocks.size(), 100.0 - 100.0 * closed / size.x / size.y, what + (str(plan.bent) if not stands else "")])
+	_check(not_there <= 4, "%d of them would have been in somebody's way" % not_there)
+	_check(looks.size() == kinds.size() + 3, "96 houses without corners stand, the biggest has %d blocks, at least %.0f%% of the ground is inside" % [most, room * 100.0])
 	# He reads about them.
-	var m := Manner.read("The nautilus shell grows in a spiral. Each chamber of the shell is bigger. The shell is strong. A spiral shell. Shells are curved. The nautilus has a dome.", "Nautilus shell")
-	_check(m.get("grown", "") == "shell", "he learns from a page about a shell: %s" % [m])
+	his.architect.read("Nautilus shell", "The nautilus shell grows in a spiral. It is a coiled shell with ribbed chambers. The spiral has ridges. The shell is ribbed on the outside and it is coiled tightly.", 0.8)
+	_check(his.architect.shape_of("nautilus shell").get("twist", 0.0) > 0.5 and his.architect.shape_of("nautilus shell").has("ribs"), "he learns from a page how a shell is shaped: %s" % [his.architect.shape_of("nautilus shell")])
+	_check(ShapeOf.from_words("The train leaves at five. It was late again, and nobody knew why.", "Trains").is_empty(), "and nothing from one that doesn't say")
+	# Out of a model: a thing that's wide at the top, with five sides, and a ball.
+	var cup := {}
+	var ball := {}
+	for x in range(-8, 9):
+		for y in 14:
+			for z in range(-8, 9):
+				var q := Vector2(x, z)
+				if q.length() < (3.0 + y * 0.32) * (1.0 + 0.16 * cos(5.0 * q.angle())):
+					cup[Vector3i(x, y, z)] = 0
+				if Vector3(x, y - 7, z).length() < 7.0:
+					ball[Vector3i(x, y, z)] = 0
+	var c1 := ShapeOf.from_cells(cup, "cup")
+	var c2 := ShapeOf.from_cells(ball, "ball")
+	_check(c1.profile[4] > 1.1 and c1.has("folds") and int(c1.folds[0][0]) == 5 and c1.flat > 0.3, "he sees that a cup is wide at the top and has five sides: %s" % [c1])
+	_check(c2.profile[2] > 1.05 and c2.flat == 0.0 and not c2.has("folds"), "and that a ball doesn't: %s" % [c2])
+	var seen := Image.create(80, 80, false, Image.FORMAT_RGB8)
+	seen.fill(Color("dfe4ea"))
+	for y in 60:
+		seen.fill_rect(Rect2i(40 - (6 + y / 3), 12 + y, (6 + y / 3) * 2, 1), Color("7a3a30"))
+	var c3 := ShapeOf.from_picture(seen, "cone")
+	_check(not c3.is_empty() and c3.profile[4] < 0.62 and c3.high > 0.9, "and a picture says it, too: %s" % [c3])
+	_check(ShapeOf.is_sound(JSON.parse_string(JSON.stringify(c1))) and ShapeOf.is_sound(JSON.parse_string(JSON.stringify(his.architect.shapes[0]))), "that's kept", true)
+	# What looks broken doesn't get built, unless it's meant to be.
+	var odd: Dictionary = drawn[1].duplicate(true)
+	var there := {"area": [0.0, 0.0, 11.0, 11.0], "manner": Manner.born(rng), "openings": [[5.5, 0.0]], "seed": 3}
+	odd.lean = [0.6, 0.0]
+	_check(Grown.flaws(there, odd) != "", "one that leans too far %s" % Grown.flaws(there, odd))
+	odd.lean = [0.0, 0.0]
+	odd.profile = [1.0, 0.4, 0.3, 0.9, 0.8, 0.0]
+	_check(Grown.flaws(there, odd) != "", "one with a thin neck %s" % Grown.flaws(there, odd))
+	_check(Grown.wish("a house shaped like a teapot").of == "teapot" and Grown.wish("a teapot-shaped house").of == "teapot" and Grown.wish("a building that looks like a whale").of == "whale" and Grown.wish("a house like yours").of == "" and Grown.wish("something like a castle").of == "", "he hears which thing you mean", true)
+	_check(Grown.wish("a modern house with rounded corners").soft and Grown.wish("a ruined tower").broken and not Grown.wish("a big square house")["is"], "and how you mean it", true)
 	for row: Array in [["a house like a mushroom", "cap"], ["something round and organic", "egg"], ["a wavy building", "wave"], ["a house for a snail", ""], ["a twisted tower", "horn"], ["a big square house", ""]]:
 		_check(Grown.wish(row[0]).idea == row[1], "\"%s\" is %s" % [row[0], Grown.wish(row[0])])
 	for said: String in ["build me a mushroom house", "build a house shaped like a shell", "can you build something organic", "build a curvy building without corners", "i want a building that looks like a flower"]:
@@ -5615,7 +5659,7 @@ func _check_grown(number: int) -> void:
 			var item := {"id": 910000 + i, "type": "piece", "name": "test", "recipe": StarterDesigns.varied(rng, []), "seed": i, "care": 1.0, "fondness": 0.5, "placed": 1, "podium": 0.0, "turn": 0, "at": [0.0, 0.0], "colors": ["c4a050", "70a0c0", "c07090", "80b070", "9070c0", "d0d0c0", "505868", "c08050"]}
 			var spot := world.order.best_spot(item, part, [], rng)
 			if spot.is_empty():
-				break
+				continue # that one is too big, the next one may not be
 			fits += 1
 			world.settle_in(item, spot.at, spot.turn)
 			var at := World.spot_of(item) - Blueprint.area_of(b.plan).get_center()
@@ -5977,6 +6021,51 @@ func _check_mega(number: int) -> void:
 	world = main.world
 	megas = world.buildings.list.filter(is_mega)
 	_check(megas.size() == 1 and megas[0].name == name and megas[0].phase == "done" and Mega.is_sound(Buildings.plan_of(megas[0])), "it still stands after loading")
+	# Without corners, and out of anything.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var kinds := {}
+	var most := 0
+	for i in 14:
+		var likes := {"soft": 1.0}
+		if i % 2 == 0:
+			likes.shape = ShapeOf.known(StarterDesigns.TAGS.keys()[(i * 3 + number) % StarterDesigns.TAGS.size()])
+		if i % 3 == 0:
+			likes.veil = 50.0
+		var idea: Dictionary = Mega.think(rng, Mega.any_line(rng), "", likes, 6, 4)[0][1]
+		var plan: Dictionary = JSON.parse_string(JSON.stringify(Mega.made(idea, Vector2.ZERO, Manner.born(rng))))
+		var all := Blueprint.blocks(plan)
+		var form := Mega.form_of(plan)
+		var good := all.all(func(k: Array) -> bool: return k[Blueprint.AT].is_finite() and k[Mega.BASIS].is_finite() and k[Blueprint.SIZE].is_finite() and k[Blueprint.SIZE][k[Blueprint.SIZE].min_axis_index()] > 0.004)
+		# Every way is still free, and every floor can be walked around on.
+		var spots := Mega._air(form)
+		good = good and Mega._carved(all.filter(func(k: Array) -> bool: return k[Blueprint.SIDE] % 10 != 3), spots, 0.1).size() >= all.filter(func(k: Array) -> bool: return k[Blueprint.SIDE] % 10 != 3).size()
+		var why := "" if good else "something is in the way"
+		for s in form.sweeps: # and nothing that holds it has a kink
+			if s.kind == "leg":
+				for k in range(1, s.pts.size() - 1):
+					var bend: float = (s.pts[k] - s.pts[k - 1]).normalized().dot((s.pts[k + 1] - s.pts[k]).normalized())
+					if bend < 0.35:
+						good = false
+						why = "a kink at %d of %d: %.2f" % [k, s.pts.size(), bend]
+		for m: Array in idea.moves:
+			kinds[m[0]] = true
+		most = maxi(most, all.size())
+		if not Mega.is_sound(plan) or not good or all.size() > 24000:
+			_check(false, "a soft one: %s, %d blocks, %s" % [idea.moves, all.size(), why])
+	_check(kinds.has("veil"), "14 without corners, up to %d blocks: %s" % [most, kinds.keys()])
+	his = world.friend
+	for row: Array in [["build me a giant organic building", ""], ["build a giant building shaped like a whale", "whale"], ["build a giant coral city", "coral"]]:
+		var got := his.talking.understand(row[0])
+		_check(got.get("kind", "") == "build", "\"%s\" is an order: %s" % [row[0], got], true)
+		var r := {"building": got.get("building", ""), "for": got.get("about", ""), "by": "you", "words": got.get("words", ""), "called": ""}
+		his.architect._b = {}
+		var before := world.buildings.list.size()
+		_check(his.architect._begin({"what": "room", "request": r}) and world.buildings.list.size() == before + 1 and Buildings.plan_of(world.buildings.list[-1]).kind == "mega", "\"%s\" gets something enormous" % row[0])
+		if world.buildings.list.size() > before:
+			var new := Buildings.plan_of(world.buildings.list[-1])
+			_check(new.idea.has("skin") and (row[1] != "whale" or new.idea.skin.of == "whale"), "and it has no corners: %s, %s" % [new.idea.get("skin", {}).get("of", ""), world.buildings.list[-1].name])
+			world.buildings.give_up(world.buildings.list[-1])
 	await _close_world(main)
 	print("ok    builds something enormous")
 

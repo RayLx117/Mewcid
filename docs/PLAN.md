@@ -632,10 +632,14 @@ world turns out different and none gets stuck.
     a crank). He learns all three from pages and puts them together in his own way. You and the animals can ride them; ask him what one does and why ("build me a wind powered carousel").
     **The fastest way** (`movers.gd`, `gait.gd`): they know how long every way takes, moving walkways included, and take the quickest, over several belts if that helps. In a hurry they run: the cat gallops and is out of
     breath soon, the raccoon bounds, slower but for longer. Not everywhere: only when they want to be there fast, when they feel like it, or when you run.
-    **Houses without corners** (your message of December 23; `grown.gd`): one skin that is wall and roof at once, like a shell, an egg, a bud with petals, a beehive, a wave, a cave, a rib cage, a mushroom, a tree, a hill, a
-    horn, a pine cone, or two of them mixed. He draws 24, throws out what wouldn't hold, and can tell you why it stands. About every third house of his own is one; you can ask ("something organic", "a house like a
-    mushroom", "make it square after all"), and pages about such things make him like them more.
-    *More of the same kind, still to do:* mega structures that grew (a tower like a tree with houses in its crown), bridges and arches in the same bent way, curved streets; houses of several bubbles that lean on each
+    **Houses without corners** (your messages of December 23; `grown.gd`): one skin that is wall and roof at once. *Soft-edge buildings* have rounded corners, long windows that go around, edges that roll over the roof.
+    *Free ones* are only numbers of his own. *Out of a thing:* `shape_of.gd` reads what makes the shape of anything, out of a model, a picture he saw on the web, or the words of a page (how wide where, how many
+    sides, does it turn, lean, have ribs), and that goes into a house, or two things mixed. Nothing is predesigned. What he knows is what has to be true: it carries its own weight, nobody lives in a thin neck, the
+    skin has no tears, there are room, windows, a door on the ground and walls to put things at. Every drawing is checked for that, the best is changed until it stops getting better, and none looks like the ones
+    before. Broken only on purpose: a ruin. Ask: "a house shaped like a teapot", "with soft edges", "a ruined tower". If he doesn't know the thing, he looks it up first.
+    **Giants without corners** (`soft_mega.gd`): the same for mega structures. The middle grows out of the ground like a trunk, floors flow out of it with a rolled edge, streets bend, nets of lines carry it and make
+    room where a street comes through, houses on it are round or not. "A giant organic building", "a giant building shaped like a whale".
+    *More of the same kind, still to do:* curved streets on the ground, statues and gardens from read shapes, too; houses of several bubbles that lean on each
     other; slides, a wheel in the wind that drives the belts, drawbridges, doors that open by themselves, lamps that follow you. Rooms designed from the inside the way the fronts are now. Terraces you can get up to.
 
 **Right after, or in between where it fits**

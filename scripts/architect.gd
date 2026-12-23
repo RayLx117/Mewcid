@@ -18,7 +18,7 @@ const HATS := ["measure", "sketch", "clear", "raise", "stand_back", "tea", "knoc
 const EVERY := 0.2             # seconds from one block to the next
 const KEEPS := 24              # manners he remembers
 const WORKS := ["Fountains", "Colossal statues", "Statues", "Sculptures", "Monuments and memorials", "Obelisks", "Monumental columns", "Triumphal arches", "Outdoor sculptures", "Animal sculptures", "Sculpture", "Land art", "Garden ornaments", "Roadside attractions", "Topiary", "Mechanisms (engineering)", "Simple machines", "Windmills", "Watermills", "Amusement rides", "Automata (mechanical)", "Mechanical musical instruments", "Vertical transport devices"] # and those of the big works, see monument.gd
-const TRADE := ["Architectural styles", "Architectural elements", "House types", "Garden features", "Rooms", "Buildings and structures by type", "Towers", "Bridges by structural type", "Vernacular architecture", "Novelty buildings", "Roofs", "Windows", "Architectural history", "Organic architecture", "Expressionist architecture", "Domes", "Art Nouveau architecture", "Animal shells", "Fungus morphology and anatomy", "Structures built by animals", "Biomimetics"] # the drawers out there his ideas come from, see roller.gd
+const TRADE := ["Architectural styles", "Architectural elements", "House types", "Garden features", "Rooms", "Buildings and structures by type", "Towers", "Bridges by structural type", "Vernacular architecture", "Novelty buildings", "Roofs", "Windows", "Architectural history", "Organic architecture", "Expressionist architecture", "Streamline Moderne architecture", "Futurist architecture", "Domes", "Art Nouveau architecture", "Animal shells", "Fungus morphology and anatomy", "Structures built by animals", "Biomimetics"] # the drawers out there his ideas come from, see roller.gd
 const GREENS := {"garden": "", "park": "wild", "orchard": "orchard", "maze": "maze", "labyrinth": "maze", "plaza": "square", "town square": "square", "meadow": "wild", "pond": "wild"} # orders that need no roof
 ## Big ones: [tiles wide, tiles deep, floors more, what is on top]
 const GRAND := {"tower": [5, 5, 3, ""], "skyscraper": [5, 5, 3, ""], "castle": [8, 8, 0, "turrets"], "palace": [8, 8, 1, "turrets"], "fortress": [8, 8, 0, "turrets"], "cathedral": [6, 9, 1, "clock"], "church": [6, 8, 0, "clock"],
@@ -29,6 +29,7 @@ const SIZES := [Vector2i(5, 8), Vector2i(8, 5), Vector2i(5, 5), Vector2i(8, 8)] 
 var manner := {}              # how he builds these days
 var _ideas: Array = []        # what came out of the drawers of his trade, still to look up
 var learned: Array = []       # what he took from pages and pictures: see Manner.read, the latest last
+var shapes: Array = []        # how things he saw are shaped, any things: see ShapeOf
 var works: Array = []         # big works he read about and hasn't built yet, see Monument.read
 var understands: Array[Dictionary] = [] # why very big things work, see Mega.understood
 var _high := {}                # on the way up or down one of them: {"path", "i", "back", "lift"}
@@ -238,6 +239,8 @@ func to_look_up() -> String:
 		about.append("%s architecture" % (r.building if r.get("building", "") != "" else r.for))
 	for m: Dictionary in learned.slice(-6):
 		about.append("%s building" % m.name)
+	if not shapes.is_empty():
+		about.append("%s shape" % shapes[_m._rng.randi() % shapes.size()].of)
 	if _m.craze.of() != "":
 		about.append("house shaped like %s" % Feelings.a(_m.craze.of()))
 	for what: String in [_big, _f().obsession]: # there must be a big one of that somewhere
@@ -256,6 +259,8 @@ func read(title: String, said: String, liking: float) -> bool:
 	if _his():
 		_heard_of(Monument.read(said, title), liking)
 		_understand(Mega.understood(said, title), liking)
+		if liking > 0.3:
+			_saw_shape(ShapeOf.from_words(said, title), liking)
 	var new := Manner.read(said, title)
 	if not _his() or new.is_empty() or (new.size() < 4 and liking < 0.6): # only a word in passing
 		return false
@@ -498,6 +503,14 @@ func _go_on() -> bool:
 	_flaw = -1
 	if _b.is_empty() and not _all().requests.is_empty() and _m._can_surf():
 		var r: Dictionary = _all().requests[0]
+		var like: String = Grown.wish(r.get("words", "")).of
+		if like != "" and int(r.get("sought", 0)) < 4 and shape_of(like).is_empty() and _m._can_surf(): # he has never seen one of those
+			r.sought = int(r.get("sought", 0)) + 1
+			r.looked = true
+			_since.build = _f().age - 400.0
+			_m.go_surfing(like)
+			_m.errand.hurry = true
+			return true
 		if r.by == "you" and not r.has("looked") and not r.has("change"): # he looks at some real ones first
 			r.looked = true
 			_since.build = _f().age - 400.0
@@ -551,7 +564,8 @@ func _begin(job: Dictionary) -> bool:
 			if not _m._order.wanted.is_empty():
 				_m._order.wanted = _m._order.wanted.duplicate()
 				_stop_wanting.call_deferred()
-			if Mega.is_order(r.get("building", "")) and _new_mega(r):
+			var enormous: bool = r.get("building", "") in ["building", "tower", "city"] and size_in(r.get("words", "")) == 2 and Grown.wish(r.get("words", ""))["is"] # "a giant building like a whale"
+			if (enormous or Mega.is_order(r.get("building", ""))) and _new_mega(r):
 				return true
 			if Movers.is_order(r.get("building", "")):
 				return _new_belts(_street_for(r), r.by, YourWords._has("\\b(?:all|every|everywhere|each)\\b", r.words) != null)
@@ -897,6 +911,11 @@ func _new_mega(request: Dictionary) -> bool:
 			from = u
 	# a line out of something it's about, or that somebody here loves
 	var about: String = request.get("for", "") if request.get("for", "") != request.get("building", "") else ""
+	var words: String = request.get("words", "") if request.get("words", "") != "" else request.get("building", "")
+	var said := Grown.wish(words)
+	if about == "":
+		var named := YourWords._has("^(?:giant|gigantic|enormous|massive|colossal) (\\w+) city$", request.get("building", ""))
+		about = said.of if said.of != "" or named == null or said["is"] else named.get_string(1)
 	var line := []
 	var line_of := ""
 	for what: String in [about, f.obsession, world.mind.feelings.obsession]:
@@ -907,6 +926,10 @@ func _new_mega(request: Dictionary) -> bool:
 				break
 	if line.is_empty():
 		line = Mega.any_line(rng)
+	var start := _starts_from(about, words) # soft or not, and out of what
+	if not start.from.is_empty() and (about != "" or rng.randf() < 0.7):
+		likes.shape = start.from[0] if start.from.size() < 2 else ShapeOf.together(start.from[0], start.from[1])
+	likes.soft = 0.0 if said.not else (1.0 if said["is"] or likes.has("shape") and about != "" else (0.75 if likes.has("shape") else 0.4))
 	var all := Mega.think(rng, line, line_of, likes)
 	var idea := {}
 	var form: Mega.Form
@@ -945,11 +968,13 @@ func _new_mega(request: Dictionary) -> bool:
 static func _name_for(form: Mega.Form, line_of: String) -> String:
 	var kinds: Array = form.idea.moves.map(func(m: Array) -> String: return m[0])
 	var names := {"hang": ["the upside-down town", "the hanging quarter"], "halo": ["the round street", "the crown road", "the ring"], "ribbon": ["the long way up", "the road around it"], "leap": ["the big jump", "the bow"], "gather": ["the held breath", "the tall gathering"],
-		"terrace": ["the hill on stilts", "the mountain"], "reach": ["the reaching tower", "the far floors"], "lean": ["the leaning ones", "the friends"], "drum": ["the hollow one", "the tall drum"], "ribs": ["the whale street", "the rib road"], "span": ["the street between", "the two and the street"], "hall": ["the high quarter", "the stacked town"]}
+		"terrace": ["the hill on stilts", "the mountain"], "veil": ["the net", "the big cocoon", "the tower with eyes"], "reach": ["the reaching tower", "the far floors"], "lean": ["the leaning ones", "the friends"], "drum": ["the hollow one", "the tall drum"], "ribs": ["the whale street", "the rib road"], "span": ["the street between", "the two and the street"], "hall": ["the high quarter", "the stacked town"]}
 	var out: Array = []
 	for k: String in names:
 		if kinds.has(k):
 			out.append_array(names[k])
+	if form.idea.get("skin", {}).get("of", "") != "":
+		out.append_array(["the big %s" % form.idea.skin.of, "%s heights" % form.idea.skin.of])
 	if line_of != "":
 		out.append_array(["the %s towers" % line_of, "%s heights" % line_of])
 	return out[int(form.idea.seed) % out.size()] if not out.is_empty() else "the tall one"
@@ -1046,7 +1071,7 @@ func redraw(b: Dictionary, words: String) -> bool:
 		if bent.not:
 			plan.erase("bent")
 		if plan.has("bent"):
-			plan.bent = Grown.changed(plan, words, rng)
+			plan.bent = Grown.changed(plan, words, rng, [shape_of(bent.of)] if bent.of != "" and not shape_of(bent.of).is_empty() else [])
 		else:
 			if bent["is"]: # there's no second floor in one of those
 				plan.merge({"loft": {}, "top": "", "sort": "house"}, true)
@@ -1140,18 +1165,103 @@ func _draw_house(p: Dictionary, about: String, high := false) -> Dictionary:
 	return {}
 
 
-## Should this one have no corners? When you or the cat say so, always. Otherwise he likes them, and more so the more he read about them.
+## Should this one have no hard corners? When you or the cat say so, always. Otherwise he likes them, and more so the more he saw.
 func _wants_curves(about: String) -> bool:
 	var asked := Grown.wish(_ordered.get("words", ""))
 	if asked["is"] or asked.not:
 		return asked["is"]
 	if _ordered.has("high") or _ordered.has("home") or _ordered.get("building", "") != "" and GRAND.has(_ordered.building) and _m._rng.randf() < 0.6: # a big picture needs a straight wall
 		return false
-	if about != "" and Grown.wish(about).idea != "":
-		return _m._rng.randf() < 0.8
-	var read := learned.filter(func(m: Dictionary) -> bool: return m.has("grown")).size()
+	if about != "" and (Grown.wish(about).idea != "" or not shape_of(about).is_empty()) and _m._rng.randf() < 0.5:
+		return true
+	var read := learned.filter(func(m: Dictionary) -> bool: return m.has("grown")).size() + shapes.size() / 3
 	var lately := _all().list.slice(-2).filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).has("bent")).size()
-	return _m._rng.randf() < 0.36 + minf(read * 0.06, 0.24) - lately * 0.16
+	return _m._rng.randf() < 0.36 + minf(read * 0.05, 0.24) - lately * 0.16
+
+
+## Everything he knows about how that thing is shaped: from its model, from pictures, from what a page said. {} if he never saw one.
+func shape_of(what: String) -> Dictionary:
+	var out := ShapeOf.known(what)
+	for s: Dictionary in shapes:
+		if s.of.to_lower() == what.to_lower() or not out.is_empty() and s.of.to_lower() == out.of.to_lower():
+			out = ShapeOf.together(out, s)
+	return out
+
+
+## He saw how something is shaped. Whatever it was: one day it may be how a house is shaped.
+func _saw_shape(new: Dictionary, liking: float) -> void:
+	if new.is_empty() or not _his() or not Gate.kind_words(new.of):
+		return
+	for i in shapes.size():
+		if shapes[i].of.to_lower() == new.of.to_lower():
+			new = ShapeOf.together(shapes[i], new)
+			new.liking = maxf(liking, shapes[i].get("liking", 0.0))
+			shapes[i] = new
+			return
+	new.liking = snappedf(liking, 0.01)
+	shapes.append(new)
+	if shapes.size() > KEEPS: # the one he liked least goes
+		var least := 0
+		for i in shapes.size() - 1:
+			if shapes[i].liking < shapes[least].liking:
+				least = i
+		shapes.remove_at(least)
+	if not new.saw.is_empty() and _m.senses.ready_for("saw a shape", 700.0):
+		_f().feel("he looked at how something is shaped", {"interest": 0.2, "joy": 0.05}, "\"%s\". I looked at it for a while, and %s. A house could do that.|I don't care what \"%s\" is for. But %s, and I keep thinking about that with a door in it." % [new.of, new.saw[0], new.of, new.saw[-1]])
+
+
+## A picture of any thing, not only of buildings.
+func notices(picture: Image, name: String, liking: float) -> void:
+	if name != "" and _his():
+		_saw_shape(ShapeOf.from_picture(picture, Gate.cut(name, 40)), liking)
+
+
+## Where the next one starts: what you said, what it's for, something he saw, or nothing at all.
+func _starts_from(about: String, words: String) -> Dictionary:
+	var rng := _m._rng
+	var asked := Grown.wish(words)
+	var out := {"idea": asked.idea, "soft": asked.soft, "broken": asked.broken, "from": []}
+	if asked.of != "":
+		var s := shape_of(asked.of)
+		if not s.is_empty():
+			out.from = [s]
+		elif asked.idea == "":
+			out.soft = true
+		return out
+	if asked.idea != "" or asked.soft:
+		return out
+	if about != "":
+		var s := shape_of(about)
+		if not s.is_empty() and rng.randf() < 0.65:
+			out.from = [s]
+			return out
+		if Grown.wish(about).idea != "" and rng.randf() < 0.6:
+			out.idea = Grown.wish(about).idea
+			return out
+	if asked["is"]:
+		out.soft = not asked.broken and rng.randf() < 0.65 or asked.broken and rng.randf() < 0.3
+		return out
+	var way := rng.randf()
+	if way < 0.45:
+		var could := shapes.duplicate()
+		var names := [_f().obsession, _m._world.mind.feelings.obsession]
+		for item in _m._world.items: # whatever stands around here
+			if item.type == "piece" and rng.randf() < 0.3 and names.size() < 9:
+				names.append(World.name_of(item))
+		for name: String in names:
+			var s := shape_of(name)
+			if not s.is_empty():
+				could.append(s)
+		if not could.is_empty():
+			out.from = [could[rng.randi() % could.size()]]
+			var other: Dictionary = could[rng.randi() % could.size()]
+			if other.of != out.from[0].of and rng.randf() < 0.5:
+				out.from.append(other)
+			out.soft = rng.randf() < 0.45
+			return out
+	out.soft = way < 0.8
+	out.broken = way > 0.97 and _ordered.is_empty() and built > 3
+	return out
 
 
 ## Bends it. Nothing changes if it can't be.
@@ -1159,22 +1269,21 @@ func _grow(plan: Dictionary, about: String, words: String) -> void:
 	plan.erase("bent")
 	if not Grown.can_have(plan):
 		return
-	var likes := {}
-	for m: Dictionary in learned:
-		if m.get("grown", "") is String and m.get("grown", "") != "":
-			likes[m.grown] = minf(likes.get(m.grown, 0.0) + 0.15, 0.6)
-	for b in _all().list: # each one is new
+	var before := [] # each one is new
+	for b in _all().list:
 		var g: Dictionary = Buildings.plan_of(b).get("bent", {})
 		if not g.is_empty() and Buildings.plan_of(b).seed != plan.seed:
-			likes[g.idea] = likes.get(g.idea, 0.0) - 0.7
-	if plan.get("rise", 0) > 1:
-		likes.horn = likes.get("horn", 0.0) + 0.5
-	var idea: String = Grown.wish(words).idea
-	if idea == "" and about != "":
-		idea = Grown.wish(about).idea
+			before.append(g)
 	plan.erase("front")
 	plan.quirks = [] # the whole house is one
-	plan.bent = Grown.think(plan, _m._rng, idea, likes)
+	var from := _starts_from(about, words)
+	plan.bent = Grown.think(plan, _m._rng, from, before.slice(-8))
+	if not from.from.is_empty() and Manner.read(words, "").get("colors", []).is_empty() and _m._rng.randf() < 0.6: # and something of its colors
+		var card: String = from.from[0].of if Cards.can_make(from.from[0].of) else Cards.named(from.from[0].of)
+		if card != "" and Cards.can_make(card):
+			var colors := Design.colors_of(Cards.recipe(card))
+			if colors.size() >= 4:
+				plan.manner.colors = colors.slice(0, 4).map(func(c: Color) -> String: return c.to_html(false))
 
 
 ## How it looks from outside. He thinks about what he read, about what you said, and about what stands here already.
@@ -2343,7 +2452,7 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
+	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "shapes": shapes.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
 
 
 func from_data(d: Variant) -> void:
@@ -2364,6 +2473,10 @@ func from_data(d: Variant) -> void:
 		for u: Variant in d.understands:
 			if Mega.is_understood(u) and u.get("liking") is float and understands.size() < KEEPS:
 				understands.append(u)
+	if d.get("shapes") is Array:
+		for s: Variant in d.shapes:
+			if ShapeOf.is_sound(s) and Gate.kind_words(s.of) and s.get("liking") is float and shapes.size() < KEEPS:
+				shapes.append(s)
 	if d.get("learned") is Array:
 		for m: Variant in d.learned:
 			if m is Dictionary and m.get("name") is String and m.get("why") is Dictionary and _can_be_used(m):

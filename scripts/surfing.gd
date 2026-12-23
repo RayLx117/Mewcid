@@ -1935,6 +1935,8 @@ func _keep_picture(name: String, title: String) -> String:
 		if piece:
 			_piece = piece
 			_mind._imagining.saw_scene(pick.words, _liking)
+			if _liking > 0.45:
+				_mind.architect.notices(piece, name if name != "" else picture_name(pick.words, title), _liking)
 			if not Manner.read(pick.words, title).is_empty(): # a building
 				_mind.architect.see(piece, title, _liking)
 			if Hand.is_art(_page):
