@@ -46,6 +46,7 @@ const FILES := [
 	"https://cdn.freesound.org/previews/",
 	"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/",
 	ModelShelf.FILES,
+	Web.LISTS,
 ]
 const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public domain|pd|cc[ -]by([ -]sa)?([ -][\\d.]+)?|by|by-sa|pdm|no restrictions)"
 

@@ -74,7 +74,7 @@ Always end with `kit.done()` in some way: it's true when the animal had enough o
 
 ## The world
 
-Metres, y is up, the floor is flat at y = 0. Angle 0 looks to -Z; angles grow to the left. The cat is about 1.8 m tall and 2 m long, its back at 1.3 m. Things are 0.5 to 3 m, made of 10 cm cubes, and stand 1.5 m or more apart. Style: soft, calm, a little dreamy. No violence, nothing scary, no money, no text on screen.
+Metres, y is up, the floor is flat at y = 0. Angle 0 looks to -Z; angles grow to the left. The cat is about 1.8 m tall and 2 m long, its back at 1.3 m. Things are 0.5 to 3 m, made of 10 cm cubes, and stand 1.5 m or more apart. Style: soft and a little dreamy, unless the wish asks for something else. Guns, fights, shooters, monsters and scares are fine when somebody wants them: things here are made of soft blocks, and whoever goes down can be helped up again or gets up by themselves, nobody is gone for good. No real money, no text on screen.
 
 `thing` below is a number: above 0 for things in the world, below 0 for parts you made. 0 is nothing. The one doing it can be the cat, the raccoon **or the player**, and the same script serves all three.
 

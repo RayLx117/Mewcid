@@ -35,6 +35,9 @@ static var stand_in: Callable
 
 static var theirs := "Brave"        # where the animals search
 static var yours_is := "Google"     # and where you do
+const LISTS := "https://easylist.to/easylist/"
+const LIST_NAMES := ["easylist.txt", "easyprivacy.txt"]
+const LISTS_HERE := "user://ad_lists"
 static var careful := false        # the search engines' own safe mode
 static var _private: RegEx
 static var _name: RegEx
@@ -211,6 +214,23 @@ func give_back(who: String) -> void:
 		_idle = 0.0
 
 
+## The big lists every ad blocker uses, kept up by people who do nothing else. Each game gets its own copy from them, new every
+## month. The browser reads them when it starts, so what comes in now counts from the next start on.
+static func fetch_the_lists(services: Services) -> void:
+	for name: String in LIST_NAMES:
+		services.ask_file(LISTS + name, func(bytes: PackedByteArray) -> void:
+			if not is_a_list(bytes):
+				return
+			DirAccess.make_dir_recursive_absolute(LISTS_HERE)
+			var file := FileAccess.open(LISTS_HERE.path_join(name), FileAccess.WRITE)
+			if file:
+				file.store_buffer(bytes))
+
+
+static func is_a_list(bytes: PackedByteArray) -> bool:
+	return bytes.size() > 50000 and bytes.size() < 12000000 and bytes.slice(0, 40).get_string_from_ascii().begins_with("[Adblock")
+
+
 ## The browser reads the list of what it must not load as a plain file, and in the finished game there is none: everything
 ## is packed into one. So a copy is laid beside the world first.
 static func _lay_out_the_rules() -> void:
@@ -221,6 +241,11 @@ static func _lay_out_the_rules() -> void:
 		push_warning("The list of ads couldn't be laid out: " + error_string(FileAccess.get_open_error()))
 		return
 	file.store_string(FileAccess.get_file_as_string("res://web/no_ads.txt"))
+	for name: String in LIST_NAMES:
+		var more := FileAccess.get_file_as_bytes(LISTS_HERE.path_join(name)) if FileAccess.file_exists(LISTS_HERE.path_join(name)) else PackedByteArray()
+		if is_a_list(more):
+			file.store_string("\n")
+			file.store_buffer(more)
 	file.close()
 	ProjectSettings.set_setting(RULES, ProjectSettings.globalize_path(copy))
 

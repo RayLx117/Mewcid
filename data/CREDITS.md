@@ -28,6 +28,7 @@ and every find remembers the page it came from.
 | [Terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | The ground of real places |
 | [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (with Freesound) | Recordings. Only ones that are free to use and change; who made it is written on the thing that uses it |
 | [The Session](https://thesession.org) | Folk tunes |
+| [EasyList and EasyPrivacy](https://easylist.to) (GPL 3 or CC BY-SA 3.0) | What ads look like, so the browser leaves them out. Not part of the game, each copy gets them from there |
 | [Open-Meteo](https://open-meteo.com) | Weather, waves, where places are |
 | [USGS](https://earthquake.usgs.gov) | Earthquakes |
 | [NOAA Space Weather](https://www.swpc.noaa.gov) | Storms on the sun |

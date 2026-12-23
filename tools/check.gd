@@ -1579,7 +1579,7 @@ func _check_surfing(number: int) -> void:
 	_check(bests > 12, "it brought something back %d times, learned %s" % [bests, str(Cards.mine.keys().slice(0, 6))])
 	_check(StandInBrowser.clicks > 60, "by clicking with a mouse, %d times" % StandInBrowser.clicks)
 	_check(world.words_read.size() > 40 and world.places_online.size() > 8, "remembers %d words and %d places" % [world.words_read.size(), world.places_online.size()])
-	var bad := StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("guns") or u.contains("login"))
+	var bad := StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("nasty") or u.contains("login"))
 	_check(bad.is_empty(), "never went where it shouldn't %s" % str(bad))
 	# What was kept, by you and by them.
 	var shelf := world.web.shelf
@@ -1684,7 +1684,7 @@ func _check_surfing(number: int) -> void:
 		var s := Surfing.new(mind, "tawny owl" if i % 2 else "https://www.nytimes.com/games/connections")
 		_surf(world, s)
 		s.leave()
-		opened += int(i % 2 == 0 or StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("/wiki/")))
+		opened += int(i % 2 == 0 or StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("/wiki/") or u.begins_with(ModelShelf.PAGES)))
 		var different := {}
 		went += StandInBrowser.visits.size()
 		for u: String in StandInBrowser.visits:
@@ -2651,7 +2651,18 @@ func _check_controls() -> void:
 		web._process(0.1)
 		computer._process(0.1)
 	var laid := str(ProjectSettings.get_setting("godot_cef/network/adblock_rules_path"))
-	_check(laid.is_absolute_path() and not laid.begins_with("res://") and FileAccess.get_file_as_string(laid) == FileAccess.get_file_as_string("res://web/no_ads.txt") and FileAccess.get_file_as_string(laid).length() > 500, "the browser finds the list of ads as a plain file")
+	_check(laid.is_absolute_path() and not laid.begins_with("res://") and FileAccess.get_file_as_string(laid).begins_with(FileAccess.get_file_as_string("res://web/no_ads.txt")) and FileAccess.get_file_as_string(laid).length() > 500, "the browser finds the list of ads as a plain file")
+	var asked_for := []
+	var before: Dictionary = Services.pretended
+	var big := "[Adblock Plus 2.0]\n" + "||ads.example.com^\n".repeat(4000)
+	Services.pretended = {"file": func(address: String) -> PackedByteArray:
+		asked_for.append(address)
+		return big.to_utf8_buffer() if address.ends_with("easylist.txt") else "<html>gone".to_utf8_buffer()}
+	Web.fetch_the_lists(main.world.services)
+	Services.pretended = before
+	Web._lay_out_the_rules()
+	_check(asked_for.size() == 2 and FileAccess.get_file_as_string(laid).ends_with(big) and not FileAccess.get_file_as_string(laid).contains("<html>"), "it gets the big lists by itself, and only takes what is a list")
+	DirAccess.remove_absolute(Web.LISTS_HERE.path_join("easylist.txt"))
 	_check(computer._shown[1] == web.picture() and computer._shown[2] == its._web.picture() and computer._shown[0] == null, "every side shows what is done there")
 	main.world.strain.is_slow = true
 	_check(not web.has_room("raccoon") and web.has_room("you"), "when it gets too much, they take turns")
@@ -4626,7 +4637,7 @@ func _check_inner_life(number: int) -> void:
 	var said := "The sea otter is a marine mammal native to the coasts of the northern Pacific. Sea otters hold paws while they sleep. You can support sea otters here. A sea otter keeps a favorite stone in a pocket of skin. They eat urchins, crabs and clams all day. Log in to edit."
 	page.things.append({"kind": "link", "words": "sea otter diet", "to": "https://en.wikipedia.org/wiki/Sea_otter_diet", "at": Rect2(0, 40, 80, 20), "ad": false})
 	page.things.append({"kind": "link", "words": "privacy policy", "to": "https://en.wikipedia.org/wiki/Privacy", "at": Rect2(0, 60, 80, 20), "ad": false})
-	page.things.append({"kind": "link", "words": "sea otter guns", "to": "https://en.wikipedia.org/wiki/Guns", "at": Rect2(0, 80, 80, 20), "ad": false})
+	page.things.append({"kind": "link", "words": "sea otter porn", "to": "https://en.wikipedia.org/wiki/Porn", "at": Rect2(0, 80, 80, 20), "ad": false})
 	c.read(page, said, 0.5, "sea otter")
 	_check(c.of() == "" and c.next_errand() == "", "one page isn't enough for that")
 	for i in 3:

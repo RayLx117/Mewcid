@@ -106,6 +106,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(brain)
 	services.web = web
 	add_child(services)
+	if Web.exists() and not Services.pretend:
+		Web.fetch_the_lists(services)
 	roller.services = services
 	add_child(roller)
 	live.setup(self)
