@@ -138,7 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not try_it_too():
 					return
 			KEY_X:
-				if doing != "" or not take_away(main.get_node("Journal")._target.get("item", {})):
+				if doing != "" or not take_plan_back() and not take_away(main.get_node("Journal")._target.get("item", {})):
 					return
 			_:
 				if not _answer_key(event.physical_keycode):
@@ -539,6 +539,21 @@ func _drawn() -> Dictionary:
 
 
 ## Only what you made yourself.
+## What you began from a plan, and don't want there after all: the sheet is yours again.
+func take_plan_back() -> bool:
+	var eye: Camera3D = main.player.camera
+	var sites: YourSites = main.world.sites
+	var site := sites.aimed(eye.global_position, -eye.global_basis.z)
+	if site.is_empty() or site.has("b") and not site.b.has("yours"):
+		return false
+	if not main.world.pocket.any(func(p: Dictionary) -> bool: return p.is_empty()):
+		main.carrying.tell("your hands are full")
+		return true
+	var at := Transform3D(Basis(), site.at)
+	var sheet := sites.take_back(site)
+	return not sheet.is_empty() and main.carrying.take_sheet(sheet, at)
+
+
 func take_away(item: Dictionary) -> bool:
 	if item.is_empty() or World.maker_of(item) != "you":
 		return false

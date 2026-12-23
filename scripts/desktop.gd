@@ -3,14 +3,15 @@ extends Control
 ## What the screens show when somebody sits down: a small, plain desktop with a few apps and room for more.
 ##   Browser   the real web, see web.gd
 ##   Roller    a big number, and whatever the internet has under it, see roller.gd
+##   Printer   only for you: anything from a page, a file or a word becomes a sheet of paper, see print_shop.gd
 ##   Cat, Raccoon   only for you: what each of them wrote, is into, means to do and made. Read it, change it, cross it out, add to it.
 ## The animals use it with the same pointer as you. The apps about themselves don't open for them.
 
 signal landed(one: Dictionary)
 
-const APPS := ["browser", "roller", "cat", "raccoon"]
-const ONLY_YOURS := ["cat", "raccoon"]
-const NAMES := {"browser": "Browser", "roller": "Roller", "cat": "Cat", "raccoon": "Raccoon"}
+const APPS := ["browser", "roller", "printer", "cat", "raccoon"]
+const ONLY_YOURS := ["printer", "cat", "raccoon"]
+const NAMES := {"browser": "Browser", "roller": "Roller", "printer": "Printer", "cat": "Cat", "raccoon": "Raccoon"}
 const INK := Color("e9f1ff")
 const SOFT := Color("9fb0d8")
 const GOLD := Color("ffd36b")
@@ -23,6 +24,7 @@ const PAINTS := {"p": "ff8fc4", "y": "ffd36b", "g": "7fe3c4", "b": "8fb4ff", "w"
 const PICTURES := {
 	"browser": ["....gggg....", "..ggbbbgbb..", ".gggbbggbbb.", ".ggbbbgggbb.", "bbgbbbbggbbb", "bbbbbbbbgbbb", "bbbbggbbbbbb", "bbbggggbbbgb", ".bbbgggbbgg.", ".bbbggbbbgg.", "..bbgbbbgg..", "....bbbb...."],
 	"roller": ["............", ".pppppppppp.", ".pkkppppkkp.", ".pkkppppkkp.", ".vppppppppv.", ".vvvvkkvvvv.", ".bvvvkkvvvb.", ".bbbbbbbbbb.", ".bkkbbbbkkb.", ".gkkbbbbkkg.", ".gggggggggg.", "............"],
+	"printer": ["...wwwwww...", "...wbbbbw...", "...wbggbw...", ".vvvvvvvvvv.", "vvvvvvvvvvvv", "vkkkkkkkkypv", "vvvvvvvvvvvv", "ddwwwwwwwwdd", ".dwbbbbbbwd.", "..wbbwwbbw..", "..wbwbbwbw..", "..wwwwwwww.."],
 	"cat": [".p........y.", ".pp......yy.", ".pppggggyyy.", ".ppgggggyyb.", ".pgggggggbb.", ".gkkgggbkkb.", ".gkwggbbkwb.", ".ggggppbbbb.", ".vggggbbbbv.", ".vvgggbbbvv.", "..vvvbbbvv..", "............"],
 	"raccoon": [".g........o.", ".gg......oo.", ".gggssssooo.", "..ssssssss..", ".skkkssdkkd.", "skkwkssdkwkd", "skkkkssdkkkd", ".sskswwskss.", "..swwkkwws..", "...swwwws...", "....ssss....", "............"],
 }
@@ -60,6 +62,7 @@ var app := ""                  # "" is the desktop itself
 var result := {}               # what the roller shows
 var rolling := false
 var web: Web
+var shop: PrintShop             # while its window is open
 
 var _world: World
 var _home := Control.new()
@@ -102,7 +105,7 @@ func _init(of: Web) -> void:
 		var b := Button.new()
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(150 + (i % 4) * 215, 236)
+		b.position = Vector2(size.x * 0.5 - APPS.size() * 101.0 + i * 202.0 + 16.0, 236)
 		b.size = Vector2(170, 170)
 		b.pressed.connect(open_app.bind(name))
 		_home.add_child(b)
@@ -151,6 +154,10 @@ func open_app(name: String) -> void:
 			visible = false
 			web.show_page()
 		"roller": _build_roller()
+		"printer":
+			_open_window("Printer")
+			shop = PrintShop.new(self, _world)
+			_window.add_child(shop)
 		_: _build_book()
 
 
@@ -159,6 +166,7 @@ func _close() -> void:
 		_window.visible = false
 		_window.queue_free()
 	_window = null
+	shop = null
 	_rows = null
 	_spots = {}
 	_digits = []
@@ -223,6 +231,16 @@ func pass_time(delta: float) -> void:
 				_digits[i].text = (said[i] if said[i] != " " else "") if i < still else str(randi() % 10)
 			if still >= DIGITS:
 				_land()
+
+
+## The printer's window, whatever you were doing.
+func to_print() -> PrintShop:
+	if _world == null or not is_yours():
+		return null
+	visible = true
+	if shop == null:
+		open_app("printer")
+	return shop
 
 
 # --- The roller -----------------------------------------------------------------------------

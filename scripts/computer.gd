@@ -57,6 +57,11 @@ func _ready() -> void:
 		shape.shape.size = size
 		shape.position.y = size.y * 0.5
 		add_child(shape, false, Node.INTERNAL_MODE_BACK)
+	var printer := CollisionShape3D.new()
+	printer.shape = BoxShape3D.new()
+	printer.shape.size = Vector3(1.3, 1.5, 1.55)
+	printer.transform = Transform3D(Basis(Vector3.UP, Printer.CORNER), Basis(Vector3.UP, Printer.CORNER) * Vector3(0, 0.75, 3.15))
+	add_child(printer, false, Node.INTERNAL_MODE_BACK)
 
 
 func _process(delta: float) -> void:
@@ -166,6 +171,14 @@ func _build_body() -> void:
 		# A leg on each corner, thick and straight.
 		var corner := turn * Transform3D(Basis(Vector3.UP, PI * 0.25))
 		_beam(corner * Vector3(0, 0, 2.75), corner * Vector3(0, 3.6, 1.75), 0.55, 0.4, 0.4)
+	_side = 0 # the printer, in the corner between the front and the right side, see printer.gd
+	var there := Transform3D(Basis(Vector3.UP, Printer.CORNER))
+	_block(there * _at(Vector3(0, 0.42, 2.84)), Vector3(1.24, 0.84, 0.8), 0.34, LIGHTS)
+	_block(there * _at(Vector3(0, 1.2, 2.72), 0.06), Vector3(1.3, 0.42, 0.9), 0.52)
+	_block(there * _at(Vector3(0, 0.99, 2.82)), Vector3(0.86, 0.1, 0.68), 0.12)
+	_block(there * _at(Vector3(0, 0.87, 3.44), 0.05), Vector3(0.94, 0.05, 1.0), 0.46)
+	for s: float in [-0.49, 0.49]:
+		_block(there * _at(Vector3(s, 0.93, 3.44), 0.05), Vector3(0.05, 0.12, 1.0), 0.56)
 	_finish("Body")
 
 

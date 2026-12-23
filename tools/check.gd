@@ -90,6 +90,8 @@ func _run() -> void:
 		await _check_belts(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "machines"]:
 		await _check_machines(int(args[1]) if args.size() > 1 else 6)
+	if part in ["", "plans"]:
+		await _check_plans(number)
 	if part in ["", "grown"]:
 		await _check_grown(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "megas"]:
@@ -730,6 +732,240 @@ func _check_saying(number: int) -> void:
 	World.alone = true
 	await _close_world(main)
 	_clear_folder()
+
+
+## A plan out of the printer: put down, built with your finger on E, taken back, kept, and lived with.
+func _check_plans(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var names := ["lighthouse", "owl", "whale", "teapot", "snail", "boat", "tulip", "arch"].filter(func(n: String) -> bool: return Cards.can_make(n))
+	var made := {"thing": 0, "giant": 0, "house": 0}
+	var bad := []
+	var bent := 0
+	for name: String in names:
+		for kind: String in made:
+			for size in [0, 1, 2]:
+				var sheet := PlanSheet.made(kind, Cards.recipe(name), name, size, number * 13 + size)
+				if sheet.is_empty() or not World.is_sound(JSON.parse_string(JSON.stringify(sheet))):
+					bad.append("%s %s %d" % [kind, name, size])
+					continue
+				made[kind] += 1
+				if kind == "house":
+					bent += int(sheet.next.has("bent"))
+				if sheet.has("next"):
+					for side in 4: # it may look any way
+						var there := PlanSheet.placed(sheet, Vector2(40, -30), side)
+						if not Blueprint.is_sound(there) or Blueprint.side_of(Blueprint.area_of(there), Vector2(there.openings[0][0], there.openings[0][1])) != side or there.has("bent") and not PlanSheet._is_right(there):
+							bad.append("%s %s turned %d: %s" % [kind, name, side, Grown.flaws(there, there.bent) if there.has("bent") else "?"])
+	_check(bad.is_empty(), "draws a plan of anything: %s, %d houses shaped like it %s" % [made, bent, str(bad.slice(0, 5)) if not bad.is_empty() else ""])
+	_check(PlanSheet.made("thing", {}, "x").is_empty() and not PlanSheet.is_sound({"as": "house", "kind": "x"}), "and none of nothing", true)
+	var picture := PlanSheet.drawn(PlanSheet.made("giant", Cards.recipe(names[0]), names[0]), 48, 48)
+	var white := 0
+	for x in 48:
+		for y in 48:
+			white += int(picture.get_pixel(x, y).get_luminance() > 0.7)
+	_check(white > 40, "with lines on it: %d dots" % white, true)
+
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	world.rng.seed = number
+	main.mind.use_rng_seed(number)
+	main.panel.visible = false
+	for m in world.minds():
+		m.with_pictures = false
+		m.set_process(false)
+	var live := func(steps: int, done := func() -> bool: return false) -> int:
+		for i in steps:
+			if done.call():
+				return i
+			for m in world.minds():
+				m.tick(CatMind.STEP)
+			world.sites._process(CatMind.STEP)
+			if world.web.is_busy():
+				world.web._process(CatMind.STEP)
+		return steps
+	if world.friend == null:
+		world.arrive()
+	world.friend.with_pictures = false
+	world.friend.set_process(false)
+	live.call(600)
+	var sites := world.sites
+	var c: Carrying = main.carrying
+	var look := func(at: Vector3) -> void:
+		main.player.rotation.y = atan2(-(at.x - main.player.position.x), -(at.z - main.player.position.z))
+		main.player.camera.rotation = Vector3(atan2(at.y - 1.5, Vector2(at.x - main.player.position.x, at.z - main.player.position.z).length()), 0, 0)
+		main.player.force_update_transform()
+	var did := {}
+	var slow := 0
+	for kind: String in ["thing", "giant", "house"]:
+		var sheet := PlanSheet.made(kind, Cards.recipe(names[number % names.size()]), "my " + names[number % names.size()], 0, number)
+		var put := false
+		for turn in 60:
+			var way := Vector2.from_angle(turn * 0.7)
+			var free: Vector2 = world.ground.nearest_free(way * (20.0 + turn * 0.6))
+			main.player.position = Vector3(free.x, 0, free.y)
+			world.pocket[c.chosen] = sheet
+			look.call(Vector3(free.x + way.x * (2.2 if kind == "thing" else 9.0), 0, free.y + way.y * (2.2 if kind == "thing" else 9.0)))
+			var from := Time.get_ticks_usec()
+			var to := c.planned()
+			OS.delay_msec(95)
+			to = c.planned()
+			slow = maxi(slow, Time.get_ticks_usec() - from - 95000)
+			if not to.is_empty() and to.ok:
+				put = c.put_down()
+				break
+		_check(put and c.held().is_empty(), "a plan of a %s is put down" % kind, true)
+		if not put:
+			continue
+		var eye: Camera3D = main.player.camera
+		var site := sites.aimed(eye.global_position, -eye.global_basis.z)
+		_check(not site.is_empty(), "one sees that there is something to build", true)
+		var again := sites.take_back(site) # changed your mind
+		_check(World.is_sound(again) and sites.list.is_empty() and sites.aimed(eye.global_position, -eye.global_basis.z).is_empty(), "%s: the sheet can be taken back" % kind, true)
+		world.pocket[c.chosen] = again
+		c.planned()
+		OS.delay_msec(95)
+		_check(c.put_down(), "%s: and put down again" % kind, true)
+		site = sites.aimed(eye.global_position, -eye.global_basis.z)
+		if site.is_empty():
+			_check(false, "%s: nothing there" % kind)
+			continue
+		main.e_box.is_held = func() -> bool: return true
+		main.e_box._process(CatMind.STEP)
+		var steps := 0
+		_check(main.e_box.now.get("kind", "") == "site" and main.e_box.press(), "%s: E is about it" % kind, true)
+		main.e_box._process(CatMind.STEP)
+		for i in 60: # and you let go in the middle
+			main.e_box._process(CatMind.STEP)
+			live.call(1)
+			steps += 1
+		main.e_box.is_held = func() -> bool: return false
+		main.e_box._process(CatMind.STEP)
+		var half: float = sites.share(site)
+		live.call(100)
+		_check(half > 0.05 and half < 0.9 and sites.share(site) - half < 0.35 and not main.e_box._down, "%s: %d%% stands when you let go, and waits" % [kind, roundi(half * 100)], true)
+		main.e_box.is_held = func() -> bool: return true
+		main.e_box.press()
+		var was := sites.built
+		while steps < 4000 and sites.built == was:
+			main.e_box._process(CatMind.STEP)
+			live.call(1)
+			steps += 1
+			if not main.e_box._down and sites._still(site) and sites.share(site) < 1.0: # you looked away
+				main.e_box.start(site)
+			if steps % 200 == 199 and site.has("b"): # you walk around it
+				var free: Vector2 = world.ground.nearest_free(sites.area_of(site).get_center() + Vector2(sites.area_of(site).size.x * 0.5 + 2.0, 0).rotated(steps))
+				main.player.position = Vector3(free.x, 0, free.y)
+		did[kind] = snappedf(steps * CatMind.STEP, 0.1)
+		_check(sites.built == was + 1, "%s: built in %.0f s with your finger on E" % [kind, steps * CatMind.STEP])
+		if site.has("b"):
+			_check(site.b.phase == "done" and world.buildings.shown(site.b).is_solid_for(site.b.plan) and Order.keeper_of(world.order.part(int(site.b.part))) == "you", "%s: it stands, and the place is yours" % kind, true)
+	_check(world.items.any(func(i: Dictionary) -> bool: return World.maker_of(i) == "you" and i.get("called") == true), "the small one is a thing of yours now", true)
+	_check(slow < 500000, "looking for a place takes %.1f ms at most" % (slow / 1000.0))
+	# They look at it, he lays a way, and doesn't take your house for his.
+	var ways := func() -> int: return world.buildings.list.filter(func(b: Dictionary) -> bool: return b.has("built_by") and world.buildings.list.any(func(s: Dictionary) -> bool: return Buildings.plan_of(s).get("key", "") == "door %d" % int(b.part))).size()
+	live.call(110000, func() -> bool: return ways.call() >= 1 and world.items.any(func(i: Dictionary) -> bool: return World.maker_of(i) == "you" and i.has("seen")))
+	_check(ways.call() >= 1, "%d of your buildings got a way to the door" % ways.call())
+	_check(world.items.any(func(i: Dictionary) -> bool: return World.maker_of(i) == "you" and i.has("seen")), "somebody looked at what you built")
+	# He builds what you drew, the cat makes the small ones, and hands him the rest.
+	var gave := {"raccoon": PlanSheet.made("house", Cards.recipe("teapot"), "plan for him", 0, number), "cat": PlanSheet.made("giant", Cards.recipe("owl"), "plan too big", 0, number)}
+	for m in world.minds():
+		var waited: int = live.call(30000, func() -> bool: return m.is_free_for_you() and m.doing != "sleep")
+		m.feelings.you.hurt = 0.0
+		world.pocket[c.chosen] = gave[m.whose]
+		_check(c.give(m) and c.held().is_empty(), "the %s takes your plan after %.0f s" % [m.whose, waited * CatMind.STEP])
+	live.call(30000, func() -> bool: return world.mind.is_free_for_you() and world.mind.doing != "sleep")
+	world.pocket[c.chosen] = PlanSheet.made("thing", Cards.recipe("boat"), "little plan", 0, number)
+	_check(c.give(world.mind) and world.mind._presents.size() >= 1, "and the cat a small one, for itself")
+	var after := func(name: String) -> Array: return world.buildings.list.filter(func(b: Dictionary) -> bool: return b.name == name)
+	var kept_wish := JSON.stringify(world.buildings.to_data().requests)
+	live.call(60000, func() -> bool: return after.call("plan for him").size() + after.call("plan too big").size() >= 1)
+	_check(after.call("plan for him").size() + after.call("plan too big").size() >= 1 and kept_wish.contains("sheet"), "he began one of your plans: %s" % str(world.buildings.list.filter(func(b: Dictionary) -> bool: return b.name.begins_with("plan")).map(func(b: Dictionary) -> String: return "%s %s" % [b.name, b.phase])))
+	await _check_printer(main, number)
+	# Half built when the game is closed.
+	world.pocket[1] = PlanSheet.made("house", Cards.recipe(names[0]), names[0], 0, 5)
+	sites.start_small(PlanSheet.made("thing", Cards.recipe(names[0]), names[0], 0, 5), world.ground.nearest_free(Vector2(30, 30)), 1)
+	sites.list[0].step = 7
+	world.save()
+	var kept := JSON.stringify(sites.to_data())
+	main.queue_free()
+	await process_frame
+	main = _open_world()
+	await process_frame
+	_check(JSON.stringify(JSON.parse_string(JSON.stringify(main.world.sites.to_data()))) == JSON.stringify(JSON.parse_string(kept)) and main.world.pocket[1].get("type") == "plan" and main.world.buildings.list.filter(func(b: Dictionary) -> bool: return b.has("built_by")).size() == 2, "all of it is still there the next day")
+	main.queue_free()
+	await process_frame
+
+
+## The whole way: a picture on a page, the window, the paper, your hand.
+func _check_printer(main: Node, number: int) -> void:
+	var world: World = main.world
+	var journal: Node = main.get_node("Journal")
+	journal.sit_down(0, "printer")
+	var web: Web = world.web.at_side(0)
+	_check(web != null and web.desk.app == "printer" and web.desk.shop != null, "E at the empty printer opens its window")
+	if web == null:
+		return
+	web.open("https://www.citymuseum.org/sea-otter")
+	var shop: PrintShop = web.desk.shop
+	shop.look_for("lighthouse")
+	_check(not shop.item.is_empty() and shop.item.as == "thing", "a word: %s" % shop._says.text)
+	for kind: String in PrintShop.MADE:
+		for how in 3:
+			shop._choose(kind, how)
+			_check(World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "a lighthouse as %s %d: %s" % [kind, how, shop.told()], true)
+	var im := Image.create_empty(300, 260, false, Image.FORMAT_RGBA8)
+	im.fill(Color("dfeaf4"))
+	for y in range(40, 230):
+		for x in range(150 - 20 - y / 4, 150 + 20 + y / 4):
+			im.set_pixel(x, y, Color("c8402c") if (y / 30) % 2 == 0 else Color("ffd36b"))
+	web.pick_something()
+	_check(web._picker != null and web.is_on_page(), "one can point at something on a page")
+	web._picker.cut_out.emit(Rect2(40, 40, 300, 260), "red tent")
+	_check(web._picker == null and web.desk.shop != null, "and then it's at the printer")
+	shop = web.desk.shop
+	shop.take_picture(im, "red tent")
+	_check(not shop.item.is_empty() and shop.item.kind == "red tent", "a picture of a tent becomes %s: %s" % [shop.item.get("type", "nothing"), shop._says.text])
+	var before := world.printer.printed
+	var wanted := 0
+	for kind: String in ["picture", "thing", "giant", "house"]:
+		shop._choose(kind, 0)
+		shop.print_it()
+		wanted += 1
+	_check(world.printer.queue.size() == wanted, "%d sheets are waiting" % world.printer.queue.size(), true)
+	shop.take_file(PackedByteArray([1, 2, 3, 4]), "broken.glb")
+	_check(shop._says.text.begins_with("I can't read"), "a broken file: %s" % shop._says.text)
+	_check(Services.is_public("https://www.thingiverse.com/a.stl") and not Services.is_public("https://127.0.0.1/a.stl") and not Services.is_public("https://localhost/a") and not Services.is_public("http://example.org/a.glb") and not Services.is_public("https://nas.local/a.glb") and not Services.is_public("https://[::1]/a") and not Services.is_public("file:///etc/passwd") and not Services.is_public("https://example.org:8080/a"), "files only come from public places")
+	var rows := shop.copies()
+	_check(rows.size() > 3, "%d things here could be had twice" % rows.size())
+	for row: Array in rows.slice(0, 12):
+		row[1].call()
+		_check(not shop.item.is_empty() and World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "a copy of %s" % row[0], true)
+	var data: Variant = JSON.parse_string(JSON.stringify(world.printer.to_data()))
+	var other := Printer.new()
+	other.from_data(data)
+	_check(other.tray.size() == wanted, "what lies there is still there the next day")
+	other.free()
+	journal.stand_up()
+	for i in 200:
+		world.printer._process(0.1)
+	_check(world.printer.printed == before + wanted and world.printer.tray.size() == wanted, "%d sheets lie in the tray" % world.printer.tray.size())
+	world.pocket.fill({})
+	var at := world.printer.front()
+	main.player.position = Vector3(at.x, 0, at.z)
+	main.player.camera.global_position = Vector3(at.x, 1.5, at.z)
+	main.player.camera.look_at(world.printer.tray_at())
+	var there: Dictionary = main.e_box._at_the_printer(main.player.camera)
+	_check(there.get("kind") == "printer", "you see that something is there")
+	for i in wanted:
+		if there.has("then"):
+			there.then.call()
+	_check(world.printer.tray.is_empty() and world.pocket.filter(func(p: Dictionary) -> bool: return not p.is_empty()).size() == wanted, "and take them all")
+	for i in world.pocket.size():
+		if world.pocket[i].get("type") == "drawing":
+			main.carrying.choose(i)
+			_check(main.carrying.held().get("type") == "drawing" and World.is_handy(main.carrying.held()), "the picture is something to put up")
+	world.pocket.fill({})
 
 
 func _check_carrying(number: int) -> void:

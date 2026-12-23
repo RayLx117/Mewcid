@@ -75,8 +75,7 @@ func show_what_it_made() -> Dictionary:
 
 
 func you_are_busy() -> bool:
-	var hands := _hands()
-	return hands != null and hands.is_busy()
+	return _you_build()
 
 
 ## How easily it comes to you with something, below 0 to about 1.
@@ -99,7 +98,7 @@ func wish(w: Dictionary) -> void:
 		w.bring = 30.0
 		return
 	var hands := _hands()
-	if hands and hands.is_busy() and _m.senses.distance < 32.0 and _ago("beside") > 120.0: # it can hear that from far away
+	if _you_build() and _m.senses.distance < 32.0 and _ago("beside") > 120.0: # it can hear that from far away
 		w.beside = 16.0 * up.call(0.35 + 0.6 * f.you.curiosity + 0.6 * f.you.warmth + 0.3 * f.who.open + 0.3 * f.now.interest - f.you.hurt)
 	if reading != "" and is_reading() and _ago("read_along") > 240.0:
 		w.read_along = 14.0 * up.call(0.4 + 0.5 * f.you.warmth + 0.4 * f.you.curiosity + 0.3 * f.now.interest - f.you.hurt)
@@ -157,7 +156,7 @@ func start(what: String) -> bool:
 		"beside":
 			_guess = ["", 0.0]
 			_said_guess = ""
-			_go("beside_go", _next_to(_hands().spot(), 1.9) if _hands() and _hands().is_busy() else Vector2.INF)
+			_go("beside_go", _m._world.sites.beside(_m._here()) if _m._world.sites.is_building() else (_next_to(_hands().spot(), 1.9) if _hands() and _hands().is_busy() else Vector2.INF))
 		"read_along":
 			var side := _your_side()
 			if side < 0:
@@ -253,7 +252,10 @@ func tick(delta: float) -> void:
 	if _m.doing == "read_along" and _your_side() < 0:
 		_m._timer = 0.0
 	if _m.doing == "beside":
-		if hands == null or not hands.is_busy():
+		if _m._world.sites.is_building():
+			if fposmod(_m._timer, 6.0) < delta:
+				_watch_your_site()
+		elif hands == null or not hands.is_busy():
 			_m._timer = 0.0
 		elif fposmod(_m._timer, 6.0) < delta:
 			_wonder_what(hands)
@@ -262,6 +264,9 @@ func tick(delta: float) -> void:
 
 
 func look_at() -> Vector3:
+	if _m.doing == "beside" and _m._world.sites.is_building():
+		var c := _m._world.sites.spot()
+		return Vector3(c.x, 1.0, c.y)
 	if _m.doing == "beside" and _hands() and _hands().is_busy():
 		var p := _hands().spot()
 		return Vector3(p.x, 0.8, p.y)
@@ -374,6 +379,53 @@ func names_it_knows() -> Array:
 		if not out.has(name) and Vision.can_be_used(name):
 			out.append(name)
 	return out
+
+
+func _you_build() -> bool:
+	return _hands() != null and _hands().is_busy() or _m._world.sites.is_building()
+
+
+## You build from a plan: it knows what that is, it looked at the sheet. A friend throws you a block now and then.
+func _watch_your_site() -> void:
+	var f := _f()
+	var sites := _m._world.sites
+	var name := sites.what()
+	if name != "" and name != _said_guess:
+		_said_guess = name
+		if can_be_said(name):
+			_m._think_of([_m._shape(Cards.recipe(name)) if Cards.can_make(name) else _m._sign("!")])
+			f.say(("is that %s?|you're building %s.|%s? here? good." if _m.whose == "cat" else "%s. i see the plan.|so that will be %s.|%s. mind the corners.").replace("%s", Feelings.a(name.to_lower())), "idea", 0.8)
+	if _ago("lend") > 5.0 and f.you.trust + 0.4 * f.who.playful + 0.3 * f.who.kind > 0.4:
+		for i in 3 if _m.whose == "cat" else 6: # he can't help himself
+			sites.lend_a_paw(_m.cat.global_position + Vector3(0, 0.7, 0))
+		_m.cat.tap()
+		if _ago("lend") > 60.0:
+			f.feel("it helped you build", {"company": 0.2, "joy": 0.12, "you.warmth": 0.03}, "We build %s together. %s holds the plan, I throw the blocks." % [Feelings.a(name.to_lower()), Senses._first(f.your_name())])
+		_since.lend = f.age
+
+
+## Something big of yours is done.
+func you_built(b: Dictionary, name: String) -> void:
+	var f := _f()
+	var who := Senses._first(f.your_name())
+	var what := Feelings.a(name.to_lower())
+	believe("does:build", 1.0, 0.3)
+	var far := Blueprint.area_of(b.plan).get_center().distance_to(_m._here())
+	if _m.whose == "cat":
+		f.feel("you built something big", {"joy": 0.2, "interest": 0.3, "you.curiosity": 0.15, "you.warmth": 0.05}, "%s built %s. A real one, one can stand in front of it. I want to go and look." % [who, what] if b.plan.kind != "house" else "%s built %s, with a door. I went in. It smells of new blocks." % [who, what])
+	else:
+		f.feel("you built something big", {"interest": 0.35, "pride": 0.1, "you.curiosity": 0.2, "you.warmth": 0.05}, "%s built %s. Without me! I walked around it twice. It stands. I'll lay a way to it." % [who, what])
+	if far < 30.0:
+		_m.cat.hop = 0.6
+		if can_be_said(name):
+			f.say(("you made %s!|%s! it's so big.|can i go in?" if _m.whose == "cat" else "%s. it stands. respect.|not bad. who taught you that?|%s! i'll lay a way to it.").replace("%s", what), "joy", 0.9)
+
+
+## You lend him a hand at a site of his.
+func you_help(b: Dictionary) -> void:
+	var f := _f()
+	f.feel("you help him build", {"company": 0.25, "joy": 0.15, "you.warmth": 0.05, "you.trust": 0.03}, "%s helps me with %s. Two builders! It goes up twice as fast. I pretend that I had planned it that way." % [Senses._first(f.your_name()), "\"%s\"" % b.name if b.name != "" else "it"])
+	f.say("oh. thank you.|yes, that one goes there.|we're quick, us two.", "joy", 0.85)
 
 
 func _wonder_what(hands: YourHands) -> void:

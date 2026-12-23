@@ -40,8 +40,9 @@ func wish(w: Dictionary) -> void:
 		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
 	if _m.job.is_empty() and _ago("runner") > (600.0 if _m.whose == "cat" else 300.0) and not (_m.whose == "cat" and _m._world.friend) and (not _unfinished_hall().is_empty() or not _m._world.halls.worth_it(_m._order).is_empty()):
 		w.runner = 2.6 * (1.0 + clampf(_ago("runner") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.5 * f.who.tidy + 0.2 * f.now.calm)
-	if _ago("finish") > 900.0 and f.now.joy > -0.1 and not _ruin().is_empty():
-		w.finish = 1.7 * (1.0 + clampf(_ago("finish") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
+	var ruin := _ruin() if _ago("finish") > 240.0 else {}
+	if not ruin.is_empty() and (_ago("finish") > 900.0 and f.now.joy > -0.1 or ruin.has("for_you")):
+		w.finish = (7.0 if ruin.has("for_you") else 1.7) * (1.0 + clampf(_ago("finish") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.5 + 0.5 * f.who.patient + 0.4 * f.now.pride + 0.3 * f.now.joy)
 	if _ago("extend") > 1300.0 and not _loved().is_empty():
 		w.extend = 1.6 * (1.0 + clampf(_ago("extend") / Feelings.LONG_AGO, 0.0, 2.0)) * up.call(0.6 + 0.6 * f.now.interest + 0.3 * f.who.playful)
 	# It needs a change: everything here is known, or somebody hurt it, or it simply wonders what is out there.
@@ -282,6 +283,9 @@ func _floor_is_done() -> void:
 # --- Old things ----------------------------------------------------------------------------
 
 func _ruin() -> Dictionary:
+	for item in _m.mine(): # what was meant for you doesn't lie there for long
+		if item.has("unfinished") and item.has("for_you") and item.type == "piece" and not item.has("lifted") and _f().age - item.get("left_at", -1e6) > 240.0:
+			return item
 	for item in _m.mine():
 		if item.has("unfinished") and item.type == "piece" and not item.has("lifted") and _f().age - item.get("left_at", -1e6) > 2400.0 and _f().subjects.get(World.name_of(item), {}).get("fondness", 0.0) > -0.6:
 			return item

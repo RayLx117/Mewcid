@@ -113,6 +113,52 @@ func ask_file(address: String, done: Callable) -> void:
 		_waiting.append(["file", address, done])
 
 
+const PICKED := 48 * 1024 * 1024 # bytes, for a 3D file
+var _picking: HTTPRequest
+
+## A file you clicked on yourself, wherever it lies. It only gets read as a shape or a picture, never kept, never opened by anything else.
+## Only from public places, and also when they send it on to somewhere else.
+func fetch_picked(address: String, done: Callable) -> void:
+	if pretend:
+		done.call(pretended["file"].call(address) if pretended.has("file") else PackedByteArray())
+		return
+	if web and not web.on:
+		done.call(PackedByteArray())
+		return
+	if _picking == null:
+		_picking = HTTPRequest.new()
+		_picking.max_redirects = 0
+		_picking.timeout = 60.0
+		_picking.body_size_limit = PICKED
+		_picking.use_threads = true
+		add_child(_picking)
+		var proxy := OS.get_environment("HTTPS_PROXY").trim_prefix("http://").trim_suffix("/")
+		if proxy.get_slice_count(":") == 2 and not proxy.contains("@"):
+			_picking.set_https_proxy(proxy.get_slice(":", 0), int(proxy.get_slice(":", 1)))
+	_picking.cancel_request()
+	for hop in 6:
+		if not is_public(address) or _picking.request(address, ["User-Agent: " + WHO]) != OK:
+			break
+		var r: Array = await _picking.request_completed
+		if r[1] == 200 and r[0] == HTTPRequest.RESULT_SUCCESS:
+			done.call(r[3])
+			return
+		var next := ""
+		if r[1] in [301, 302, 303, 307, 308]:
+			for header: String in r[2]:
+				if header.to_lower().begins_with("location:"):
+					next = header.substr(9).strip_edges()
+		if next == "":
+			break
+		address = next if next.contains("://") else ("https:" + next if next.begins_with("//") else "https://" + address.get_slice("://", 1).get_slice("/", 0) + ("" if next.begins_with("/") else "/") + next)
+	done.call(PackedByteArray())
+
+
+## A real name out there, behind a lock. No numbers, and nothing of your own house.
+static func is_public(address: String) -> bool:
+	return address.begins_with("https://") and address.length() < 4000 and Web._is_plain(address) and Pastime._match(Web.OUT_THERE).search(address.get_slice("://", 1).get_slice("/", 0).get_slice("?", 0).get_slice("#", 0).get_slice(":", 0).to_lower()) != null
+
+
 func _now() -> float:
 	return Time.get_ticks_msec() * 0.001
 

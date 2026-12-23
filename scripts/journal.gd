@@ -106,7 +106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Your turn at the computer -------------------------------------------------------------
 
-func sit_down(side: int) -> void:
+func sit_down(side: int, app := "") -> void:
 	var player: Player = main.player
 	if not Web.exists() or not main.world.web.on:
 		main.carrying.tell("this copy has no browser in it" if not Web.exists() else "the internet is off, see the menu")
@@ -119,6 +119,8 @@ func sit_down(side: int) -> void:
 	if _web == null:
 		return
 	_side = side
+	if app != "":
+		_web.desk.open_app(app)
 	player.seated = true
 	player.lean_in(main.world.computer.close_up(side, player.VIEW), 0.6)
 	player.body.visible = false

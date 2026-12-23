@@ -55,8 +55,10 @@ static func missing(world: World) -> Dictionary:
 		var now: Rect2 = runs(Buildings.plan_of(b))[0]
 		if b.phase == "done" and lane.get_area() > now.get_area() + 5.0 * Halls.LANE.size.x:
 			return {"key": key, "runs": [lane.merge(now)], "change": b}
-	for b in world.buildings.list:
-		if b.has("part") and b.phase == "done" and not made.has("door %d" % int(b.part)) and world.feelings_of("raccoon").age - b.get("no_street", -1e5) > 2000.0:
+	var all_of_them := world.buildings.list.filter(func(b: Dictionary) -> bool: return b.has("built_by")) # yours first
+	all_of_them.append_array(world.buildings.list.filter(func(b: Dictionary) -> bool: return not b.has("built_by")))
+	for b: Dictionary in all_of_them:
+		if b.has("part") and b.phase == "done" and not made.has("door %d" % int(b.part)) and world.feelings_of("raccoon").age - b.get("no_street", -1e5) > (300.0 if b.has("built_by") else 2000.0):
 			var p := world.order.part(int(b.part))
 			if p.is_empty():
 				continue
@@ -115,6 +117,32 @@ static func from_door(world: World, p: Dictionary, there: Array[Rect2]) -> Array
 			if turn.size.x > 0.0 and long < short:
 				short = long
 				best = [stub, turn]
+	if best.is_empty():
+		best = _twice_around(world, p, there, edge, d)
+	return best
+
+
+## Around two corners, if there is no easier way: out of the door, along the wall, and past the house.
+static func _twice_around(world: World, p: Dictionary, there: Array[Rect2], edge: Vector2, d: Vector2) -> Array:
+	var best := []
+	var short := INF
+	var out := 2.0 * T
+	var stub := _strip(edge, d, out)
+	if not _is_open(world, stub, p):
+		return []
+	for side: float in [-1.0, 1.0]:
+		var e := d.orthogonal() * side
+		var from := edge + d * (out - SIDE * 0.5) + e * SIDE * 0.5
+		for i in range(1, 14):
+			if not _is_open(world, _strip(from + e * (i - 1) * T, e, T), p):
+				break
+			var along := i * T
+			for back: Vector2 in [d, -d]:
+				var last := _until(world, from + e * (along - SIDE * 0.5) + back * SIDE * 0.5, back, SIDE, there, p)
+				var long := along + maxf(last.size.x, last.size.y)
+				if last.size.x > 0.0 and long < short and not Order.area(p).grow(-0.05).intersects(last):
+					short = long
+					best = [stub, _strip(from, e, along), last]
 	return best
 
 

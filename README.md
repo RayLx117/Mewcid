@@ -70,6 +70,7 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | Space | Jump, higher if you hold it. In some corners you jump much higher |
 | Mouse | Look around |
 | E | Does what the small E box is on: pick up a thing, a drawing or small furniture, open the wheel in front of an animal (pet, give, talk, and whatever they learn), read the notebook, or use the computer (Esc gets you up again; the house brings you back to the search, the ribbon or Ctrl+D keeps a page, = shows what all three of you kept, and shows your page to the cat and the raccoon) |
+| E, held | Build what a blue plan shows, block by block. Let go, and it waits for you |
 | Left click | Place what you hold, where the green shape stands, also on top of other things. Red means something is in the way. R turns it |
 | Right button, held | Throw it. The longer, the further |
 | 1 to 5, mouse wheel | What is in your hand |
@@ -79,13 +80,18 @@ browser and the thinking model, open `project.godot`, and press **F5**. Without 
 | B | Build with blocks. Click puts one, right click takes one, the wheel changes the color, B again when it's finished |
 | C | Draw on a canvas. Hold to draw, right button rubs out, C again when it's finished |
 | G | Do with a thing what they learned to do with it |
-| X | Take away something you made yourself |
+| X | Take away something you made yourself, or take a plan back that isn't finished |
 | Y, N, 1 to 3, or typing and Enter | Answer when one of them asks you something. You never have to |
 | F5 | Leave your body and be a camera that follows the cat or the raccoon, and keeps both it and what it is doing in the picture. The arrow keys switch between them, 1 to 5 change the view (follow, close, from above, its eyes, free), the mouse turns it, the wheel zooms. Walls and roofs in between fade away (not in the free one). Free: fly with WASD, Space up, Ctrl down, Shift faster. They can't see you meanwhile. F5 again and you are back |
 | F3 | Show every feeling of the cat, and why. Again: the raccoon's |
 | H or Esc | Menu: settings, back to the main menu, leaving. Click the world to go back |
 | F11 | Full screen |
 | F | Filter on/off, to see the plain models |
+
+**Build anything you find.** Sit down at the computer and open **Printer** (or press the small printer in the browser's bar and click a picture
+on the page). A picture, a 3D file (glb, stl, obj; also dropped onto the game), a word, or something that stands in your world already: say
+whether it should be a picture on paper, a thing, something huge or a house, and print it. The sheet comes out at the corner of the computer.
+Take it with E, click where it should stand, and hold E. You can also hand a plan to the raccoon or the cat, and they build it.
 
 The game starts with the **main menu**: the world already goes on behind it, and you walk in from there. Under **Worlds** you can start a new one
 and go back to earlier ones.

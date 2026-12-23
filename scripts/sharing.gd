@@ -170,6 +170,15 @@ func takes(item: Dictionary) -> bool:
 	if not _m.is_free_for_you():
 		_m.talking.speak("my paws are full.|in a minute.|put it down. i'll look later.", "plain")
 		return false
+	if item.type == "plan":
+		var big := item.has("next")
+		if _m.whose == "cat" and big and _m._world.friend == null:
+			_m.talking.speak("that's bigger than me. a lot.|i can't lift a house.", "plain")
+			return false
+		if (_m._world.buildings.requests.size() > 4) if big or _m.whose == "raccoon" else _m._presents.size() >= 5:
+			_m.talking.speak("i still have to do the others first.|the pile is high enough. later.", "plain")
+			return false
+		return true
 	if item.type == "furniture":
 		_m.talking.speak("put it where you like it.|i have nowhere to carry that." if _m.whose == "cat" else "that's furniture. i have standards.|you carry that. i'll watch.", "plain")
 		return false
@@ -181,6 +190,9 @@ func takes(item: Dictionary) -> bool:
 
 ## It has it now, holds it up, and carries it to where it should be. from: your hand.
 func receive(item: Dictionary, from: Transform3D) -> void:
+	if item.type == "plan":
+		_take_plan(item, from)
+		return
 	var f := _f()
 	var world := _m._world
 	var name := World.name_of(item)
@@ -220,6 +232,42 @@ func receive(item: Dictionary, from: Transform3D) -> void:
 		_m.talking.speak("%s. you know me.|oh. %s." % [Feelings.a(name), Feelings.a(name)], "idea")
 	else:
 		_m.talking.speak("for me?|okay. i'll keep it." if _m.whose == "cat" else "ooh. what's it worth?|for me? no take backs.", "happy")
+
+
+## A plan of yours is something to do. The cat makes the small ones. Everything one could get lost in goes to the one with the helmet.
+func _take_plan(item: Dictionary, from: Transform3D) -> void:
+	var world := _m._world
+	var f := _f()
+	var name := World.name_of(item)
+	var paper := PlanSheet.sheet(PlanSheet.drawn(item))
+	world.add_child(paper)
+	paper.global_transform = from
+	var fly := paper.create_tween().set_parallel()
+	fly.tween_property(paper, "global_position", _m.cat.global_position + Vector3(0, 0.5, 0), 0.5).set_trans(Tween.TRANS_SINE)
+	fly.tween_property(paper, "scale", Vector3.ONE * 0.4, 0.5)
+	fly.chain().tween_interval(0.8)
+	fly.chain().tween_callback(paper.queue_free)
+	_m._stand_still()
+	_m.cat.hop = 0.6
+	if _m.whose == "cat" and not item.has("next"):
+		_m._got_present({"name": name, "kind": "shape", "got": {"recipe": item.recipe}})
+		return
+	var sheet := item
+	if not sheet.has("next"): # he doesn't do small
+		for how in [2, 1, 0]:
+			sheet = PlanSheet.made("giant", item.recipe, name, how, int(item.seed) + 1)
+			if not sheet.is_empty():
+				break
+	if sheet.is_empty():
+		_m.talking.speak("this has no legs to stand on. i looked twice.", "plain")
+		return
+	world.buildings.requests.append({"for": Gate.cut(name, 40), "by": "you", "at": world.feelings_of("raccoon").age, "words": "", "building": "", "sheet": sheet})
+	if _m.whose == "cat":
+		f.feel("you gave it a plan", {"interest": 0.2, "company": 0.1, "you.warmth": 0.02}, "%s gave me a plan of %s. It's too big for my paws. I put it on his pile, right on top." % [Senses._first(f.your_name()), Feelings.a(name)])
+		_m.talking.speak("that's a big one. i'll give it to him.|he does the big ones. i'll put it on his pile.", "happy")
+	else:
+		f.feel("you gave him a plan", {"interest": 0.35, "joy": 0.2, "pride": 0.1, "you.warmth": 0.05, "you.gratitude": 0.15}, "%s drew a plan. For me to build. %s. I checked the lines twice, they're straight." % [Senses._first(f.your_name()), Senses._first(Feelings.a(name))])
+		_m.talking.speak("a real plan. with lines and everything.|%s. i'll build it. where's my helmet?|you draw, i build. deal." % Feelings.a(name) if item.has("next") else "%s? nice. but i'm making it BIG.|i like it. it's just too small. i'll fix that." % Feelings.a(name), "idea")
 
 
 ## It stands where it belongs now.

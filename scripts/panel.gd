@@ -22,7 +22,7 @@ const SLIDERS := [
 	["fringe", "Color fringe", 0.0, 2.0],
 ]
 const KEYS := [
-	["W A S D", "walk"], ["Shift", "run"], ["Space", "jump"], ["E", "pick up, meet somebody, use"], ["Click", "place what you hold, if it's green"], ["R", "turn it"], ["Right click, held", "throw it"], ["1 to 5, wheel", "what is in your hand"], ["Enter", "talk"], ["creator, ...", "in the chat: ask for something new"],
+	["W A S D", "walk"], ["Shift", "run"], ["Space", "jump"], ["E", "pick up, meet somebody, use"], ["Click", "place what you hold, if it's green"], ["E, held", "build what a blue plan shows"], ["R", "turn it"], ["Right click, held", "throw it"], ["1 to 5, wheel", "what is in your hand"], ["Enter", "talk"], ["creator, ...", "in the chat: ask for something new"],
 	["R, empty hand", "read about it"], ["T", "touch a thing"], ["G", "do with it what they learned"], ["B", "build with blocks, B again when done"], ["C", "draw, C again when done"], ["Click, wheel", "while you build or draw: put, color"], ["X", "take away something you made"],
 	["F5", "only a camera that follows them, and back"], ["F3", "what they feel"], ["F", "the plain models"], ["F11", "full screen"], ["Drop a file on the window", "a present"],
 ]

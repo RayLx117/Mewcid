@@ -730,6 +730,21 @@ static func reach(plan: Dictionary, side: int, t: float, y := 0.0) -> float:
 	return Vector2(p.x, p.z).dot(out)
 
 
+## The same house, looking another way: turned by so much, from +x to +z. For one that is as long as it's wide.
+static func turned(from: Dictionary, by: float) -> Dictionary:
+	var g := from.duplicate(true)
+	for f: Array in g.folds:
+		f[2] = fposmod(f[2] - f[0] * by, TAU)
+	for b: Array in g.bulbs:
+		b[0] = fposmod(b[0] + by, TAU)
+	for l: Array in g.lips:
+		l[3] = fposmod(l[3] - l[2] * by, TAU)
+	var way := Vector2(g.lean[0], g.lean[1]).rotated(by)
+	g.lean = [way.x, way.y]
+	g.at = fposmod(g.at - g.waves * by, TAU)
+	return g
+
+
 ## The narrowest it is down where somebody walks.
 static func _inside(plan: Dictionary, side: int, t: float) -> float:
 	return minf(reach(plan, side, t, 0.0), reach(plan, side, t, 1.3))

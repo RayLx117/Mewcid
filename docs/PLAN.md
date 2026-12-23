@@ -657,6 +657,13 @@ world turns out different and none gets stuck.
     doing, being together, and just being. What was missing for a while pulls harder. If it's "doing", they ask the internet what people do (by the weather, the day, what stands around), pick one, and call: "creator, i want to try ...".
     "creator, ..." in the chat works for you, too (`calling.gd`).
 13. **You as a builder.** Say or pick something, get a blueprint of it (even of a building), place it, and build it yourself.
+    *Built.* A piece of a page, a 3D file, a word, a dropped file or something that stands here becomes a sheet (`print_shop.gd`, `page_picker.gd`,
+    `plan_sheet.gd`), comes out of the printer in a corner of the computer (`printer.gd`), and stands as a blue idea until you hold E
+    (`your_sites.gd`). It can be a picture, a thing, something huge or a house one can walk into, in three sizes. The animals watch, say something,
+    lend a paw, and take plans you hand them. The raccoon lays a street to your door.
+    Seeds for later: they print something for you and leave it in the tray; the raccoon's own drawings as sheets you can take and build; a
+    folder where your plans stay; plans that several build together, floor by floor; changing a plan with a pencil before it's built;
+    a plan of a machine that runs when it's done; a drawing of yours on the canvas as a plan.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 

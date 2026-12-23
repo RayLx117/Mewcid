@@ -17,6 +17,7 @@ const MATTERS := {"as it is": "", "stone": "a7a49c", "marble": "e6e2da", "bronze
 const WAYS := {"turn": [-1.5, 1.5], "slices": [0.0, 0.5], "lean": [-1.6, 1.6], "wave": [0.0, 0.9], "stretch": [0.7, 1.6], "arms": [1.0, 6.0], "taper": [0.0, 0.95], "swell": [-0.6, 0.9], "glow": [0.0, 1.0]}
 const TALL := [2.5, 15.0]
 const MOST := 900                 # blocks of a figure
+const ALONE := 2400               # and of one of yours, that is nothing but the figure, see plan_sheet.gd
 const LONG := 5                   # cubes in one block
 ## Words for what he makes. In what order: the first form that a title names, then the one a page names most.
 const WORDS := {
@@ -146,7 +147,7 @@ static func made(idea: Dictionary, of: String, manner: Dictionary, rng: RandomNu
 
 
 ## Puts something on it: any recipe, whatever size it had.
-static func put(work: Dictionary, recipe: Dictionary, name: String) -> void:
+static func put(work: Dictionary, recipe: Dictionary, name: String, most := MOST) -> void:
 	var d := Design.from_recipe(recipe)
 	if d.problem != "":
 		return
@@ -155,7 +156,7 @@ static func put(work: Dictionary, recipe: Dictionary, name: String) -> void:
 		for cube: Array in d.coarse(step):
 			var p: Vector3 = (cube[0] / Design.CUBE + Vector3(d.size.x, 0, d.size.z) * 0.5) / step - Vector3.ONE * 0.5
 			cells[Vector3i(p.round())] = int(cube[2])
-		if rows(cells).size() <= MOST:
+		if rows(cells).size() <= most:
 			if cells.is_empty():
 				return
 			work.cubes = Design.packed(cells)
@@ -184,6 +185,8 @@ static func rows(cells: Dictionary) -> Array:
 
 ## Half of what it takes up on the ground. A place for it has to be a good deal wider.
 static func foot(work: Dictionary) -> float:
+	if work.has("spread"):
+		return maxf(work.spread[0], work.spread[1])
 	match work.form:
 		"machine": return Machine.foot(work)
 		"fountain": return clampf(1.3 + work.tall * 0.2, 1.7, 3.2)
@@ -194,12 +197,14 @@ static func foot(work: Dictionary) -> float:
 
 ## How many tiles the place for it needs.
 static func tiles(work: Dictionary) -> Vector2i:
-	return Vector2i.ONE * clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8)
+	return Vector2i.ONE * (clampi(ceili((foot(work) * 2.0 + 2.8) / Halls.TILE), 4, 15) if work.has("spread") else clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8))
 
 
 ## [Rect2, how high], from the middle: what nobody walks through. One can walk through an arch.
 static func bodies(work: Dictionary) -> Array:
 	var r := foot(work)
+	if work.has("spread"):
+		return [[Rect2(-work.spread[0], -work.spread[1], work.spread[0] * 2.0, work.spread[1] * 2.0), float(work.tall)]]
 	if work.form == "machine":
 		return Machine.bodies(work)
 	if work.form == "arch":
@@ -225,6 +230,9 @@ static func blocks(out: Array, plan: Dictionary, colors: Array, pave: Color, rng
 	var tint := func(c: Color) -> Color: return Color.from_ok_hsl(fposmod(rng.randf() * 0.25 + colors[3].ok_hsl_h, 1.0), 0.5, 0.66) if w.matter == "patchwork" else c.lightened(rng.randf() * 0.07)
 	var water := Color.from_ok_hsl(0.56, 0.5, 0.55)
 	var y := 0.05
+	if w.has("alone"):
+		_figure(out, w, Vector3(0, y, 0), tall, r + 0.05, base, rng, 0, ALONE)
+		return
 	if w.form == "machine": # and what moves on it, see machines.gd
 		Machine.blocks(w, colors, base, part)
 		var perch := Machine.perch(w)
@@ -466,7 +474,9 @@ static func is_sound(w: Variant) -> bool:
 		if not WAYS.has(key) or not (w.way[key] is float or w.way[key] is int) or not is_finite(w.way[key]):
 			return false
 		w.way[key] = clampf(w.way[key], WAYS[key][0], WAYS[key][1])
-	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < 40000 and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
+	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= 10.2)) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
+		return false
+	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < (90000 if w.has("alone") else 40000) and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
 		return false
 	return true
 

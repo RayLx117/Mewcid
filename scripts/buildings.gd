@@ -56,7 +56,7 @@ static func plan_of(b: Dictionary) -> Dictionary:
 
 func unfinished() -> Dictionary:
 	for b in list:
-		if b.phase != "done":
+		if b.phase != "done" and not b.has("yours"): # you build that one yourself, see your_sites.gd
 			return b
 	return {}
 
@@ -421,6 +421,8 @@ func from_data(d: Variant) -> void:
 					continue
 				if r.has("home") and not Architect.is_a_home(r.home) or r.has("part") and not (r.part is float or r.part is int):
 					continue
+				if r.has("sheet") and not (r.sheet is Dictionary and r.sheet.has("next") and PlanSheet.is_sound(r.sheet)):
+					continue
 				if r.has("near") and not (r.near is Array and r.near.size() == 5 and r.near.all(func(n: Variant) -> bool: return (n is float or n is int) and is_finite(n))):
 					r.erase("near")
 				requests.append(r)
@@ -441,6 +443,13 @@ func from_data(d: Variant) -> void:
 			b.erase("model")
 		if b.has("home") and not Architect.is_a_home(b.home):
 			b.erase("home")
+		if b.has("yours") and not b.has("next"):
+			b.erase("yours")
+		elif b.has("yours"):
+			if not b.get("sheet") is Dictionary or not PlanSheet.KINDS.has(b.sheet.get("as")): # the plan is lost, so he may go on with it
+				b.erase("yours")
+			else:
+				b.phase = "work"
 		b.merge({"name": "", "for": "", "born": 0.0, "visits": 0, "stakes": 0, "words": "", "building": ""})
 		list.append(b)
 		_note(b)
@@ -465,6 +474,7 @@ class Shown extends Node3D:
 	var _mm: MultiMesh
 	var _seen: MultiMeshInstance3D
 	var _idea: MultiMeshInstance3D
+	var _rest_of_it: MultiMeshInstance3D # what isn't there yet of one of yours: the last block first
 	var _walls: StaticBody3D
 	var _flying: Array = []        # [index, time, from where, comes down]
 	var _solid_for := {}
@@ -518,6 +528,13 @@ class Shown extends Node3D:
 			_idea = _instance(_multimesh(todo.slice(gone)))
 			_idea.set_instance_shader_parameter("ghost", 0.02)
 			_idea.layers = 1
+		if b.has("yours") and b.has("next") and b.phase == "work":
+			var last := todo.slice(gone)
+			last.reverse()
+			_rest_of_it = _instance(_multimesh(last))
+			_rest_of_it.material_override = YourSites.blue()
+			_rest_of_it.layers = 1
+			_rest_of_it.multimesh.visible_instance_count = mini(left(), last.size())
 
 	func _instance(mm: MultiMesh) -> MultiMeshInstance3D:
 		var i := MultiMeshInstance3D.new()
@@ -579,6 +596,8 @@ class Shown extends Node3D:
 		if i >= todo.size():
 			return
 		b.step = i + 1
+		if _rest_of_it:
+			_rest_of_it.multimesh.visible_instance_count = mini(left(), _rest_of_it.multimesh.instance_count)
 		_flying.append([i, 0.0, from - position, i < gone])
 		if _flying.size() > 60: # nobody sees that many at once
 			_arrive(_flying.pop_front())

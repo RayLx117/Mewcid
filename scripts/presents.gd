@@ -20,6 +20,10 @@ func take(path: String) -> void:
 	if file == null or file.get_length() > MOST:
 		return
 	var bytes := file.get_buffer(file.get_length())
+	var shop := _printer()
+	if shop: # you sit there and want it on paper
+		shop.take_file(bytes, path.get_file())
+		return
 	var name := Gate.plain(path.get_file().get_basename().replace("_", " ").replace("-", " ")).to_lower()
 	name = Gate.cut(name, 28)
 	if name.length() < 3 or not Gate.kind_words(name) or name.replace(" ", "").is_valid_int():
@@ -33,6 +37,14 @@ func take(path: String) -> void:
 			if copy:
 				copy.store_buffer(bytes)
 		unpacked.emit(present))
+
+
+func _printer() -> PrintShop:
+	var world := get_parent() as World
+	for w in world.web.pages() if world else []:
+		if w.in_use == "you" and w.desk and w.desk.app == "printer":
+			return w.desk.shop
+	return null
 
 
 func _open(bytes: PackedByteArray, end: String, name: String, then: Callable) -> void:

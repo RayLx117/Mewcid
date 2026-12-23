@@ -366,6 +366,12 @@ func _next_job(only_look := false) -> Dictionary:
 				return {"what": "room", "request": r}
 		if is_beginning():
 			return {"what": "street"}
+		if all.done().any(func(b: Dictionary) -> bool: return b.has("built_by")): # what you built gets a way to its door before anything of his
+			if _f().age - _street_at > 60.0 and _street.is_empty():
+				_street_at = _f().age
+				_street = Streets.missing(world)
+			if _street.get("part", {}).get("by", "") == "you":
+				return {"what": "street"}
 		if not all.requests.is_empty():
 			var r: Dictionary = all.requests[0]
 			return {"what": "house", "part": world.order.part(int(r.part)), "request": r} if r.has("part") else {"what": "room", "request": r}
@@ -467,14 +473,14 @@ func _is_about_what_it_loves(p: Dictionary) -> bool:
 func _could_be_better() -> Dictionary:
 	var best := {}
 	for b in _all().done():
-		if (b.has("part") and b.plan.kind == "house" or b.plan.get("key") == "lobby") and not learned.is_empty() and _f().age - b.get("changed", b.born) > 4000.0 and (best.is_empty() or b.get("changed", b.born) < best.get("changed", best.born)):
+		if not b.has("built_by") and (b.has("part") and b.plan.kind == "house" or b.plan.get("key") == "lobby") and not learned.is_empty() and _f().age - b.get("changed", b.born) > 4000.0 and (best.is_empty() or b.get("changed", b.born) < best.get("changed", best.born)):
 			best = b
 	return best
 
 
 func _could_have_loft() -> Dictionary:
 	for b in _all().done():
-		if b.has("part") and b.plan.kind == "house" and not b.has("model") and b.plan.get("loft", {}).is_empty() and not b.has("no_loft") and b.plan.sort in ["house", "studio"] and _f().age - b.get("changed", b.born) > 1800.0:
+		if not b.has("built_by") and b.has("part") and b.plan.kind == "house" and not b.has("model") and b.plan.get("loft", {}).is_empty() and not b.has("no_loft") and b.plan.sort in ["house", "studio"] and _f().age - b.get("changed", b.born) > 1800.0:
 			return b
 	return {}
 
@@ -559,6 +565,8 @@ func _begin(job: Dictionary) -> bool:
 		"room":
 			var r: Dictionary = job.request
 			all.requests.erase(r)
+			if r.has("sheet"):
+				return _from_sheet(r.sheet)
 			var order: Order = world.mind._order if r.by == "cat" else _m._order
 			_m._order.wanted = r.get("near", [])
 			if not _m._order.wanted.is_empty():
@@ -994,6 +1002,37 @@ func _what_it_is_about(p: Dictionary) -> String:
 		if item.type == "piece" and Cards.can_make(World.name_of(item)) and (best.is_empty() or item.fondness > best.fondness):
 			best = item
 	return World.name_of(best) if not best.is_empty() else ""
+
+
+## You gave him a plan, see plan_sheet.gd. Where it goes is his business, how it looks isn't.
+func _from_sheet(sheet: Dictionary) -> bool:
+	var order: Order = _m._order
+	var size := PlanSheet.size_of(sheet)
+	var green: bool = sheet.next.kind == "garden"
+	for i in 6:
+		var spot := order.find_plot(size, {}, {}, _m._rng, green)
+		if spot.size.x <= 0.0:
+			continue
+		spot = Rect2(spot.get_center() - size * 0.5, size)
+		var c := spot.get_center()
+		var sides := [0, 1, 2, 3]
+		sides.sort_custom(func(a: int, b: int) -> bool: return Blueprint.out_of(a).dot(c) < Blueprint.out_of(b).dot(c)) # the door to the middle
+		if sheet.as == "copy":
+			sides = [int(sheet.next.door)]
+		for side: int in sides:
+			var plan := PlanSheet.placed(sheet, c, side)
+			var door := Vector2(plan.openings[0][0], plan.openings[0][1])
+			if not order._plot_is_free(spot, door) or not _all().could_stand(plan, []):
+				continue
+			var p := order._add_part(spot, "garden" if green else "things", Color(str(sheet.colors[0])), "%s drew the plan. I only had to follow the lines." % Senses._first(_f().your_name()), door)
+			p.name = Gate.cut(sheet.kind, 22)
+			p.way = true
+			_b = _all().begin(plan, {"part": int(p.id), "name": sheet.kind, "for": "" if green else sheet.kind, "wished": "you", "words": "", "building": ""})
+			_changed_mind = false
+			_since.site = _f().age
+			_f().feel("he builds after your plan", {"interest": 0.3, "joy": 0.12}, "The plan says \"%s\". Somebody else drew it, so I don't have to argue with myself. Strange. Quiet." % sheet.kind)
+			return true
+	return false
 
 
 func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:

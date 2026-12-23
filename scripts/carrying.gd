@@ -16,6 +16,7 @@ var turned := 0                 # quarter turns, with R
 
 var _holo: MeshInstance3D       # and what that looks like
 var _holo_of := {}
+var _big: MultiMeshInstance3D   # the same for a building plan of something you can walk around in
 var _checked := {}              # the last place looked at, and since when
 var _held: Node3D               # what you see in your hand
 var _held_item := {}
@@ -117,8 +118,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN when event.pressed: choose(chosen + 1)
 			MOUSE_BUTTON_LEFT when event.pressed:
 				used = not held().is_empty() and not plan.is_empty()
+				var why: String = plan.get("why", "")
 				if used and not put_down():
 					main.world.sounds.step(main.player.position, 0.35, 0.5)
+					if why != "":
+						tell(why)
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_charge = 0.0 if not held().is_empty() and _to_hand.is_empty() else -1.0
@@ -217,7 +221,28 @@ func take_from(who: CatMind) -> bool:
 	return true
 
 
+## A sheet from the printer. from: where it lay.
+func take_sheet(item: Dictionary, from: Transform3D) -> bool:
+	var place := chosen
+	if not held().is_empty():
+		place = main.world.pocket.find_custom(func(p: Dictionary) -> bool: return p.is_empty())
+	if place < 0:
+		tell("your hands are full")
+		return false
+	if not item.has("id"):
+		item.id = -9
+	main.world.pocket[place] = item
+	chosen = place
+	_bright = 3.0
+	_take_in_hand(from)
+	return true
+
+
 func _look_of(item: Dictionary) -> Node3D:
+	if item.type == "plan":
+		var sheet := PlanSheet.sheet(PlanSheet.drawn(item))
+		main.world.add_child(sheet)
+		return sheet
 	if item.type != "piece":
 		var node: Node3D = main.world.spawn(item)
 		for body in node.find_children("*", "CollisionObject3D", true, false):
@@ -234,6 +259,8 @@ func _look_of(item: Dictionary) -> Node3D:
 
 
 static func small(item: Dictionary) -> float:
+	if item.type == "plan":
+		return 0.55
 	var s := Stacking.size_of(item)
 	return SHOWN / maxf(s.x, maxf(s.y, s.z))
 
@@ -285,10 +312,15 @@ func planned() -> Dictionary:
 	var along := -eye.global_basis.z
 	if item.is_empty() or not is_free():
 		return {}
-	var up_there := _planned_on_top(item, eye.global_position, along)
+	if item.type == "plan" and item.has("next"):
+		return _planned_big(item, eye.global_position, along)
+	var sheet := item
+	if item.type == "plan": # what it will be is what needs the room
+		item = PlanSheet.target_of(item)
+	var up_there := {} if sheet.type == "plan" else _planned_on_top(item, eye.global_position, along)
 	if not up_there.is_empty():
 		return up_there
-	var high := _planned_on_a_way(item, eye.global_position, along)
+	var high := {} if sheet.type == "plan" else _planned_on_a_way(item, eye.global_position, along)
 	if not high.is_empty():
 		return high
 	if along.y > -0.1 or eye.global_position.y > 6.0:
@@ -300,6 +332,51 @@ func planned() -> Dictionary:
 	var spot := (you + flat.normalized() * ahead).snappedf(0.1)
 	var turn := posmod(World.turn_toward(spot, you) + turned, 4)
 	return {"spot": spot, "turn": turn, "ok": _can_stand(item, spot, turn)}
+
+
+## Something as big as a house stands on the lines of the floor, with its door to you.
+func _planned_big(item: Dictionary, from: Vector3, along: Vector3) -> Dictionary:
+	if along.y > 0.4 or from.y > 6.0:
+		return {}
+	var you := Vector2(from.x, from.z)
+	var flat := Vector2(along.x, along.z)
+	var half := PlanSheet.size_of(item).x * 0.5
+	var ahead := clampf(from.y / -along.y * flat.length() if along.y < -0.02 else 99.0, half + 1.2, half + 9.0)
+	var spot: Rect2 = main.world.sites.plot(item, you + flat.normalized() * ahead)
+	var way := you - spot.get_center()
+	var side := (0 if way.x > 0.0 else 2) if absf(way.x) > absf(way.y) else (1 if way.y > 0.0 else 3)
+	side = posmod(side + turned, 4)
+	if item.as == "copy":
+		side = int(item.next.get("door", PlanSheet.DOOR))
+	var key := [spot, side]
+	var now := Time.get_ticks_msec()
+	if _checked.get("key") != key or not is_same(_checked.get("of"), item):
+		_checked = {"key": key, "of": item, "at": now, "why": "?"}
+	if _checked.why == "?" and now - _checked.at > 90 or not _checked.why in ["", "?"] and now - _checked.at > 2500: # it takes a moment, so not while you're still turning
+		_checked.why = main.world.sites.could(item, spot, side)
+		_checked.at = Time.get_ticks_msec()
+	return {"spot": spot.get_center(), "turn": posmod(side - PlanSheet.DOOR, 4) if item.as != "copy" else 0, "ok": _checked.why == "", "why": _checked.why.replace("?", ""), "area": spot, "side": side}
+
+
+## It isn't a sheet of paper any more, it's a place where something gets built.
+func _put_plan(item: Dictionary, to: Dictionary) -> bool:
+	var sites: YourSites = main.world.sites
+	var site := {}
+	if to.has("area"):
+		site = sites.start_big(item, to.area, to.side)
+	elif _can_stand(PlanSheet.target_of(item), to.spot, to.turn):
+		site = sites.start_small(item, to.spot, to.turn)
+	_checked = {}
+	if site.is_empty():
+		return false
+	main.world.pocket[chosen] = {}
+	if _held:
+		_held.queue_free()
+	_let_go()
+	_throw = 0.35
+	main.world.sounds.step(Vector3(to.spot.x, 0, to.spot.y), 0.4, 0.7)
+	tell("hold E to build it", 3.5)
+	return true
 
 
 ## On a ramp or a bridge of his. That's a floor, too.
@@ -365,6 +442,8 @@ func _can_stand(item: Dictionary, spot: Vector2, turn: int) -> bool:
 func put_down() -> bool:
 	var to := planned()
 	var item := held()
+	if item.get("type") == "plan":
+		return not to.is_empty() and _put_plan(item, to)
 	_checked = {}
 	if to.is_empty() or not (planned().ok if to.has("on") or to.has("way") else _can_stand(item, to.spot, to.turn)):
 		return false
@@ -380,9 +459,13 @@ func put_down() -> bool:
 func _show_plan(delta: float) -> void:
 	var over: bool = not main.hands._over.is_empty()
 	plan = {} if over or _charge > 0.2 or not _to_hand.is_empty() else planned()
-	if plan.is_empty():
+	if _big:
+		_big.visible = false
+	if plan.is_empty() or plan.has("area"):
 		if _holo:
 			_holo.visible = false
+		if plan.has("area"):
+			_show_big()
 		return
 	var item := held()
 	if not is_same(_holo_of, item):
@@ -407,10 +490,29 @@ func _show_plan(delta: float) -> void:
 	mat.set_shader_parameter("free", 1.0 if plan.ok else 0.0)
 
 
+func _show_big() -> void:
+	var item := held()
+	if _big == null:
+		_big = MultiMeshInstance3D.new()
+		_big.material_override = ShaderMaterial.new()
+		_big.material_override.shader = preload("res://shaders/hologram.gdshader")
+		_big.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		main.world.add_child(_big)
+	if not is_same(_holo_of, item):
+		_holo_of = item
+		_big.multimesh = Buildings.Shown._multimesh(PlanSheet.blocks_of(item)) if not VoxelPiece.skip_meshes else null
+	_big.visible = true
+	_big.transform = Transform3D(Basis(Vector3.UP, -plan.turn * PI * 0.5), Vector3(plan.spot.x, 0.01, plan.spot.y))
+	_big.material_override.set_shader_parameter("free", 1.0 if plan.ok or plan.why == "" else 0.0)
+	_big.material_override.set_shader_parameter("there", 0.72)
+
+
 static func _ghost_of(item: Dictionary) -> Mesh:
 	var mesh := ArrayMesh.new()
 	if VoxelPiece.skip_meshes:
 		return mesh
+	if item.type == "plan":
+		item = PlanSheet.target_of(item)
 	if item.type == "piece":
 		var design := World.design_of(item.recipe)
 		var paint := {}
@@ -672,6 +774,10 @@ func _show_places(delta: float) -> void:
 				var colors: Array[Color] = [Color("7f8fb0"), Color("6b7a9e"), Color("8a97b8")]
 				if item.has("recipe"):
 					colors = World.colors_of(item)
+				if item.type == "plan":
+					_icons[i].texture = ImageTexture.create_from_image(PlanSheet.drawn(item, 32, 32))
+					_slots[i].paint(["24427c", "2b4f94", "1f3a70"])
+					continue
 				_icons[i].texture = ImageTexture.create_from_image(Sketch.picture_of(World.design_of(item.recipe), colors, 24, 24) if item.has("recipe") else _drawn(item.kind))
 				_slots[i].paint([colors[0].darkened(0.45).to_html(false), colors[1].darkened(0.5).to_html(false), colors[2].darkened(0.4).to_html(false)])
 		_slots[i].light_up(0.95 if i == chosen else (0.35 if not item.is_empty() else 0.1))

@@ -17,6 +17,8 @@ var items: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var style := {}
 var buildings := Buildings.new() # what the raccoon builds
+var sites := YourSites.new() # and where you do
+var printer := Printer.new() # at a corner of the computer
 var halls := Halls.new()   # the ways between places, and what lies on them
 var order: Order          # which parts the world has, and what goes where
 var tiles := Tiles.new()  # what of it is shown
@@ -92,6 +94,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		if solid is Computer:
 			computer = solid
 			computer.web = web
+			ground.add(Rect2(computer.position.x + 1.9, computer.position.z + 1.9, 1.05, 1.05)) # its printer
 	if computer:
 		for open: Rect2 in computer.open_ground():
 			ground.add(open, true)
@@ -135,6 +138,10 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(halls)
 	buildings.setup(self)
 	add_child(buildings)
+	sites.setup(self)
+	add_child(sites)
+	printer.setup(self)
+	add_child(printer)
 	if "floors" in player:
 		player.floors = buildings.floor_at
 		player.belts = buildings.push
@@ -879,7 +886,7 @@ func save(wait := true) -> void:
 		stones.append_array([c.x, c.y])
 	var data := {
 		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
-		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "balance": mind.balance.to_data(), "craze": mind.craze.to_data(), "errand": mind.errand.to_data(), "nose": mind.nose.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
@@ -1214,12 +1221,14 @@ func _load() -> bool:
 			else:
 				push_warning("Left out something from the save that doesn't make sense: %s" % str(item).left(300))
 		buildings.from_data(data.get("buildings"))
+		sites.from_data(data.get("sites"))
+		printer.from_data(data.get("printer"))
 		mind.architect.from_data(data.get("builds"))
 		if player.has_method("from_data"):
 			player.from_data(data.get("you"))
 		if data.get("pocket") is Array:
 			for i in mini(data.pocket.size(), POCKETS):
-				if is_sound(data.pocket[i]) and is_handy(data.pocket[i]):
+				if is_sound(data.pocket[i]) and (data.pocket[i].type == "plan" or is_handy(data.pocket[i])):
 					pocket[i] = data.pocket[i]
 		abilities.from_data(data.get("abilities"))
 		creator.from_data(data.get("creator"))
@@ -1338,6 +1347,7 @@ static func is_sound(item: Variant) -> bool:
 	if item.has("seen") and not (item.seen is Dictionary and item.seen.values().all(func(s: Variant) -> bool: return s is Dictionary and s.get("says") is String and s.get("guess") is String)):
 		item.erase("seen")
 	match item.get("type"):
+		"plan": return PlanSheet.is_sound(item)
 		"piece", "drawing":
 			if not item.get("recipe") is Dictionary or not item.get("colors") is Array or item.colors.size() < 6 or not item.has("seed"):
 				return false

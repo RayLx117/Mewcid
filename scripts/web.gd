@@ -71,6 +71,8 @@ var _address: LineEdit
 var _bar: Control
 var _star: Button
 var _lines: Button
+var _paper: Button              # to print something of this page
+var _picker: PagePicker
 var _list: ShelfList
 var speaker: Speaker              # what it sounds like
 var sounds_from := Vector3(0, 2.0, 0) # where the computer is
@@ -191,6 +193,7 @@ func show_desk() -> void:
 	if desk:
 		if _list:
 			show_list()
+		_stop_picking()
 		var had := _view.gui_get_focus_owner()
 		if had:
 			had.release_focus()
@@ -209,6 +212,7 @@ func give_back(who: String) -> void:
 			_left[who] = str(_browser.get("url")) # you come back to where you were
 		if _list:
 			show_list()
+		_stop_picking()
 		in_use = ""
 		seen = null
 		_idle = 0.0
@@ -286,7 +290,9 @@ func _wake() -> void:
 		_connect("popup_requested", func(url: String, _how: int, clicked: bool) -> void:
 			if clicked:
 				open(url)) # and open() only knows the web, no files on this computer
-		# Downloads only happen if someone answers "download_requested". Nobody does.
+		# Downloads only happen if someone answers "download_requested". Nobody does. But if you wanted one, its address goes to the
+		# printer, which fetches it by itself, reads the shape in it, and keeps nothing.
+		_listen_for_files()
 		_view.add_child(_browser)
 		_build_bar()
 		desk = Desktop.new(self)
@@ -321,7 +327,7 @@ func _build_bar() -> void:
 		x += 38.0
 	_address = LineEdit.new()
 	_address.position = Vector2(x + 4, 5)
-	_address.size = Vector2(VIEW.x - x - 14 - 124, BAR - 10)
+	_address.size = Vector2(VIEW.x - x - 14 - 164, BAR - 10)
 	_address.select_all_on_focus = true
 	_address.context_menu_enabled = false
 	_address.placeholder_text = "search, or type an address"
@@ -335,8 +341,8 @@ func _build_bar() -> void:
 		_browser.grab_focus()
 		open(address_for(words, in_use)))
 	_bar.add_child(_address)
-	var right := VIEW.x - 124.0
-	for b: Array in [["⌂", go_home], ["\ue000", keep_or_not], ["=", show_list]]:
+	var right := VIEW.x - 164.0
+	for b: Array in [["\ue002", pick_something], ["⌂", go_home], ["\ue000", keep_or_not], ["=", show_list]]:
 		var button := Button.new()
 		button.text = b[0]
 		button.flat = true
@@ -349,6 +355,7 @@ func _build_bar() -> void:
 		match b[0]:
 			"\ue000": _star = button
 			"=": _lines = button
+			"\ue002": _paper = button
 	_show_waiting()
 
 
@@ -387,6 +394,59 @@ func show_them() -> int:
 func _show_waiting() -> void:
 	if _lines:
 		_lines.add_theme_color_override("font_color", Color("ff8fc4") if beside and not beside.waiting_for("you").is_empty() else Color("e9f1ff"))
+
+
+func _listen_for_files() -> void:
+	for s: Dictionary in _browser.get_signal_list():
+		if s.name == "download_requested" and s.args.size() > 0:
+			var to := func(what: Variant) -> void:
+				var url: String = what if what is String else str(what.get("url")) if what is Object else ""
+				if in_use == "you" and url.begins_with("https://"):
+					var shop := desk.to_print()
+					if shop:
+						shop.fetch(url, _title)
+			_browser.connect(s.name, to.unbind(s.args.size() - 1) if s.args.size() > 1 else to)
+
+
+## You want something from this page on paper: every picture on it can be clicked now.
+func pick_something() -> void:
+	if in_use != "you":
+		return
+	if _picker:
+		_stop_picking()
+		return
+	if _list:
+		show_list()
+	desk.open_app("browser")
+	_picker = PagePicker.new()
+	_picker.left.connect(_stop_picking)
+	_picker.picked.connect(func(where: String, name: String) -> void:
+		_stop_picking()
+		desk.to_print().fetch(where, name))
+	_picker.cut_out.connect(func(at: Rect2, name: String) -> void:
+		if name.strip_edges().length() < 3:
+			name = _title
+		_stop_picking()
+		if not stand_in.is_valid(): # the page without the shade over it
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			if in_use != "you":
+				return
+		var image := piece(at)
+		desk.to_print().take_picture(image, name))
+	_view.add_child(_picker)
+	var mine := _picker
+	arrived.connect(func(page: Page) -> void:
+		if is_instance_valid(mine) and not mine.is_queued_for_deletion():
+			mine.show_page(page), CONNECT_ONE_SHOT)
+	look()
+
+
+func _stop_picking() -> void:
+	if _picker:
+		_view.remove_child(_picker)
+		_picker.queue_free()
+		_picker = null
 
 
 func show_list() -> void:
