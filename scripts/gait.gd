@@ -140,7 +140,7 @@ func _breathes(delta: float) -> void:
 
 func _out_of_breath() -> void:
 	if _m.senses.distance < 9.0 and _m.senses.ready_for("out of breath", 240.0):
-		_m.feelings.say("wait. legs.|phew. that was all the fast i had." if _m.whose == "cat" else "hoo. short legs.|i run like a bag of apples. i know.", "plain", 0.6)
+		_m.feelings.say("wait, i'm tired.|phew, i need a break." if _m.whose == "cat" else "phew! i have short legs.|wait for me! i can't run that long.", "plain", 0.6)
 
 
 func _zoomed() -> void:

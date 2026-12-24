@@ -327,19 +327,19 @@ func judge(kind: String, subject: String, design: Design, colors: Array, rng: Ra
 		"big": clampf(design.cells.size() / 1200.0 - 1.0, -1.0, 1.0),
 	}
 	var words := {
-		"tall": ["It stands up so tall.", "It's too tall for me.", "I like how low it sits.", "It's too low. It looks squashed."],
+		"tall": ["I like how tall it is.", "It's too tall for me.", "I like that it's so flat.", "It's too flat. It looks squashed."],
 		"warm": ["The colors are warm.", "The colors are too hot.", "The colors are cool and quiet.", "The colors are too cold."],
 		"big": ["I love how big it is.", "It's too big.", "I like that it's small.", "It should have been bigger."],
 	}
 	if kind == "drawing": # size doesn't matter on paper, but how much is going on does
 		facts.erase("tall")
 		facts.big = clampf(design.cells.size() / 900.0 - 1.0, -1.0, 1.0)
-		words.big = ["So much is going on in it.", "There's too much in it.", "I like how simple it is.", "It looks empty."]
+		words.big = ["I like that there's so much to look at.", "There's too much in it.", "I like how simple it is.", "It looks a bit empty."]
 	var s := _meet(subject)
 	var skill: float = practice.get(kind, 0.0)
 	var luck := rng.randfn(0.0, 0.2 * (1.15 - skill))
 	var score := 0.55 + 0.12 * skill + luck - 0.05 * minf(s.made, 4.0)
-	var reason := "It came out just right." if luck > 0.0 else "It isn't what I saw in my head."
+	var reason := "It came out just right." if luck > 0.0 else "It isn't quite what I wanted."
 	var strongest := absf(luck)
 	for key: String in facts:
 		var liking: float = taste[key] * facts[key] * 0.4
@@ -526,7 +526,7 @@ func settle(about: String, step := -1) -> Dictionary:
 ## "|" separates ways of saying it; this picks the one it hasn't used for longest.
 ## One way to say it ("|" between the ways): one it never said before, or the one it said longest ago. not_this: said in the same breath.
 func pick(text: String, not_this := "") -> String:
-	var ways := Array(Phrases.of(text, "cat" if kin == "raccoon" else "raccoon"))
+	var ways := Array(text.split("|"))
 	if ways.size() == 1:
 		return ways[0]
 	var new := ways.filter(func(w: String) -> bool: return not spoken.has(w) and not said.has(w) and w != not_this)

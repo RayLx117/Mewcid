@@ -28,6 +28,7 @@ static var _of := {}
 
 
 static func _open() -> void:
+	Ahead.wait()
 	if not _of.is_empty():
 		return
 	for line in FileAccess.get_file_as_string(FILE).split("\n", false):

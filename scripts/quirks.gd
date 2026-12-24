@@ -196,7 +196,7 @@ func before(kind: String) -> void:
 			given = true
 		if not given:
 			if b["if"] == "you" and b.good and b.trust > 0.5 and _m._around_player(16.0) and _m.senses.ready_for("wants you there for luck", 900.0):
-				_f().say("come here. it works better then." if _m.whose == "cat" else "hey! stand here. for luck.", "plain", 0.8)
+				_f().say("come here! you bring me luck.|stand here, please. for luck!", "plain", 0.8)
 			continue
 		if b.good or b["if"] == "move": # what brings bad luck it can only notice
 			_tests.append(b)
@@ -259,14 +259,6 @@ func _said_of(b: Dictionary) -> String:
 	return Senses._first(_clause(b, true))
 
 
-## It believes in a color, too: then more of what it makes has it.
-func lucky_color() -> String:
-	for b: Dictionary in beliefs:
-		if b["if"] == "color" and b.good and b.trust > 0.45:
-			return b.what
-	return ""
-
-
 # --- Hoping for something -------------------------------------------------------------------------
 
 func compare(kind: String, hoped: float, got: float, what: String) -> void:
@@ -315,7 +307,7 @@ func _miss_it() -> void:
 	for it: Dictionary in gone:
 		if not it.is_empty() and int(it.id) == comfort:
 			if _m.senses.ready_for("wants its thing back", 240.0):
-				_f().say("where is it.|can i have it back?|i need %s." % Feelings.the(World.name_of(it)), "scared", 0.95)
+				_f().say("where is it?|can i have it back, please?|have you seen %s?" % Feelings.the(World.name_of(it)), "scared", 0.95)
 			return
 	comfort = 0 # it's gone for good
 	soothed.erase(comfort)

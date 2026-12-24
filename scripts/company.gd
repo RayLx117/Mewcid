@@ -267,7 +267,7 @@ func _after(o: CatMind) -> void:
 	else:
 		f.feel("%s was too much" % f.their_name(), {"calm": -0.18, "company": -0.05, "them.hurt": 0.1, "them.rivalry": 0.06},
 				_say("{Them} was too much today. So many paws.|{Them} stood too close. I had to go and count something.", "The cat walked off in the middle. Fine.|I showed the cat a thing. It didn't look. Its loss."))
-		f.say("too much.|not now.", "plain", 0.75)
+		f.say("not right now, please.|i need a break.", "plain", 0.75)
 
 
 ## What worked for one is worth a try for the other. This is how a trick gets around.
@@ -375,7 +375,7 @@ func noticed_a_change(item: Dictionary) -> bool:
 			_m._world.tiles.refresh(item)
 		item.erase("colors_before")
 		f.feel("%s had changed the colors" % f.their_name(), {"calm": -0.25, "them.hurt": 0.16, "them.rivalry": 0.12}, "Somebody painted over %s. I put every color back where it was. All of them." % Feelings.the(name))
-		f.say("that was mine.|who did this?", "angry", 0.8)
+		f.say("hey, that was mine!|who did this?", "angry", 0.8)
 	return true
 
 
@@ -510,7 +510,7 @@ func _saw_it_go(item: Dictionary) -> void:
 		return
 	item.missed = true
 	f.feel("%s took %s" % [f.their_name(), name], {"calm": -0.3, "joy": -0.1, "them.hurt": 0.25, "them.trust": -0.08, "them.rivalry": 0.12}, _say("{Them} took %s. I saw it. It was right there and then it had legs.", "The cat took %s! Taking things is what I do.") % name)
-	f.say("hey. that's mine.|put that down.", "angry", 0.95)
+	f.say("hey, that's mine!|please put that down.", "angry", 0.95)
 
 
 ## It stands where it was meant to go. The way _is_it_better() would do it, but about the two of them.
@@ -571,7 +571,7 @@ func look_around() -> void:
 			_m.cat.hop = 1.0
 			f.feel("%s left %s here" % [f.their_name(), Feelings.a(name)], {"joy": 0.3, "company": 0.25, "interest": 0.15, "them.liking": 0.12, "them.trust": 0.07, "them.hurt": -0.2},
 					_say("There's %s here that I didn't make. {Them} did. For me. I sat down for a moment.", "There's %s at my place! The cat brought it. It even lined it up.") % Feelings.a(name))
-			f.say("for me?|oh.", "happy", 0.8)
+			f.say("for me? thank you!|oh, thanks!", "happy", 0.8)
 			return
 
 

@@ -249,6 +249,6 @@ func finish() -> void:
 		"present": note = "I made something of what %s gave me. It's called \"%s\"." % [_f.your_name(), about]
 		"grid": note = "The little squares live by \"%s\". They don't know I'm watching." % about
 	_f.feel("it made something from out there work here", {"pride": 0.28, "joy": 0.22, "interest": 0.12}, note)
-	_f.say("it works.|it really does it.|look. look.", "happy", 0.82)
+	_f.say("it works!|look, look! it really works!", "happy", 0.82)
 	var s := _f._meet(about)
 	s.interest = minf(s.interest + 0.12, 1.0)

@@ -81,7 +81,7 @@ func tell_the_others(mind: CatMind, address: String, title: String, liking: floa
 		if show(address, title, mind.whose, to):
 			f.feel("it showed %s a page" % ("you" if to == "you" else f.their_name()), {"company": 0.1, "interest": 0.05},
 					("I sent you \"%s\". It's at your screen. You don't have to say anything." if to == "you" else "I pushed \"%s\" over to the next screen." ).replace("%s", title))
-			f.say("look at this.|this. look.", "curious", 0.7)
+			f.say("look at this!|hey, come and look at this!", "curious", 0.7)
 			return
 
 
@@ -174,7 +174,7 @@ func _compare(who: String, mine: int, other: String, theirs: int, name: String) 
 	elif a < b:
 		f.feel("it was quicker than %s at the puzzle" % they, {"pride": 0.18, "joy": 0.08},
 				("I got %s in %d. %s didn't get it. I didn't say anything." % [name, mine, Senses._first(they)]) if theirs == 0 else ("I got %s in %d. %s needed %d. I only mention it." % [name, mine, Senses._first(they), theirs]))
-		f.say("i was quicker.|%d rows. just saying.".replace("%d", str(mine)), "proud", 0.6)
+		f.say("i was faster!|i only needed %d rows!".replace("%d", str(mine)), "proud", 0.6)
 	else:
 		var sore: bool = f.who.kind < 0.1
 		var changes := {"pride": -0.12, "interest": 0.08}

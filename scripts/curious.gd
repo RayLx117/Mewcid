@@ -158,7 +158,7 @@ func _begins_to_wonder(c: Dictionary) -> void:
 	var f := _f()
 	c.state = "knows" if knows_how(c) else "wonders"
 	c.since = f.age
-	f.say("it says people go %s. really?|%s. one can do that?|i read that twice: %s.".replace("%s", c.doing) if c.doing.get_slice_count(" ") == 1 else "%s. people really do that.|i read that twice: %s.|%s. one can do that?".replace("%s", c.doing), "idea", 0.78)
+	f.say("people go %s? really?|%s? that sounds fun!|i didn't know people go %s!".replace("%s", c.doing) if c.doing.get_slice_count(" ") == 1 else "wow, people really do that: %s!|i just read about %s. that sounds fun!".replace("%s", c.doing), "idea", 0.78)
 	var why: String = c.why if c.why != "" else (c.told[0] if not c.told.is_empty() else "")
 	f.feel("it understood what people do", {"interest": 0.22, "joy": 0.05},
 			"On \"%s\" it says: \"%s\" So one can do that. %s. I read it twice." % [c.from[0], why, first_up(c.doing)] if why != "" else "On \"%s\" they do this: %s. I didn't know one could." % [c.from[0], c.doing])
@@ -278,7 +278,7 @@ func sets_out(c: Dictionary) -> String:
 	finding = c.doing
 	c.looked = int(c.looked) + 1
 	_f().write("I keep thinking about %s. %s I'll find out." % [c.doing, question(c)])
-	_f().say("how does one do that, %s?|i want to know more about %s.".replace("%s", c.doing), "idea", 0.8)
+	_f().say("how do you do that, %s?|i want to know more about %s!".replace("%s", c.doing), "idea", 0.8)
 	asks_for = words_for(c)
 	return asks_for
 
@@ -345,7 +345,7 @@ func _knows_now(c: Dictionary) -> void:
 	finding = ""
 	_f().settle("how:" + c.doing)
 	_f().feel("it found out how one does that", {"interest": 0.15, "joy": 0.12, "pride": 0.05}, "Now I know how %s goes. %s." % [c.doing, steps_in_words(c)])
-	_f().say("so that's how it goes, %s.|first you %s. i see.".replace("%s", c.doing) if c.how.is_empty() else "so that's how. first you %s." % c.how[0], "idea", 0.75)
+	_f().say("oh, so that's how %s works!|now i know how %s works!".replace("%s", c.doing) if c.how.is_empty() else "oh, so first you have to %s!" % c.how[0], "idea", 0.75)
 
 
 ## "First you hold the string. Then you run against the wind."
@@ -415,7 +415,7 @@ func _comes_to_mind() -> void:
 	if by == "" or up[0].contains(by) or not _m.senses.ready_for("came to mind " + up[0], 5400.0) or not _m.senses.ready_for("came to mind", 700.0):
 		return
 	f.write("The %s, and right away I had to think of %s. I don't know who put those two next to each other in my head." % [by, up[0]])
-	f.say("%b. that makes me think of %s.|when i see %b, i think of %s.|%b... %s. funny how that goes.".replace("%b", Feelings.the(by) if _m.idea_web.spots[by]["is"] == "thing" else by).replace("%s", up[0]), "idea", 0.85)
+	f.say("%b makes me think of %s.|when i see %b, i think of %s. funny, right?".replace("%b", Feelings.the(by) if _m.idea_web.spots[by]["is"] == "thing" else by).replace("%s", up[0]), "idea", 0.85)
 
 
 ## What it wants to do now, and knows enough about, for wanting.gd: {"doing", "on", "how", "from", ...}, or {}.

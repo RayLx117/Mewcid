@@ -528,10 +528,8 @@ class Shown extends Node3D:
 			site = Site.new()
 			add_child(site)
 			site.setup(_of._world, b, self)
-		if b.phase in ["drawing"]:
-			_idea = _instance(_multimesh(todo.slice(gone)))
-			_idea.set_instance_shader_parameter("ghost", 0.02)
-			_idea.layers = 1
+		if b.phase == "drawing":
+			think()
 		if b.has("yours") and b.has("next") and b.phase == "work":
 			var last := todo.slice(gone)
 			last.reverse()
@@ -539,6 +537,14 @@ class Shown extends Node3D:
 			_rest_of_it.material_override = YourSites.blue()
 			_rest_of_it.layers = 1
 			_rest_of_it.multimesh.visible_instance_count = mini(left(), last.size())
+
+	## What he sees in his head while he draws.
+	func think() -> void:
+		if _idea:
+			return
+		_idea = _instance(_multimesh(todo.slice(gone)))
+		_idea.set_instance_shader_parameter("ghost", 0.02)
+		_idea.layers = 1
 
 	func _instance(mm: MultiMesh) -> MultiMeshInstance3D:
 		var i := MultiMeshInstance3D.new()
@@ -971,21 +977,21 @@ class Site extends Node3D:
 	## Where there is room beside it. The ground there is taken for as long as the work goes on.
 	func _find_pile() -> void:
 		var area := _yard()
-		var spots := []
+		var spot := Vector2.INF
 		for i in 24:
 			var p := area.get_center() + Vector2.from_angle(i * TAU / 24.0 + int(_plan.seed)) * (area.size.length() * 0.5 + 1.2 + (i % 3) * 0.7)
 			var r := Rect2(p, Vector2.ZERO).grow(0.75)
 			if _world.ground.is_free(r, 0.9) and _world.ground.keeps_ways_open(r, 30) and not _world.minds().any(func(m: CatMind) -> bool: return r.grow(1.0).has_point(m._here())):
-				spots.append(p)
-		if spots.is_empty():
-			_s.pile = Vector2.INF
+				spot = p
+				break
+		_s.pile = spot
+		if spot == Vector2.INF:
 			return
-		_s.pile = spots[0]
-		var taken := Rect2(spots[0], Vector2.ZERO).grow(0.75)
+		var taken := Rect2(spot, Vector2.ZERO).grow(0.75)
 		_world.ground.add(taken, false, 0.4)
 		_taken.append(taken)
 		add_child(pile_node)
-		pile_node.position = Vector3(spots[0].x, 0, spots[0].y) - _s.position
+		pile_node.position = Vector3(spot.x, 0, spot.y) - _s.position
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(_plan.seed)
 		for i in 22:

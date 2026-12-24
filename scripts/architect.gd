@@ -9,7 +9,6 @@ extends RefCounted
 ## that nobody has built in before.
 ## The cat has one of these, too: it asks for rooms, looks into new ones, goes upstairs and walks in the gardens.
 
-const HIS := ["build", "study", "pedestal", "upstairs", "water", "model", "stroll"]
 const ITS := ["ask_room", "ask_home", "look_on", "look_in", "upstairs", "stroll"]
 const KINDS := ["build", "study", "pedestal", "upstairs", "ask_room", "ask_home", "ask_walls", "look_on", "look_in", "water", "model", "stroll", "ride", "mech"]
 const STATES := ["measure", "sketch", "permit", "clear", "raise", "stand_back", "tea", "knock", "ribbon", "carve", "up", "ask_room", "look_on", "look_in", "water", "model", "stroll", "ride_look", "ride", "ride_against", "mech_look", "mech_on", "mech", "mech_off"]
@@ -753,7 +752,7 @@ func _new_belts(b: Dictionary, by: String, all := false) -> bool:
 		if by != "":
 			var has := _all().done().any(func(o: Dictionary) -> bool: return not o.plan.get("belts", []).is_empty())
 			f.write("Somebody wants a floor that moves, but %s" % ("every long street has one already. I went and looked at them all. They go." if has else "there's no street here that is long enough. It would be over before it begins. Streets first."))
-			f.say("they all move already.|every long street has one. go ride." if has else "too short here. a belt needs a long street.", "idea", 1.0)
+			f.say("all the long streets move already. try one!|we already have those on every long street." if has else "the streets are still too short for that. later, okay?", "idea", 1.0)
 		return false
 	if b.plan.kind == "mega":
 		return _moves_it(b, by)
@@ -899,7 +898,7 @@ func _new_work(request: Dictionary) -> bool:
 	else:
 		says = "The cat makes small ones. I want to look up at it. %s." % Senses._first(Monument.told(work))
 	f.feel("he plans something to look up at", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, says)
-	f.say("bigger. bigger. there.|you'll see it from everywhere." if work.form != "machine" else "it's going to move. on purpose.|one wheel, two wheels, and then you.", "idea", 0.8)
+	f.say("this is going to be huge!|you'll be able to see it from everywhere!" if work.form != "machine" else "this one is going to move!|i'm building a machine! you can ride it later.", "idea", 0.8)
 	return true
 
 
@@ -922,7 +921,7 @@ func _new_raised(request: Dictionary) -> bool:
 	_since.site = f.age
 	counts.raised = counts.get("raised", 0) + 1
 	f.feel("he plans a building he took apart", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, ("%s wants %s. " % [Senses._first(f.your_name()), study.of] if by == "you" else "") + Drafting.why(study))
-	f.say("i know how it goes now." if by != "" else "i know what comes next.", "idea", 0.8)
+	f.say("okay, now i know how it's built!" if by != "" else "i know what i want to build next!", "idea", 0.8)
 	return true
 
 
@@ -1028,7 +1027,7 @@ func _new_mega(request: Dictionary) -> bool:
 		f.write("I remembered \"%s\": %s. Mine doesn't look like it at all. It only knows the same thing." % [from.name, from.because])
 	if line_of != "":
 		f.write("I followed the back of %s with my finger and took only the line. If you ever see %s in it, I did it wrong." % [Feelings.a(line_of), Feelings.a(line_of)])
-	f.say("i have an idea. it's big. it's really big.|you'll have to lean back to see all of it.", "idea", 1.0)
+	f.say("i have an idea! it's going to be huge!|i want to build something really, really big!", "idea", 1.0)
 	return true
 
 
@@ -1468,7 +1467,7 @@ func next(doing: String) -> void:
 		"ribbon_go":
 			_m._be("ribbon", 40.0)
 			_spot = Vector3.INF
-			_f().say("it's done. it's done!|come and see.|ta-da.", "happy", 0.95)
+			_f().say("it's done! come and see!|finally done! do you like it?|ta-da!", "happy", 0.95)
 		"ribbon": _cut(_m.whose)
 		"carve_go": _m._be("carve", 7.0)
 		"carve": _carved()
@@ -1540,7 +1539,7 @@ func _to_corner() -> void:
 func _put_a_stake() -> void:
 	if _again:
 		_again = false
-		_f().say("%d. still %d." % [_paces(), _paces()], "idea", 0.75)
+		_f().say("%d steps. yes, still %d." % [_paces(), _paces()], "idea", 0.75)
 	elif _round == 2:
 		_again = true
 		_f().say("%d steps." % _paces(), "idea", 0.75)
@@ -1572,11 +1571,11 @@ func _was_answered() -> void:
 	var yes: bool = o.feelings.them.hurt < 0.4 and (o.feelings.them.trust > -0.2 or _m._rng.randf() < 0.6)
 	if yes:
 		o.feelings.feel("the raccoon asked before he built", {"them.trust": 0.08, "interest": 0.1}, "He wants to put walls around \"%s\". He asked first. I said the middle stays open.|He asked if \"%s\" may have a roof. It may." % [_b.name, _b.name])
-		o.feelings.say("yes. but the door stays.|walls are fine.", "happy", 0.8)
+		o.feelings.say("okay, but i want to keep the door.|yes, walls are fine!", "happy", 0.8)
 		_f().feel("the cat said yes", {"joy": 0.12, "them.liking": 0.05}, "")
 		_to_the_drawing()
 	else:
-		o.feelings.say("no. not that one.", "scared", 0.9)
+		o.feelings.say("no, please leave that one.", "scared", 0.9)
 		_f().feel("the cat said no", {"joy": -0.1}, "The cat doesn't want walls there. I pulled my stakes out again. I'll ask another time.")
 		var p := _m._world.order.part(int(_b.get("part", -1)))
 		if not p.is_empty():
@@ -1615,8 +1614,7 @@ func _begin_drawing() -> void:
 	if s == null:
 		_m._rest()
 		return
-	if not s._idea:
-		_all().rethink(_b, _b.next)
+	s.think()
 	_batch = 0
 	_m._be("sketch", _m._rng.randf_range(11.0, 16.0))
 	var to := (_area().get_center() - _m._here()).normalized()
@@ -1635,7 +1633,7 @@ func _drawn() -> void:
 		if not plan.is_empty():
 			counts.changed_mind = counts.get("changed_mind", 0) + 1
 			_f().feel("he changed his mind over the drawing", {"interest": 0.12}, "No. That roof looked like a hat somebody sat on. I drew it again, with %s." % Manner.told(plan.manner).get_slice(" and ", 0))
-			_f().say("no no no. again.", "idea", 0.8)
+			_f().say("no, that's not right. i'll draw it again.", "idea", 0.8)
 			_all().rethink(_b, plan)
 			_begin_drawing()
 			return
@@ -1662,7 +1660,7 @@ func _clear(p: Dictionary) -> bool:
 			world.forget(item)
 	_move_sign(p)
 	if not old.is_empty():
-		_f().say("this can go.", "idea", 0.6)
+		_f().say("we don't need this anymore.", "idea", 0.6)
 	return not old.is_empty()
 
 
@@ -1702,7 +1700,7 @@ func _to_work() -> void:
 				_m._rest() # later, then
 				return
 			if _tries == 1:
-				_f().say("mind the wall.|you're standing in my wall.", "idea", 0.9)
+				_f().say("careful, i'm building here!|can you move a bit? there's going to be a wall here.", "idea", 0.9)
 			_m._be("stand_back", 4.0)
 			return
 		if _is_in_his_own_wall(): # first he steps out of it
@@ -1711,6 +1709,8 @@ func _to_work() -> void:
 	var stage := s.stage()
 	if (stage >= 5 or _is_high()) and s.site and _b.step >= s.gone:
 		s.site.raise_crane()
+	if _makes_room():
+		return
 	var to := s.next_spot()
 	var spot := Vector2(to.x, to.z)
 	if _is_high(): # he stands where he sees it, and the crane does the high part
@@ -1731,12 +1731,34 @@ func _to_work() -> void:
 		_batch = 0
 		_m._be("raise", 60.0)
 		return
-	spot = _m._world.ground.nearest_free(spot)
+	spot = _m._world.ground.nearest_free(_not_on_top_of_anybody(spot))
 	if _m._world.ground.path(_m._here(), spot).is_empty():
 		_batch = 0
 		_m._be("raise", 60.0) # he throws them from here
 		return
 	_go("raise_go", spot)
+
+
+## A step away from whoever is there already.
+func _not_on_top_of_anybody(spot: Vector2) -> Vector2:
+	for p: Vector2 in _m._others():
+		if spot.distance_to(p) < 1.3:
+			spot = p + ((spot - p).normalized() if spot.distance_to(p) > 0.05 else (_m._here() - p).normalized()) * 1.5
+	return spot
+
+
+## Somebody came and sat down right beside him: then he goes on from over there.
+func _makes_room() -> bool:
+	var here := _m._here()
+	var close := _m._others().filter(func(p: Vector2) -> bool: return p.distance_to(here) < 0.8)
+	if close.is_empty() or not _m.senses.ready_for("made room", 6.0):
+		return false
+	for i in 24:
+		var to := here + Vector2.from_angle(i * 2.4) * (0.9 + i * 0.08)
+		if _m._others().all(func(p: Vector2) -> bool: return p.distance_to(to) > 1.3) and _m._world.ground.is_walkable(to) and not _m._world.ground.path(here, to).is_empty():
+			_go("raise_go", to)
+			return true
+	return false
 
 
 ## What he gets faster at: houses, streets, gardens, arches, each for itself.
@@ -1870,7 +1892,7 @@ func _heard_it() -> void:
 		var at: Vector3 = s.position + s.todo[_flaw][Blueprint.AT]
 		_spot = at
 		_f().feel("one block wasn't straight", {"interest": 0.08}, "I knocked on all of it. One block said tock instead of tick. I took it out and put it back in. Now it says tick.")
-		_f().say("this one's crooked.", "idea", 0.75)
+		_f().say("oh, this one isn't straight.", "idea", 0.75)
 		counts.mended = counts.get("mended", 0) + 1
 		_round = 1
 		_m._be("knock", 3.0)
@@ -1923,7 +1945,7 @@ func _is_finished() -> void:
 		_invent()
 		if plan.kind == "mega":
 			_since.erase("upstairs") # and now he has to go up there
-			f.say("look up.|it holds. it HOLDS.", "happy", 1.0)
+			f.say("look up there! i built that!|it's so high! and it holds!", "happy", 1.0)
 			var o := world.other_of(_m.whose)
 			if o:
 				o.feelings.feel("it saw how high that is", {"interest": 0.35, "joy": 0.15, "them.liking": 0.08}, "I looked up at \"%s\" and kept looking up. There are little houses on it. He made a place where the sky was." % _b.name)
@@ -1931,7 +1953,7 @@ func _is_finished() -> void:
 		if plan.has("bent"):
 			for one: String in plan.bent.says.slice(0, 2):
 				f.write(one.left(1).to_upper() + one.substr(1))
-			f.say("no corners. NONE. go look for one.|it grew. i only helped.|you can walk around it forever. there's no corner to stop at.", "happy", 1.0)
+			f.say("look, it's all round! no corners!|i made this one without any corners. do you like it?", "happy", 1.0)
 		if plan.has("front") and not plan.front.says.is_empty():
 			f.write("\"%s\" has %s. %s" % [_b.name, Front.told(plan.front), Exchange.first_part(plan.front.says[0]).left(1).to_upper() + Exchange.first_part(plan.front.says[0]).substr(1)])
 		if not plan.quirks.is_empty():
@@ -1941,16 +1963,16 @@ func _is_finished() -> void:
 				"too many lamps": "Five lamps. One would have been enough. But then there would be only one.", "one short corner": "One corner is shorter than the others. It's still growing."}.get(q, ""))
 		if _b.has("home"):
 			world.mind.feelings.feel("it has a home", {"joy": 0.45, "them.liking": 0.18, "them.trust": 0.15, "safety": 0.4, "calm": 0.2}, "I have a home. It has %s, like I said. Now I'll put my things in it." % Manner.told(plan.manner))
-			world.mind.feelings.say("that's my home.", "happy", 0.95)
+			world.mind.feelings.say("that's my home! i love it.", "happy", 0.95)
 		elif _b.get("wished", "") == "cat":
 			if _b.for == "" or not world.order.part(int(_b.get("part", -1))).has("for"):
 				world.mind.feelings.feel("it got the walls it asked for", {"joy": 0.35, "them.liking": 0.12, "them.trust": 0.12, "safety": 0.15}, "\"%s\" has walls now. I know exactly what goes in front of which one." % _b.name)
-				world.mind.feelings.say("walls. good ones.|now everything has a back.", "happy", 0.95)
+				world.mind.feelings.say("now it has walls! nice.|wow, a real room!", "happy", 0.95)
 				_since.build = f.age
 				_m._rest()
 				return
 			world.mind.feelings.feel("it got the room it asked for", {"joy": 0.4, "them.liking": 0.15, "them.trust": 0.12, "safety": 0.15}, "He built it. A whole room for %s. Everything about %s can live there now." % [_b.for, _b.for])
-			world.mind.feelings.say("it has a room now.", "happy", 0.95)
+			world.mind.feelings.say("now it has its own room!", "happy", 0.95)
 	else:
 		f.feel("he changed a building", {"pride": 0.2, "joy": 0.12}, {"doorway": "\"%s\" has another door now. The way goes right through.", "belts": "The floor in \"%s\" walks by itself now. I only had to explain it to the motor once.", "longer": "\"%s\" got longer. Everything ends where I stop. That's a lot to be in charge of.", "better": "\"%s\" looks like I meant it now.", "loft": "\"%s\" has an upstairs now. Everything looks smaller from there, even the cat."}.get(_b.get("why", ""), "\"%s\" is different now. Better different.") % _b.name if _b.get("why", "") != "arches" else "")
 	_since.build = f.age
@@ -2273,7 +2295,7 @@ func _way_up(delta: float) -> void:
 		_m.cat.rotation.y = lerp_angle(_m.cat.rotation.y, atan2(-left.x, -left.z), 1.0 - exp(-6.0 * delta))
 	if f.age - _since.get("way_up", -1e5) > 45.0 and at.y > 12.0 and _m._rng.randf() < delta * 0.05:
 		_since.way_up = f.age
-		f.say("it's windy up here.|don't look down. i looked down.|the computer is so small." if not _his() else "mind the edge. i put it there.|every step the same. i checked.|you can see my other ones from here.", "idea", 0.7)
+		f.say("wow, it's high up here!|i can see everything from here!|the computer looks so small!" if not _his() else "careful, don't fall!|i like the view from up here.|look, you can see my other buildings!", "idea", 0.7)
 
 
 func _look_down() -> void:
@@ -2334,15 +2356,15 @@ func _ask_for_walls(o: CatMind) -> void:
 		var big := CanvasBoard.big_of(p.canvas)
 		order.high = CanvasBoard.up_of(big) + CanvasBoard.SIZE.y * 0.5 * big + 0.3
 		_f().feel("it asked for a wall", {"interest": 0.2, "them.liking": 0.03}, "I showed him how big with my front legs. Then with all of them. He's going to build a wall for %s." % Feelings.the(World.name_of(p.canvas)))
-		_f().say("i need a wall. a big one. i want to paint %s on it." % Cards.a(World.name_of(p.canvas)), "idea", 0.95)
+		_f().say("can you build me a big wall? i want to paint %s on it." % Cards.a(World.name_of(p.canvas)), "idea", 0.95)
 		o.feelings.feel("the cat asked him for a wall", {"joy": 0.25, "pride": 0.2, "interest": 0.2, "them.liking": 0.06}, "The cat wants a wall to paint on. Finally somebody who understands walls.")
-		o.feelings.say("a wall just for that? coming up.|i build you the best wall.", "happy", 0.9)
+		o.feelings.say("sure! i'll build you a wall.|okay! how big?", "happy", 0.9)
 	else:
 		var thing := World.name_of(_m._world.order.members(p)[0])
 		_f().feel("it asked for walls", {"interest": 0.15, "them.liking": 0.03, "safety": 0.05}, "Things want something behind them. %s has nothing behind it. I told him about it." % Senses._first(Feelings.the(thing)))
-		_f().say("%s needs walls. can you build them?|could you put a house around %s?" % [Feelings.the(thing), Feelings.the(thing)], "idea", 0.95)
+		_f().say("can you build a room for %s?|could you put a house around %s?" % [Feelings.the(thing), Feelings.the(thing)], "idea", 0.95)
 		o.feelings.feel("the cat asked him for walls", {"joy": 0.25, "pride": 0.2, "interest": 0.2, "them.liking": 0.06}, "\"%s\" is going to be inside of something. My something." % p.name)
-		o.feelings.say("walls! i know all about walls.|on it. where do you want the door?", "happy", 0.9)
+		o.feelings.say("sure, i can do that!|okay! where do you want the door?", "happy", 0.9)
 	_all().requests.append(order)
 	_m._be("ask_room", 6.0)
 
@@ -2390,9 +2412,9 @@ func _ask_for_a_home(o: CatMind) -> void:
 	_all().requests.append({"for": "home", "by": "cat", "at": _f().age, "words": "", "building": "home", "home": wish})
 	_spot = o.cat.position + Vector3(0, 1.0, 0)
 	_f().feel("it asked for a home", {"interest": 0.2, "safety": 0.1, "them.liking": 0.04}, "I told him how my home has to be. %s. He wrote it on his paw." % Senses._first(home_told(wish)))
-	_f().say("i need a home. with %s." % Manner.told(wish.how).get_slice(" and ", 0), "idea", 0.95)
+	_f().say("can you build me a home? with %s?" % Manner.told(wish.how).get_slice(" and ", 0), "idea", 0.95)
 	o.feelings.feel("the cat asked him for its home", {"joy": 0.25, "pride": 0.25, "interest": 0.25, "them.liking": 0.06}, "The cat wants a home, and I get to build it! %s. It was very exact about it." % Senses._first(home_told(wish)))
-	o.feelings.say("your home! i won't forget anything.", "happy", 0.9)
+	o.feelings.say("your own home? yes, let's do it!", "happy", 0.9)
 	_m._be("ask_room", 7.0)
 
 
@@ -2437,17 +2459,17 @@ func _ask() -> void:
 		request(_asks, "cat", "big statue", "statue")
 		_spot = o.cat.position + Vector3(0, 1.0, 0)
 		_f().feel("it asked for a statue", {"interest": 0.2, "them.liking": 0.03}, "I make small ones of %s. I asked him for one that I have to look up to." % Feelings.plural(_asks))
-		_f().say("a big %s. a really big one." % _asks, "idea", 0.95)
+		_f().say("can you build a really big %s?" % _asks, "idea", 0.95)
 		o.feelings.feel("the cat asked him for a statue", {"joy": 0.25, "pride": 0.25, "interest": 0.2, "them.liking": 0.06}, "The cat wants %s as high as a house. I love this cat." % Feelings.a(_asks))
-		o.feelings.say("how big? don't say. BIG.", "happy", 0.9)
+		o.feelings.say("yes! the biggest one ever!", "happy", 0.9)
 		_m._be("ask_room", 5.0)
 		return
 	request(_asks, "cat")
 	_spot = o.cat.position + Vector3(0, 1.0, 0)
 	_f().feel("it asked for a room", {"interest": 0.15, "them.liking": 0.03}, "I asked him for a room. Only for %s. He measured me. I don't know why.|%s need%s somewhere to be. I told him. He was already drawing." % [_asks, Senses._first(Feelings.plural(_asks)), ""])
-	_f().say("a room. for %s." % Feelings.plural(_asks), "idea", 0.95)
+	_f().say("can you build a room for %s?" % Feelings.plural(_asks), "idea", 0.95)
 	o.feelings.feel("the cat asked him for a room", {"joy": 0.25, "pride": 0.2, "interest": 0.2, "them.liking": 0.06}, "The cat wants a room for %s! It came to me. To me!" % _asks)
-	o.feelings.say("a room! what kind? never mind. i know.", "happy", 0.9)
+	o.feelings.say("sure! i already have an idea.", "happy", 0.9)
 	_m._be("ask_room", 5.0)
 
 

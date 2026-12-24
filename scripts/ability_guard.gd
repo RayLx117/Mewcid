@@ -28,7 +28,6 @@ const TAKEN := ["self", "super", "script", "free", "call", "callv", "load", "pre
 		"str_to_var", "var_to_str", "bytes_to_var", "var_to_bytes", "bytes_to_var_with_objects", "var_to_bytes_with_objects", "inst_to_dict", "dict_to_inst", "instance_from_id", "is_instance_valid", "is_instance_id_valid", "is_instance_of",
 		"weakref", "get_stack", "assert", "convert", "type_exists", "type_convert", "type_string", "class_exists", "Callable", "Signal", "Object", "NodePath", "RID", "kit", "tired", "seed", "rand_from_seed", "rid_allocate_id", "rid_from_int64", "error_string", "char", "ord", "Color8"]
 const NEVER_NAMED := ["_init", "_static_init", "_notification", "_get", "_set", "_get_property_list", "_validate_property", "_property_can_revert", "_property_get_revert", "_to_string", "_iter_init", "_iter_next", "_iter_get"]
-const MINE := ["start", "tick", "stop"]
 
 static var _token: RegEx
 static var _kit := []

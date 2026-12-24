@@ -208,7 +208,7 @@ func _hall_is_done() -> void:
 	else:
 		f.feel("it rolled out a long carpet", {"pride": 0.2, "calm": 0.22, "joy": 0.08}, "I always walk from %s to %s. Now there's a carpet for that.|My feet knew the way from %s to %s already. The carpet only makes it true." % [names[0], names[1], names[0], names[1]])
 	if f.now.joy > 0.25:
-		f.say("this way.|soft all the way.", "happy", 0.4)
+		f.say("it's so soft!|i like this carpet.", "happy", 0.4)
 	_hall = {}
 	_m._rest()
 
@@ -276,7 +276,7 @@ func _floor_is_done() -> void:
 	_part.floor.laid = _order.size()
 	f.feel("it laid a floor", {"pride": 0.25, "calm": 0.2, "joy": 0.12}, "\"%s\" has a floor now. %s" % [_part.name, Flooring.told(_part.floor)])
 	if f.now.joy > 0.3:
-		f.say("don't step on the lines.|look down.", "happy", 0.4)
+		f.say("don't step on the lines! it's a game.|look at the floor! nice, right?", "happy", 0.4)
 	_m._rest()
 
 

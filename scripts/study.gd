@@ -867,12 +867,15 @@ static func together(words: Dictionary, picture: Dictionary) -> Dictionary:
 	if not picture.colors.is_empty():
 		out.colors = picture.colors.duplicate()
 		out.parts[0].tint = picture.colors[0]
-	if out.parts.size() < 2 and picture.parts.size() > 1: # the words say how big, the picture says how it's stacked
-		var by: float = out.parts[0].w / picture.parts[0].w
-		var first: Dictionary = out.parts[0]
-		var tall := 0.0
-		for p: Dictionary in picture.parts:
-			tall += p.h
+	var first: Dictionary = out.parts[0]
+	var by: float = first.w / picture.parts[0].w
+	var tall := 0.0
+	for p: Dictionary in picture.parts:
+		tall += p.h
+	var slim: float = (tall / picture.parts[0].w) / maxf(first.h / first.w, 0.001) # how much slimmer it looks than he read
+	# The words say how big, the picture says how it's stacked. Nothing is put on what's open to the sky, or taken from a picture of
+	# something that can't be the same one.
+	if out.parts.size() < 2 and picture.parts.size() > 1 and first.hollow == 0.0 and slim > 0.4 and slim < 2.5:
 		for i in range(1, picture.parts.size()):
 			var p: Dictionary = picture.parts[i].duplicate(true)
 			p.w *= by

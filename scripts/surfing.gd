@@ -343,7 +343,7 @@ func _take_up(one: Dictionary, grab: float, why: String) -> void:
 	_world.computer.wonder = maxf(_world.computer.wonder, grab)
 	_f.takes_up(one.name, 0.55 + 0.4 * grab, one)
 	_f.feel("the roller showed it something", {"interest": 0.12 + 0.2 * grab, "joy": 0.05}, why if why != "" else "I rolled, and out came number %s. \"%s\". I didn't know that was a thing. Now I have to know." % [one.number, one.name])
-	_f.say("%s.|what is %s?" % [one.name.to_lower().left(40), one.name.to_lower().left(40)], "idea", 0.4 + 0.5 * grab)
+	_f.say("%s? what's that?|what is %s?" % [one.name.to_lower().left(40), one.name.to_lower().left(40)], "idea", 0.4 + 0.5 * grab)
 	_mind.craze.strike(one.name, 0.75 * grab, "the number %s had \"%s\" behind it" % [one.number, one.name])
 	_goal = one.name.get_slice(",", 0)
 	_most = maxi(_most, 4)
@@ -580,7 +580,7 @@ func _something_catches_its_eye() -> bool:
 	_most = maxi(_most, pages + 3)
 	_left = maxf(_left, 90.0)
 	if _mind.senses.ready_for("caught its eye", 200.0):
-		_f.say("wait. what's that?|hm? \"%s\"?|hold on. %s?".replace("%s", t.words.to_lower().left(40)), "idea", 0.6)
+		_f.say("wait, what's that?|oh, \"%s\"?|wait, %s?".replace("%s", t.words.to_lower().left(40)), "idea", 0.6)
 	_do({"do": "click", "thing": t, "why": "that caught its eye"})
 	_aside = {"from": _page.address, "goal": _goal, "finding": _finding, "for": came_for, "at": pages}
 	_finding = ""
@@ -622,7 +622,7 @@ func _after_the_aside() -> bool:
 	_most = maxi(_most, pages + 2)
 	_mind.online.came_back += 1
 	if _mind.senses.ready_for("where was it", 300.0):
-		_f.say("right. %s.|where was i. %s.|okay. back to %s.".replace("%s", was["for"].to_lower().left(40)), "plain", 0.5)
+		_f.say("okay, back to %s.|where was i? oh right, %s.|right, i was looking for %s.".replace("%s", was["for"].to_lower().left(40)), "plain", 0.5)
 	_did("went back to what it came for")
 	_go(was.from)
 	return true
@@ -756,7 +756,7 @@ func _stand_before_it() -> void:
 	_wait = 0.0
 	_left = maxf(_left, 45.0)
 	if _mind.senses.ready_for("saw a model", 300.0):
-		_f.say("so that's how it looks from behind.|it has a back. look.|round. all the way around.", "idea", 0.6)
+		_f.say("oh, so that's how it looks from behind!|look, you can see it from all sides!", "idea", 0.6)
 
 
 func _take_it(delta: float) -> void:
@@ -819,7 +819,7 @@ func _has_its_shape(e: Errand, from: String) -> void:
 		_f.feel("it knows what it looks like from all sides", {"interest": 0.2, "joy": 0.12}, "There was one called \"%s\". I looked at it from all sides, also from below. I counted it in blocks. I can build that.|Now I know the back of %s, too. Pages never show the back." % [from, Feelings.a(e.got)])
 	else:
 		_f.feel("it knows what one needs for it", {"interest": 0.2, "joy": 0.12}, "For %s one needs %s. I have all of that in my head now, in blocks." % [e.of, " and ".join(PackedStringArray(e.parts.map(func(p: String) -> String: return Feelings.a(p))))])
-	_f.say("i can build that.|i know how it goes now.|okay. i need blocks.", "idea", 0.75)
+	_f.say("i can build that!|okay, now i know how to build it!|i want to build that!", "idea", 0.75)
 	if 0.9 > best.get("liking", 0.0):
 		best = {"name": e.got, "find": best.get("find", "") if best.get("title", "") == e.of else "", "liking": 0.9, "title": e.of, "address": Web.home(_name)}
 
@@ -964,7 +964,7 @@ func _weigh(much: float, why := "") -> void:
 	if Gate.kind_words(site):
 		_f.feel("a place on the web was for nothing again", {"interest": -0.03}, "I was at %s again, and %s. I know how that goes now. I won't go there again." % [site, why])
 		if _mind.senses.ready_for("no use", 900.0):
-			_f.say("not that one again.|that place has nothing for me.|i know this kind of page now." if _name == "cat" else "nope. been there.|that place gives nothing. i remember.|they only want my buttons.", "plain", 0.5)
+			_f.say("not that page again.|that page isn't good." if _name == "cat" else "no, not that page again.|i know that page. it's no good.", "plain", 0.5)
 	var o := _world.other_of(_name)
 	if o and o.feelings and not o.feelings.asleep:
 		o.nose.hears(site, why, _world.days.today)
@@ -1200,7 +1200,7 @@ func _watch() -> void:
 	_state = "watching"
 	_timer = long
 	if _liking > 0.45 and _mind.senses.ready_for("video", 400.0):
-		_f.say("shh. it's moving.|i'm watching.|look, it does something.|wait. i want to see how it ends.", "idea", 0.6)
+		_f.say("shh, i'm watching this!|look, it's moving!|wait, i want to see the end!", "idea", 0.6)
 
 
 func _watched_it() -> void:
@@ -1465,7 +1465,7 @@ func _see_numbers() -> void:
 		_liking = minf(_liking + 0.12, 1.0)
 		if t.moved == 1:
 			_f.feel("a number moved while nobody touched it", {"interest": 0.35, "joy": 0.1}, "\"%s\" is %s now. It was %s. Somewhere something happened, and the number knew." % [t.label, LiveNumbers._short(t.value), LiveNumbers._short(t.low if t.value == t.high else t.high)])
-			_f.say("it moved.|the number. it moved.", "surprise", 0.8)
+			_f.say("hey, the number changed!|look, it's a new number!", "surprise", 0.8)
 		elif _mind.senses.ready_for("number " + id, 1800.0):
 			_f.feel("it looked how a number is doing", {"interest": 0.08, "calm": 0.06}, "I went to look. \"%s\" is %s now." % [t.label, LiveNumbers._short(t.value)])
 
@@ -2110,10 +2110,10 @@ func _finish_puzzle(won: bool, rows: Array) -> void:
 		_mind.cat.hop = 1.0
 		_world.computer.wonder = 0.8
 		_f.feel("it solved the puzzle", {"pride": 0.25 + 0.05 * maxf(7 - tries, 0.0), "joy": 0.2}, "I got it in %d. %s. The word was %s." % [tries, name, rows[-1][0]] if tries > 1 else "I got the word in one try. ONE.")
-		_f.say("got it.|i knew it.", "happy", 0.85)
+		_f.say("yes, i got it!|i knew it!", "happy", 0.85)
 	else:
 		_f.feel("it didn't solve the puzzle", {"calm": -0.3, "pride": -0.2}, "I didn't get the word. That isn't even a real word.|I ran out of rows. The puzzle was wrong.")
-		_f.say("that's not even a word.", "angry", 0.8)
+		_f.say("that's not even a real word!", "angry", 0.8)
 	_world.beside.puzzle_done(_name, _page.address, name, tries if won else 0)
 	_world.remember_page(name, _page.address, _liking, _name)
 	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
@@ -2128,7 +2128,7 @@ func _won(won: bool, liking: float, name: String, changes: Dictionary, note: Str
 	if won:
 		_mind.cat.hop = 1.0
 		_world.computer.wonder = 0.8
-		_f.say("everything fits.|done. all of it.", "happy", 0.85)
+		_f.say("yes! i solved it!|done! that was hard.", "happy", 0.85)
 	_world.remember_page(name, _page.address, _liking, _name)
 	_mind._days.enjoyed("site:" + name.replace(":", ""), _liking, _f)
 	best = {"name": "", "find": _world.keep_find(picture, "I solved %s today. I want to remember it." % name, 0.7) if won else "", "liking": _liking, "title": name, "address": _page.address}
@@ -2230,7 +2230,7 @@ func _take_in() -> void:
 		_world.computer.wonder = 1.0
 		var fact := Cards.fact_of(name) if name != "" else ""
 		_f.feel("it found something on the web", {"interest": 0.22 * _liking, "joy": 0.14}, ("I found %s. %s" % [Feelings.a(name), fact]) if fact != "" else "I found \"%s\" in the tower. I want to keep it." % title)
-		_f.say("oh!|there is such a thing?|look at that.", "idea", 0.3 + 0.55 * _liking)
+		_f.say("wow, look at that!|oh, i didn't know that!|that's so cool!", "idea", 0.3 + 0.55 * _liking)
 	if _liking > best.get("liking", 0.0) and (name != "" or find != "" or thought_up != ""):
 		best = {"name": name, "find": find, "liking": _liking, "title": title, "address": _page.address}
 
@@ -2394,7 +2394,7 @@ func _about_what_it_was_shown(title: String) -> void:
 	_f.feel("%s showed it a page" % them, changes, note % ([Senses._first(them), title] if _liking > 0.5 else [Senses._first(them), title, them]))
 	if is_you:
 		_mind._with_you.believe("likes:" + title.to_lower(), 1.0, 0.3)
-		_f.say("i looked.|good one." if _liking > 0.5 else "i looked.", "happy" if _liking > 0.5 else "plain", 0.7)
+		_f.say("i looked at your page! it's good.|thanks for showing me that!" if _liking > 0.5 else "i looked at it. it's okay.", "happy" if _liking > 0.5 else "plain", 0.7)
 	if _liking > 0.5 and Cards.can_make(title.to_lower()):
 		_f._meet(title.to_lower()).interest = minf(_f._meet(title.to_lower()).interest + 0.25, 1.0)
 
@@ -2415,7 +2415,7 @@ func _about_the_shelf(title: String) -> void:
 				if Cards.can_make(name):
 					_f._meet(name).interest = minf(_f._meet(name).interest + 0.25, 1.0)
 				if WithYou.can_be_said(name):
-					_f.say("you kept this. %s." % name, "idea", 0.6)
+					_f.say("oh, you saved this one? %s?" % name, "idea", 0.6)
 			else:
 				_f.feel("it read something you kept", {"interest": 0.03, "you.curiosity": 0.05}, "You kept a page about \"%s\". I don't see why. Maybe there's something under it.|\"%s\". Why did you keep that? I looked twice.".replace("%s", title))
 		else:

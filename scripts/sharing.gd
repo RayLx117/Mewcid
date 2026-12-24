@@ -141,11 +141,11 @@ func you_threw(item: Dictionary) -> void:
 	if f.who.playful + 0.5 * f.you.warmth > 0.25 and (not _is_its(item) or item.get("fondness", 0.5) < 0.7):
 		_m.cat.hop = 0.8
 		f.feel("you threw %s" % Feelings.the(name), {"joy": 0.2, "interest": 0.15, "you.warmth": 0.01}, "%s threw %s. It flew. I didn't know it could." % [Senses._first(f.your_name()), Feelings.the(name)])
-		f.say("again.|it flies!|do that again.", "happy", 0.8)
+		f.say("it flies! do it again!|again, again!", "happy", 0.8)
 	elif _is_its(item):
 		f.feel("you threw %s" % Feelings.the(name), {"calm": -0.2, "joy": -0.1, "you.hurt": 0.05}, "%s threw %s. I made that. By paw." % [Senses._first(f.your_name()), Feelings.the(name)])
 		_gets_mad(0.3 + 0.3 * item.get("fondness", 0.5), name)
-		f.say("i made that!|don't throw it.", "angry" if mad > 0.5 else "sad", 1.0)
+		f.say("hey, i made that!|please don't throw it.", "angry" if mad > 0.5 else "sad", 1.0)
 
 
 func you_hit_it(item: Dictionary, hard: float) -> void:
@@ -155,11 +155,11 @@ func you_hit_it(item: Dictionary, hard: float) -> void:
 		_m._wake_up()
 	if f.who.playful > 0.3 and f.you.trust > 0.3 and hard < 0.8:
 		f.feel("something bounced off it", {"joy": 0.12, "calm": -0.05}, "%s bounced off me. I think that was a game." % Feelings.The(World.name_of(item)))
-		f.say("ha.|missed. almost.", "happy", 0.95)
+		f.say("haha, missed!|ha! almost!", "happy", 0.95)
 		return
 	f.feel("something hit it", {"calm": -0.25, "joy": -0.1, "you.hurt": 0.06}, "%s hit me with %s. I don't know why." % [Senses._first(f.your_name()), Feelings.a(World.name_of(item))])
 	_gets_mad(0.3 * minf(hard, 1.2) + 0.1, "that")
-	f.say("ow.|hey!|that hit me.", "surprise" if mad < 0.5 else "angry", 1.0)
+	f.say("ouch!|hey, that hit me!", "surprise" if mad < 0.5 else "angry", 1.0)
 
 
 ## You hold something out. Would it take that now?

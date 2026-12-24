@@ -63,6 +63,7 @@ var _fringe := 1.0
 
 
 func _enter_tree() -> void:
+	Ahead.begin()
 	if SurfTest.is_wanted():
 		SurfTest.prepare()
 	if OS.has_feature("template") and DisplayServer.get_name() != "headless":

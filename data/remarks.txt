@@ -109,28 +109,28 @@
 = he's building {b}. i wonder how it'll look.
 
 [made mine] 0.6 200 happy
-= look, i made {x}! do you like it?|done! what do you think of my {x}?|i finished {x}. it was fun!
-~ look, i made {x}! do you like it?|done! what do you think of my {x}?|i finished {x}. it was fun!
+= look, i made {ax}! do you like it?|done! what do you think of my {x}?|i finished my {x}. it was fun!
+~ look, i made {ax}! do you like it?|done! what do you think of my {x}?|i finished my {x}. it was fun!
 
 [made his] 0.4 400 idea
-= he made {x}. it's pretty good!|did you see his {x}?
-~ the cat made {x}. not bad, right?|did you see the cat's {x}?
+= he made {ax}. it's pretty good!|did you see his {x}?
+~ the cat made {ax}. not bad, right?|did you see the cat's {x}?
 
 [made yours] 0.65 60 happy
-= you made {x}? cool!|wow, i like your {x}!
-~ you made {x}? cool!|wow, i like your {x}!
+= you made {ax}? cool!|wow, i like your {x}!
+~ you made {ax}? cool!|wow, i like your {x}!
 
 [round number] 0.8 60 happy
 = we have {n} things here now!|{n} things already! that's a lot.
 ~ we have {n} things here now!|{n} things already! that's a lot.
 
 [read something] 0.55 500 idea
-= i just read about {x}. do you know much about it?|did you ever hear about {x}? i read about it.|{x} is really interesting! do you want to know more?
-~ i just read about {x}. do you know much about it?|did you ever hear about {x}? i read about it.|{x} is really interesting! do you want to know more?
+= i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?
+~ i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?
 
 [craze new] 0.8 300 happy
-= i love {x} now! do you like it, too?|{x} is so cool! i want to know everything about it.
-~ i love {x} now! do you like it, too?|{x} is so cool! i want to know everything about it.
+= i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.
+~ i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.
 
 [craze] 0.35 900 idea
 = i keep thinking about {x}.|i want to make something with {x}. what do you think?
@@ -313,8 +313,8 @@
 ~ do you want to hear a story?
 
 [offers] 0.35 700 idea
-= should i make {a}? what do you think?|i want to make something with {x}. how about {a}?
-~ should i make {a}? what do you think?|i want to make something with {x}. how about {a}?
+= should i make {a}? what do you think?|i want to make something. how about {a}?
+~ should i make {a}? what do you think?|i want to make something. how about {a}?
 
 [offers anything] 0.35 1500 idea
 = do you want me to make something for you?|what should i make next? do you have an idea?

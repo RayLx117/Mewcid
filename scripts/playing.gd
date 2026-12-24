@@ -153,7 +153,7 @@ func _ask(m: CatMind) -> void:
 			_waits += 1
 			m._be("game_go", 4.0)
 			return
-	f.say("play?|let's play.", "happy", 0.86)
+	f.say("do you want to play?|let's play!", "happy", 0.86)
 	m._be("game", 60.0)
 	if o and o._here().distance_to(m._here()) < 4.5 and not o.in_bed and (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing) and 0.45 + o.feelings.them.liking + 0.4 * o.feelings.who.playful - 0.8 * o.feelings.them.hurt > m._rng.randf()):
 		o._walking = false
@@ -247,7 +247,7 @@ func _ready() -> void:
 			for i in players.size():
 				_go(players[i], _middle + (_goal - _middle).orthogonal().normalized() * (i * 1.7 - 0.85))
 	if it == "you":
-		host.feelings.say({"seek": "now you look.|you seek."}.get(card.play, "you're it."), "happy", 0.9)
+		host.feelings.say({"seek": "now you count!|you look for me!"}.get(card.play, "you're it!"), "happy", 0.9)
 
 
 ## Out of reach, but not out of the game.
@@ -315,7 +315,7 @@ func _wait_for_it() -> void:
 		return
 	_begin("go")
 	if card.play in ["race", "chase", "seek"]:
-		host.feelings.say("go.|now.", "happy", 0.84)
+		host.feelings.say("go!|ready, set, go!", "happy", 0.84)
 	if card.play == "race":
 		for who in players:
 			if not (card.still and who == it and it != "you"):

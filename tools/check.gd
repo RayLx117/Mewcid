@@ -3183,6 +3183,10 @@ func _check_raised(number: int) -> void:
 	_check(good == 60, "sixty of his own, and all of them hold (%d blocks at most)" % most)
 	# You ask him for one he has never heard of.
 	seed(number)
+	var read := Study.read(ARENA, "Great arena")
+	var wrong := {"of": "Great arena", "colors": ["9e9d9e", "670524", "7bd6b3", "6d2ab8"], "saw": [], "parts": [Study.mass({"on": -1, "w": 20.0, "d": 14.0, "h": 4.0}), Study.mass({"is": "part", "at": "top", "w": 20.0, "d": 14.0, "h": 20.0})]}
+	var both := Study.together(read, wrong)
+	_check(both.parts.size() == read.parts.size() and both.parts[0].h == read.parts[0].h and both.colors == wrong.colors, "a picture gives it colors, but puts nothing on what is open to the sky")
 	StandInBrowser.more = {"great arena": ["oval building in an old town", ARENA]}
 	var main := _open_world()
 	await _frames(3)
@@ -3214,7 +3218,16 @@ func _check_raised(number: int) -> void:
 		var area := Blueprint.area_of(there.plan)
 		var inside := world.ground.nearest_free(area.get_center())
 		var way := world.ground.path(world.ground.nearest_free(Vector2(4, 4)), inside)
-		_check(inside.distance_to(area.get_center()) < 4.0 and not way.is_empty(), "one can walk right into the middle of it")
+		_check(inside.distance_to(area.get_center()) < 4.0 and not way.is_empty(), "one can walk right into the middle of it (%.1f m from it, %d steps)" % [inside.distance_to(area.get_center()), way.size()])
+		if way.is_empty() or inside.distance_to(area.get_center()) >= 4.0 or OS.has_environment("MAP"):
+			print("      ", JSON.stringify(there.plan.study))
+			_map(world, area.grow(6.0))
+		var afar := Raised.from_afar(there.plan)
+		_check(afar.size() >= 4 and afar.all(func(r: Array) -> bool: return r[0].has_area() and r[2] > r[1] and area.grow(6.0).encloses(r[0])), "and it's on the map in his workshop, in %d boxes" % afar.size())
+		var model := Town.Model.new(world)
+		model._make()
+		_check(model._all.multimesh != null and model._all.multimesh.instance_count > afar.size(), "with everything else (%d boxes)" % model._all.multimesh.instance_count)
+		model.free()
 	StandInBrowser.more = {}
 	main.queue_free()
 	await _frames(3)
@@ -4215,6 +4228,15 @@ func _check_lived(number: int) -> void:
 
 
 ## A calm visitor: walks after the cat, stops a few steps away.
+## The ground from above, for finding out what's in the way: # is closed.
+func _map(world: World, area: Rect2) -> void:
+	for y in range(int(area.position.y / 0.5), int(area.end.y / 0.5)):
+		var row := ""
+		for x in range(int(area.position.x / 0.5), int(area.end.x / 0.5)):
+			row += "." if world.ground.is_walkable(Vector2(x, y) * 0.5) else "#"
+		print("      ", row)
+
+
 func _stay_near(main: Node3D) -> void:
 	var to: Vector3 = main.cat.position - main.player.position
 	to.y = 0.0

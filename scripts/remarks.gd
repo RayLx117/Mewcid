@@ -222,6 +222,9 @@ func _best_of(ways: Array, facts: Dictionary) -> String:
 func fill(text: String, facts: Dictionary) -> String:
 	for key: String in facts:
 		text = text.replace("{%s}" % key, str(facts[key]))
+	if facts.has("x"):
+		var many: bool = Cards.many(facts.x) or facts.has("about") and facts.x != Cards.plural(facts.x) and facts.x.to_lower() == Cards.plural(facts.about.to_lower()) and facts.x.to_lower() != facts.about.to_lower()
+		text = text.replace("{ax}", Cards.a(facts.x)).replace("{is}", "are" if many else "is").replace("{it}", "them" if many else "it")
 	for i in 3:
 		var from := text.find("{")
 		if from < 0:
@@ -299,7 +302,8 @@ func _changed(name: String, now: Variant) -> bool:
 
 ## "tawny owl" -> "tawny owls"
 static func _many(name: String) -> String:
-	return Cards.plural(name) if Kinds.is_a_thing(name) or Kinds.is_a_thing(name.get_slice(" ", name.get_slice_count(" ") - 1)) else name
+	var low := name.to_lower()
+	return Cards.plural(low) if Cards.can_make(low) or Kinds.is_a_thing(low) or Kinds.is_a_thing(low.get_slice(" ", low.get_slice_count(" ") - 1)) else name
 
 
 ## "cuckoo clock, the scene" -> "cuckoo clock"

@@ -10,7 +10,7 @@ extends RefCounted
 
 enum { STAGE, AT, SIZE, COLOR, SHADE, LAMP, COVER, TURN, SIDE }
 
-const STAGES := ["plinth", "frame", "walls", "openings", "stairs", "roof", "finish"]
+# STAGE is 0 to 6: plinth, frame, walls, openings, stairs, roof, finish
 const SORTS := ["house", "house", "house", "studio", "pavilion", "court"]
 const THICK := 0.26
 const EDGE := 0.21             # from the edge of the area to the middle of a wall

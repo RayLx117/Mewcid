@@ -181,7 +181,7 @@ func _melts() -> void:
 	_melted = true
 	_m.cat.pose = Vector4(-0.05, 0, 0, 0.16)
 	if _m.senses.ready_for("melted", 90.0):
-		_f().say("mmmm. that's so nice.|i could fall asleep like this." if _m.whose == "cat" else "mmmm. that's so nice.|don't stop, please.", "happy", 1.0)
+		_f().say("mmmm. that's so nice.|i could fall asleep like this." if _m.whose == "cat" else "mmmm. that's so nice.|don't stop, please!", "happy", 1.0)
 		_f().feel("it melted under your hand", {"joy": 0.2, "calm": 0.3, "you.warmth": 0.03, "you.trust": 0.02}, "For a while there was only %s's hand and me. I would like to have that again." % _f().your_name() if _m.senses.ready_for("wrote about melting", 900.0) else "")
 
 

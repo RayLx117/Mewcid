@@ -85,7 +85,7 @@ func _met() -> void:
 		note = "The small %s, for the third time. I moved over a bit, so it can see better." % name if times == 3 else ("The small %s came for the %dth time. I think it knows the way now." % [name, times] if times % 10 == 0 else "")
 	f.feel("a small visitor came by", {"joy": 0.2, "company": 0.22, "interest": 0.2, "calm": 0.05}, note)
 	if times < 4 or _m._rng.randf() < 0.3:
-		f.say("you came by yourself?|hello, small one.|did you find it alright?" if times == 1 else "you again.|oh. it's you.", "happy", 0.6)
+		f.say("oh, hello! who are you?|hi there, little one!" if times == 1 else "oh, you're back! hi!|hey, it's you again!", "happy", 0.6)
 	_m.cat.hop = 0.6
 
 

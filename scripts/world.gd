@@ -84,7 +84,6 @@ var _saves := 0
 
 ## Call once, after the scene is ready.
 func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
-	ModelShelf._open() # takes a moment, so not in the middle of something
 	player = the_player
 	cat = the_cat
 	mind = the_mind
@@ -354,7 +353,7 @@ func arrive(saved := {}) -> void:
 		else:
 			his.feelings.write("I followed the light. It's a tower. There's a cat here, and it has so many things.")
 			feelings.feel("someone else came", {"interest": 0.4, "safety": -0.3, "company": 0.1}, "Someone is here. Small, with a black mask and busy paws. He's looking at my things.")
-		feelings.say("someone's here.|who is that?", "surprise", 0.95)
+		feelings.say("hey, someone's here!|who is that?", "surprise", 0.95)
 
 
 ## How someone here feels.

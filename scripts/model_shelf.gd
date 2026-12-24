@@ -38,9 +38,11 @@ static var _by_word := {}           # word -> which ones have it
 static var _heads := {}             # one or two words -> is that a thing?
 static var _how := {}
 static var _still := {}
+static var _word := RegEx.create_from_string("[a-z0-9][a-z0-9-]*")
 
 
 static func _open() -> void:
+	Ahead.wait()
 	if not _all.is_empty():
 		return
 	for w in JUST_HOW.split(" ", false):
@@ -81,7 +83,7 @@ static func words_of(text: String) -> Array:
 		if text.contains(a):
 			text = text.replace(a, ACCENTS[a])
 	var out := []
-	for w in Pastime._match("[a-z0-9][a-z0-9-]*").search_all(text.replace("'s", "").replace("'", "")):
+	for w in _word.search_all(text.replace("'s", "").replace("'", "")):
 		var one := _one(w.get_string())
 		out.append(SAME.get(one, one))
 	return out

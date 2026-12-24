@@ -257,7 +257,7 @@ func _done() -> void:
 		_item.fondness = minf(_item.fondness + 0.1, 1.0)
 		_m.cat.hop = 0.8
 		f.feel("%s has all of them" % it, {"calm": 0.18, "joy": 0.1, "pride": 0.1}, "It said %s has %s %s. I counted mine. %s. It's right.|%s %s. I counted them. I like it when it's true." % [Feelings.a(name), _word(n), p.of, Senses._first(_word(got)), Senses._first(_word(got)), p.of])
-		f.say(_word(got) + ".|all there.", "happy", 0.75)
+		f.say(_word(got) + "! all there.|all there!", "happy", 0.75)
 		_stop()
 		return
 	if got == 1 and n > 2: # one big lump: it can't see them
@@ -267,7 +267,7 @@ func _done() -> void:
 		return
 	if _round == 0: # that can't be. Again, from the other side, slower
 		_round = 1
-		f.say(_word(got) + "?|again.", "surprise", 0.8)
+		f.say(_word(got) + "? that's not right.|wait, i'll count again.", "surprise", 0.8)
 		_m.doing = "tally_go"
 		var area := World.area_of(_item)
 		var away := (area.get_center() - _m._here()).normalized() * (maxf(area.size.x, area.size.y) * 0.5 + 1.2)
@@ -284,7 +284,7 @@ func _done() -> void:
 			counts.added += 1
 			item.hope = 0.7
 			f.write("So I'm putting on %s more." % had)
-			f.say("wait. i'll fix it.", "idea", 0.8)
+			f.say("wait, i can fix it!", "idea", 0.8)
 			_item = {}
 			_spots = []
 			_m._go_to_work()

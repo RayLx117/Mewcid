@@ -425,7 +425,7 @@ func _finish() -> void:
 	if good > 0.62:
 		_m.cat.hop = 1.0
 		f.feel("its %s turned out well" % name, {"pride": 0.35, "joy": 0.25, "interest": 0.08}, "%s is done. That was %s. It's the first one I ever did." % [Feelings.The(thing), name] if r.runs == 1 else "%s turned out right. I'm getting good at %s." % [Feelings.The(thing), name])
-		f.say("i made this.|it worked. all of it.", "happy", 0.75)
+		f.say("look, i made this!|it worked!", "happy", 0.75)
 	elif good > 0.36:
 		f.feel("its %s is finished" % name, {"pride": 0.1, "joy": 0.08}, "%s is done. It isn't like on the page, but I know what I would do differently." % Feelings.The(thing))
 	else:

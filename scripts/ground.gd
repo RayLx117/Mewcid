@@ -190,11 +190,11 @@ func keeps_ways_open(area: Rect2, detour := 12) -> bool:
 				rim.append(c)
 	if rim.is_empty():
 		return false
-	var reached := _flood(rim[0], closed, closed.grow(detour))
+	var wants := {}
 	for c in rim:
-		if not reached.has(c):
-			return false
-	return true
+		wants[c] = true
+	_flood(rim[0], closed, closed.grow(detour), wants)
+	return wants.is_empty()
 
 
 ## How many squares can be walked to from here.
@@ -446,10 +446,6 @@ func moves(area: Rect2, there: bool) -> void:
 			_weigh(c)
 
 
-func is_carpet(c: Vector2i) -> bool:
-	return _carpets.has(c)
-
-
 func is_paved(c: Vector2i) -> bool:
 	return _paved.has(c)
 
@@ -485,14 +481,21 @@ func _cells(area: Rect2) -> Rect2i:
 	return Rect2i(from, to - from + Vector2i.ONE).intersection(_grid.region)
 
 
-func _flood(start: Vector2i, closed: Rect2i, within: Rect2i) -> Dictionary:
+## wants: once it was at all of these (they are taken out of it), nobody needs to know the rest.
+func _flood(start: Vector2i, closed: Rect2i, within: Rect2i, wants := {}) -> Dictionary:
 	var seen := {start: true}
+	var looks := not wants.is_empty()
+	wants.erase(start)
 	var todo: Array[Vector2i] = [start]
-	while not todo.is_empty():
-		var c: Vector2i = todo.pop_back()
+	var next := 0
+	while next < todo.size() and not (looks and wants.is_empty()):
+		var c := todo[next] # the nearest ones first
+		next += 1
 		for dir: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var n := c + dir
 			if not seen.has(n) and within.has_point(n) and _grid.region.has_point(n) and not _grid.is_point_solid(n) and not closed.has_point(n):
 				seen[n] = true
 				todo.append(n)
+				if looks:
+					wants.erase(n)
 	return seen

@@ -291,10 +291,6 @@ func setup(the_world: World) -> void:
 	add_child(ground)
 
 
-func living_count() -> int:
-	return _living.size()
-
-
 ## Someone touched it: you walked into it, or an animal put a paw on it.
 func touch(item: Dictionary) -> void:
 	if item.has("luck"):

@@ -42,7 +42,7 @@ func look_at_the_calendar() -> void:
 		counts = {}
 		kept[card.name] = int(kept.get(card.name, 0)) + 1
 		f.feel("it's a special day", {"joy": 0.3, "interest": 0.25}, "Today is \"%s\". I read about it. They %s. So we do that too." % [card.name, Feast.told(card)] if kept[card.name] == 1 else "It's \"%s\" again. I know how that goes." % card.name)
-		f.say("it's today.|today is the day.", "happy", 0.9)
+		f.say("it's today! yay!|today is the day!", "happy", 0.9)
 	var next := Feast.in_days(1)
 	if not next.is_empty() and _told.get("tomorrow", 0) != day:
 		_told.tomorrow = day

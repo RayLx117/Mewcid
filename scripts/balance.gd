@@ -34,7 +34,6 @@ var _m: CatMind
 var _side := ""
 var _names: Array = []          # things people do that came out of a drawer
 var _asked_at := -1e6
-var _wondered := -1e6
 
 
 func _init(mind: CatMind) -> void:
@@ -117,7 +116,7 @@ func goes_looking() -> String:
 	else:
 		looks_for = question()
 		_m.feelings.write("%s So I'm going to ask the tower: \"%s\"." % [said, looks_for])
-	_m.feelings.say("what do people do all day?|there has to be more to do.|i want to do something else.|i made enough. now what?", "idea", 0.95)
+	_m.feelings.say("what do other people do for fun?|i'm bored. i want to try something new.|i want to do something else now.|what should we do now?", "idea", 0.95)
 	return looks_for
 
 
@@ -190,7 +189,7 @@ func _it_is(w: Dictionary) -> void:
 	var f := _m.feelings
 	f._meet(w.doing).interest = maxf(f._meet(w.doing).interest, 0.75)
 	f.feel("it found something to do", {"interest": 0.25, "joy": 0.12}, "So that's what they do: %s. \"%s\" I want to know how that feels." % [w.doing, w.how[0] if not w.how.is_empty() else "They just do it."])
-	f.say("people do %s.|%s! i want to do that." % [w.doing, w.doing], "idea", 0.85)
+	f.say("i want to try %s!|%s sounds fun! i want to do that." % [w.doing, w.doing], "idea", 0.85)
 
 
 ## The surfing is over. If it only found names, the next time begins with one of them, and soon.

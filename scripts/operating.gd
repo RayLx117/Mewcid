@@ -95,7 +95,7 @@ func next(doing: String) -> void:
 			_touched = 0.0
 			_m._be("mech_look", 4.5 if new and not _his() else 1.6)
 			if new and not _his():
-				f.say({"turns": "it goes round. it never arrives.|why is the floor in a circle?", "lifts": "the floor left. it's coming back.|it goes up without stairs?", "throws": "it's a floor with a plan.|what do the arrows want?", "swings": "it can't decide. there. back. there.|it waves with the whole floor.", "rings": "it sings by itself.|who told the bells?"}[m.w.does], "surprise", 1.0)
+				f.say({"turns": "look, it goes round and round!|it's spinning! can i get on?", "lifts": "whoa, the floor goes up!|it goes up without stairs!", "throws": "what do the arrows mean?|what happens if i step on that?", "swings": "look, it swings back and forth!|that looks like a big swing!", "rings": "listen, it plays music!|the bells ring by themselves!"}[m.w.does], "surprise", 1.0)
 		"mech_look":
 			if m.w.does == "rings": # nothing to get on, but one can sit there
 				_t = 0.0
@@ -210,13 +210,13 @@ func thrown(high: float) -> void:
 	_air = 0.03
 	_flights += 1
 	if _flights == 1:
-		_m.feelings.say("wheeeee!|I'M UP|oh. oh! oh!!" if not _his() else "WHEEE. exactly as calculated!|yes! yes! yes!", "happy", 1.0)
+		_m.feelings.say("wheeeee!|i'm flying!|whoaaa!" if not _his() else "wheee! it works!|yes! yes! yes!", "happy", 1.0)
 
 
 func _says(m: Dictionary) -> void:
 	if _m._rng.randf() > (0.9 if not knows.has(m.w.does) else 0.4):
 		return
-	var it: String = {"turns": "hello again. hello again. hello again.|i've seen that lamp before. and again.", "lifts": "everything gets smaller. not me.|i can see our whole house from here.", "swings": "my stomach comes later.|there. and back. and there.", "throws": ""}.get(m.w.does, "")
+	var it: String = {"turns": "i'm getting dizzy! haha!|round and round and round!", "lifts": "everything looks so small!|i can see our whole house from here!", "swings": "whoa, my tummy feels funny!|higher! higher!", "throws": ""}.get(m.w.does, "")
 	if it != "":
 		_m.feelings.say(it, "happy", 0.9)
 
@@ -232,11 +232,11 @@ func _got_off(m: Dictionary) -> void:
 	if first and _his():
 		f.feel("he tried out his machine", {"pride": 0.3, "joy": 0.25}, {"turns": "It goes round and nothing falls off. I sat on the edge, because it's faster there. In the middle one only turns. That's not a mistake, that's how round things are.", "lifts": "Up, wait, down. I counted the wait. It's long enough for short legs.", "throws": "I worked out %d steps, and it was %d steps. I'm lying on my back and I'm very happy with my arithmetic." % [roundi(Machine.throws(m.w) / 0.7), roundi(maxf(_best, 0.1) / 0.7)],
 			"swings": "It takes exactly as long with me on it as without me. I tried to be heavier. It didn't care.", "rings": "Every bell came when its pin said so. Nobody was late."}[does])
-		f.say("it works. of course it works. i had no doubts. three.|zero accidents.", "happy", 1.0)
+		f.say("it works! i built that!|yes! it really works!", "happy", 1.0)
 	elif first:
 		f.feel("it found out what a machine does", {"joy": 0.35, "interest": 0.3, "them.liking": 0.1}, {"turns": "There's a floor that goes round. I stood still and everything else walked past me in a row, and then it all came again. At the edge it's fast. In the middle it isn't. I don't know who decided that.", "lifts": "The floor went up with me on it. I didn't climb. I was just taller for a while.",
 			"throws": "The floor waited until I stood still, and then it threw me into the air. I was up there for as long as it takes to think \"oh\". Then I was back. I want to do it again.", "swings": "It goes there and it comes back, and it always takes the same time. My stomach is a bit later than me.", "rings": "It plays the same song every time and it's never bored. I sat in front of it. I think I'm like that, too."}[does])
-		f.say("again.|now i know what it does.|he made that. he made THAT.", "happy", 1.0)
+		f.say("again! again!|that was fun!|wow, the raccoon built that!", "happy", 1.0)
 		var o := _m._world.other_of(_m.whose)
 		if o:
 			o.feelings.feel("the cat likes his machine", {"pride": 0.22, "joy": 0.12, "them.liking": 0.06}, "The cat got on my machine, and got off again, and looked at it as if it could talk. That's all I ever wanted from a machine.")

@@ -57,7 +57,6 @@ var _extra := 0.0
 var _route: PackedVector2Array = []
 var _goal := Vector2.ZERO
 var _walking := false
-var _arrived := false
 var _tries := 0
 var _rounds := 0              # how often it has waited for the way to be free
 var _waited := 0.0
@@ -575,11 +574,11 @@ func call_out(what: String, loud := 0.6) -> void:
 func _mutter() -> void:
 	var now: Dictionary = feelings.now
 	match feelings.mood():
-		"happy": feelings.say("today is good.|la la la.", "happy", now.joy)
-		"sad": feelings.say("it's a heavy day.|i don't want to.", "sad", -now.joy * 1.2)
-		"frustrated": feelings.say("grr.|nothing works.|why is it like this.", "angry", -now.calm * 1.2)
-		"scared": feelings.say("too loud.|too much.", "scared", -now.safety * 1.2)
-		"bored": feelings.say("again. again. again.|i need something new.", "sleepy", -now.interest * 1.1)
+		"happy": feelings.say("today is a good day!|la la la!|i'm so happy today!", "happy", now.joy)
+		"sad": feelings.say("i'm a bit sad today.|today isn't so good.", "sad", -now.joy * 1.2)
+		"frustrated": feelings.say("argh, nothing works today!|i'm so mad!", "angry", -now.calm * 1.2)
+		"scared": feelings.say("it's too loud here.|this is too much.", "scared", -now.safety * 1.2)
+		"bored": feelings.say("i'm bored.|i need something new to do.", "sleepy", -now.interest * 1.1)
 	# Rarely, a question it has carried for a while slips out.
 	if not feelings.wonders.is_empty():
 		var w: Dictionary = feelings.wonders[0]
@@ -914,7 +913,7 @@ func _ponder(what: String) -> void:
 func _land_on_idea() -> void:
 	_decided = true
 	thought.make_up_mind()
-	feelings.say("oh!|yes. that.|ooh.", "idea", 0.75 * feelings._meet(_idea.recipe.name).interest if _idea.has("recipe") and not _idea.has("map") else 0.0)
+	feelings.say("oh, i have an idea!|ooh, i know what to do!", "idea", 0.75 * feelings._meet(_idea.recipe.name).interest if _idea.has("recipe") and not _idea.has("map") else 0.0)
 
 
 func _made_up_its_mind() -> void:
@@ -1127,9 +1126,9 @@ func you_want_a_turn() -> void:
 	if _rng.randf() < maxf(kind, 0.25):
 		_desk.make_room()
 		feelings.feel("it let you use the computer", {"company": 0.1, "you.warmth": 0.01})
-		feelings.say("okay. your turn.|don't lose my page.", "plain", 0.7)
+		feelings.say("okay, it's your turn!|you can use it now.", "plain", 0.7)
 	else:
-		feelings.say("one more page.|not yet.", "plain", 0.8)
+		feelings.say("just one more page!|wait, i'm not done yet.", "plain", 0.8)
 
 
 ## The other one would like a turn. That is between the two of them.
@@ -1184,10 +1183,10 @@ func _sit_with_you() -> void:
 	if not alone.is_empty():
 		_think_of([_shape_of(alone)])
 		var it := Cards.a(World.name_of(alone))
-		feelings.say("i made " + it + ". you weren't here.|you were gone. i made " + it + ".", "plain", 1.0)
+		feelings.say("you're back! i made " + it + "!|hey! look, i made " + it + " while you were gone.", "plain", 1.0)
 	elif feelings.you.missing > 0.3:
 		call_out("mew")
-		feelings.say("you were gone.", "plain", 0.6 + 0.4 * feelings.you.missing)
+		feelings.say("you're back! i missed you.|where were you?", "plain", 0.6 + 0.4 * feelings.you.missing)
 	elif petting.welcome() > 0.5:
 		call_out("trill", 0.45)
 		var may := petting.invitation()
@@ -1196,7 +1195,7 @@ func _sit_with_you() -> void:
 	elif feelings.you.warmth > 0.0 and not craze.something_to_tell().is_empty() and senses.ready_for("told you a fact", 420.0):
 		feelings.say(craze.tell(), "idea", 1.0) # it doesn't ask whether you want to know
 	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
-		feelings.say("what are you, exactly?|you're very tall.", "plain", 0.8)
+		feelings.say("hi! who are you?|wow, you're tall.", "plain", 0.8)
 	_be("visit", _rng.randf_range(10.0, 22.0))
 
 
@@ -1268,14 +1267,14 @@ func _get_away() -> void:
 	doing = "avoid"
 	if feelings.you.hurt < 0.6: # it isn't you. Next to you it's better
 		if _around_player(40.0) and senses.ready_for("came to you for safety", 120.0):
-			feelings.say("something is strange. can i stand here?|i'll stay with you for a bit.", "scared", 1.0)
+			feelings.say("that's scary. can i stay with you?|can i stay next to you for a bit?", "scared", 1.0)
 			feelings.feel("it came to you, because it's safe there", {"safety": 0.4, "company": 0.2, "you.trust": 0.03, "you.warmth": 0.02}, "I didn't feel right. So I went where %s was." % feelings.your_name())
 			doing = "visit_go"
 			_go(_beside_you())
 		else:
 			_rest()
 		return
-	feelings.say("leave me alone.|not now. you were mean.", "angry", feelings.you.hurt * 1.4)
+	feelings.say("please leave me alone.|not now. you were mean to me.", "angry", feelings.you.hurt * 1.4)
 	var away := (_here() - _flat(_player.position)).normalized()
 	_go(_world.ground.random_place(_here() + away * 7.0, 2.5, _rng))
 
@@ -1391,7 +1390,7 @@ func _once_more() -> void:
 		return
 	if _goes < 14 and feelings.now.energy > -0.5 and _rng.randf() < 0.5 + 0.2 * feelings.who.patient + (0.2 if feelings.obsession == name else 0.0):
 		if senses.ready_for("once more", 60.0):
-			feelings.say("once more.|not yet.|" + str(int(luck.tries)) + ".", "idea", 0.6)
+			feelings.say("one more try!|not yet. again!|try number " + str(int(luck.tries)) + "!", "idea", 0.6)
 		_be("revisit", _rng.randf_range(1.2, 2.6))
 		return
 	_goes = 0
@@ -1417,7 +1416,7 @@ func _it_was_lucky(item: Dictionary) -> void:
 	var d: Dictionary = item.luck
 	var sure := clampf(1.0 - log(maxf(d["in"], 2.0)) / 25.0, 0.3, 1.0) # the rarer, the bigger
 	feelings.feel("the rare thing happened", {"joy": 0.7 - 0.4 * sure, "pride": 0.2, "interest": 0.4}, "It happened. %s is one of the rare ones. %s, and it took %d tries. I counted every one." % [Feelings.The(name), Senses._first(Luck.odds(d)), int(d.hit)])
-	feelings.say("it happened. IT HAPPENED.|look. look. it's the rare one.", "surprise", 1.0)
+	feelings.say("yes! i got it! i got the rare one!|look, look! it's the rare one!", "surprise", 1.0)
 	var s := feelings._meet(name)
 	s.interest = minf(s.interest + 0.4, 1.0)
 
@@ -1948,7 +1947,7 @@ func _work() -> void:
 		_timer = 0.5 # someone is standing where it goes; wait for them to move
 		if senses.ready_for("in the way", 60.0):
 			feelings.feel("you stood where it was building", {"calm": -0.08}, "%s is standing right where it goes." % Senses._first(feelings.your_name()))
-			feelings.say("could you move?|you're where it goes.", "plain", 0.95)
+			feelings.say("can you move a bit, please?|you're standing where i want to build. can you move?", "plain", 0.95)
 		return
 	if _other_in_the_way():
 		_timer = 0.5
@@ -2034,11 +2033,11 @@ func _loses_hope() -> bool:
 	if job.hope > 0.17:
 		if step < -0.19:
 			feelings.feel("%s isn't going well" % Feelings.the(name), {"calm": -0.22, "joy": -0.1})
-			feelings.say("no, no.|that's not it.|come on.", "angry", 0.35 - feelings.now.calm * 0.7)
+			feelings.say("no, that's not right.|hm, that doesn't look good.|come on!", "angry", 0.35 - feelings.now.calm * 0.7)
 		return false
 	abandoned += 1
 	call_out("huff" if feelings.now.calm < -0.2 else "sigh")
-	feelings.say("i can't get it right.|forget it.", "sad", 0.9)
+	feelings.say("i can't do it.|this is too hard. i'll do something else.", "sad", 0.9)
 	feelings.feel("it gave up on %s" % Feelings.the(name), {"joy": -0.5, "pride": -0.4, "calm": -0.3},
 			"I can't get %s right. I'm leaving it." % Feelings.the(name) if job.type == "piece" else "The drawing of %s went wrong. I tore it up." % Feelings.the(name))
 	var s: Dictionary = feelings._meet(name)
@@ -2466,7 +2465,7 @@ func _got_present(p: Dictionary) -> void:
 	var who := feelings.your_name()
 	cat.hop = 1.0
 	feelings.feel("you gave it something", {"joy": 0.3, "company": 0.25, "interest": 0.3, "you.warmth": 0.06, "you.trust": 0.03, "you.gratitude": 0.5}, "%s gave me \"%s\". For me. I'm keeping it." % [Senses._first(who), p.name])
-	feelings.say("for me?|mine now.", "surprise", 0.95)
+	feelings.say("for me? thank you!|wow, thanks!", "surprise", 0.95)
 	if p.has("text"):
 		_world.read_words(p.text)
 	if p.kind == "picture" and not p.flat.is_empty():
@@ -2516,7 +2515,7 @@ func _something_happened(item: Dictionary, rule: int) -> void:
 	elif doing != "sleep" and r.when == "event" and _here().distance_to(World.spot_of(item)) < 9.0 and senses.ready_for("it happened", 240.0):
 		var what: String = _world.live.latest.get(r.of, "")
 		feelings.feel("something far away moved %s" % Feelings.the(name), {"interest": 0.18, "company": 0.08}, "%s moved. %s%s. Far away, and I saw it here." % [Feelings.The(name), Senses._first(_world.live.name_of(r.of)), ": " + what if what != "" else ""])
-		feelings.say("it happened again.|there. somewhere.", "idea", 0.6)
+		feelings.say("look, it happened again!|did you see that?", "idea", 0.6)
 
 
 ## Something it once let start over has gone on to the next thing it is.
@@ -2541,7 +2540,7 @@ func _it_became(item: Dictionary, was: String) -> void:
 			("%s is done. It's %s now. It was in there the whole time." if grown else ("It's %s again. It starts from the front. %s doesn't mind." if int(b.at) == 0 else "%s isn't that anymore. It's %s now.")) % ([Feelings.a(name), Feelings.The(was)] if int(b.at) == 0 and not grown else [Feelings.The(was), Feelings.a(name)]))
 	if _here().distance_to(World.spot_of(item)) < 14.0:
 		cat.hop = 0.8
-		feelings.say("it changed.|it isn't the same anymore. good.", "surprise", 0.7)
+		feelings.say("hey, it changed!|oh, it looks different now!", "surprise", 0.7)
 
 
 ## Two things that belong together have found each other.
@@ -2863,7 +2862,7 @@ func _after_adding(item: Dictionary) -> void:
 	elif missing.is_empty() and not p.has("complete"):
 		p.complete = true
 		feelings.feel("%s has everything now" % p.name, {"pride": 0.4, "joy": 0.35}, "\"%s\" has everything in it now. I counted twice." % p.name)
-		feelings.say("that's all of them.", "happy", 0.95)
+		feelings.say("that's all of them! done!", "happy", 0.95)
 
 
 ## Something old it wouldn't miss. Nothing, unless it's time for that.
@@ -2993,7 +2992,7 @@ func _poke() -> void:
 		var who := Senses._first(feelings.your_name())
 		if _gone_wrong == 1 and feelings.who.playful + feelings.you.trust + feelings.now.joy > 0.3:
 			feelings.feel("you knocked its toys over, and it was funny", {"joy": 0.3, "interest": 0.2, "you.warmth": 0.05}, who + " knocked it all over! That was my job.")
-			feelings.say("ha! that was my job.|ha! again!", "happy", 0.85)
+			feelings.say("haha! do it again!|haha, i wanted to do that!", "happy", 0.85)
 		else:
 			feelings.feel("you knocked its toys over", {"calm": -0.3, "you.hurt": 0.05}, who + " knocked it over before I could try.")
 			sharing._gets_mad(0.4, "my game")
@@ -3027,7 +3026,7 @@ func _see_what_happened() -> void:
 	var happened := Play.describe(_play.kind, _play.step, _play.outcome())
 	if _surprise > 0.35:
 		cat.hop = 1.0 # it didn't expect that at all
-		feelings.say("oh!|what?|wait, what?|why did it do that?", "surprise", 0.35 + 0.6 * _surprise)
+		feelings.say("whoa, what was that?|wait, what?|why did it do that?", "surprise", 0.35 + 0.6 * _surprise)
 		feelings.feel("%s, which it didn't expect" % happened, {"interest": 0.45, "joy": 0.18, "calm": -0.05}, "%s! I didn't expect that.|%s! Why did it do that?|%s. I was so sure it wouldn't." % [Senses._first(happened), Senses._first(happened), Senses._first(happened)])
 		var next := clampi(_play.step + (1 if _rng.randf() < 0.5 else -1), 0, Play.STEPS - 1)
 		if next != _play.step:

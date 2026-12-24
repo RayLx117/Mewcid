@@ -27,6 +27,7 @@ static var _takes := {}            # sort -> {"cat", "raccoon"}
 
 
 static func _open() -> void:
+	Ahead.wait()
 	if not _sort.is_empty():
 		return
 	for line in FileAccess.get_file_as_string(SORTS).split("\n", false):

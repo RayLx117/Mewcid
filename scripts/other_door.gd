@@ -53,7 +53,7 @@ func still_wondering() -> String:
 			var words: String = doors[i].words
 			if _m.senses.ready_for("the other door", 3000.0):
 				_m.feelings.feel("it went back for the other one", {"interest": 0.1}, "There were two. I took one. I never found out what was behind \"%s\".|I still think about \"%s\". I only walked past it." % [words, words])
-				_m.feelings.say("the other one.|i want to know what was behind it.", "idea", 0.75)
+				_m.feelings.say("i want to see the other page, too.|i want to know what the other one was.", "idea", 0.75)
 			return _take(i)
 	return ""
 

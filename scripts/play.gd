@@ -98,7 +98,6 @@ var _watching := -1.0
 var _settled := false
 var _gravity := 1.0
 var _packing := false
-var _pusher: Toy
 var _families: Array = []
 
 

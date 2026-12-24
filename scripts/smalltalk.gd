@@ -80,7 +80,6 @@ func hears(said: String, names: Dictionary) -> Dictionary:
 	return best
 
 
-const BAD := ["boring", "stupid", "ugly", "gross", "annoying", "dumb", "overrated", "loud", "slow", "bad", "terrible", "awful", "horrible", "scary", "creepy", "evil", "mean", "disgusting", "nasty", "weird", "hard", "difficult", "expensive", "dangerous", "sad", "lame", "trash", "garbage", "cringe", "worst", "late", "dead", "broken", "sick", "lost", "gone", "cold", "dirty"]
 
 var _knock := 0
 var _knocked := -1e6
@@ -554,9 +553,3 @@ static func how_it_is(said: String) -> String:
 	if Gist._is("\\b(?:got into|got in|won(?!')|finally|loves?|loved|promot\\w*|accept\\w*|adopt\\w*|quit smoking|finish\\w*|passed|married|engaged|vacation|holiday|birthday|party|graduat\\w*|better|best|happy|proud|free|healthy|sober|hugged|kissed|said yes|a raise|first place|record|miles|marathon|saved|fixed|solved|surpris\\w*|gave me|bought me|made me (?:dinner|breakfast|lunch|a))\\b", said):
 		return "good"
 	return ""
-
-
-## The word in it that it could be about: something one can see or touch rather than anything else.
-func _what_about(said: String) -> String:
-	var known := _m.talking._a_thing_in(said)
-	return known if known != "" and Gate.kind_words(known) else ""

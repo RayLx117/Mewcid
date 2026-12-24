@@ -860,6 +860,33 @@ static func bodies(plan: Dictionary) -> Array:
 		return [Vector3(mid.x, 1.7, mid.y), Vector3(r.size.x * CELL, 3.4, r.size.y * CELL)])
 
 
+## As it looks from far away, in a few boxes: [ground, from, to, which color]
+static func from_afar(plan: Dictionary) -> Array:
+	var out := []
+	var c := Blueprint.area_of(plan).get_center()
+	var way := Basis(Vector3.UP, [PI * 0.5, 0.0, -PI * 0.5, PI][int(plan.faces)])
+	for r: Array in placed(plan):
+		var m: Dictionary = r[0]
+		var n := 1 if m.taper > 0.95 and m.bow == 0.0 else 4
+		var q := way * Vector3(r[1].x, 0, r[1].y)
+		var across := (way * Basis(Vector3.UP, r[3])) * Vector3(1, 0, 0)
+		for i in n:
+			var half := profile(m, (i + 0.5) / n) * Vector2(m.w, m.d) * 0.5
+			if absf(across.z) > 0.7:
+				half = Vector2(half.y, half.x)
+			var box := Rect2(c + Vector2(q.x, q.z) - half, half * 2.0)
+			var low: float = r[2] + m.h * i / n
+			var high: float = r[2] + m.h * (i + 1) / n
+			if m.hollow > 0.0: # one sees into it from above
+				var t: float = minf(half.x, half.y) * (1.0 - m.hollow)
+				for side: Rect2 in [Rect2(box.position, Vector2(box.size.x, t)), Rect2(box.position + Vector2(0, box.size.y - t), Vector2(box.size.x, t)),
+						Rect2(box.position + Vector2(0, t), Vector2(t, box.size.y - 2.0 * t)), Rect2(box.position + Vector2(box.size.x - t, t), Vector2(t, box.size.y - 2.0 * t))]:
+					out.append([side, low, high, 0])
+			else:
+				out.append([box, low, high, 0 if r[4] == 0 else (2 if m["is"] in ["roof", "gable"] else 1)])
+	return out
+
+
 static func height(plan: Dictionary) -> float:
 	var out := 1.0
 	for r: Array in placed(plan):

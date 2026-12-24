@@ -93,7 +93,6 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 	if whom:
 		_whom = whom.get_string(1)
 		_whom_at = _m.feelings.age
-	var asks_you := YourWords._has("^(?:(?:so|and|but|ok|okay|hey|wait|then|well|no|yes|yeah|now|anyway|because)[, ]+)*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
 	if on and what != "grief" and YourWords._has("\\b(?:he|she|it|they) (?:just |has |had |recently |sadly |actually )*(?:died|passed(?: away)?|is dead|is gone(?: now)?|didn't make it|had to be put down)\\b", bare): # the one you were telling about
 		for t: Dictionary in themes():
 			if t.what == "grief":

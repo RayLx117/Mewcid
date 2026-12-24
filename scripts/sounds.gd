@@ -395,10 +395,6 @@ func _play_tune(at: Vector3, voice: Dictionary, tune: Array) -> void:
 	_singing.erase(where)
 
 
-func is_singing(at: Vector3) -> bool:
-	return _singing.has(at.snappedf(0.5))
-
-
 # --- Sounds from outside --------------------------------------------------------------------
 
 ## Turns a recording into a sound of this world, or gives back null if there is nothing in it.

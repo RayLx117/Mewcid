@@ -29,7 +29,13 @@ static var _later: Array = []      # [a whole sentence, its words, which saying]
 static var _having := {}           # word -> rows with it
 
 
+static var _its := RegEx.create_from_string("(?:^|(?<=[.,!?] )|(?<=^so )|(?<=^but )|(?<=^and )|(?<=^because )|(?<=^i think )|(?<=^ok ))its\\b(?! (?:name|own|tail|eyes|ears|color|house|fur|head|paws|face)\\b)|\\bits(?= (?:a|an|the|for|gonna|going|not|so|too|just|really|very|my|your|me|you|all|always|never|been|ok|okay|fine)\\b)")
+static var _letter := RegEx.create_from_string("[a-z0-9@#]")
+static var _marks := RegEx.create_from_string("[^a-z0-9'@# ]+")
+
+
 static func sayings() -> Array:
+	Ahead.wait()
 	if _all.is_empty():
 		var one := {}
 		for line in FileAccess.get_file_as_string(FILE).split("\n", false):
@@ -77,6 +83,7 @@ static func sayings() -> Array:
 
 
 static func _open() -> void:
+	Ahead.wait()
 	if not _rows.is_empty():
 		return
 	var many := {}
@@ -105,15 +112,15 @@ static func _open() -> void:
 
 ## "What're you doin'" -> "what are you doing": the long way, without marks. Three dots and question marks alone are something, too.
 static func said_short(text: String) -> String:
-	return RegEx.create_from_string("(?:^|(?<=[.,!?] )|(?<=^so )|(?<=^but )|(?<=^and )|(?<=^because )|(?<=^i think )|(?<=^ok ))its\\b(?! (?:name|own|tail|eyes|ears|color|house|fur|head|paws|face)\\b)|\\bits(?= (?:a|an|the|for|gonna|going|not|so|too|just|really|very|my|your|me|you|all|always|never|been|ok|okay|fine)\\b)").sub(text.to_lower().replace("’", "'"), "it's", true)
+	return _its.sub(text.to_lower().replace("’", "'"), "it's", true)
 
 
 static func words_of(text: String) -> PackedStringArray:
 	var said := said_short(text).strip_edges()
-	if RegEx.create_from_string("[a-z0-9@#]").search(said) == null:
+	if _letter.search(said) == null:
 		return PackedStringArray([said.replace(" ", "").left(3)] if said != "" else [])
 	var out := PackedStringArray()
-	for w in RegEx.create_from_string("[^a-z0-9'@# ]+").sub(said, " ", true).split(" ", false):
+	for w in _marks.sub(said, " ", true).split(" ", false):
 		w = w.trim_prefix("'").trim_suffix("'")
 		for one in str(FULL.get(w, w)).split(" ", false):
 			if one != "":

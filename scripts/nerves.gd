@@ -114,22 +114,22 @@ func decided(what: String) -> void:
 	if not shock.is_empty() and _m.senses.ready_for("wrong belly", 900.0):
 		if shock.off > 0.0:
 			f.feel("it was better than its belly said", {"interest": 0.12, "joy": 0.08}, "My belly didn't expect much from %s. My belly was wrong. I told it." % says(shock.what))
-			f.say("that was better than i thought.|huh. that was good. i didn't expect that.", "surprise", 0.8)
+			f.say("that was better than i thought!|oh, that was really good!", "surprise", 0.8)
 		else:
 			f.feel("it was worse than its belly said", {"interest": 0.08, "calm": -0.05}, "I was so sure that %s would feel good. It didn't. Something was different this time." % says(shock.what))
-			f.say("hm. that's usually nicer.|that wasn't like the other times.", "plain", 0.75)
+			f.say("hm, that was more fun last time.|that wasn't so good this time.", "plain", 0.75)
 	var was := chain.last
 	var sure := chain.then(what, clampf(f.now.joy, -1.0, 1.0))
 	if copying.get("what", "") == what:
 		if _m.senses.ready_for("copied", 1200.0):
 			f.write("%s did this and looked so happy. So I'm doing it as well. %s, that is." % ["They" if copying.who == "you" else "The " + copying.who, says(what).left(1).to_upper() + says(what).substr(1)])
-			f.say("i want that, too.|if it's good for you, it's good for me.|i saw how it's done." if copying.who != "you" else "you make it look so nice. i want to do that, too.|you do it, i do it.", "happy", 0.85)
+			f.say("i want to do that, too!|that looks fun! i'll try it, too." if copying.who != "you" else "that looks fun! i want to do that, too.|can i do that, too?", "happy", 0.85)
 		copying = {}
 	var hunch := belly.begins(what, f.now, around(what))
 	if sure > 0.55 and _m.senses.ready_for("chain " + was + what, 86400.0) and _m.senses.ready_for("chain", 2400.0):
 		f.write("First %s, then %s. I noticed that today. Nobody told me to, my paws just go." % [says(was), says(what)])
 	if absf(hunch) > 0.22 and _m.senses.ready_for("hunch", 1500.0):
-		f.say("i have a good feeling about this.|my belly says yes." if hunch > 0.0 else "my belly says no. i'll do it anyway.|i don't know. it feels like the wrong day for this.", "happy" if hunch > 0.0 else "plain", 0.8)
+		f.say("i have a good feeling about this!|this is going to be great!" if hunch > 0.0 else "i'm not sure about this. but i'll try.|hm, i don't have a good feeling about this.", "happy" if hunch > 0.0 else "plain", 0.8)
 
 
 ## Where its paws take it when they have nowhere to go.
@@ -158,7 +158,7 @@ func throws_at(goal: Vector2, heavy: float) -> Vector2:
 	if was >= 0.0 and paws.throws % 8 == 0 and paws.off() < paws.first * 0.45 and _m.senses.ready_for("its paws know", 86400.0):
 		f.feel("its paws got better", {"pride": 0.2, "joy": 0.08}, "My paws know how to throw now. I don't know what they know. The first ones went %d steps wrong, and now they don't." % maxi(roundi(paws.first / 0.7), 1))
 	elif paws.misses[-1] > 1.8 and _m.senses.ready_for("bad throw", 900.0):
-		f.say("too far.|that went to somebody else's day." if to.distance_to(_m._here()) > goal.distance_to(_m._here()) else "too short. my arm lied.|it got tired on the way.", "plain", 0.8)
+		f.say("oops, too far!|whoa, that went far!" if to.distance_to(_m._here()) > goal.distance_to(_m._here()) else "too short! one more try.|aw, not far enough.", "plain", 0.8)
 	return to
 
 
@@ -458,7 +458,7 @@ func _were_you_there(now: String) -> void:
 		_m._walking = false
 	knew += 1
 	_f().feel("it knew where you would go", {"joy": 0.2, "pride": 0.18, "company": 0.15, "you.warmth": 0.02}, "I was there before them. I knew it. I know where they go before they do.")
-	_f().say("i knew you'd come here.|there you are. i was first.|i waited for you. right here.", "happy", 1.0)
+	_f().say("i knew you'd come here!|there you are! i was faster!|hi! i was waiting for you.", "happy", 1.0)
 	_m.cat.hop = 1.0
 	_m._rest()
 

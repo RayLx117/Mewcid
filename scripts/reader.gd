@@ -338,6 +338,8 @@ static func name_for(title: String, clean: String, plan := "") -> Array:
 	if small and clean != "":
 		var body := clean.substr(1)
 		small = body.contains(low) or start.begins_with("A ") or start.begins_with("An ")
+	if not small and low == low.to_lower() and clean.to_lower().begins_with(low) and Pastime._match("^.{0,80}?\\bis (?:an?|the) (?:[\\w-]+ ){0,2}(?:process|practice|act|art|activity|sport|method|hobby|craft|technique|pastime|making|skill|way|use|action|trade|game|science|study|phenomenon|\\w+ion)\\b").search(clean): # "Gardening is the process of ..."
+		return [low, "m"]
 	if not small and kind_of(plan)[1] in ["fur", "plant", "food", "metal"] or (not small and plan in ALIVE):
 		return [short, "c"] # a Siamese cat, a Ferris wheel
 	if not small and not (clean == "" and low == low.to_lower()):

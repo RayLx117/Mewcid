@@ -82,7 +82,7 @@ func _heard(answer: Variant) -> void:
 	counts.heard = counts.get("heard", 0) + int(said != "")
 	if said != "":
 		_m.feelings.feel("you told him how it should look", {"joy": 0.2, "interest": 0.35, "you.warmth": 0.05}, "You said: \"%s\". I wrote it down word for word. Now I have to find out what that looks like when it's a floor." % Gate.cut(said, 120))
-		_m.feelings.say(_m.feelings.pick("oh, i can see it already. give me a moment.|yes. YES. i need to look something up first.|good. i know where to look for that."), "happy", 0.9)
+		_m.feelings.say(_m.feelings.pick("ooh, i like that! give me a moment.|yes! i'll look something up first.|good idea! let me look for pictures."), "happy", 0.9)
 	_search_for(topic(said))
 
 
@@ -245,7 +245,7 @@ func _decide() -> void:
 		if Buildings.plan_of(b).kind == "street":
 			again.append(int(b.id))
 	_m.feelings.feel("he knows how it will look", {"interest": 0.3, "joy": 0.2, "pride": 0.1}, "%s. That's what the ground will be. %s" % [WayLook.told(look).capitalize().left(1) + WayLook.told(look).substr(1), "You wanted it, and I found out how." if said != "" else "It's from \"%s\". Nobody else has a place like that." % about if about != "" else "I made it up while I looked at nothing."])
-	_m.feelings.say(_m.feelings.pick("i've got it. watch this.|okay. okay okay okay. i know how.|i know what it looks like now. stand back."), "happy", 0.95)
+	_m.feelings.say(_m.feelings.pick("okay, i know how it should look!|i got it! watch this!|now i know what to do. here we go!"), "happy", 0.95)
 
 
 ## The next piece that still looks like before, or {}.

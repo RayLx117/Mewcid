@@ -241,7 +241,7 @@ func _act_out() -> void:
 		if way == "up":
 			_m.cat.hop = 1.0
 		if now == 0:
-			_m.feelings.say("first: %s.|they say: %s.".replace("%s", step), "idea", 0.97)
+			_m.feelings.say("okay, first i have to %s.|it says you have to %s.".replace("%s", step), "idea", 0.97)
 	match way:
 		"down": _m.cat.pose = Vector4(0, 0, 0, 0.2)
 		"around": _m.cat.pose = Vector4(0, 0.35 * sin(_m._timer * 4.0), 0, 0)
@@ -270,19 +270,19 @@ func _hear(news: Dictionary) -> void:
 			_all().light(_m.cat.position + Vector3(0.8, 1.6, 0), false)
 			if a.by == "you":
 				f.feel("you asked for something, too", {"interest": 0.4, "company": 0.15}, "You looked up and asked, the way I do. And something came down: %s. So it isn't only me. I'd like to know what it's like." % a.doing)
-				f.say("what did you ask for?|is that yours? can i?", "idea", 0.8)
+				f.say("what did you wish for?|is that yours? can i try it?", "idea", 0.8)
 			elif news.how == "made":
 				f.feel("somebody heard it", {"joy": 0.35, "interest": 0.45, "company": 0.2}, "Something came down, very small and bright. I think that was the answer. %s should work now. Somebody is up there, and they listened." % Curious.first_up(a.doing))
-				f.say("somebody heard me.|oh. it's different now.|you did hear me.", "surprise", 1.0)
+				f.say("wow, it came true!|yes! now i can do it!", "surprise", 1.0)
 			else:
 				f.feel("they mended it", {"joy": 0.2, "interest": 0.3}, "They mended %s. I didn't even have to say it twice." % a.doing)
-				f.say("again. now it's whole.|they fixed it.", "happy", 0.8)
+				f.say("it works again!|they fixed it!", "happy", 0.8)
 			_m.cat.hop = 1.0
 			if _m.doing in ["rest", "ponder", "visit", "revisit"] and not _m._walking:
 				_m._be("rest", 2.0)
 		"no":
 			f.feel("the answer was no", {"calm": -0.05, "interest": -0.1}, "The answer about %s was no.%s Then I know where the edge is. I'll think about it from this side." % [a.doing, " " + a.problem.strip_edges().trim_suffix(".") + "." if a.problem != "" and Gate.kind_words(a.problem) else ""])
-			f.say("no? alright.|then not.", "plain", 0.6)
+			f.say("no? okay.|aw, okay.", "plain", 0.6)
 		"not now":
 			f.feel("you said not now", {"calm": -0.03}, "%s has to wait. That's alright. It isn't going anywhere, and neither am I." % Curious.first_up(a.doing))
 		"failed":
@@ -319,7 +319,7 @@ func _do_it() -> bool:
 		fresh = "" if fresh == name else fresh
 		return false
 	_run.kit._long *= _m._rng.randf_range(0.7, 1.15)
-	_m.feelings.say("%s!|now. %s.|again, %s." .replace("%s", about.doing) if skills.has(name) else "is it like this?|i'm trying it.", "happy", 0.5)
+	_m.feelings.say("%s!|look, i'm doing it!" .replace("%s", about.doing) if skills.has(name) else "like this?|okay, i'll try it!", "happy", 0.5)
 	return true
 
 
@@ -334,7 +334,7 @@ func comes_along(kit: Kit) -> bool:
 	if _m._rng.randf() > clampf(like, 0.05, 0.9) * 0.6:
 		return false
 	_m._walking = false
-	f.say("me too?|is there room?|i'm coming.", "idea", 0.5)
+	f.say("can i do it, too?|wait, i'm coming, too!", "idea", 0.5)
 	return true
 
 
@@ -354,7 +354,7 @@ func _over(run: Abilities.Run, went: String) -> void:
 	if went == "broken":
 		fresh = "" if fresh == name else fresh
 		f.feel("it fell apart", {"calm": -0.12, "joy": -0.08, "interest": 0.05}, "I tried %s and it fell apart in the middle. I told them what happened. They can't see it from up there." % doing)
-		f.say("it broke. it wasn't me.|that wasn't right.|hm. not like that.", "surprise", 0.9)
+		f.say("oh no, it broke!|oops, that didn't work.", "surprise", 0.9)
 	elif went == "fine":
 		var first := not skills.has(name)
 		var s: Dictionary = skills.get(name, {"done": 0, "liking": clampf(0.65 + 0.2 * f.who.playful + 0.15 * f.who.bold + _m._rng.randf_range(-0.2, 0.25), 0.2, 1.0), "last": 0.0})
@@ -376,7 +376,7 @@ func _over(run: Abilities.Run, went: String) -> void:
 			var like := _m.curious.compare(doing)
 			if like != "":
 				f.write(like)
-			f.say("i did it!|that was it. that was %s." % doing, "happy", 1.0)
+			f.say("i did it!|yes! i did %s!" % doing, "happy", 1.0)
 			_m.cat.hop = 1.0
 		else:
 			f.feel("doing what it likes", {"joy": 0.16 * s.liking, "calm": 0.06, "interest": 0.05, "energy": -0.05}, "%s again, for the %dth time." % [Curious.first_up(doing), s.done] if s.done % 10 == 0 else "")

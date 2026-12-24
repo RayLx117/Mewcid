@@ -105,7 +105,7 @@ func next(doing: String) -> void:
 				return
 			_m._be("ride_look", 4.5 if not knows and not _his() else 1.2)
 			if not knows and not _his():
-				f.say("the floor is walking.|it's going somewhere. without anybody.|floor? where are you going?", "surprise", 1.0)
+				f.say("whoa, the floor is moving!|look, the floor moves!", "surprise", 1.0)
 		"ride_look":
 			if not _is_there():
 				_m._rest()
@@ -149,8 +149,8 @@ func tick(delta: float) -> void:
 					_with_you = true
 				if on != Vector3.ZERO and _m.feelings.age - _spoke > 300.0 and _m._rng.randf() < delta * 0.25:
 					_spoke = _m.feelings.age
-					_m.feelings.say(("we're not walking and we're going.|look. you're riding too." if _with_you else "i'm walking without my legs.|everything goes past. hello. bye.|the city is moving. i'm not.") if not _his() \
-						else ("nice, right? i built that.|hold on to nothing. it's safe." if _with_you else "smooth. smooth. smooth.|no bumps. i counted none.|one paw of oil and it runs forever."), "happy", 0.9)
+					_m.feelings.say(("this is fun! we don't even have to walk!|you're riding, too!" if _with_you else "i don't have to walk! this is great!|this is so easy!|look, i'm riding!") if not _his() \
+						else ("nice, right? i built that!|it's fast, right?" if _with_you else "it works so well!|i like riding on this.|i'm glad i built this."), "happy", 0.9)
 			if _m.doing == "ride" and _m._rng.randf() < delta * 0.04:
 				maybe_against()
 			if _still > (0.35 if _moving().line_at(_m._here(), 1.0).is_empty() else 1.4): # off, not only over a still piece
@@ -167,10 +167,10 @@ func _got_off() -> void:
 	_m.architect.counts.rode = _m.architect.counts.get("rode", 0) + 1
 	if first and _his():
 		f.feel("he tried out the moving floor", {"pride": 0.3, "joy": 0.2}, "I stood on it with all four feet and did nothing, and I still got there. First ride. No bumps. I wrote down zero bumps.")
-		f.say("it goes. it GOES.|nobody has to walk any more. i will anyway. on it.", "happy", 1.0)
+		f.say("it moves! it really moves!|now nobody has to walk so far!", "happy", 1.0)
 	elif first:
 		f.feel("it rode on a floor that moves", {"joy": 0.35, "interest": 0.3, "them.liking": 0.1}, "There's a floor in the long street that goes somewhere all day, even if nobody wants to. I stood on it and the city went past me. If I walk on it as well I'm twice as fast. One goes there, the one beside it comes back. Now I know that.")
-		f.say("again.|i went. i didn't do anything and i went.", "happy", 1.0)
+		f.say("again!|that was fun! i didn't even have to walk.", "happy", 1.0)
 		var o := _m._world.other_of(_m.whose)
 		if o:
 			o.feelings.feel("the cat likes the moving floor", {"pride": 0.2, "joy": 0.12, "them.liking": 0.06}, "The cat rode my floor to the end, got off, and looked at it. Then it looked at me. That was a good look.")

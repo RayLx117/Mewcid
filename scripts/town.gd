@@ -225,7 +225,10 @@ class Model extends Node3D:
 						if w.kind in ["ring", "bridge"]:
 							for q: Vector3 in w.pts:
 								put.call(Rect2(c + Vector2(q.x, q.z), Vector2.ZERO).grow(1.6), q.y - 0.4, q.y + 0.6, colors[2])
-				_:
+				"raised":
+					for f: Array in Raised.from_afar(plan):
+						put.call(f[0], f[1], f[2], colors[f[3]])
+				"arcade":
 					for f: Array in Blueprint.arches(plan):
 						put.call(Rect2(f[0], Vector2.ZERO).grow(0.7), 0.25, 2.6, colors[1])
 		_all.multimesh = Buildings.Shown._multimesh(rows)

@@ -311,7 +311,7 @@ func you_read(page: Page) -> void:
 	f.feel("you were reading about something it loves", {"interest": 0.15, "company": 0.15, "you.curiosity": 0.1, "you.warmth": 0.01},
 			"You had a page about %s on your screen. On YOUR screen. I didn't even show you.|You read about %s. I know some things about that. You could ask me.".replace("%s", Feelings.plural(best)))
 	if can_be_said(best):
-		f.say("%s.|is that about %s?|i know about %s.".replace("%s", Feelings.plural(best)), "curious", 0.7)
+		f.say("oh, %s?|is that about %s?|i know a bit about %s.".replace("%s", Feelings.plural(best)), "curious", 0.7)
 
 
 func _read_along_with_you() -> void:
@@ -394,7 +394,7 @@ func _watch_your_site() -> void:
 		_said_guess = name
 		if can_be_said(name):
 			_m._think_of([_m._shape(Cards.recipe(name)) if Cards.can_make(name) else _m._sign("!")])
-			f.say(("is that %s?|you're building %s.|%s? here? good." if _m.whose == "cat" else "%s. i see the plan.|so that will be %s.|%s. mind the corners.").replace("%s", Feelings.a(name.to_lower())), "idea", 0.8)
+			f.say(("is that %s?|are you building %s? cool!" if _m.whose == "cat" else "are you building %s? nice!|oh, is that %s?").replace("%s", Feelings.a(name.to_lower())), "idea", 0.8)
 	if _ago("lend") > 5.0 and f.you.trust + 0.4 * f.who.playful + 0.3 * f.who.kind > 0.4:
 		for i in 3 if _m.whose == "cat" else 6: # he can't help himself
 			sites.lend_a_paw(_m.cat.global_position + Vector3(0, 0.7, 0))
@@ -418,14 +418,14 @@ func you_built(b: Dictionary, name: String) -> void:
 	if far < 30.0:
 		_m.cat.hop = 0.6
 		if can_be_said(name):
-			f.say(("you made %s!|%s! it's so big.|can i go in?" if _m.whose == "cat" else "%s. it stands. respect.|not bad. who taught you that?|%s! i'll lay a way to it.").replace("%s", what), "joy", 0.9)
+			f.say(("wow, you made %s!|%s! it's so big!" if _m.whose == "cat" else "wow, you built %s! that's good!|%s! cool! i'll build a path to it.").replace("%s", what), "joy", 0.9)
 
 
 ## You lend him a hand at a site of his.
 func you_help(b: Dictionary) -> void:
 	var f := _f()
 	f.feel("you help him build", {"company": 0.25, "joy": 0.15, "you.warmth": 0.05, "you.trust": 0.03}, "%s helps me with %s. Two builders! It goes up twice as fast. I pretend that I had planned it that way." % [Senses._first(f.your_name()), "\"%s\"" % b.name if b.name != "" else "it"])
-	f.say("oh. thank you.|yes, that one goes there.|we're quick, us two.", "joy", 0.85)
+	f.say("oh, thank you!|thanks for helping!|we're a good team!", "joy", 0.85)
 
 
 func _wonder_what(hands: YourHands) -> void:
@@ -443,7 +443,7 @@ func _wonder_what(hands: YourHands) -> void:
 	if _guess[1] > SURE + 0.08 and _guess[0] != _said_guess:
 		_said_guess = _guess[0]
 		_m._think_of([_m._shape(Cards.recipe(_guess[0]))])
-		f.say("%s?|is it %s?" % [_guess[0], Cards.a(_guess[0])], "idea", 0.78)
+		f.say("is it %s?|i think it's going to be %s!" % [_guess[0], Cards.a(_guess[0])], "idea", 0.78)
 
 
 func _watched_you() -> void:
@@ -558,25 +558,25 @@ func something_to_ask() -> Dictionary:
 		if not seen.is_empty() and not item.has("called") and not seen.get("asked", false) and World.spot_of(item).distance_to(_m._here()) < 30.0:
 			if seen.guess != "":
 				return {"kind": "yes", "about": "guess", "item": int(item.id), "name": seen.guess, "says": "is that %s?" % Cards.a(seen.guess)}
-			return {"kind": "word", "about": "name", "item": int(item.id), "says": "what is it? the thing you made."}
+			return {"kind": "word", "about": "name", "item": int(item.id), "says": "what did you make? it looks cool!"}
 	var could := []
 	var names: Array = _m._imagining.on_its_mind(5)
 	if names.size() >= 2:
-		could.append({"kind": "pick", "about": "either", "options": [names[0], names[1 + rng.randi() % mini(names.size() - 1, 3)]], "says": "%s or %s?"})
+		could.append({"kind": "pick", "about": "either", "options": [names[0], names[1 + rng.randi() % mini(names.size() - 1, 3)]], "says": "what do you like more, %s or %s?"})
 	if easy > 0.08:
 		var families: Array = SoftThing.FAMILIES.keys()
 		families.erase(families[rng.randi() % families.size()])
 		families.erase(families[rng.randi() % families.size()])
-		could.append({"kind": "pick", "about": "color", "options": families, "says": "which color? it's for something."})
+		could.append({"kind": "pick", "about": "color", "options": families, "says": "what color should i use for this?"})
 	if easy > 0.15 and not names.is_empty() and hoped.is_empty():
 		var want: String = names[rng.randi() % names.size()]
 		could.append({"kind": "file", "about": "picture", "name": want, "says": "i want to see %s. do you have a picture?" % Cards.a(want)})
 	if easy > 0.22:
-		could.append({"kind": "word", "about": "word", "says": "say a word. any word.|i need a new word."})
+		could.append({"kind": "word", "about": "word", "says": "can you tell me a word? any word!|do you know a cool word?"})
 	if easy > 0.3:
 		for key: String in beliefs:
 			if key.begins_with("likes:") and beliefs[key].sure < 0.75 and beliefs[key].v > 0.2 and Cards.can_make(key.get_slice(":", 1)):
-				could.append({"kind": "yes", "about": "belief", "key": key, "says": "you like %s. right?" % Cards.plural(key.get_slice(":", 1))})
+				could.append({"kind": "yes", "about": "belief", "key": key, "says": "you like %s, right?" % Cards.plural(key.get_slice(":", 1))})
 				break
 		if not _own.is_empty():
 			could.append(_own)
@@ -927,7 +927,7 @@ func taken() -> Dictionary:
 	_m.looks_at_you = 5.0
 	_m.cat.hop = 0.6
 	f.feel("you took what it made for you", {"joy": 0.3, "pride": 0.15, "company": 0.15, "you.warmth": 0.05, "you.trust": 0.03}, "%s took %s out of my paws. Carefully. I was watching the hand." % [Senses._first(f.your_name()), Feelings.the(World.name_of(item))])
-	f.say("it's yours now.|be nice to it.|you hold it right." if _m.whose == "cat" else "no returns.|that's a good one. i know good ones.|yours now. mostly.", "happy", 0.9)
+	f.say("it's yours now!|you can keep it!" if _m.whose == "cat" else "you can keep it!|it's yours now. it's a good one!", "happy", 0.9)
 	return item
 
 
@@ -976,9 +976,9 @@ func _give() -> void:
 	var name := World.name_of(_thing)
 	_m._think_of([_m._shape_of(_thing)])
 	if _thing.get("score", 0.5) < 0.3:
-		f.say("it isn't right. it's for you anyway.|it's for you. don't look too closely.", "plain", 1.0)
+		f.say("it's not perfect, but it's for you.|i made this for you. i hope you like it.", "plain", 1.0)
 	else:
-		f.say("i made %s. it's for you.|for you. %s." % [Cards.a(name), "here. take it" if _m._hold.has("node") else "it's over there"], "happy", 1.0)
+		f.say("i made %s for you!|this is for you! %s" % [Cards.a(name), "here, take it!" if _m._hold.has("node") else "it's over there."], "happy", 1.0)
 	_botched = 0
 	f.feel("it gave you something", {"joy": 0.25, "pride": 0.2, "company": 0.2, "you.gratitude": -0.4, "you.warmth": 0.04}, "I made %s for %s. I said it out loud, too." % [Cards.a(name), f.your_name()])
 	if _m._hold.has("node"):

@@ -86,6 +86,8 @@ static func layout(plan: Dictionary) -> Dictionary:
 			out.things.append([Monument.STYLE, Vector2.ZERO, 0.0])
 			for s: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				var c := mid + s * (mid - Vector2(1.2, 1.2))
+				if minf(absf(c.x - mid.x), absf(c.y - mid.y)) < wide + 0.95 / CELL: # one still has to get around it
+					continue
 				if rng.randf() < 0.55 and c.distance_to(mid) > wide + 3.0:
 					tree.call(c, main if main != "round" else "poplar", 0.6)
 				elif c.distance_to(mid) > wide + 2.6:
