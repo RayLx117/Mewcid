@@ -856,7 +856,13 @@ func rename(p: Dictionary, things: Array = []) -> bool:
 	if p.get("theme") == theme:
 		return false
 	p.theme = theme
-	var names: Array = StarterDesigns.PLACES.get(theme, [theme, theme + " things", "mostly " + theme, "all " + theme, "so " + theme])
+	var names: Array = StarterDesigns.PLACES.get(theme, ["the %s room" % theme, "the second %s room" % theme, "the third %s room" % theme, "the fourth %s room" % theme, "the big %s room" % theme])
+	var same := {} # four owls: that's the owl room
+	for item: Dictionary in things:
+		same[World.name_of(item)] = same.get(World.name_of(item), 0) + 1
+	for of_it: String in same:
+		if same[of_it] >= 3 and same[of_it] / n > 0.5 and of_it.length() < 18 and of_it == of_it.to_lower():
+			names = ["the %s room" % of_it] + names
 	p.name = names[-1]
 	for name: String in names: # no two alike
 		if not parts.any(func(o: Dictionary) -> bool: return not is_same(o, p) and o.name == name):

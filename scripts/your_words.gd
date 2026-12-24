@@ -279,7 +279,7 @@ func finished(item: Dictionary) -> void:
 ## Nobody knows this word, so it can be anything. What it is comes from what fills this one's head and what the word
 ## sounds like. From then on that is what it is, for everybody here.
 func decide_what_it_is(word: String) -> void:
-	if Cards.can_make(word) or word.length() < 3:
+	if Cards.can_make(word) or word.length() < 3 or is_known(word):
 		return
 	var names: Array = _m._imagining.on_its_mind(9)
 	if names.size() < 2:
@@ -555,6 +555,11 @@ func comes_back(pages: int) -> void:
 		_find_words_for(n)
 
 
+## A word everybody knows, even if it found nothing about it today. Nobody has to explain a lamp.
+static func is_known(word: String) -> bool:
+	return Kinds.is_a_thing(word) or Takes.what_is(word) != "" or Array(word.split(" ")).all(func(w: String) -> bool: return Spelling.is_common(w, 2))
+
+
 ## With the thinking model it finds its own words for it on the way. They have to be about what stood there.
 func _find_words_for(n: Dictionary) -> void:
 	var brain: Brain = _m._world.brain
@@ -597,9 +602,11 @@ func has_news() -> bool:
 func telling(n: Dictionary) -> PackedStringArray:
 	var cat := _m.whose == "cat"
 	var word: String = n.word
+	if not n.found and is_known(word):
+		return PackedStringArray(["hey, i looked up %s for you." % word, "but i didn't find much. i'll try again another time.|i didn't find anything good today, though."])
 	if not n.found:
-		return PackedStringArray(["hey, you said \"%s\" before. i looked it up." % word, "i couldn't find anything about it! what is it?|but i found nothing. what does it mean?"])
-	var open := "hey, you said \"%s\" before. i looked it up!|remember when you said \"%s\"? i read about it." % [word, word]
+		return PackedStringArray(["hey, i looked up \"%s\" for you." % word, "i couldn't find anything about it! what is it?|but i found nothing. what does it mean?"])
+	var open := "hey, i looked up %s for you!|you know what? i read about %s." % [word, word]
 	if n.own != "":
 		return PackedStringArray([open, n.own])
 	if n.lines.is_empty():
@@ -633,6 +640,8 @@ static func in_its_words(line: String, word: String) -> String:
 
 ## "It hunts at night and flies without a sound" about owls -> "they hunt at night and fly without a sound."
 static func of_many(line: String) -> String:
+	line = RegEx.create_from_string("\\b(on|with|in|by|of|from|to|and|has|have|its) its? (back|head|tail|body|mouth|nose|belly|side|neck|tongue|beak|shell)\\b").sub(line, "$1 their $2s", true).replace("bodys", "bodies").replace("bellys", "bellies")
+	line = RegEx.create_from_string("\\bits\\b").sub(line, "their", true) # "they float on their backs"
 	var hit := _has("^it(?:'s|( [a-z]+))\\b", line)
 	if hit == null or _has("^it(?:'s| is| was) (?:an?|the|one|any)\\b", line):
 		return line

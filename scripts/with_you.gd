@@ -815,7 +815,7 @@ func told(keys := []) -> PackedStringArray:
 		var line := ""
 		match key.get_slice(":", 0):
 			"likes": line = "you like %s" % Cards.plural(what) if yes else "you don't care for %s" % Cards.plural(what)
-			"color": line = "%s is your color" % what
+			"color": line = "your favorite color is %s" % (favorite_of("color") if favorite_of("color") != "" else {"ember": "red", "moss": "green", "tide": "blue", "dusk": "purple", "bone": "white"}.get(what, what))
 			"hour": line = ("you come at %s" % what if what == "night" else "you come in the morning") if yes else ""
 			"makes": line = "you like things that are tall" if yes else "you like things that are low"
 			"does": line = "you like to %s" % what
@@ -824,6 +824,57 @@ func told(keys := []) -> PackedStringArray:
 		keys.append(key)
 		out.append(("I'm sure %s." if b.sure > 0.7 else ("I think %s." if b.sure > 0.35 else "Maybe %s.")) % line)
 	return out
+
+
+## You said it yourself: "my favorite animal is the red panda". That counts more than anything it guessed, and what it
+## makes for you comes out of it. Returns false if it can't keep that.
+func has_favorite(of: String, it: String) -> bool:
+	heard.kept = heard.kept.filter(func(k: Dictionary) -> bool: return not str(k.says).to_lower().begins_with("my favorite %s is " % of))
+	if not heard.remember("my favorite %s is %s" % [of, it]):
+		return false
+	var bare := it.to_lower().trim_prefix("the ").trim_prefix("a ").trim_prefix("an ")
+	if of in ["color", "colour"]:
+		for key: String in beliefs.keys():
+			if key.begins_with("color:"):
+				beliefs.erase(key)
+		if WayLook.COLORS.has(bare):
+			beliefs["color:" + _family_of(Color(str(WayLook.COLORS[bare])))] = {"v": 1.0, "sure": 0.95}
+		return true
+	if of in ["food", "movie", "song", "band", "book", "show", "number", "day", "word", "game", "season", "sport", "teacher", "person"]:
+		return true # one doesn't make that out of blocks for somebody
+	var one := Kinds.one(bare)
+	if Cards.can_make(bare) or Kinds.is_a_thing(one):
+		one = bare if Cards.can_make(bare) else one
+		for key: String in beliefs.keys():
+			if key.begins_with("likes:") and beliefs[key].v > 0.9:
+				beliefs[key].sure *= 0.8
+		beliefs["likes:" + one] = {"v": 1.0, "sure": 0.95}
+		if not Cards.can_make(one):
+			heard.wants(one) # it goes and sees how one looks
+	return true
+
+
+## "blue", or "" if you never said.
+func favorite_of(what: String) -> String:
+	for k: Dictionary in heard.kept:
+		if str(k.says).to_lower().begins_with("my favorite %s is " % what):
+			return str(k.says).to_lower().trim_prefix("my favorite %s is " % what)
+	return ""
+
+
+static func _family_of(c: Color) -> String:
+	var best := "bone"
+	var near := 9.0
+	if c.s < 0.14:
+		return best
+	for family: String in ["ember", "moss", "tide", "dusk"]:
+		for hex: String in SoftThing.FAMILIES[family]:
+			var o := Color(hex)
+			var d := absf(wrapf(c.h - o.h, -0.5, 0.5)) * 3.0 + 0.2 * absf(c.v - o.v)
+			if d < near:
+				near = d
+				best = family
+	return best
 
 
 func forget_belief(key: String) -> void:
@@ -860,7 +911,12 @@ func dress(item: Dictionary) -> void:
 		family = colors_next
 		item.why = "%s %s chose the colors." % [item.get("why", ""), Senses._first(_f().your_name())]
 		colors_next = ""
-	if family != "" and SoftThing.FAMILIES.has(family):
+	var said_it := favorite_of("color")
+	if item.get("for_you", false) and WayLook.COLORS.has(said_it): # exactly the one you said, darker and lighter
+		var c := Color(str(WayLook.COLORS[said_it]))
+		item.colors = [c, c.lightened(0.3), c.darkened(0.25), c.lightened(0.6)].map(func(o: Color) -> String: return o.to_html(false))
+		item.why = "%s And %s is %s's favorite color." % [item.why, said_it.capitalize(), _f().your_name()]
+	elif family != "" and SoftThing.FAMILIES.has(family):
 		var names: Array = SoftThing.FAMILIES.keys()
 		item.colors = SoftThing.family_colors(family, names[_m._rng.randi() % names.size()]).map(func(c: Color) -> String: return c.to_html(false))
 

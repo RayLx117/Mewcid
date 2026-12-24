@@ -582,7 +582,9 @@ func says_about(r: Dictionary) -> String:
 	var c: Dictionary = cards.get(u.doing, {})
 	var core: String = c.tell if c.get("tell", "") != "" else u.says
 	var of := Surfing.core_of(r.title.to_lower())
-	return "about %s. %s" % [of, YourWords.in_its_words(core, of)]
+	var many := Cards.plural(of) if Kinds.is_a_thing(of) and Kinds.one(of) == of else of
+	var line := YourWords.in_its_words(core, of)
+	return "about %s. %s" % [many, YourWords.of_many(line) if many != of else line]
 
 
 ## One or two lines for the thinking model, so it can talk about it.

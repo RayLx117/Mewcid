@@ -241,7 +241,7 @@ static func _verb_at(w: PackedStringArray, i: int, who: String) -> int:
 
 
 static func _can_be_verb(word: String) -> bool:
-	return word.length() > 1 and not _in(DET, word) and not _in(PREP, word) and not _in(LINK, word) and not _in(LITTLE, word) and not _in(PERSON, word) and not _in(PEOPLE, word) and Pastime._match("^[a-z]{2,14}$").search(word) != null and Pastime._match(NAMING).search(word) == null
+	return word.length() > 1 and not word in ["happy", "calm", "sad", "glad", "proud", "tired", "alive", "better", "good", "well", "sick", "warm", "cold", "quiet", "angry", "afraid", "awake"] and not _in(DET, word) and not _in(PREP, word) and not _in(LINK, word) and not _in(LITTLE, word) and not _in(PERSON, word) and not _in(PEOPLE, word) and Pastime._match("^[a-z]{2,14}$").search(word) != null and Pastime._match(NAMING).search(word) == null
 
 
 ## What they do, and what else they do in the same breath: "dragged the canoe out and paddled across".
@@ -319,10 +319,10 @@ static func _rest_of(w: PackedStringArray, i: int, d: Dictionary) -> int:
 	elif i < w.size() and _in(LITTLE, w[i]):
 		d.what = w[i]
 		i += 1
-	if i < w.size() and d.part == "" and _in(PARTS, w[i]) and (i + 1 >= w.size() or not _is_name_word(w, i + 1)):
+	if i < w.size() and d.part == "" and _in(PARTS, w[i]) and not (_in(PATHS, w[i]) and i + 1 < w.size() and w[i + 1] in ["it", "them"]) and (i + 1 >= w.size() or not _is_name_word(w, i + 1)):
 		d.part = w[i]
 		i += 1
-	while i < w.size() and (_in(HOWLY, w[i]) or w[i].ends_with("ly") and w[i].length() > 4):
+	while i < w.size() and (_in(HOWLY, w[i]) or w[i].ends_with("ly") and w[i].length() > 4 or w[i] in ["high", "low", "deep", "far", "fast"]):
 		i += 1
 	if i < w.size() and (_in(PATHS, w[i]) or w[i] in ["with", "to"]):
 		var prep := w[i]
@@ -381,6 +381,8 @@ static func _is_name_word(w: PackedStringArray, i: int) -> bool:
 ## "The old red canoe" is "canoe" with "old red" before it. Returns ["old red canoe", where it ends], or ["", i].
 static func _thing_at(w: PackedStringArray, i: int) -> Array:
 	var start := i
+	if i < w.size() and w[i] in ["high", "low", "deep", "far", "fast"] and (i + 1 >= w.size() or _in(PREP, w[i + 1]) or _in(LINK, w[i + 1])): # "bounce high into the air"
+		return ["", start]
 	while i < w.size() and (_in(DET, w[i]) or w[i].is_valid_int()):
 		i += 1
 	var had := i > start
@@ -390,6 +392,8 @@ static func _thing_at(w: PackedStringArray, i: int) -> Array:
 		if not Pastime._match("^[a-z][a-z-]*[a-z]$").search(one) or _in(DET, one) or _in(PREP, one) or _in(LINK, one) or _in(LITTLE, one) or _in(PERSON, one) or _in(AUX, one) or _in(HOWLY, one):
 			break
 		if not name.is_empty() and (one.ends_with("ly") and one.length() > 4 or WAS.has(one) and not one in ["ground", "wound", "cut", "set", "beat", "read", "lay", "saw", "felt"]):
+			break
+		if not name.is_empty() and one in ["makes", "takes", "gives", "feels", "needs", "requires", "lets", "helps", "keeps", "brings", "means", "costs", "lasts", "begins", "starts", "smells", "looks", "sounds"]: # "flying a kite makes people happy"
 			break
 		if name.is_empty() and not had and one.ends_with("ing") and one.length() > 5 and i + 1 < w.size() and _in(DET, w[i + 1]):
 			break
@@ -516,6 +520,8 @@ static func of(title: String, text: String) -> Array:
 				last = doing
 		var near := _things_in(clean)
 		it = near[0] if near[0] != "" and all.is_empty() else it
+		if Kinds.is_a_thing(name) and clean.to_lower().trim_prefix("a ").trim_prefix("an ").trim_prefix("the ").begins_with(name + " "): # "A trampoline is a strong cloth": the next "it" is the trampoline
+			it = name
 		them = near[1] if near[1] != "" and all.is_empty() else them
 		if last != "" and found.has(last): # the next sentences still tell about it
 			var f: Dictionary = found[last]

@@ -525,6 +525,7 @@ func _check_talking(number: int) -> void:
 	for word: String in ["elmstreet", "quarkville", "hunterino", "example", "gertrudis", "fuck"]:
 		_check(not kept.contains(word), "\"%s\" isn't kept" % word, true)
 	_check(not kept.contains("i really like") and words > 0, "it keeps words, never sentences", true)
+	_check_favorites(cat)
 	# With the model.
 	Brain.pretend = func(_who: String, asked: String) -> Dictionary:
 		if asked.contains("Which ONE"):
@@ -2237,7 +2238,7 @@ func _check_games(number: int) -> void:
 	Game.from_data(null)
 	World.alone = false
 	var it := world.mind
-	for talk: Array in [[["let's play tag"], "chase"], [["wanna play a game?", "you run away and i catch you"], "chase"], [["let's play hopscotch", "you hop on one leg and race to the end"], "race"], [["can we play hide and seek?"], "hide"], [["i bet you can't catch me"], "chase"]]:
+	for talk: Array in [[["let's play tag"], "chase"], [["wanna play a game?", "you run away and i catch you"], "chase"], [["let's play hopscotch", "you hop on one leg and race to the end"], "race"], [["can we play hide and seek?"], "seek"], [["i bet you can't catch me"], "chase"]]:
 		it._be("rest", 30.0)
 		g.wanted = {}
 		main.player.position = it.cat.position + Vector3(2.5, 0, 0)
@@ -2255,6 +2256,35 @@ func _check_games(number: int) -> void:
 		for i in 60:
 			it.tick(CatMind.STEP)
 		_check(not g.is_on(), "and \"stop\" ends it", true)
+	# They play without you, and you'd like to, too.
+	g.wanted = {}
+	main.player.position = Vector3(40, 0, 40)
+	it._be("rest", 30.0)
+	world.friend._be("rest", 30.0)
+	g._asked = {}
+	world.friend.cat.position = it.cat.position + Vector3(3, 0, 0)
+	if g.start(it) and not g.players.has("you"):
+		main.player.position = it.cat.position + Vector3(2.5, 0, 0)
+		it.talking.hear("can i play too?")
+		for i in 1200:
+			world.friend.tick(CatMind.STEP)
+			it.tick(CatMind.STEP)
+			if g.is_on() and g.players.has("you"):
+				break
+		_check(g.is_on() and g.players.has("you"), "\"can i play too?\" and they let you in")
+		it.talking.hear("stop")
+	# It asks you, and your "yes" starts it.
+	it._be("rest", 30.0)
+	g.wanted = {}
+	it.talking.speak("do you want to play tag?", "happy")
+	it.talking.hear("yes")
+	_check(g.wanted.get("name", "") == "tag" or g.is_on() and g.card.name == "tag", "when it asks whether you want to play tag, \"yes\" starts it")
+	g.wanted = {}
+	if g.is_on():
+		g._stop()
+	it.talking.speak("do you want to play tag?", "happy")
+	it.talking.hear("no")
+	_check(g.wanted.is_empty(), "and \"no\" doesn't")
 	it.talking.hear("wanna play chess?")
 	it.talking.hear("you move pieces on a board and take the king")
 	var wishes := world.creator.asks.size()
@@ -7092,6 +7122,25 @@ func _check_nerves(number: int) -> void:
 	again.from_data(JSON.parse_string(JSON.stringify(mind.nerves.to_data())))
 	_check(again.you.threads.size() == mind.nerves.you.threads.size() and again.you.last == mind.nerves.you.last and again.heart.spots.size() == mind.nerves.heart.spots.size() and again.tongue.said == mind.nerves.tongue.said and again.belly.done.size() == mind.nerves.belly.done.size(), "and nothing of it is lost")
 	await _close_world(main)
+
+
+## You tell it your favorites. It keeps them, and what it makes for you comes out of them.
+func _check_favorites(it: CatMind) -> void:
+	var said := func(text: String) -> String: return str(it.plain.reply(text).get("says", ""))
+	said.call("my favorite color is blue")
+	said.call("my favorite color is red now")
+	_check(said.call("what's my favorite color?").contains("red") and not said.call("do you remember my favorite color").contains("blue"), "it knows your favorite color, the last one you said")
+	said.call("my favorite animal is the owl")
+	_check(it._with_you.liked() == "owl" and it._with_you.gift_idea() == "owl", "and makes an owl for you if that's your favorite animal")
+	var item := {"type": "piece", "recipe": {"name": "owl"}, "colors": ["ffffff"], "why": ""}
+	it._with_you.for_you = "owl"
+	it._with_you.dress(item)
+	it._with_you.for_you = ""
+	_check(Color(str(item.colors[0])).h < 0.05 and item.colors.size() == 4, "in your favorite color: %s" % [item.colors])
+	_check(said.call("what is my favorite movie").contains("what is it") and said.call("shrek") != "" and it._with_you.favorite_of("movie") == "shrek", "what it doesn't know it asks, and keeps your answer")
+	_check(Pastime.is_doing("Juggling", "a skill") and Pastime.is_doing("Musical statues", "a children's party game") and not Pastime.is_doing("Sewing machine", "a machine used to sew") and not Pastime.is_doing("Kite", "a toy that flies"), "juggling is done, a sewing machine is made")
+	_check(Takes.in_short("tulip").contains("plant") and Takes.in_short("hammer") == "" and not Takes.in_short("owl").contains("nocturnal"), "it says what a tulip is like a child would")
+	_check(YourWords.of_many("it can float on its back.") == "it can float on its back." or YourWords.of_many("it can float on its back.").contains("their backs"), "many float on their backs: %s" % YourWords.of_many("it can float on its back."))
 
 
 ## They read pages, and something comes of it: from a line somebody wrote to a wish, one step after the other.

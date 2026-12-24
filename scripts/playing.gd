@@ -20,6 +20,7 @@ var last := {}                  # how the last one ended, for the checks
 
 var wanted := {}                # the game you asked for
 var _teach := {}                # one of them asked you how a game goes: {"who", "name", "until"}
+var _offer := {}                # one of them asked you "do you want to play tag?": {"who", "card", "until"}
 var _with_you_last := {}        # what you played last, for "again": {"card", "at"}
 var _world: World
 var _asked := {}                # who -> when it last wanted to
@@ -94,9 +95,25 @@ func hears(m: CatMind, said: String) -> Array:
 		_stop()
 		return ["okay! that was fun.|okay. good game!", "happy", false]
 	if is_on() and players.has(m.whose):
-		return []
+		if players.has("you"):
+			return []
+		if Game._match("^(?:hey |oh |wait )*(?:(?:can|may|could) i|let me|i (?:want|wanna|would like|'?d like) ?(?:to)?|i'?ll) (?:play|join)(?: in)?(?: too| with (?:you|you (?:two|guys)|you both)| you(?: two| guys)?| please| as well)*$").search(bare): # they play, and you'd like to, too
+			var this := card
+			_stop()
+			return ["yes! come on, all of us!|sure! the more the better.", "happy", _agrees(m, this)[2]]
+		if Game._match(PLAY).search(bare) == null and Game._match(DARE).search(bare) == null:
+			return []
+		_stop() # with you it's more fun
 	if not _with_you_last.is_empty() and now - float(_with_you_last.at) < 90.0 * slow and Game._match(AGAIN_PLEASE).search(bare):
 		return _agrees(m, _with_you_last.card)
+	if not _offer.is_empty(): # it asked whether you want to
+		var o := _offer
+		if now >= o.until or o.who == m.whose:
+			_offer = {}
+		if now < o.until and o.who == m.whose:
+			match Talking.agrees(bare):
+				1: return _agrees(m, o.card) if not o.card.is_empty() else hears(m, "let's play a game")
+				-1: return ["okay. maybe later!|okay. what do you want to do?", "plain", false]
 	if not _teach.is_empty(): # it asked how that goes
 		var t := _teach
 		_teach = {}
@@ -155,6 +172,25 @@ func hears(m: CatMind, said: String) -> Array:
 		return []
 	_teach = {"who": m.whose, "name": first, "until": now + 60.0 * slow}
 	return ["i don't know %s yet. how does it go?|%s? how do you play that?" % [first, first], "idea", false]
+
+
+## Whatever they say goes past here: "do you want to play tag?" means it, and your "yes" starts it.
+func offers(m: CatMind, says: String) -> void:
+	var hit := Game._match("\\bdo you want to play(?: (.{3,30}?))?\\?").search(says.to_lower())
+	if hit == null or is_on():
+		return
+	var name := hit.get_string(1)
+	if Game._match("^(?:an?(?:other)? |the )?games?$|^it$|^(?:something|with me)$").search(name):
+		name = ""
+	var c: Dictionary = Game.known[name] if Game.known.has(name) else (Game.from_words(name) if name != "" else {})
+	if name == "" or not c.is_empty():
+		_offer = {"who": m.whose, "card": c, "until": m.feelings.age + 60.0 * maxf(m.pace, 1.0)}
+
+
+## What it could play with you right now, by name.
+func a_game_for(m: CatMind) -> String:
+	var c := _which(m, "you") if not Game.known.is_empty() else {}
+	return c.get("name", "hide and seek")
 
 
 func _learned(m: CatMind, new: Dictionary) -> Array:

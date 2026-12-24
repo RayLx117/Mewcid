@@ -577,7 +577,7 @@ func building_in(said: String) -> Dictionary:
 
 ## What it calls a thing when it talks about it: its own name if it has one, or "the teapot".
 static func called(item: Dictionary) -> String:
-	return str(item.own) if item.has("own") else Feelings.the(World.name_of(item))
+	return str(item.own) if item.has("own") and not item.has("named_for") else Feelings.the(World.name_of(item)) # what it made up itself it only tells you if you ask
 
 
 ## A few words for each that only fit that one: ["the pink one", "the yellow one"].

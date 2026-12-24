@@ -206,7 +206,7 @@ func _right_now(said: String) -> Dictionary:
 	var mean := YourWords._has("^(?:do you know |can you tell me |tell me )?what (?:does|do|did) (?:the word )?\"?([a-z' -]{2,28}?)\"? (?:even )?means?$|^what(?:'s| is) the meaning of (?:the word )?([a-z' -]{2,28})$|^what(?:'s| is) (?:the )?([a-z' -]{2,24}?) supposed to mean$|^define ([a-z' -]{2,24})$", bare.to_lower())
 	if mean and not (mean.get_string(1) + mean.get_string(2) + mean.get_string(3)) in ["life", "that", "it", "this", "he", "she"]:
 		var word := mean.get_string(1) + mean.get_string(2) + mean.get_string(3) + mean.get_string(4)
-		var is_it := Takes.what_is(word)
+		var is_it := Takes.in_short(word)
 		if is_it != "" and is_it.length() < 76:
 			return row.call("%s, i think." % is_it, "idea")
 	var choice := YourWords._has("^(?:hey |so |ok )*(?:would you rather |do you (?:like|want|prefer) |which (?:one )?(?:is|do you like) better,? |what(?:'s| is) better,? |who would win,? )", bare.to_lower())

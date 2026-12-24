@@ -110,7 +110,9 @@ func reply(text: String) -> Dictionary:
 	if said == "" or said.length() > 160:
 		return {}
 	var out := {}
-	if _is_fresh():
+	if not asks:
+		out = _your_favorite(said)
+	if out.is_empty() and _is_fresh():
 		out = _goes_on(said, asks)
 	if out.is_empty():
 		var had := asked
@@ -120,6 +122,16 @@ func reply(text: String) -> Dictionary:
 				and not _re("^(?:i|you|he|she|we|they|that|this|it|no|not|thanks?|sorry|bye|good ?night|gn|idk|okay|ok|please|hi|hello|hey|stop|come|make|show|tell|build|draw|look|go|let's|can)\\b|'s\\b").search(said):
 			out = _row("oh, nice.|cool!|that sounds good.|okay, cool.", "happy") # it's what it had asked for
 	return out
+
+
+## "My favorite color is blue", or just "blue" after it asked. It keeps that.
+func _your_favorite(said: String) -> Dictionary:
+	var told := _re("^my (?:all-?time )?fav(?:ou?rite|e)? (\\w+(?: \\w+)?) (?:is|are|was|has always been) (?:probably |definitely |now |still )*(.{2,30}?)(?: now)?$").search(said)
+	var of := told.get_string(1) if told else (asked.trim_prefix("your ") if _is_fresh() and asked.begins_with("your ") else "")
+	var it := told.get_string(2) if told else (Remarks.short_of(said) if of != "" and _re("^(?:i|we|you|he|she|they|what|let'?s|my|idk|dunno|no idea|nothing|none|no|nope|yes|not sure|make|build|come|look|can|hi|hello|hey|thanks?|that'?s|okay|ok|cool)\\b").search(said) == null and said.split(" ").size() < 5 else "")
+	if of == "" or it == "" or not Gate.kind_words(it) or not _m._with_you.has_favorite(of, it):
+		return {}
+	return _row("%s! okay, i'll remember that.|%s? nice! i like that, too.|ooh, %s. good choice!".replace("%s", it), "happy")
 
 
 # --- It had asked something, or you want to know why -----------------------------------------------------
@@ -264,6 +276,14 @@ func _about_me(said: String) -> Dictionary:
 	var fav := _re("^(?:what(?:'s| is| are)|which is|do you have) (?:your|a) (?:all-?time )?fav(?:ou?rite|e)? (\\w+(?: \\w+)?)(?: of all time| ever)?$").search(said)
 	if fav:
 		return _favorite(fav.get_string(1))
+	if _re("^(?:do|are|did) you (?:like|love|a fan of|know|hate) (?:the )?%s$" % _of("cat", "raccoon")).search(said):
+		return _row("that's me! yes, i like being %s.|haha, that's me!" % _of("a cat", "a raccoon"), "happy")
+	var yours := _re("^(?:do you (?:still )?(?:know|remember) (?:what(?:'s| is| was)? )?|what(?:'s| is| was)? |which is )my (?:all-?time )?(?:fav(?:ou?rite|e)?) (\\w+(?: \\w+)?)(?: is| was)?(?: again)?$").search(said)
+	if yours:
+		var it: String = _m._with_you.favorite_of(yours.get_string(1))
+		if it != "":
+			return _row("%s! i remember.|you told me! it's %s.".replace("%s", it), "happy")
+		return _row("you never told me. what is it?|i don't know yet. what is it?", "idea", "your " + yours.get_string(1))
 	var of := _re("^(?:so |and |well )*what do you think (?:of|about) (me|yourself|(?:the |mr\\.? |your friend the )?(?:cat|raccoon)|my (?:house|home|room|building))$").search(said)
 	if of:
 		var who := of.get_string(1)
@@ -355,7 +375,8 @@ func _did_lately(many: int) -> String:
 
 func _on_mind() -> String:
 	var mind: Array = _m._imagining.on_its_mind(2)
-	return str(mind[0]) if not mind.is_empty() and str(mind[0]).length() < 24 else ""
+	mind = mind.filter(func(n: Variant) -> bool: return str(n).length() < 24 and not str(n).get_slice(" ", 0).ends_with("ing")) # juggling isn't something one makes
+	return str(mind[0]) if not mind.is_empty() else ""
 
 
 func _favorite(what: String) -> Dictionary:
@@ -511,6 +532,8 @@ func _about_you(said: String) -> Dictionary:
 	if hit:
 		for row: Array in FEELS:
 			if _re("^(?:%s)$" % row[0]).search(hit.get_string(1)):
+				if row[0] == "bored" and _m._world.playing and not _m._world.playing.is_on() and _m._rng.randf() < 0.6:
+					return _row("then let's play! do you want to play %s?|do you want to play %s? then you won't be bored!".replace("%s", _m._world.playing.a_game_for(_m)), "happy")
 				return _row(row[2], row[1], row[3])
 	hit = _re("^(?:i|we)(?:'ve| have)? (?:just |finally |also |already |even |really |almost |once )*([a-z]+)\\b.*$").search(said)
 	if hit:

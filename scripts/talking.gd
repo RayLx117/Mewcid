@@ -1748,6 +1748,14 @@ func _by_instinct(meant: Dictionary) -> void:
 			if meant.kind == "what is" and fact != "":
 				says = fact
 				tone = "idea"
+			elif meant.kind == "what is" and not about.contains(" ") and Takes.what_is(about) != "" and Takes.in_short(about) != "":
+				says = "%s? that's %s, i think." % [Takes.a(about), Takes.in_short(about).trim_suffix(".")]
+				tone = "idea"
+				deed = "look up" if s.is_empty() else "" # to be sure
+			elif meant.kind == "what is" and (not s.is_empty() or Takes.what_is(about) != "" and Kinds.is_a_thing(about)): # it knows it, but how does one say what it is?
+				says = "good question. let me look it up.|hm, how do i say that? i'll look it up!"
+				tone = "idea"
+				deed = "look up"
 			elif s.is_empty() and not Cards.can_make(about):
 				var take := Takes.on(about, _m.whose)
 				var whole := about.contains(" ") and Takes.sort_of(about) == "" and not Array(about.split(" ")).all(func(w: String) -> bool: return Spelling.is_a_word(w))
@@ -1765,8 +1773,8 @@ func _by_instinct(meant: Dictionary) -> void:
 				elif whole: # somebody's name
 					says = "%s? who is that?|i don't know %s. what are they like?" % [about, about]
 					tone = "idea"
-				elif meant.kind == "what is" and Takes.what_is(about) != "":
-					says = "%s? that's %s, i think." % [Takes.a(about), Takes.what_is(about)]
+				elif meant.kind == "what is" and Takes.in_short(about) != "":
+					says = "%s? that's %s, i think." % [Takes.a(about), Takes.in_short(about).trim_suffix(".")]
 					tone = "idea"
 				elif take != "" and not (you_did and _m._rng.randf() < 0.25):
 					says = take
@@ -1779,6 +1787,9 @@ func _by_instinct(meant: Dictionary) -> void:
 					says = "i don't know much about %s. what's it like?|%s? tell me more about it!" % [about, about]
 					tone = "idea"
 					question = "what is"
+					if meant.kind == "what is":
+						says = "i don't know. i'll look it up!|good question. let me look it up."
+						question = ""
 				deed = "look up"
 			elif s.get("fondness", 0.0) < -0.3:
 				says = "i don't like %s so much.|%s? no, not my thing." % [Cards.plural(about), Cards.plural(about)]
@@ -2068,6 +2079,8 @@ func speak(text: String, tone: String) -> String:
 		return ""
 	f.it_said(text)
 	lines.append(["it", text])
+	if _m._world.playing:
+		_m._world.playing.offers(_m, text)
 	lines = lines.slice(-14)
 	is_speaking = true
 	f.spoke.emit(text, tone)

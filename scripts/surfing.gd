@@ -2343,7 +2343,7 @@ func _see_how_it_looks(name: String) -> void:
 
 ## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.
 func _try_to_shape(title: String, what: String, said: String, liking: float, find := "") -> void:
-	if not Sculptor.could_try(title, what):
+	if not Sculptor.could_try(title, what) or Pastime.is_doing(title, what):
 		return
 	var picture := _piece
 	Sculptor.attempt(_world, who_i_am(), title, what, said, picture, func(name: String) -> void:
@@ -2437,7 +2437,7 @@ static func core_of(asked: String) -> String:
 
 static func learn_from(page: Page, text: String) -> String:
 	var called := core_of(page.title.get_slice(" - ", 0)) if page.address != "" and Web.is_search(Page.host_of(page.address)) else page.title
-	var title := called.get_slice(" - ", 0).get_slice(" | ", 0).get_slice(" – ", 0).get_slice(" — ", 0).strip_edges()
+	var title := called.get_slice(" - ", 0).get_slice(" | ", 0).get_slice(" – ", 0).get_slice(" — ", 0).get_slice(" (", 0).strip_edges()
 	var known := Cards.named(title)
 	if known != "":
 		return known
@@ -2446,10 +2446,10 @@ static func learn_from(page: Page, text: String) -> String:
 	if RegEx.create_from_string("^\\S+\\.[a-z]{2,5}$").search(title.to_lower()) or page.address != "" and title.to_lower().replace(" ", "") == Page.host_of(page.address).trim_prefix("www.").get_slice(".", 0): # that's only how the place is called
 		return ""
 	var clean := Gate.plain(Gate.opening(title, text))
-	if clean.contains(title.to_lower()): # Written Like This On The Page, but not a name
-		title = title.left(1) + title.substr(1).to_lower()
+	if clean.contains(title.to_lower()) or title.contains(" ") and clean.contains(title.left(1) + title.substr(1).to_lower()): # Written Like This On The Page, but not a name
+		title = title.to_lower()
 	var what := page.about if page.about != "" and page.about.length() < 90 else meaning(clean, title)
-	if what == "" or not Gate.lets_in(title, what, clean):
+	if what == "" or not Gate.lets_in(title, what, clean) or Pastime.is_doing(title, what):
 		return ""
 	var plan := Reader.plan_for(title, what)
 	if plan[0] == "":

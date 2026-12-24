@@ -121,7 +121,7 @@
 [you are weird;kind of weird;you are nuts;random]
 = hehe. maybe a little.|weird is okay, right?|you're weird, too. i like that.
 [you are smart;actually smart;wise;really clever;coolest;talented;nice voice;great job]
-= thank you!|thanks! i read a lot.|oh, thanks. that makes me happy.
+= thank you!|thanks! i tried my best.|oh, thanks. that makes me happy.|yay, thanks!
 [proud of you;you did it;congratulations;praise building;make me blush]
 = thank you! that makes me really happy.|thanks! i tried hard.|yay! thank you.
 [i love you;in love with you]

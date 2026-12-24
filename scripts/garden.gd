@@ -13,8 +13,8 @@ const PLACES := ["parterre", "wild", "zen", "orchard", "square", "vegetables", "
 const TREES := ["round", "cone", "poplar", "cloud", "blossom"]
 const CELL := 0.85
 const MOST := 1700             # blocks, without what stands on a big pedestal
-const NAMES := {"parterre": ["the straight garden", "four gardens in one"], "wild": ["the wild bit", "the green"], "zen": ["the quiet stones", "raked twice"], "orchard": ["the orchard", "trees in rows"],
-	"square": ["the square", "where ways meet"], "vegetables": ["the vegetable rows", "things that grow down"], "maze": ["the maze", "no straight way"], "monument": ["the big one"]}
+const NAMES := {"parterre": ["the flower garden", "the four gardens"], "wild": ["the wild garden", "the meadow"], "zen": ["the stone garden", "the sand garden"], "orchard": ["the orchard", "the fruit garden"],
+	"square": ["the square", "the little square"], "vegetables": ["the vegetable garden", "the kitchen garden"], "maze": ["the maze", "the hedge maze"], "monument": ["the big one"]}
 
 
 static func _size(plan: Dictionary) -> Vector2i:

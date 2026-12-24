@@ -129,8 +129,8 @@
 ~ i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?|guess what i just read! {whole}|did you know? {whole}|i read something about {x}. {fact}
 
 [craze new] 0.8 300 happy
-= i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.|{x} {is} so cool! {fact}|i can't stop reading about {x}. {fact}|{whole} i love that!
-~ i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.|{x} {is} so cool! {fact}|i can't stop reading about {x}. {fact}|{whole} i love that!
+= i love {x} now! do you like {it}, too?|i really like {x} right now.|{x} {is} so cool! i want to know more about {it}.|{x} {is} so cool! {fact}|i keep reading about {x}. {fact}|{whole} i love that!|can we talk about {x}? {fact}|do you like {x}? i do! {fact}|{whole} isn't that cool?|i found something new that i like: {x}!
+~ i love {x} now! do you like {it}, too?|i really like {x} right now.|{x} {is} so cool! i want to know more about {it}.|{x} {is} so cool! {fact}|i keep reading about {x}. {fact}|{whole} i love that!|can we talk about {x}? {fact}|do you like {x}? i do! {fact}|{whole} isn't that cool?|i found something new that i like: {x}!
 
 [craze] 0.35 900 idea
 = i keep thinking about {x}.|i want to make something with {x}. what do you think?

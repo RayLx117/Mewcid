@@ -210,6 +210,8 @@ func line_for(what: String, facts := {}, then := false) -> String:
 
 
 func _best_of(ways: Array, facts: Dictionary) -> String:
+	if facts.has("x") and str(facts.x).begins_with("the "): # "my {x}"
+		ways = ways.map(func(way: String) -> String: return way.replace("my {x}", "{x}").replace("cat's {x}", "{x}").replace("your {x}", "{x}").replace("his {x}", "{x}"))
 	var fit := PackedStringArray()
 	for way: String in ways:
 		way = fill(way, facts)
@@ -437,7 +439,8 @@ func _watch_the_place(there: Vector2, here: bool) -> void:
 		var top: String = _f().subjects.keys()[-1]
 		saw("read something", _with_a_fact({"x": _many(top), "about": top}), 40.0)
 	var mad := _m.craze.of()
-	if _changed("craze", mad) and mad != "":
+	if _changed("craze", mad) and mad != "" and _now() - float(said_of.get("craze " + mad, -1e6)) > 14400.0 * maxf(_m.pace, 1.0): # it comes back to the same things. That's no news
+		said_of["craze " + mad] = _now()
 		saw("craze new", _with_a_fact({"x": _many(mad), "about": mad}), 120.0)
 
 
@@ -670,6 +673,8 @@ func _answers(said: String) -> bool:
 		answers[key] = {"says": a if how == "any" else how, "day": Days.day_number(), "at": _now(), "told": 0}
 		if answers.size() > KEPT:
 			answers.erase(answers.keys()[0])
+		if how == "any" and key in ["color today", "season"]:
+			_m._with_you.has_favorite("color" if key == "color today" else "season", a)
 	_f().feel("you answered it", {"company": 0.12, "joy": 0.05, "you.warmth": 0.015, "you.curiosity": 0.03}, "")
 	_m.telling.mind_the_words(said)
 	_m.talking.answers_with(text, "happy" if how != "no" else "idea", "own" if text.contains("?") else "")

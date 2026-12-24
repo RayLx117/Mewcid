@@ -145,6 +145,25 @@ static func what_is(about: String) -> String:
 	return ""
 
 
+## What it is, the way a child says it: "a kind of bird", "a machine that can move automatically". "" if it would have to look it up.
+static func in_short(about: String) -> String:
+	const PLAIN := {"music maker": "something you make music with", "spirit": "a creature from stories", "computer": "", "star": "", "house": "a kind of building", "job": "", "sport": "a sport", "game": "a game", "food": "something to eat",
+		"drink": "something to drink", "sweet": "something sweet to eat", "clothes": "something to wear", "dino": "a dinosaur", "vehicle": "something to ride or drive in", "furniture": "something people have at home", "toy": "a toy", "weather": "a kind of weather",
+		"illness": "a sickness", "relative": "somebody in the family", "money": "", "music": "", "water": "", "fire": "", "stone": "", "city": "a place", "place": "a place", "school": "", "science": "", "story": "", "season": "", "party": "", "trip": "", "fighter": "", "cat": "a kind of cat", "raccoon": "",
+		"plant": "a kind of plant", "tool": "a tool", "machine": "a kind of machine", "good feeling": "a nice feeling", "bad feeling": "a bad feeling"}
+	var sort := sort_of(about)
+	var gloss := what_is(about)
+	var hard := Array(gloss.split(" ", false)).filter(func(w: String) -> bool: return w.length() > 1 and not Spelling.is_common(w.trim_suffix("'s"), 1)).size()
+	var whole := gloss != "" and hard == 0 and gloss.split(" ").size() > 2 and not Pastime._match("^(?:a kind of|the part of|any )|\\b(?:having|usually|that allows? \\w+|instrumental|southern|northern|of|with|and|the|a)$").search(gloss)
+	if about in ["cat", "raccoon"]:
+		return "an animal. like me!" if about == "cat" else "an animal with a mask"
+	if whole and not sort in ["bird", "fish", "animal", "flower", "fruit", "tree", "bug", "reptile", "food", "sweet", "drink", "dino", "spirit", "clothes"]:
+		return gloss
+	if PLAIN.get(sort, "x") != "" and (PLAIN.has(sort) or CLEAR.has(sort)):
+		return PLAIN.get(sort, Cards.a(sort) if sort in ["fruit", "tree", "flower", "bird", "fish", "bug", "animal"] else "a kind of " + sort)
+	return gloss if whole else ""
+
+
 ## The word in a sentence there's the most to say about, or "": "my dentist is late" is about a dentist.
 static func about_in(said: String) -> String:
 	_open()

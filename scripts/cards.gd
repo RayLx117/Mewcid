@@ -333,6 +333,9 @@ static func _way(name: String) -> String:
 		return "m"
 	if not c.is_empty():
 		return c.grammar
+	if name.contains(" ") and name.get_slice(" ", 0).ends_with("ing") and name.get_slice(" ", 0).length() > 5 and not Kinds.is_a_thing(name) and not Kinds.is_a_thing(Kinds.one(name)) \
+			and (name.ends_with("s") or RegEx.create_from_string("^\\w+ (?:an?|the|on|in|up|down|for|into|over|through|to|at|with|around)\\b").search(name)): # "throwing balls", "folding a sheet"
+		return "m"
 	const PAIRS := ["blocks", "pants", "jeans", "shorts", "trousers", "leggings", "tights", "overalls", "pajamas", "pyjamas", "glasses", "sunglasses", "goggles", "binoculars", "scissors", "pliers", "tweezers", "headphones", "earphones", "clothes", "groceries", "leftovers", "fries", "chips", "stairs", "taxes", "snacks", "shoes", "boots", "socks", "gloves", "slippers", "sneakers"]
 	var last := name.get_slice(" ", name.get_slice_count(" ") - 1).to_lower()
 	if PAIRS.has(last) or last.length() > 3 and last.ends_with("s") and not last.right(2) in ["ss", "us", "is", "as", "os"] and Kinds.one(last) != last: # "some pants", "nose drops"
@@ -345,7 +348,7 @@ static func a(name: String) -> String:
 	if name.begins_with("a ") or name.begins_with("an ") or name.begins_with("the ") or name.begins_with("some "):
 		return name
 	match _way(name):
-		"m", "s": return "some " + name
+		"m", "s": return name if name.get_slice(" ", 0).ends_with("ing") and name.contains(" ") else "some " + name
 		"p": return name
 		"t": return "the " + name
 	var low := name.to_lower()

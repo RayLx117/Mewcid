@@ -163,6 +163,20 @@ static func is_used_as_a_thing(w: String, text: String) -> bool:
 	return hits >= (2 if text.length() > 1500 else 1) or (text.length() <= 1500 and w.ends_with("s"))
 
 
+## "Juggling" and "hide and seek" are done, not made out of blocks. name: what a page is about, what: what it says it is.
+static func is_doing(name: String, what: String) -> bool:
+	var low := name.to_lower().get_slice(" (", 0).strip_edges()
+	if low.ends_with(" architecture"):
+		return true
+	var first := low.get_slice(" ", 0)
+	var thing := Kinds.is_a_thing(low) or Kinds.is_a_thing(Kinds.one(low))
+	var last := low.get_slice(" ", low.get_slice_count(" ") - 1)
+	if first.ends_with("ing") and first.length() > 5 and not thing and not Reading._not_done(first):
+		if not low.contains(" ") or Kinds.one(last) != last or _match("^\\w+ (?:an?|the|on|in|up|down|for|into|over|through|to|at|with|around)\\b").search(low): # not "sewing machine"
+			return true
+	return _match("(?i)^(?:an?|the|any|one of the)? *(?:[a-z'-]+,? ){0,4}(?:game|sport|activity|hobby|skill|pastime|art form|practice|competition|contest)\\b(?! (?:piece|board|ball|console|machine|equipment|figure))").search(what) != null and not (thing and _match("\\b(?:board|ball|card|table)\\b").search(low + " " + what.left(60).to_lower()) != null)
+
+
 static func is_a_thing(w: String) -> bool:
 	return w.length() > 2 and w.length() <= 24 and _match("^[a-z][a-z '-]+$").search(w) != null and Gate.kind_words(w) \
 			and _match("(?:tion|ment|ness|ity|ism|ing|ance|ence|ology|ics|ture|ship|spring|summer|autumn|winter|day|week|month|year|time|way|part|piece|people|person|amount|number|result|process|water|heat|air|step|method|technique|type|style|kind|trend|remain|good|whole|log|object|repertoire|product|form|example|use|work|name|term|guild|area|world|country|century|history|hobby|activity|craft|art|variety|range|group|set|size|shape|line|end|side|place|list|level|quality|skill|material|item|thing|model|pattern|design|device|tool|system|unit|image|collection|law|city|island|region|family|species|order|class|association|club|society|museum|festival|book|magazine|market|industry|company|child|man|woman|human|adult|hobbyist|artist|user|beginner|(?:gard|bak|keep|watch|read|play|mak|paint|writ|build|pott?|fold|knitt|flie|own|us|train|farm|teach|lov|design|sell|buy|travel|observ)e?n?er)$").search(w) == null
