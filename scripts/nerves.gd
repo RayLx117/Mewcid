@@ -246,7 +246,7 @@ func _your_building() -> Dictionary:
 		var area := Blueprint.area_of(b.plan)
 		var c := area.get_center()
 		var far := maxf(p.distance_to(p.clamp(area.position, area.end)), 0.0)
-		var reach := 60.0 if b.plan.kind == "mega" else 14.0
+		var reach := 60.0 if b.plan.kind in ["mega", "raised"] else 14.0
 		if far < near and far < reach and (far < 0.5 or ahead.dot((c - p).normalized()) > 0.75):
 			near = far
 			best = b

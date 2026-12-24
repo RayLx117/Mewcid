@@ -61,6 +61,7 @@ var _tries := 0
 var _street := {}             # the one that is missing, and when he last looked
 var _street_at := -1e5
 var city: CityLook             # how this world looks from the beginning
+var draft: Drafting            # real buildings he took apart in his head, and what he makes of them
 var riding: Riding             # floors that move, see there
 var operating: Operating       # and machines
 
@@ -68,6 +69,7 @@ var operating: Operating       # and machines
 func _init(mind: CatMind) -> void:
 	_m = mind
 	city = CityLook.new(mind)
+	draft = Drafting.new(mind)
 	riding = Riding.new(mind)
 	operating = Operating.new(mind)
 
@@ -260,6 +262,7 @@ func to_look_up() -> String:
 func read(title: String, said: String, liking: float) -> bool:
 	if _his():
 		city.reads(title, said)
+		draft.reads(title, said, liking)
 		_heard_of(Monument.read(said, title), liking)
 		_understand(Mega.understood(said, title), liking)
 		if liking > 0.3:
@@ -309,6 +312,7 @@ func _big_works() -> Array:
 func see(picture: Image, title: String, liking: float) -> bool:
 	if not _his():
 		return false
+	draft.sees(picture, title, liking)
 	var new := Manner.see(picture, title)
 	return not new.is_empty() and _keep(new, liking)
 
@@ -387,6 +391,8 @@ func _next_job(only_look := false) -> Dictionary:
 		return {}
 	if _big != "" and not only_look:
 		return {"what": "work"}
+	var raised := all.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "raised" and b.get("wished", "") == "").size()
+	var wants_raised: bool = raised < 8 and draft.could_begin() and _ago("no_raised") > 900.0 and not _workshop().is_empty() and all.done().size() > raised * 3 and not world.strain.is_full
 	var bare := []
 	for p in world.order.parts:
 		if p.kind == "things" and all.of_part(int(p.id)).is_empty() and _f().age - p.get("no_house", -1e5) > 2500.0:
@@ -413,7 +419,7 @@ func _next_job(only_look := false) -> Dictionary:
 	if only_look:
 		if not _street.is_empty() or not _all().moving.wanted().is_empty() and _ago("belts") > 600.0:
 			return {"what": "?"}
-		if wants_green or wants_great or wants_work or wants_mega:
+		if wants_green or wants_great or wants_work or wants_mega or wants_raised:
 			return {"what": "?"}
 		return {"what": "?"} if not bare.is_empty() or not plain.is_empty() or not _could_have_loft().is_empty() else {}
 	var belt := _all().moving.wanted()
@@ -433,6 +439,8 @@ func _next_job(only_look := false) -> Dictionary:
 		could.append_array([{"what": "garden"}, {"what": "garden"}])
 	if wants_work:
 		could.append_array([{"what": "work"}, {"what": "work"}, {"what": "work"}])
+	if wants_raised:
+		could.append_array([{"what": "raised"}, {"what": "raised"}, {"what": "raised"}, {"what": "raised"}])
 	if wants_great:
 		could.append_array([{"what": "great"}, {"what": "great"}])
 	if wants_mega:
@@ -493,7 +501,7 @@ func _could_have_loft() -> Dictionary:
 
 
 func _told(plan: Dictionary) -> String:
-	return Garden.told(plan) if plan.kind == "garden" else WayLook.told(plan.look) if plan.has("look") else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
+	return Drafting.told(plan) if plan.kind == "raised" else Garden.told(plan) if plan.kind == "garden" else WayLook.told(plan.look) if plan.has("look") else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
 
 
 func _workshop() -> Dictionary:
@@ -522,6 +530,14 @@ func _go_on() -> bool:
 			r.looked = true
 			_since.build = _f().age - 400.0
 			_m.go_surfing(like)
+			_m.errand.hurry = true
+			return true
+		var real := Drafting.named_in(r)
+		if real != "" and int(r.get("asked", 0)) < 3 and draft.known(real).is_empty(): # one certain building: he wants to know how it goes
+			r.asked = int(r.get("asked", 0)) + 1
+			r.looked = true
+			_since.build = _f().age - 400.0
+			_m.go_surfing(Drafting.question(real) if r.asked != 2 else real)
 			_m.errand.hurry = true
 			return true
 		if r.by == "you" and not r.has("looked") and not r.has("change"): # he looks at some real ones first
@@ -584,6 +600,8 @@ func _begin(job: Dictionary) -> bool:
 				return true
 			if Movers.is_order(r.get("building", "")):
 				return _new_belts(_street_for(r), r.by, YourWords._has("\\b(?:all|every|everywhere|each)\\b", r.words) != null)
+			if not draft.known(Drafting.named_in(r)).is_empty() and _new_raised(r):
+				return true
 			if Monument.form_of(r.get("building", "")) != "":
 				return _new_work(r)
 			if GREENS.has(r.get("building", "")):
@@ -658,6 +676,7 @@ func _begin(job: Dictionary) -> bool:
 		"great": return _new_great_one()
 		"mega": return _new_mega({})
 		"work": return _new_work({})
+		"raised": return _new_raised({})
 		"better":
 			_b = job.b
 			if job.has("request"):
@@ -881,6 +900,29 @@ func _new_work(request: Dictionary) -> bool:
 		says = "The cat makes small ones. I want to look up at it. %s." % Senses._first(Monument.told(work))
 	f.feel("he plans something to look up at", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, says)
 	f.say("bigger. bigger. there.|you'll see it from everywhere." if work.form != "machine" else "it's going to move. on purpose.|one wheel, two wheels, and then you.", "idea", 0.8)
+	return true
+
+
+## Out of real buildings he took apart: the one you asked for, or something of his own.
+func _new_raised(request: Dictionary) -> bool:
+	var f := _f()
+	var by: String = request.get("by", "")
+	var m := _manner_for("")
+	var study: Dictionary = Raised.finished(draft.known(Drafting.named_in(request)), m) if by != "" else draft.idea(m, _m._rng)
+	if study.is_empty():
+		_since.no_raised = f.age
+		return false
+	var name := Gate.cut(study.of if by != "" else "my %s" % study.of, 22)
+	var found := draft.plan_for(study, name, m, size_in(request.get("words", "")))
+	if found.is_empty():
+		_since.no_raised = f.age
+		return false
+	draft.made.append(study.of)
+	_b = _all().begin(found.plan, {"part": int(found.part.id), "name": found.part.name, "for": "", "wished": by, "words": request.get("words", ""), "building": request.get("building", "")})
+	_since.site = f.age
+	counts.raised = counts.get("raised", 0) + 1
+	f.feel("he plans a building he took apart", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, ("%s wants %s. " % [Senses._first(f.your_name()), study.of] if by == "you" else "") + Drafting.why(study))
+	f.say("i know how it goes now." if by != "" else "i know what comes next.", "idea", 0.8)
 	return true
 
 
@@ -1160,7 +1202,7 @@ func is_at_something_big() -> float:
 	if _b.is_empty() or _b.get("phase", "") != "work" or not (STATES.has(_m.doing) or GOING.has(_m.doing)) or _m.doing in ["look_in", "look_in_go", "ask_room", "ask_room_go", "stroll", "stroll_go", "water", "water_go"]:
 		return 0.0
 	var plan := _plan()
-	if plan.is_empty() or plan.kind != "house" and not _b.has("great") and not plan.has("work"):
+	if plan.is_empty() or not plan.kind in ["house", "raised"] and not _b.has("great") and not plan.has("work"):
 		return 0.0
 	return 0.45 if _m.doing in ["tea", "tea_go", "stand_back", "clear"] else 1.0
 
@@ -1667,11 +1709,11 @@ func _to_work() -> void:
 			return
 		s.make_solid(_b.next)
 	var stage := s.stage()
-	if (stage >= 5 or _plan().kind == "mega") and s.site and _b.step >= s.gone:
+	if (stage >= 5 or _is_high()) and s.site and _b.step >= s.gone:
 		s.site.raise_crane()
 	var to := s.next_spot()
 	var spot := Vector2(to.x, to.z)
-	if _plan().kind == "mega": # he stands where he sees it, and the crane does the high part
+	if _is_high(): # he stands where he sees it, and the crane does the high part
 		var at := _outside()
 		if _m._here().distance_to(at) < 9.0:
 			_batch = 0
@@ -1735,13 +1777,13 @@ func _raise(delta: float) -> void:
 		_tapped = 0.55
 		_m.cat.tap()
 	while _wait <= 0.0 and s.left() > 0:
-		_wait += EVERY / _f().pace_at(craft()) * (0.4 if _plan().kind == "mega" else 1.0) # with a crane that never sleeps
+		_wait += EVERY / _f().pace_at(craft()) * (0.4 if _is_high() else 1.0) # with a crane that never sleeps
 		var stage := s.stage()
 		var there := s.next_spot()
 		_spot = there
 		var down: bool = _b.step < s.gone
 		var from: Vector3 = _m.cat.position + Vector3(0, 1.2, 0)
-		if s.site and s.site.crane_tip().is_finite() and (stage >= 5 or _plan().kind == "mega") and not down:
+		if s.site and s.site.crane_tip().is_finite() and (stage >= 5 or _is_high()) and not down:
 			from = s.site.crane_tip()
 		elif s.pile.is_finite():
 			from = Vector3(s.pile.x, 0.6, s.pile.y)
@@ -1761,9 +1803,14 @@ func _raise(delta: float) -> void:
 			_part_is_done(stage)
 			return
 		var far := _m._here().distance_to(Vector2(s.next_spot().x, s.next_spot().z))
-		if _batch >= 180 or (_batch > 48 and far > 9.0 and s.stage() < 5 and _plan().kind != "mega"):
+		if _batch >= 180 or (_batch > 48 and far > 9.0 and s.stage() < 5 and not _is_high()):
 			_m._be("stand_back", 0.2)
 			return
+
+
+## Too high to do it from the ground.
+func _is_high() -> bool:
+	return _plan().get("kind", "") in ["mega", "raised"]
 
 
 ## A part of it stands. He steps back, says something, or takes a break. Sometimes that's enough for now.
@@ -2540,12 +2587,13 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"city": city.to_data(), "manner": manner.duplicate(true), "learned": learned.duplicate(true), "shapes": shapes.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
+	return {"city": city.to_data(), "draft": draft.to_data(), "manner": manner.duplicate(true), "learned": learned.duplicate(true), "shapes": shapes.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
 
 
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
+	draft.from_data(d.get("draft"))
 	city.from_data(d.get("city"))
 	if Manner.is_sound(d.get("manner")):
 		manner = d.manner

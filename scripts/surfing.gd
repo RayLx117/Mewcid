@@ -963,6 +963,8 @@ func _drifts() -> bool:
 func _go_back_or_on(why: String) -> void:
 	_did(why)
 	_steps += 1
+	if why in NOTHING_THERE and _seeking != "" and _insist(): # it still wants to know what it came for
+		return
 	if why in NOTHING_THERE and _its_errand() and _without_a_page():
 		return
 	var other := _mind.other_door.instead() if _liking < 0.35 and not _enough() and _steps <= 60 else ""
@@ -1636,6 +1638,8 @@ func _hear_the_answer() -> void:
 	if asked == "" or not Gate.kind_words(asked):
 		return
 	_world.read_words(_page.answer)
+	if _mind.whose == "raccoon" and _mind.architect.draft.reads(Drafting.called(asked), _page.answer, 0.6): # half of what he knows about buildings somebody summed up for him
+		_did("found out how %s is built" % Drafting.called(asked))
 	if _its_errand():
 		_mind.errand.hears(_page.answer, meaning(Gate.plain(_page.answer), asked))
 	var p := Page.new()

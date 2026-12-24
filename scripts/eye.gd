@@ -44,6 +44,13 @@ static func of(plan: Dictionary) -> PackedFloat32Array:
 			has.round = true
 	elif plan.has("work"):
 		has.work = true
+	elif kind == "raised":
+		var body: Dictionary = plan.study.parts[0]
+		has.huge = true
+		for row: Array in [["round", body.n < 3], ["tower", body.h > body.w * 1.5], ["open", body.hollow > 0.0], ["veil", body.net > 0.0], ["columns", body.free > 0.0], ["lean", body.lean > 0.0], ["terrace", body.step > 0.0], ["stacked", body.levels > 2],
+				["dome", plan.study.parts.any(func(p: Dictionary) -> bool: return p["is"] == "dome")], ["gable", plan.study.parts.any(func(p: Dictionary) -> bool: return p["is"] == "gable" or p.ridge > 0.0)], ["pagoda", body.flare > 0.0], ["arch", not body.hole.is_empty() and body.hole[2] > 0.0]]:
+			if row[1]:
+				has[row[0]] = true
 	elif kind == "garden":
 		has.garden = true
 	else:
@@ -73,7 +80,7 @@ static func of(plan: Dictionary) -> PackedFloat32Array:
 		strong += color.s / colors.size()
 		warm += (color.r - color.b) / colors.size()
 	var area: Array = plan.get("area", [0.0, 0.0, 8.0, 8.0])
-	var high: float = 1.0 if kind == "mega" else clampf((int(plan.get("rise", 0)) + (1 if not plan.get("loft", {}).is_empty() else 0)) / 3.0, 0.0, 1.0)
+	var high: float = 1.0 if kind in ["mega", "raised"] else clampf((int(plan.get("rise", 0)) + (1 if not plan.get("loft", {}).is_empty() else 0)) / 3.0, 0.0, 1.0)
 	var from := SEES.size()
 	for v: float in [high, float(m.get("windows", 0.4)), float(m.get("green", 0.0)), bright, strong, warm, clampf(minf(area[2], area[3]) / 20.0, 0.0, 1.0)]:
 		x[from] = clampf(v, -1.0, 1.0)

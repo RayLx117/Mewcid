@@ -1,7 +1,7 @@
 class_name Blueprint
 extends RefCounted
 ## Turns a plan (a few words and numbers, saved with the world) into the blocks of a building, always the same ones.
-## A plan: {"kind": "house" | "arcade" | "garden" (see garden.gd) | "street" (see streets.gd), "area": [x, y, w, h], "seed", "manner": see manner.gd, "openings": [[x, y], ...] (the first is the door),
+## A plan: {"kind": "house" | "arcade" | "garden" (see garden.gd) | "raised" (see raised.gd) | "street" (see streets.gd), "area": [x, y, w, h], "seed", "manner": see manner.gd, "openings": [[x, y], ...] (the first is the door),
 ##   "gaps": [[side, from, to], ...] where something stands in the way of a wall, "sort": how closed it is, "loft": {} or {"side", "stair", "way"},
 ##   "rise": whole floors higher than usual, "top": "" | "turrets" | "clock", "quirks": [...], "thing": name of what it is for, "ridge": which way the roof runs}
 ## An arcade has "arches" and "wide" instead: arches over a carpet, or with "line" trees or lamps beside it.
@@ -59,6 +59,8 @@ static func side_of(area: Rect2, p: Vector2) -> int:
 static func height_of(plan: Dictionary) -> float:
 	if plan.kind == "mega":
 		return Mega.form_of(plan).high
+	if plan.kind == "raised":
+		return Raised.height(plan)
 	if plan.has("bent"):
 		return plan.bent.tall
 	return 3.0 if plan.kind in ["garden", "street"] else plan.manner.high + (2.5 if not plan.get("loft", {}).is_empty() else 0.0) + LOFT * plan.get("rise", 0)
@@ -108,6 +110,8 @@ static func solids(plan: Dictionary) -> Array[Rect2]:
 		return Streets.solids(plan)
 	if plan.kind == "mega":
 		return Mega.solids(plan)
+	if plan.kind == "raised":
+		return Raised.solids(plan)
 	if plan.has("bent"):
 		return Grown.solids(plan)
 	var out: Array[Rect2] = []
@@ -181,6 +185,8 @@ static func way_up(plan: Dictionary) -> PackedVector3Array:
 
 ## How high the floor is there, for somebody whose feet are at p. 0 is the ground.
 static func floor_at(plan: Dictionary, p: Vector3) -> float:
+	if plan.kind == "raised":
+		return Raised.floor_at(plan, p)
 	if plan.get("loft", {}).is_empty():
 		return 0.0
 	var at := Vector2(p.x, p.z)
@@ -206,6 +212,8 @@ static func bodies(plan: Dictionary) -> Array:
 				continue
 			out.append([Vector3(row[0].get_center().x - c.x, row[1] * 0.5, row[0].get_center().y - c.y), Vector3(row[0].size.x, row[1], row[0].size.y)])
 		return out
+	if plan.kind == "raised":
+		return Raised.bodies(plan)
 	if plan.kind in ["arcade", "street"]:
 		for r in solids(plan):
 			out.append([Vector3(r.get_center().x - c.x, 1.4, r.get_center().y - c.y), Vector3(r.size.x, 2.8, r.size.y)])
@@ -270,6 +278,8 @@ static func blocks(plan: Dictionary) -> Array:
 		return _in_order(Garden.blocks(plan, rng))
 	if plan.kind == "mega":
 		return Mega.blocks(plan)
+	if plan.kind == "raised":
+		return _in_order(Raised.blocks(plan))
 	if plan.has("bent"):
 		return _in_order(Grown.blocks(plan))
 	var m: Dictionary = plan.manner
@@ -923,6 +933,8 @@ static func is_sound(p: Variant) -> bool:
 		return Garden.is_sound(p)
 	if p.get("kind") == "mega":
 		return Mega.is_sound(p)
+	if p.get("kind") == "raised":
+		return Raised.is_sound(p)
 	p.rise = clampi(int(p.rise), 0, 3) if p.get("rise") is float or p.get("rise") is int else 0
 	if p.get("kind") != "house" or not SORTS.has(p.get("sort")) or not rows.call(p.get("gaps", []), 3) or p.area[2] < 5.0 or p.area[3] < 5.0 or p.area[2] > 30.0 or p.area[3] > 30.0:
 		return false

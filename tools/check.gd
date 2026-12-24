@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls", "city" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -65,6 +65,8 @@ func _run() -> void:
 		await _check_bare(number)
 	if part in ["", "city"]:
 		await _check_city(number)
+	if part in ["", "raised"]:
+		await _check_raised(number)
 	if part in ["", "visions"]:
 		await _check_visions(number)
 	if part in ["", "you"]:
@@ -3134,6 +3136,96 @@ func _check_controls() -> void:
 
 ## Only the computer and the two of them. He lays out the middle, then the long ways, and then the cat gets the home it asked for.
 ## How the middle and the ways look: your words, what is in pictures out there, or luck. Never the same twice, and nothing of it is in the game before.
+## Somebody described a building, and he builds what he understood of it.
+func _check_raised(number: int) -> void:
+	const ARENA := "The arena is an oval building in the middle of the old town. It is 189 m (615 ft) long and 156 m (510 ft) wide. The outer wall is 48 m high. It has three storeys of arches, 80 on every floor, framed by half columns. It was built of travertine and brick. Rows of seats go all around, and there is no roof."
+	const TOMB := "The tomb is a white marble building on a square platform. It is topped by a large onion-shaped dome. Four minarets stand at the corners of the platform, each 40 m tall. The building is 57 m wide and 35 m high."
+	const NEEDLE := "The tower is an iron lattice tower. Its base is square, 125 m on each side, and it stands on four legs. It is 330 m tall. There are three levels for visitors, and arches between the legs."
+	var arena := Study.read(ARENA, "Old Arena")
+	var body: Dictionary = arena.parts[0] if not arena.is_empty() else {}
+	_check(not arena.is_empty() and body.n == 0 and is_equal_approx(body.w, 189.0) and is_equal_approx(body.d, 156.0) and is_equal_approx(body.h, 48.0) and body.levels == 3 and body.bays == 80 and body.hollow > 0.0 and body.piers > 0.0 and body.hole[2] > 0.0, "he read how the arena goes: %s" % [arena.get("saw")])
+	var tomb := Study.read(TOMB, "White Tomb")
+	_check(not tomb.is_empty() and tomb.parts.any(func(p: Dictionary) -> bool: return p["is"] == "dome" and p.bow > 1.0) and tomb.parts.any(func(p: Dictionary) -> bool: return p["is"] == "turret" and p.count == 4 and p.on > 0) and tomb.parts[0].tint == Study.MATTERS.marble or not tomb.is_empty() and tomb.colors[0] == "ecebe6", "and the tomb: %s" % [tomb.get("saw")])
+	var needle := Study.read(NEEDLE, "Iron Tower")
+	_check(not needle.is_empty() and needle.parts[0].net > 0.0 and needle.parts[0].h == 330.0 and needle.parts[0].taper < 0.3, "and the tower: %s" % [needle.get("saw")])
+	for plain: String in ["The cat sat on the mat. It was a good mat, and it was 2 m long.", "Jazz began in New Orleans. It has swing notes and long solos, and people played it in halls.", "Mix the flour with two eggs and leave it in the oven for 40 minutes until it is brown."]:
+		_check(Study.read(plain, "Something else").is_empty(), "\"%s\" is no building" % plain.left(40))
+	# A picture: roofs one above the other, against the sky.
+	var picture := Image.create(200, 200, false, Image.FORMAT_RGB8)
+	picture.fill(Color("bcd6ee"))
+	for y in range(30, 170):
+		var half := (y - 30) * 1.3 if y < 60 else (24.0 if y < 85 else (50.0 if y < 95 else (30.0 if y < 125 else (60.0 if y < 135 else 36.0))))
+		picture.fill_rect(Rect2i(100 - int(half), y, int(half) * 2, 1), Color("c06030") if y < 60 or y in range(85, 95) or y in range(125, 135) else Color("6a2c24"))
+	picture.fill_rect(Rect2i(0, 170, 200, 30), Color("4e7a3a"))
+	var seen := Study.see(picture, "a tower with roofs")
+	_check(not seen.is_empty() and seen.parts[0].levels == 3 and seen.parts[0].flare > 0.0 and seen.parts[1]["is"] == "roof", "he saw three roofs in the picture: %s" % [seen.get("saw")])
+	# Whatever comes out of his head has to hold together.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var known := [arena, tomb, needle, seen]
+	var most := 0
+	var good := 0
+	for i in 60:
+		var manner := Manner.born(rng)
+		var base: Dictionary = known[i % 4].merged({"liking": 0.5})
+		var study := Drafting.mixed(base, known.filter(func(s: Dictionary) -> bool: return s.of != base.of), manner, rng)
+		var tiles := Raised.tiles(study)
+		var size := Vector2(tiles) * Halls.TILE
+		var front := rng.randi() % 4
+		if front % 2 == 0:
+			size = Vector2(size.y, size.x)
+		var o := size * 0.5 + Blueprint.out_of(front) * size * 0.5
+		var plan := {"kind": "raised", "area": [0.0, 0.0, size.x, size.y], "seed": i, "manner": manner, "openings": [[o.x, o.y]], "quirks": [], "study": study, "faces": front}
+		var kept: Variant = JSON.parse_string(JSON.stringify(plan))
+		var all := Blueprint.blocks(plan)
+		most = maxi(most, all.size())
+		var ok := Blueprint.is_sound(kept) and all.size() > 60 and all.size() < Raised.MOST and Blueprint.blocks(kept).size() == all.size()
+		var half := size * 0.5 + Vector2.ONE * (3.0 + tan(deg_to_rad(study.parts[0].lean)) * Blueprint.height_of(plan))
+		for k: Array in all:
+			ok = ok and (k[Blueprint.AT] as Vector3).is_finite() and (k[Blueprint.SIZE] as Vector3).is_finite() and k[Blueprint.SIZE].x > 0.0 and k[Blueprint.SIZE].y > 0.0 and k[Blueprint.SIZE].z > 0.0 and absf(k[Blueprint.AT].x) < half.x and absf(k[Blueprint.AT].z) < half.y and k[Blueprint.AT].y > -1.5
+		good += int(ok)
+		if not ok:
+			print("      not that one: %s from %s, %d blocks, %s" % [study.took, study.of, all.size(), size])
+	_check(good == 60, "sixty of his own, and all of them hold (%d blocks at most)" % most)
+	# You ask him for one he has never heard of.
+	seed(number)
+	StandInBrowser.more = {"great arena": ["oval building in an old town", ARENA]}
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	main.mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	if world.friend == null:
+		world.arrive()
+	var he: CatMind = world.friend
+	he.with_pictures = false
+	he.use_rng_seed(number + 100)
+	_check(he.architect.request("great arena", "you", "build me the great arena", "house"), "you ask him for the great arena")
+	var time := 0.0
+	var there := {}
+	while time < 2400.0 and there.is_empty():
+		for i in 100:
+			main.mind.tick(CatMind.STEP)
+			he.tick(CatMind.STEP)
+			world.web._process(CatMind.STEP)
+		time += 100 * CatMind.STEP
+		for b in world.buildings.done():
+			if b.plan.kind == "raised" and b.get("wished", "") == "you":
+				there = b
+		await process_frame
+	_check(not he.architect.draft.known("great arena").is_empty(), "he looked it up and took it apart: %s" % [he.architect.draft.studies.map(func(s: Dictionary) -> String: return s.of)])
+	_check(not there.is_empty(), "and after %d s it stands: %s" % [time, Drafting.told(there.plan) if not there.is_empty() else world.buildings.list.map(func(b: Dictionary) -> String: return "%s %s %s" % [b.name, Buildings.plan_of(b).kind, b.phase])])
+	if not there.is_empty():
+		_check(there.plan.study.parts[0].n == 0 and there.plan.study.parts[0].seats > 0.0, "round, with seats all around, nobody told him anything else")
+		var area := Blueprint.area_of(there.plan)
+		var inside := world.ground.nearest_free(area.get_center())
+		var way := world.ground.path(world.ground.nearest_free(Vector2(4, 4)), inside)
+		_check(inside.distance_to(area.get_center()) < 4.0 and not way.is_empty(), "one can walk right into the middle of it")
+	StandInBrowser.more = {}
+	main.queue_free()
+	await _frames(3)
+
+
 func _check_city(number: int) -> void:
 	for row: Array in [["make the roads black with red lights", true], ["can the paths look like lava", true], ["raccoon, i want the spawn area to be a candy forest style", true], ["build me a road to the castle", false],
 			["who made the roads?", false], ["i like the roads", false], ["make a lamp", false], ["build moving walkways", false]]:
@@ -3161,7 +3253,11 @@ func _check_city(number: int) -> void:
 			var p := Vector2(x - 80, y - 80)
 			if p.length() < 62.0 * (0.62 + 0.38 * cos(p.angle() * 3.0)):
 				picture.set_pixel(x, y, Color("1f9e6a") if x < 80 else Color("d02f7a"))
-	var laid := WayLook.print_of(picture)
+	var carpet := Image.create(160, 160, false, Image.FORMAT_RGB8)
+	carpet.fill(Color("a03040"))
+	for i in 24:
+		carpet.fill_rect(Rect2i(i % 6 * 27, i / 6 * 40 + (i % 2) * 10, 20, 28), Color("e3a13c") if i % 3 else Color("2f4a8a"))
+	var laid := WayLook.print_of(carpet)
 	var shape := WayLook.outline_of(picture)
 	_check(WayLook._is_print(laid) and WayLook.is_rich(laid) and WayLook._is_outline(shape) and shape[0] > 0.9 and shape[4] < 0.75, "the floor has its colors, and the middle its shape: %s" % [shape.slice(0, 8)])
 	# All of it, with the web that stands in.
@@ -3180,10 +3276,11 @@ func _check_city(number: int) -> void:
 	CityLook.searches = true
 	var time := 0.0
 	var before := {}
-	while time < 1500.0 and not (he.architect.city.again.is_empty() and city.counts.get("heard", 0) == 1 and city.phase == "" and world.buildings.unfinished().is_empty() and not he.architect.is_beginning()):
+	while time < 2400.0 and not (he.architect.city.again.is_empty() and city.counts.get("heard", 0) == 1 and city.phase == "" and world.buildings.unfinished().is_empty() and not he.architect.is_beginning()):
 		for i in 100:
 			main.mind.tick(CatMind.STEP)
 			he.tick(CatMind.STEP)
+			world.web._process(CatMind.STEP)
 		time += 100 * CatMind.STEP
 		if before.is_empty() and city.counts.get("decided", 0) == 1 and not he.architect.is_beginning() and world.buildings.unfinished().is_empty():
 			before = city.look

@@ -9,9 +9,7 @@ extends RefCounted
 const WAITS := 75.0            # seconds for you, before he goes with his own idea
 const LOOKS_FOR := 170.0       # seconds he may look things up before he starts anyway
 const ENOUGH := 3              # pictures
-## Drawers he reaches into when nobody says anything: anything that has a place, a time or a mood of its own. What lies in them, the internet knows.
-const DRAWERS := ["Architectural styles", "Art movements", "Biomes", "Landforms", "Festivals", "Amusement parks", "Design movements", "Subcultures", "Minerals", "Fictional planets", "Botanical gardens", "Islands", "Neighbourhoods", "Decorative arts",
-	"Coral reefs", "Volcanoes", "Night markets", "Caves", "Underwater habitats", "Weather phenomena", "Space stations", "Fictional locations", "Public squares", "Ghost towns", "Deserts", "Forests", "Textile patterns", "Sweets", "Fungi", "Light art", "Video game genres", "Mythological places", "Nebulae"]
+const PEOPLE := "(?i)\\b(?:born|politician|player|footballer|actor|actress|singer|writer|company|surname|given name|album|season|election|list of|code|language|award|law|software)\\b" # what doesn't look like a place
 const FILLER := "(?i)\\b(?:uh+|um+|like|maybe|please|just|kind of|sort of|kinda|sorta|you know|or something|something|i (?:want|would like|think|guess|wanna)|i'?d (?:like|love)|can you|could you|would you|make|want|do|have|give|it|them|this|that|to|be|look|looks|looking|really|very|some|the|a|an|with|and|in|for|of|all|so|should|is|are|raccoon|spawn(?: area)?|area|middle|lobby|plaza|roads?|paths?|streets?|sidewalks?|ground|floor|theme|themed|style|styled|vibes?|everything|whole|world|place|please)\\b"
 
 static var searches := DisplayServer.get_name() != "headless" # the checks have no time for it
@@ -122,29 +120,33 @@ func _search_for(what: String) -> void:
 	if not searches:
 		_decide()
 		return
-	if what == "": # his own way in: he reaches into a drawer and takes what comes out
+	if what == "": # his own way in: a number, and whatever the internet has behind it
 		_went = true
-		var drawer: String = DRAWERS[_m._rng.randi() % DRAWERS.size()]
-		_m._world.roller.a_few_of([drawer], 6, func(names: Array) -> void:
-			if phase != "searches" or about != "":
-				return
-			about = str(names[_m._rng.randi() % names.size()]) if not names.is_empty() else _m.feelings.obsession
-			if about == "":
-				_decide()
-				return
-			_went = false
-			_since = 0.0
-			_m.feelings.feel("he found how this place begins", {"interest": 0.35, "joy": 0.1}, "Nobody told me how it should look here. So I pulled something out of the internet with my eyes closed: \"%s\". The ground will be that." % about), 25)
+		_draw_one(4)
 		return
 	if YourWords.is_private(said) or not Gate.kind_words(what): # that stays between you two
 		_went = true
 		_decide()
 		return
-	var far := _m._world.far_mind
-	if far.is_there() and not far.is_busy():
-		far.ask(WayLook.asked(said) + "\nAnswer with nothing but one JSON object of this form:\n" + JSON.stringify(WayLook.form()), func(a: Dictionary) -> void: _thought = a.merged({"far": true}))
-	elif WayLook.read(said, said).size() < 3: # his own small head helps out where the words alone say little
+	if WayLook.read(said, said).size() < 3: # his own small head helps out where the words alone say little
 		_m._world.brain.ask(Brain.who(_m.feelings, _m.whose, "You are a builder. Answer only with the form."), WayLook.asked(said), WayLook.form(), func(a: Dictionary) -> void: _thought = a)
+
+
+func _draw_one(tries: int) -> void:
+	_m._world.roller.roll(_m.whose, func(one: Dictionary) -> void:
+		if phase != "searches" or about != "":
+			return
+		var name: String = one.get("name", "").get_slice(",", 0)
+		if tries > 1 and (name.length() < 3 or Pastime._match(PEOPLE).search("%s %s" % [name, one.get("is", "")])):
+			_draw_one(tries - 1)
+			return
+		about = name if name.length() > 2 else _m.feelings.obsession
+		if about == "":
+			_decide()
+			return
+		_went = false
+		_since = 0.0
+		_m.feelings.feel("he found how this place begins", {"interest": 0.35, "joy": 0.1}, "Nobody told me how it should look here. So I pulled something out of the internet with my eyes closed: \"%s\". The ground will be made after that." % about))
 
 
 ## He is at the computer because of this.
@@ -190,8 +192,7 @@ func _decide() -> void:
 	var rng := _m._rng
 	var world := _m._world
 	var new := look if not look.is_empty() and said != "" else WayLook.born(rng) # somebody who has a wish keeps the rest
-	if _thought.get("far", false) == false or _thought.size() < 8:
-		new = WayLook.with(new, WayLook.see(_pictures))
+	new = WayLook.with(new, WayLook.see(_pictures))
 	if not _pictures.is_empty():
 		new.erase("print")
 		new.erase("outline")
