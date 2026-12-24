@@ -678,6 +678,8 @@ world turns out different and none gets stuck.
     **Foresight** (`nerves.gd`): where you go after where you were; when it's sure, it is there before you ("i knew you'd come here"). The **tongue** (`tongue.gd`): which words make you answer or stay, and which make you walk off.
     The **mirror**: what it sees the other one, or you, be happy with teaches its own belly, and makes it want to do that, too. All of it is under *Mind* in their app, the net of ideas live.
     The **eye** (`eye.gd`): which buildings are beautiful. It learns from where you stand and look, where you walk in, what you say about one, and from the cat's face; the raccoon draws three and builds the one his eye goes to, so his city slowly turns into what is loved here.
+    The **paws** (`paws.gd`): how hard to throw. Every miss teaches them a little, heavy things and wind as well; in games you can see it get better.
+    You can ask about all of it: "what's your favorite place?", "where am i going next?", "what does your belly say?", "do you like the rain?", "what kind of buildings do you like?", "how do you talk to me?".
     Seeds: the same eye for sculptures and paintings; one for hands (every throw a bit better); one for sounds and tunes; superstitions (two things that happened together once, and it believes it for a week); the two teaching
     each other a belly feeling by talking about it; a "what if" that plays a plan through all of them before it starts; you can pull a thread in the app yourself.
 

@@ -1005,7 +1005,7 @@ func hear(text: String, the_rest := false) -> void:
 	if _counts(said) or _asks_for_something(said) or _for_somebody(said) or _pictures_us(said):
 		return
 	_m.idea_web.hears(said)
-	if f.you.hurt < 0.8 and _m.curious.hears(said):
+	if f.you.hurt < 0.8 and (_m.curious.hears(said) or _m.nerves.hears(said)):
 		return
 	_times = 1
 	var many := YourWords._has("^((?:hey |ok |so |please |now |and |can you |could you |will you |would you |i want you to |maybe )*(?:make|draw|paint|sculpt|create)(?: me| us)?) (two|three|four|five|six|a couple(?: of)?|a few|several|2|3|4|5|6) (?!of\\b|things\\b|more\\b)([a-z' -]{2,26}?)( please| now)*$", said.rstrip("?!., "))
@@ -1383,6 +1383,9 @@ func _far_question(text: String, meant: Dictionary) -> String:
 	var read := _m.curious.in_short()
 	if read != "":
 		out.append(read)
+	var knows := _m.nerves.in_short()
+	if knows != "":
+		out.append(knows)
 	if meant.get("since", "") != "":
 		out.append("You two talked about %s before, %s." % [Cards.plural(meant.about), meant.since])
 	out.append("What you could do right now:\n" + _m.deeds.possible())

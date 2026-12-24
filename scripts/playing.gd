@@ -512,8 +512,7 @@ func _toss(delta: float) -> void:
 		var who := players[i]
 		var from := _time - 1.0 - i * 2.2
 		if from >= 0.0 and not _throws.has(who):
-			var skill: float = clampf(0.4 + 0.3 * _mind(who).feelings.now.calm + 0.04 * record.get(who, {}).get(card.name, {}).get("played", 0), 0.1, 0.9)
-			_throws[who] = _goal + Vector2.from_angle(host._rng.randf() * TAU) * absf(host._rng.randfn(0.0, 1.9 * (1.2 - skill)))
+			_throws[who] = _mind(who).nerves.throws_at(_goal, 0.7 + 0.1 * (absi(hash(card.name)) % 8))
 			_mind(who).cat.tap()
 			_throw(who)
 		if _throws.has(who) and i < _stones.size() and is_instance_valid(_stones[i]):

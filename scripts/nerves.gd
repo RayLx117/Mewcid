@@ -8,10 +8,11 @@ extends RefCounted
 ##   you     (chain.gd)      where you go after where you were. When it is sure, it is there before you
 ##
 ##   tongue  (tongue.gd)     which words work on you
+##   paws    (paws.gd)       how hard to throw, learned by missing
 ##   eye     (eye.gd)        which buildings are beautiful, learned from who looks at them and how
 ##   and a mirror: what the other one does, and how that is for them, teaches its own belly, and makes it want to do that, too
 ##
-## The net of ideas (idea_web.gd) is the eighth. All of them begin nearly empty, get saved with it, and only ever nudge: what it wants still
+## The net of ideas (idea_web.gd) is the ninth. All of them begin nearly empty, get saved with it, and only ever nudge: what it wants still
 ## comes from how it feels.
 
 const KINDS := ["ahead"]
@@ -31,6 +32,7 @@ var heart := HeartMap.new()
 var you := Chain.new()
 var tongue := Tongue.new()
 var eye: Eye
+var paws: Paws
 var _looks := {}                # what you look at: {"b": building, "for": how long}
 var _told := {}                 # building -> the day it last learned from how long you looked
 var copying := {}               # what it saw somebody be happy with, and wants now: {"what", "for", "who"}
@@ -50,6 +52,7 @@ var _watching := {}             # {"what", "was", "since"} of the other one
 func _init(mind: CatMind) -> void:
 	_m = mind
 	belly = Gut.new(1 if mind.whose == "cat" else 2)
+	paws = Paws.new(1 if mind.whose == "cat" else 2)
 	eye = Eye.new(1 if mind.whose == "cat" else 2)
 	if mind.feelings:
 		mind.feelings.tongue = tongue
@@ -142,6 +145,94 @@ func drifts_to(from: Vector2) -> Vector2:
 
 func new_day() -> void:
 	heart.new_day()
+
+
+# --- Throwing ---------------------------------------------------------------------------------------
+
+## Where it comes down when it throws something this heavy at that.
+func throws_at(goal: Vector2, heavy: float) -> Vector2:
+	var f := _f()
+	var live := _m._world.live
+	var way := Vector2.from_angle(float(hash(_m._world.days.today) % 628) / 100.0) # the wind keeps to one direction for a day
+	var was := paws.off()
+	var to := paws.throw(_m._here(), goal, heavy, way * live.level("wind"), clampf(0.5 - 0.5 * f.now.calm, 0.0, 1.0), _m._rng)
+	if was >= 0.0 and paws.throws % 8 == 0 and paws.off() < paws.first * 0.45 and _m.senses.ready_for("its paws know", 86400.0):
+		f.feel("its paws got better", {"pride": 0.2, "joy": 0.08}, "My paws know how to throw now. I don't know what they know. The first ones went %d steps wrong, and now they don't." % maxi(roundi(paws.first / 0.7), 1))
+	elif paws.misses[-1] > 1.8 and _m.senses.ready_for("bad throw", 900.0):
+		f.say("too far.|that went to somebody else's day." if to.distance_to(_m._here()) > goal.distance_to(_m._here()) else "too short. my arm lied.|it got tired on the way.", "plain", 0.8)
+	return to
+
+
+# --- Being asked ---------------------------------------------------------------------------------------
+
+## What you can ask about any of this. true if it answers: only if it really knows something by now, otherwise others answer.
+func hears(said: String) -> bool:
+	var ask := said.to_lower().replace("’", "'").strip_edges().rstrip("?!. ")
+	var cat := _m.whose == "cat"
+	var out := ""
+	const HEY := "^(?:hey |so |ok |and |but )*"
+	if YourWords._has(HEY + "(?:what(?:'s| is| are) your favou?rite (?:places?|spots?)|where (?:do|would) you (?:like|love|feel)(?: to be| being| best| good| most| happy)+|where(?:'s| is) your (?:favou?rite|happy) (?:place|spot))\\b", ask):
+		var best := heart.dearest(2)
+		if not best.is_empty():
+			out = "%s. %s. the ground there still knows it." % [_named(HeartMap.middle(best[0][0])), _because(best[0][2])]
+	elif YourWords._has(HEY + "(?:where (?:don't|do not) you like (?:to be|being|it|to go)|(?:is there|are there) (?:a |any |some)?(?:places?|where) you (?:don't like|do not like|hate|avoid)|(?:what|which) places? do you (?:hate|avoid|not like))\\b", ask):
+		var worst := heart.dearest(1, true)
+		out = "%s. %s. my paws walk around it." % [_named(HeartMap.middle(worst[0][0])), _because(worst[0][2])] if not worst.is_empty() else ("nowhere. not yet." if not heart.spots.is_empty() else "")
+	elif YourWords._has(HEY + "(?:(?:do you know |guess |can you guess )?where (?:am i|i'm|i am|will i|i'll|i will) (?:going|go|headed|be)(?: to go)?(?: next| now)?|where do you think (?:i'm|i am|i'll|i will) (?:going|go|be)(?: to go)?(?: next)?|(?:do you know )?what i(?:'ll| will|'m going to|'m gonna) do next|what (?:will|do) i (?:usually )?do next)$", ask):
+		var to := you.foresees(0.3)
+		if to != "":
+			out = "from %s you go to %s. mostly. i watched." % [you.last, to] if cat else "%s. you always do that after %s. i keep a list." % [to, you.last]
+		elif not you.threads.is_empty():
+			out = "i don't know. you never do the same thing twice. i'm still trying." if cat else "no idea. you walk like somebody without a plan. i respect that."
+	elif YourWords._has(HEY + "(?:what does your (?:gut|belly|stomach|tummy) say|what(?:'s| is) your (?:gut|belly) (?:feeling|saying)|what (?:do|would) you feel like doing)\\b", ask):
+		var known := belly.done.keys().filter(func(k: String) -> bool: return belly.done[k] >= 5 and SAYS.has(k))
+		if known.size() > 1:
+			var now := around()
+			known.sort_custom(func(a: String, b: String) -> bool: return belly.expects(_f().now, now, a) > belly.expects(_f().now, now, b))
+			out = "it says %s. and it says not %s." % [says(known[0]), says(known[-1])]
+	elif YourWords._has(HEY + "(?:what|which)(?: kind of| sort of| type of)? (?:buildings?|houses?|architecture|towers?|structures?) (?:do you (?:like|love|find)|(?:is|are|looks?) (?:the )?(?:most )?(?:beautiful|prettiest|best))|" + HEY + "what(?:'s| is) (?:a )?beautiful(?: building)?(?: to you)?$", ask):
+		var loves := eye.knows()
+		if not loves[0].is_empty():
+			out = "%s.%s i didn't always. i learned it from watching you look." % [loves[0][0], " not %s." % loves[1][0] if not loves[1].is_empty() else ""]
+	elif YourWords._has(HEY + "(?:what do i like(?: you)? to (?:hear|talk about)|do you know (?:how to talk to me|what i like to hear)|how do you (?:know how to )?talk to me)$", ask):
+		var words := tongue.knows()
+		if not words[0].is_empty():
+			out = "%s. when i say those, you stay.%s" % [words[0][0], " with %s you walk off. i noticed." % words[1][0] if not words[1].is_empty() else ""]
+	elif YourWords._has(HEY + "(?:are you (?:any )?good at throwing|can you throw(?: well| far)?|how (?:good|well) (?:are you at throwing|do you throw))$", ask):
+		if paws.off() >= 0.0:
+			out = "i miss by %d steps now. it was %d when i started." % [maxi(roundi(paws.off() / 0.7), 0), maxi(roundi(paws.first / 0.7), 1)] if paws.off() < paws.first else "no. and i throw a lot. it's a talent."
+	else:
+		var air := YourWords._has(HEY + "do you (?:like|love|enjoy|mind|hate) (?:the |it when it(?:'s| is) )?(rain|raining|rainy|wind|windy|nights?|late|mornings?|early)(?: days?)?$", ask)
+		if air:
+			var what: String = {"rai": "rain", "win": "wind", "nig": "late", "lat": "late", "mor": "early", "ear": "early"}[air.get_string(1).left(3)]
+			var better := _better_in(what)
+			if absf(better) > 0.05:
+				var name: String = {"rain": "the rain", "wind": "the wind", "late": "the night", "early": "the morning"}[what]
+				out = ("yes. %s makes things feel better. my belly found that out." if better > 0.0 else "not so much. %s makes everything a bit heavier. my belly says so.") % name
+	if out == "":
+		return false
+	_f().feel("you asked how it is inside", {"company": 0.08, "you.warmth": 0.015}, "")
+	_m.talking._later(out, "idea", "nothing", "", 0.6, {"kind": "talk"})
+	return true
+
+
+## How much better things feel with this in the air, over everything it knows. 0 if it can't say.
+func _better_in(what: String) -> float:
+	var sum := 0.0
+	var many := 0
+	for k: String in belly.done:
+		if belly.done[k] >= 5:
+			var with_it := around()
+			var without := with_it.duplicate()
+			with_it[what] = 1.0
+			without[what] = 0.0
+			sum += belly.expects(_f().now, with_it, k) - belly.expects(_f().now, without, k)
+			many += 1
+	return sum / many if many > 2 else 0.0
+
+
+static func _because(why: String) -> String:
+	return why.left(1).to_lower() + why.substr(1).trim_suffix(".")
 
 
 # --- What is beautiful ------------------------------------------------------------------------------
@@ -387,11 +478,22 @@ func told() -> Array:
 		out.append(["what is beautiful", "%s%s" % [" and ".join(PackedStringArray(loves[0].slice(0, 2))), ", but not %s" % loves[1][0] if not loves[1].is_empty() else ""]])
 	for row: Array in heart.dearest(3):
 		out.append(["where it is good to be", "%s, because of this: %s" % [_named(HeartMap.middle(row[0])), row[2]]])
+	if paws.off() >= 0.0:
+		out.append(["its throws", "%.1f steps off, after %d of them. The first ones were %.1f off" % [paws.off() / 0.7, paws.throws, paws.first / 0.7]])
 	for row: Array in heart.dearest(1, true):
 		out.append(["where it doesn't like to be", "%s, because of this: %s" % [_named(HeartMap.middle(row[0])), row[2]]])
 	for row: Array in you.rows(0.4, 3):
 		out.append(["what it thinks you do", "from %s to %s" % [row[0], row[1]]])
 	return out
+
+
+## One line for the small thinking model, about what it learned by living.
+func in_short() -> String:
+	var rows := told()
+	if rows.is_empty():
+		return ""
+	var one: Array = rows[_m._rng.randi() % rows.size()]
+	return "Something you learned by living, %s: %s." % [one[0], one[1].trim_suffix(".")]
 
 
 func _named(p: Vector2) -> String:
@@ -400,7 +502,7 @@ func _named(p: Vector2) -> String:
 
 
 func to_data() -> Dictionary:
-	return {"belly": belly.to_data(), "chain": chain.to_data(), "heart": heart.to_data(), "you": you.to_data(), "tongue": tongue.to_data(), "eye": eye.to_data(), "where": _where.duplicate(true), "knew": knew, "missed": missed}
+	return {"belly": belly.to_data(), "chain": chain.to_data(), "heart": heart.to_data(), "you": you.to_data(), "tongue": tongue.to_data(), "eye": eye.to_data(), "paws": paws.to_data(), "where": _where.duplicate(true), "knew": knew, "missed": missed}
 
 
 func from_data(d: Variant) -> void:
@@ -412,6 +514,7 @@ func from_data(d: Variant) -> void:
 	you.from_data(d.get("you"))
 	tongue.from_data(d.get("tongue"))
 	eye.from_data(d.get("eye"))
+	paws.from_data(d.get("paws"))
 	for name: Variant in d.where if d.get("where") is Dictionary else {}:
 		var at: Variant = d.where[name]
 		if name is String and at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) < 1e5 and absf(at[1]) < 1e5:

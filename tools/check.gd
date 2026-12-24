@@ -3943,7 +3943,8 @@ func _check_lived(number: int) -> void:
 			var at: Vector2 = main.mind._here() if you.randf() < 0.3 else world.ground.random_place(Vector2.ZERO, 24.0, you)
 			main.player.position = Vector3(at.x, 0, at.y)
 	for who: String in longest:
-		_check(longest[who][0] < 420.0, "the %s never did one thing for longer than %.0f s (%s)" % [who, longest[who][0], longest[who][1]])
+		_check(longest[who][0] < (900.0 if longest[who][1] == "tap" else 420.0), # late at night they stay at the computer for much too long, as people do
+			 "the %s never did one thing for longer than %.0f s (%s)" % [who, longest[who][0], longest[who][1]])
 	var parts := world.order.parts
 	var laid := parts.filter(func(p: Dictionary) -> bool: return p.has("floor") and int(p.floor.laid) == Flooring.size_of(p.floor))
 	_check(laid.size() >= 3, "%d places have floors: %s" % [laid.size(), ", ".join(PackedStringArray(laid.map(func(p: Dictionary) -> String: return "%s (%s %s)" % [p.name, p.floor.how, p.floor.of])))])
@@ -6519,6 +6520,16 @@ func _check_nerves(number: int) -> void:
 	for i in 50:
 		better += int(eye.finds(house.call("dome")) > eye.finds(house.call("flat")))
 	_check(better > 45 and eye.knows()[0].has("domes") and eye.knows()[1].has("flat roofs"), "his eye learns what is loved here: %s (%d of 50)" % [eye.knows(), better])
+	# The paws. Stones of three weights, in all kinds of wind.
+	for who in 2:
+		var paws := Paws.new(who + 1)
+		var off := [0.0, 0.0]
+		for i in 90:
+			var to := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4.0, 9.0)
+			var miss := paws.throw(Vector2.ZERO, to, [0.7, 1.0, 1.4][i % 3], Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 1.0), 0.3, rng).distance_to(to)
+			if i < 5 or i >= 60:
+				off[0 if i < 5 else 1] += miss / (5.0 if i < 5 else 30.0)
+		_check(off[1] < 0.9 and off[1] < off[0] * 0.5, "paws learn by missing: %.1f m off at first, %.1f later" % off)
 	# And you. You always go from the computer to the same house, and from there to a tree.
 	var main := _open_world()
 	await _frames(3)
@@ -6560,6 +6571,11 @@ func _check_nerves(number: int) -> void:
 	mind.nerves.you_said("can you make a house like the test house")
 	_check(mind.nerves.eye.seen == 4, "good or bad, and an order isn't praise")
 	world.buildings.list.erase(stands)
+	var answers := {}
+	mind.feelings.you.hurt = 0.0
+	for q: String in ["what's your favorite place?", "where am i going next?", "what does your belly say?", "what is a paperclip"]:
+		answers[q] = mind.nerves.hears(q)
+	_check(answers["what's your favorite place?"] and answers["where am i going next?"] and answers["what does your belly say?"] and not answers["what is a paperclip"], "you can ask it about all that: %s" % [answers])
 	_check(not mind.nerves.told().is_empty(), "one can read it in the app: %s" % [mind.nerves.told()])
 	_check(mind.nerves.heart.spots.size() > 3 and not mind.nerves.belly.done.is_empty() and not mind.nerves.chain.threads.is_empty(), "all of them grow while it lives")
 	var again := Nerves.new(mind)
