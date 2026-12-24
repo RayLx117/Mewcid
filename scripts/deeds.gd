@@ -981,6 +981,7 @@ func _recolor(item: Dictionary, how: String) -> void:
 static func drop_job(m: CatMind) -> void:
 	if not m.job.has("recipe") or m.job.has("tried"):
 		return
+	m.agenda.forget(World.name_of(m.job))
 	m._flight = 0.0
 	m._walking = false
 	if m._site:
@@ -995,7 +996,9 @@ static func drop_job(m: CatMind) -> void:
 func _drop(p: Dictionary) -> void:
 	var world := _world()
 	match p.kind:
-		"plan": p.who.agenda.list.erase(p.ref)
+		"plan":
+			p.who.agenda.list.erase(p.ref)
+			p.who.agenda.forget(p.ref.about)
 		"request": world.buildings.requests.erase(p.ref)
 		"site", "house":
 			world.buildings.give_up(p.ref)

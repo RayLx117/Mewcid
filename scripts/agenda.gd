@@ -7,11 +7,13 @@ extends RefCounted
 const DOES := ["make", "draw", "act", "look up", "build"]
 const MOST := 12
 const GIVES_UP := 4
+const WAITS := 700.0            # so long something may take before it wonders where that is
 
 ## What a thing has by itself, so it isn't something else to put on it.
 const OWN_PARTS := "^(?:eyes?|ears?|legs?|arms?|hands?|paws?|foot|feet|tails?|heads?|face|nose|mouth|smile|teeth|tooth|hair|fur|horns?|wings?|wheels?|spots|dots|stripes|patterns?|colou?rs?|details?|love|you|me|it|them|sides?|top|bottom)$"
 
 var list: Array[Dictionary] = []
+var begun: Array[Dictionary] = []  # what you asked for and it went to do: {"plan", "name", "at"}. That counts as done when it's there, not before
 
 var _m: CatMind
 
@@ -114,8 +116,39 @@ func wants(name: String) -> bool:
 	return list.any(func(p: Dictionary) -> bool: return p.do != "look up" and p.about.to_lower() == name.to_lower())
 
 
+## You asked for it, it began, and then it fell apart, or something else came up. It still means to do it. And what it gave up on,
+## because nobody could tell it what that is, it takes up again once it knows.
+func _keeps_its_word() -> void:
+	for b in begun.duplicate():
+		var p: Dictionary = b.plan
+		var name: String = b.name if b.name != "" else Cards.named(p.about)
+		if name == "":
+			continue
+		if b.name != "" and _how_many(name) > b.had:
+			begun.erase(b)
+		elif _m.job.is_empty() and (_m.feelings.age - b.at > WAITS or b.name == ""):
+			begun.erase(b)
+			if int(p.get("again", 0)) < 2 and not wants(p.about):
+				p.again = int(p.get("again", 0)) + 1
+				p.tries = 0
+				p.erase("asked")
+				list.push_front(p)
+				if p.again == 1:
+					_m.feelings.write(("I promised %s, and it isn't there. I'll begin again. A promise is a thing, too." if b.name != "" else "Now I know what %s is. I still owe them one.") % Cards.a(p.about))
+
+
+func _how_many(name: String) -> int:
+	return _m._world.items.filter(func(i: Dictionary) -> bool: return i.type in ["piece", "drawing"] and World.name_of(i).to_lower() == name.to_lower() and not i.has("making") and not i.has("unfinished")).size()
+
+
+## You don't want it any more.
+func forget(about: String) -> void:
+	begun = begun.filter(func(b: Dictionary) -> bool: return b.name.to_lower() != about.to_lower() and b.plan.about.to_lower() != about.to_lower())
+
+
 ## What it does now because of a plan, or "" if none can be done. See cat_mind.gd, _choose().
 func now() -> String:
+	_keeps_its_word()
 	for p in list.duplicate():
 		if p.by != "you" and _m._rng.randf() < 0.5:
 			continue
@@ -153,10 +186,16 @@ func now() -> String:
 			else:
 				list.erase(p)
 			_m._about = as_said(name, p.words)
+			if p.by == "you" and p.do in ["make", "draw"]:
+				begun.append({"plan": p, "name": _m._about, "at": _m.feelings.age, "had": _how_many(_m._about)})
+				begun = begun.slice(-MOST)
 			return {"make": "piece", "draw": "drawing", "act": "act"}[p.do]
 		p.tries = int(p.tries) + 1
 		if p.tries > GIVES_UP:
 			list.erase(p)
+			if p.by == "you" and p.do in ["make", "draw"] and int(p.get("again", 0)) < 2:
+				begun.append({"plan": p, "name": "", "at": _m.feelings.age, "had": 0})
+				begun = begun.slice(-MOST)
 			_m.feelings.write("I looked for \"%s\" everywhere. I still don't know what it looks like. I crossed it out." % p.about)
 		elif _m._can_surf(): # it has to know what that is first
 			_m._errand = p.about

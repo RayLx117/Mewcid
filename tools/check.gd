@@ -2796,14 +2796,16 @@ func _check_errands(number: int) -> void:
 		mind.talking.hear(text)
 		var is_there := func() -> bool: return world.items.any(func(i: Dictionary) -> bool: return i.type == "piece" and World.name_of(i) == Cards.named(name) and Cards.named(name) != "" and not i.has("making") and not i.has("unfinished"))
 		var took := 0.0
+		var states := {}
 		while took < 5400.0 and not is_there.call():
+			states[mind.doing] = states.get(mind.doing, 0.0) + CatMind.STEP
 			if name != "giraffe": # there the pages never open. It gets one all the same
 				world.web._process(CatMind.STEP)
 			mind.tick(CatMind.STEP)
 			if world.friend:
 				world.friend.tick(CatMind.STEP)
 			took += CatMind.STEP
-		_check(is_there.call() and Cards.of(Cards.named(name)).has("vision"), "\"%s\": it stands there after %.0f minutes, and it's made after a real one (%s)" % [text, took / 60.0, mind.doing])
+		_check(is_there.call() and Cards.of(Cards.named(name)).has("vision"), "\"%s\": it stands there after %.0f minutes, and it's made after a real one (%s)" % [text, took / 60.0, mind.doing if is_there.call() else "%s, errand %s %s, waits for %s, named %s, job %s, agenda %s" % [states, mind.errand.of, mind.errand.is_on(), mind._with_you.heard.waiting, Cards.named(name), mind.job.get("recipe", {}).get("name", ""), mind.agenda.list]])
 	StandInBrowser.more = {}
 	var kept := mind.errand.to_data()
 	var again := Errand.new()
@@ -6573,6 +6575,9 @@ func _check_nerves(number: int) -> void:
 	world.buildings.list.erase(stands)
 	var answers := {}
 	mind.feelings.you.hurt = 0.0
+	for i in 4: # it may not have lived enough yet
+		mind.nerves.heart.felt(Vector2(10, 10), 0.4, "they petted me")
+	mind.nerves.belly.done.merge({"drawing": 9, "wander": 9}, true)
 	for q: String in ["what's your favorite place?", "where am i going next?", "what does your belly say?", "what is a paperclip"]:
 		answers[q] = mind.nerves.hears(q)
 	_check(answers["what's your favorite place?"] and answers["where am i going next?"] and answers["what does your belly say?"] and not answers["what is a paperclip"], "you can ask it about all that: %s" % [answers])
