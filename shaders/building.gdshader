@@ -20,7 +20,7 @@ varying flat vec4 about; // shade, lamp, cover, seed
 varying flat vec3 tint;
 
 void vertex() {
-	if (INSTANCE_CUSTOM.z > 3.5) {
+	if (INSTANCE_CUSTOM.z > 3.5 && INSTANCE_CUSTOM.z < 9.5) {
 		// A wheel: it turns around its own middle, all of its parts together.
 		vec2 wide = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 		float turned = TIME * INSTANCE_CUSTOM.w;
@@ -51,7 +51,26 @@ void fragment() {
 	light += grand * 0.1 * dot(n, vec3(-0.55, 0.0, 0.83)); // its sides are as different as day and evening, so one sees its shape
 	vec3 col = tint * mix(0.5, 1.12, about.x);
 	col = turn_hue(col, (hash12(vec2(about.w, 3.0)) - 0.5) * 0.16) * (0.965 + 0.07 * hash12(vec2(about.w, 9.0)));
-	if (about.z > 2.5 && about.z < 3.5) {
+	if (about.z > 9.5) {
+		// Light that lives: still, breathing, running along, all the colors, or like fire. See way_look.gd.
+		float how = floor(about.z + 0.004) - 10.0;
+		float pace = 0.15 + fract(about.z + 0.004) * 4.0;
+		float on = 1.0;
+		col = tint;
+		if (how > 3.5) {
+			float beat = TIME * (3.0 + pace * 6.0) + about.w * 57.0;
+			on = 0.6 + 0.4 * mix(hash12(vec2(floor(beat), about.w)), hash12(vec2(floor(beat) + 1.0, about.w)), smoothstep(0.0, 1.0, fract(beat)));
+		} else if (how > 2.5) {
+			col = turn_hue(vec3(1.0, 0.16, 0.3), (about.w + TIME * pace * 0.12) * TAU);
+		} else if (how > 1.5) {
+			float wave = fract(about.w - TIME * pace * 0.4);
+			on = 0.4 + 0.6 * smoothstep(0.55, 1.0, wave) + 0.2 * smoothstep(0.12, 0.0, wave);
+		} else if (how > 0.5) {
+			on = 0.68 + 0.32 * sin(TIME * (0.4 + pace * 1.6) + about.w * TAU);
+		}
+		col *= on * mix(0.6, 1.1, about.x) * mix(1.0, light, 0.45);
+		about_lamp = 2.4 * about.y * on;
+	} else if (about.z > 2.5 && about.z < 3.5) {
 		// A floor that moves: slats, and arrows that say which way.
 		col *= light;
 		if (a.y > 0.5) {

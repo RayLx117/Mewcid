@@ -163,6 +163,10 @@ func _look_up(at: String) -> Dictionary:
 		var asked := at.get_slice("q=", 1).get_slice("&", 0).uri_decode()
 		if Web.shows_videos(at):
 			return {"title": "Videos of " + asked, "rows": [["link", "A page about nothing", "https://nothing.example.com/"], ["link", asked + ", filmed by somebody", "https://www.youtube.com/watch?v=abc"], ["link", asked + " for beginners", "https://www.youtube.com/watch?v=def"]]}
+		if Web.shows_pictures(at):
+			var some := _all().keys()
+			some.shuffle()
+			return {"title": "Pictures of " + asked, "rows": [["field", "Search", ""]] + some.slice(0, 6).map(func(n: String) -> Array: return ["picture", n, ""])}
 		var rows := [["field", "Search", ""], ["link", "About us", "https://search.brave.com/about"], ["button", "Menu", ""]]
 		_typed = asked # it still stands in the box
 		if wild:

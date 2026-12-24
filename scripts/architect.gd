@@ -60,12 +60,14 @@ var _flaw := -1
 var _tries := 0
 var _street := {}             # the one that is missing, and when he last looked
 var _street_at := -1e5
+var city: CityLook             # how this world looks from the beginning
 var riding: Riding             # floors that move, see there
 var operating: Operating       # and machines
 
 
 func _init(mind: CatMind) -> void:
 	_m = mind
+	city = CityLook.new(mind)
 	riding = Riding.new(mind)
 	operating = Operating.new(mind)
 
@@ -257,6 +259,7 @@ func to_look_up() -> String:
 ## Any page can teach him something about building, if it speaks of it.
 func read(title: String, said: String, liking: float) -> bool:
 	if _his():
+		city.reads(title, said)
 		_heard_of(Monument.read(said, title), liking)
 		_understand(Mega.understood(said, title), liking)
 		if liking > 0.3:
@@ -365,7 +368,9 @@ func _next_job(only_look := false) -> Dictionary:
 			if r.by == "you" and not r.has("change"):
 				return {"what": "room", "request": r}
 		if is_beginning():
-			return {"what": "street"}
+			return {"what": "street"} if city.is_ready() else {}
+		if city.phase == "" and not city.to_lay_again().is_empty():
+			return {"what": "again", "b": city.to_lay_again()}
 		if all.done().any(func(b: Dictionary) -> bool: return b.has("built_by")): # what you built gets a way to its door before anything of his
 			if _f().age - _street_at > 60.0 and _street.is_empty():
 				_street_at = _f().age
@@ -457,7 +462,9 @@ func is_beginning() -> bool:
 func is_eager() -> bool:
 	if not _his() or _f().now.energy < -0.6 or _m._world.strain.is_full:
 		return false
-	if is_beginning():
+	if is_beginning() and not city.is_ready():
+		return false
+	if is_beginning() or not city.again.is_empty():
 		return _all().list.is_empty() or _m._rng.randf() < 0.85
 	var waits: bool = _all().unfinished().get("wished", "") != "" or _all().unfinished().is_empty() and not _all().requests.is_empty()
 	return waits and _ago("build") > 15.0 and _ago("rest") > 60.0 and _m._rng.randf() < 0.6
@@ -486,7 +493,7 @@ func _could_have_loft() -> Dictionary:
 
 
 func _told(plan: Dictionary) -> String:
-	return Garden.told(plan) if plan.kind == "garden" else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
+	return Garden.told(plan) if plan.kind == "garden" else WayLook.told(plan.look) if plan.has("look") else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
 
 
 func _workshop() -> Dictionary:
@@ -631,7 +638,7 @@ func _begin(job: Dictionary) -> bool:
 			_street_at = f.age
 			if about.is_empty():
 				return false
-			var plan := Streets.plan_for(world, about, _manner_for(""), rng)
+			var plan := Streets.plan_for(world, about, _manner_for(""), rng, city.look)
 			if about.has("change"):
 				_b = about.change
 				_b.why = "longer"
@@ -640,6 +647,12 @@ func _begin(job: Dictionary) -> bool:
 			_b = all.begin(plan, {"name": "the lobby" if about.key == "lobby" else Streets.NAMES[int(about.key.right(1))] if about.key.begins_with("long") else "the street to %s" % about.part.name, "why": "street"})
 			_b.phase = "drawing"
 			f.feel("he plans a street", {"interest": 0.2, "calm": 0.05}, "Around the computer nobody builds anything. That's where everybody arrives. Only ways, and one or two nice things. I'm very strict about it." if about.key == "lobby" else "A city without streets is just things standing around. This one goes %d steps, straight as a tail in winter.|Every door looks at something. \"%s\" should look at a street." % [roundi(maxf(plan.area[2], plan.area[3]) / 0.7), about.part.name if about.has("part") else "The middle"])
+			return true
+		"again":
+			_b = job.b
+			_b.why = "better"
+			_b.changed = f.age
+			all.change(_b, city.laid_again(_b))
 			return true
 		"belts": return _new_belts(job.b, "")
 		"great": return _new_great_one()
@@ -2461,6 +2474,7 @@ func tick(delta: float) -> void:
 			_m.cat.position.z = free.y
 	if _his():
 		_look_for_guests()
+		city.tick(delta)
 	match _m.doing:
 		"ride", "ride_look", "ride_against": riding.tick(delta)
 		"mech_look", "mech_on", "mech", "mech_off": operating.tick(delta)
@@ -2526,12 +2540,13 @@ func look_at() -> Vector3:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"manner": manner.duplicate(true), "learned": learned.duplicate(true), "shapes": shapes.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
+	return {"city": city.to_data(), "manner": manner.duplicate(true), "learned": learned.duplicate(true), "shapes": shapes.duplicate(true), "habits": habits.duplicate(), "works": works.duplicate(true), "understands": understands.duplicate(true), "machines": operating.to_data(), "since": _since.duplicate(), "built": built, "rides": riding.to_data()}
 
 
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
+	city.from_data(d.get("city"))
 	if Manner.is_sound(d.get("manner")):
 		manner = d.manner
 	if d.get("habits") is Array:

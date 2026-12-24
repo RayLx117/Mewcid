@@ -51,7 +51,12 @@ func _ready() -> void:
 	add_child(_log)
 
 
+## Whether you write something, here or as an answer to one of them.
 func is_open() -> bool:
+	return _field.visible or main.asking.is_open()
+
+
+func is_writing() -> bool:
 	return _field.visible
 
 
@@ -77,7 +82,7 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_open() or not event is InputEventKey or not event.pressed:
+	if not is_writing() or not event is InputEventKey or not event.pressed:
 		return
 	if event.physical_keycode == KEY_ESCAPE:
 		close()
@@ -162,8 +167,14 @@ func say(text: String) -> void:
 	if m == null:
 		_put("", "nobody is close enough to hear that")
 		return
-	if _answers_a_question(text, m):
+	if _answers_a_question(text, m) or main.asking.takes(text, m):
 		return
+	if CityLook.is_about(text) and main.world.friend and _named_in(text) != "cat":
+		var his: CatMind = main.world.friend
+		if his._here().distance_to(CatMind._flat(main.player.position)) < CALLED and his.architect.city.wish(text):
+			_with = his
+			his.looks_at_you = 6.0
+			return
 	if m.doing == "sleep":
 		_put("", "the %s is asleep" % m.whose)
 	_with = m
@@ -235,7 +246,7 @@ func _process(delta: float) -> void:
 			_too = {}
 			also.who.talking.hear(also.text)
 	visible = not main.panel.visible and not main.player.seated
-	if is_open():
+	if is_writing():
 		if visible:
 			keep_writing(_field)
 		else:

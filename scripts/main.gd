@@ -38,6 +38,7 @@ var carrying: Carrying
 var wheel: Wheel
 var chat: Chat
 var e_box: EBox
+var asking: Asking
 var watching: Watching
 var updates := Updates.new()
 
@@ -96,6 +97,10 @@ func _ready() -> void:
 	chat = Chat.new()
 	chat.name = "Chat"
 	add_child(chat)
+	asking = Asking.new()
+	asking.name = "Asking"
+	add_child(asking)
+	world.asking = asking
 	e_box = EBox.new()
 	e_box.name = "EBox"
 	add_child(e_box)

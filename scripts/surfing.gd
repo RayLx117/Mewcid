@@ -1596,6 +1596,8 @@ func _look_at_pictures() -> bool:
 		if _its_errand() and _mind.errand.next() == "look":
 			_make_it_after_a_picture()
 			return true
+		if _mind.architect.city.wants_pictures():
+			_for_the_city()
 		_keep_picture(_goal if Cards.can_make(_goal) else "", _goal if _goal != "" else _looked_up.keys()[-1])
 		_go_back_or_on("looked at pictures")
 		return true
@@ -1606,12 +1608,21 @@ func _look_at_pictures() -> bool:
 		_did("wanted to see a video about it")
 		_go(Web.videos_of(_looked_up.keys()[-1], _name))
 		return true
-	if _saw_pictures or _its_errand() or _rng.randf() > 0.25:
+	if _saw_pictures or not _mind.architect.city.wants_pictures() and (_its_errand() or _rng.randf() > 0.25):
 		return false
 	_saw_pictures = true
 	_did("wanted to see pictures of it")
 	_go(Web.pictures_of(_looked_up.keys()[-1], _name))
 	return true
+
+
+## He looks for how a whole place could look: several of them, not only the best.
+func _for_the_city() -> void:
+	var all := _page.pictures.filter(func(p: Variant) -> bool: return p.at.size.x > 80.0 and p.at.size.y > 80.0 and _page.seen_part(p.at).get_area() > p.at.get_area() * 0.8 and Gate.kind_words(p.words))
+	for i in mini(all.size(), CityLook.ENOUGH + 2):
+		var p: Variant = all.pop_at(_rng.randi() % all.size())
+		_mind.architect.city.sees(_web.piece(p.at), picture_name(p.words, _goal))
+	_log("CITY", "looked at pictures of \"%s\" for the ground: %d" % [_goal, _mind.architect.city._pictures.size()])
 
 
 ## Some search engines say in a few sentences what they know. It reads that like anything else, and keeps what it understands.

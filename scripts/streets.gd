@@ -4,7 +4,8 @@ extends RefCounted
 ## Four long streets run out of it, as far as anything stands beside them. From every door a side street leads to the next street
 ## there is. Beside them stand lamps and trees, where there is room. How they are paved is up to him.
 ## A plan: {"kind": "street", "area": around all of it, "seed", "manner", "runs": [[x, y, w, h], ...], "posts": [[x, y, see POSTS], ...], "key": which one it is,
-##   "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one, "belts" and "drives": see Movers}
+##   "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one, "belts" and "drives": see Movers,
+##   "look": how it all looks in this world, see WayLook. Older worlds have none, there it goes by his manner}
 
 const T := Halls.TILE
 const SIDE := 3.4              # metres, a side street
@@ -169,8 +170,10 @@ static func _until(world: World, from: Vector2, d: Vector2, _wide: float, there:
 
 
 ## What stands along it. Only where nothing is, and never before a door.
-static func posts_for(world: World, about: Dictionary, manner: Dictionary, rng: RandomNumberGenerator) -> Array:
+static func posts_for(world: World, about: Dictionary, manner: Dictionary, rng: RandomNumberGenerator, look := {}) -> Array:
 	var out := []
+	if not look.is_empty() and about.key == "lobby":
+		return WayLook.posts_in_the_middle(world, look, rng)
 	if about.key == "lobby": # small things only, the same in all four corners
 		var c := Town.LOBBY.get_center()
 		var could := [[[7.0, 7.0, LAMP]], [[7.6, 7.6, PLANTER]], [[8.6, 4.6, BENCH], [4.6, 8.6, BENCH]], [[9.4, 9.4, STONES]], [[9.6, 5.6, LAMP], [5.6, 9.6, LAMP]], [[5.4, 5.4, PLANTER]], [[8.9, 8.9, TREE]]]
@@ -195,33 +198,43 @@ static func posts_for(world: World, about: Dictionary, manner: Dictionary, rng: 
 	for r: Rect2 in about.runs:
 		var d := Vector2.RIGHT if r.size.x > r.size.y else Vector2.DOWN
 		var long := r.size.dot(d)
-		var n := int(long / 5.1)
+		var n := maxi(int(long / float(look.get("every", 5.1))), 1)
 		for i in n:
 			for side: float in [-1.0, 1.0]:
 				if not big and (i + int(side > 0.0)) % 2 == 1: # one side, then the other
 					continue
 				var at := r.get_center() + d * ((i + 0.5) / n - 0.5) * long + d.orthogonal() * side * (r.size.dot(d.orthogonal().abs()) * 0.5 + 0.45)
-				var foot := Rect2(at, Vector2.ZERO).grow(0.22)
+				var kind := WayLook.post_for(look, i, rng) if not look.is_empty() else 0.0
+				var wide := WayLook.wide_of(look, kind) if not look.is_empty() else 0.0
+				at += d.orthogonal() * side * maxf(wide - 0.25, 0.0)
+				var foot := Rect2(at, Vector2.ZERO).grow(maxf(0.22, wide))
 				if streets.any(func(o: Rect2) -> bool: return o.grow(0.1).intersects(foot)) or not world.ground.is_free(foot, 1.2) or not world.ground.keeps_ways_open(foot, 30) \
 						or world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).grow(0.5).intersects(foot) or world.halls.openings_of(p).any(func(o: Vector2) -> bool: return o.distance_to(at) < 2.8)) \
 						or world.halls.list.any(func(h: Dictionary) -> bool: return Halls._rects(h).any(func(o: Rect2) -> bool: return o.grow(0.5).intersects(foot))):
+					continue
+				if kind > 0.0:
+					out.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), kind])
 					continue
 				out.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), 1.0 if (i % 2 == 1 if trees > 0.4 else i % 4 == 1) and rng.randf() < trees + 0.3 else 0.0])
 	return out
 
 
-static func plan_for(world: World, about: Dictionary, manner: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+static func plan_for(world: World, about: Dictionary, manner: Dictionary, rng: RandomNumberGenerator, look := {}) -> Dictionary:
 	var box: Rect2 = about.runs[0]
 	for r: Rect2 in about.runs:
 		box = box.merge(r)
 	var before: Dictionary = about.change.plan if about.has("change") else {}
 	var plan := {"kind": "street", "key": about.key, "area": [box.position.x, box.position.y, box.size.x, box.size.y], "seed": before.get("seed", rng.randi() % 1000000), "manner": before.get("manner", manner).duplicate(true), "quirks": [],
 		"runs": about.runs.map(func(r: Rect2) -> Array: return [r.position.x, r.position.y, r.size.x, r.size.y]), "posts": []}
+	if not before.is_empty(): # the rest of it looks like the beginning
+		look = before.get("look", {})
+	if not look.is_empty():
+		plan.look = look.duplicate(true)
 	if about.key == "lobby":
 		plan.cut = [0, 0, 2, 3, 4][rng.randi() % 5]
 	elif about.key.begins_with("long"):
 		plan.middle = before.get("middle", 1.0 if rng.randf() < 0.25 else 0.0)
-	plan.posts = before.get("posts", []) + posts_for(world, about, plan.manner, rng)
+	plan.posts = before.get("posts", []) + posts_for(world, about, plan.manner, rng, plan.get("look", {}))
 	if not before.get("belts", []).is_empty(): # and what moves in it gets longer, too
 		plan.drives = before.get("drives", []).duplicate(true)
 		plan = Movers.into(world, plan) if not Movers.belts_for(world, plan).is_empty() else plan
@@ -231,7 +244,7 @@ static func plan_for(world: World, about: Dictionary, manner: Dictionary, rng: R
 static func solids(plan: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for p: Array in plan.posts:
-		out.append(Rect2(p[0], p[1], 0, 0).grow([0.17, 0.17, 0.4, 0.55, 0.4][int(p[2])]))
+		out.append(Rect2(p[0], p[1], 0, 0).grow(WayLook.wide_of(plan.look, p[2]) if p[2] >= 10.0 else [0.17, 0.17, 0.4, 0.55, 0.4][int(p[2])]))
 	out.append_array(Movers.solids(plan))
 	return out
 
@@ -264,6 +277,8 @@ static func _slab(out: Array, plan: Dictionary, at: Vector2, size: Vector2, colo
 
 ## Slab by slab, from the middle outward.
 static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
+	if plan.has("look"):
+		return WayLook.blocks(plan)
 	var out := []
 	var m: Dictionary = plan.manner
 	var colors: Array = m.colors.map(func(c: Variant) -> Color: return Manner.quiet(Color(str(c))))
@@ -341,4 +356,6 @@ static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
 
 static func is_sound(p: Dictionary) -> bool:
 	var rows := func(list: Variant, n: int) -> bool: return list is Array and list.size() < 200 and list.all(func(r: Variant) -> bool: return r is Array and r.size() == n and r.all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)))
-	return Movers.is_sound(p) and p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and r[2] < 5.0) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)
+	if p.has("look") and not WayLook.is_sound(p.look):
+		return false
+	return Movers.is_sound(p) and p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and (r[2] < 5.0 or p.has("look") and r[2] >= 10.0 and r[2] < 20.0 + p.look.figures.size())) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)

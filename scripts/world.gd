@@ -34,6 +34,7 @@ var web := Web.new()      # the real one
 var beside: SideBySide    # what goes on between those who use it
 var brain := Brain.new()
 var far_mind := FarMind.new()
+var asking: Asking             # when they need you, see there
 var services := Services.new() # what has no page
 var roller := Roller.new()     # a number, and whatever is behind it out there
 var live := LiveNumbers.new()

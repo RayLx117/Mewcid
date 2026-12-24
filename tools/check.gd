@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls", "city" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -63,6 +63,8 @@ func _run() -> void:
 		await _check_pastimes(number)
 	if part in ["", "bare"]:
 		await _check_bare(number)
+	if part in ["", "city"]:
+		await _check_city(number)
 	if part in ["", "visions"]:
 		await _check_visions(number)
 	if part in ["", "you"]:
@@ -3131,6 +3133,77 @@ func _check_controls() -> void:
 # --- An empty beginning ---------------------------------------------------------------------
 
 ## Only the computer and the two of them. He lays out the middle, then the long ways, and then the cat gets the home it asked for.
+## How the middle and the ways look: your words, what is in pictures out there, or luck. Never the same twice, and nothing of it is in the game before.
+func _check_city(number: int) -> void:
+	for row: Array in [["make the roads black with red lights", true], ["can the paths look like lava", true], ["raccoon, i want the spawn area to be a candy forest style", true], ["build me a road to the castle", false],
+			["who made the roads?", false], ["i like the roads", false], ["make a lamp", false], ["build moving walkways", false]]:
+		_check(CityLook.is_about(row[0]) == row[1], "\"%s\" is %s wish about all the ways" % [row[0], "a" if row[1] else "no"], true)
+	_check(CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something") == "RGB gamer lounge RGB", "what he types: \"%s\"" % CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something"))
+	var words := WayLook.read("the roads black with red lights, and pink trees")
+	_check(Color(words.ground[0]).v < 0.15 and words.light[0] == WayLook.COLORS.red and words.plant == WayLook.COLORS.pink and words.moves == "still", "every color goes where it belongs")
+	_check(WayLook.read("a cyberpunk castle in a palm jungle with lava and candy").is_empty(), "he doesn't know what a castle or a jungle looks like. He has to go and see")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var seen := {}
+	for i in 60:
+		var look := WayLook.born(rng)
+		_check(WayLook.is_sound(JSON.parse_string(JSON.stringify(look))), "a look can be kept", true)
+		seen["%s %s %s %s" % [look.ground[0], look.corners, look.moves, look.posts[0].crown]] = true
+	_check(seen.size() == 60, "sixty worlds, sixty looks")
+	var broken := WayLook.born(rng)
+	broken.tile = 900.0
+	_check(not WayLook.is_sound(broken) and not WayLook.is_sound({"tile": 1.0}) and not WayLook.is_sound(WayLook.born(rng).merged({"print": {"n": 4, "cells": "999", "colors": []}}, true)), "and nothing broken gets in")
+	# A picture becomes a floor.
+	var picture := Image.create(160, 160, false, Image.FORMAT_RGB8)
+	picture.fill(Color("f4f0e4"))
+	for y in 160:
+		for x in 160:
+			var p := Vector2(x - 80, y - 80)
+			if p.length() < 62.0 * (0.62 + 0.38 * cos(p.angle() * 3.0)):
+				picture.set_pixel(x, y, Color("1f9e6a") if x < 80 else Color("d02f7a"))
+	var laid := WayLook.print_of(picture)
+	var shape := WayLook.outline_of(picture)
+	_check(WayLook._is_print(laid) and WayLook.is_rich(laid) and WayLook._is_outline(shape) and shape[0] > 0.9 and shape[4] < 0.75, "the floor has its colors, and the middle its shape: %s" % [shape.slice(0, 8)])
+	# All of it, with the web that stands in.
+	seed(number)
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	main.mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	if world.friend == null:
+		world.arrive()
+	var he: CatMind = world.friend
+	he.with_pictures = false
+	he.use_rng_seed(number + 100)
+	var city := he.architect.city
+	CityLook.searches = true
+	var time := 0.0
+	var before := {}
+	while time < 1500.0 and not (he.architect.city.again.is_empty() and city.counts.get("heard", 0) == 1 and city.phase == "" and world.buildings.unfinished().is_empty() and not he.architect.is_beginning()):
+		for i in 100:
+			main.mind.tick(CatMind.STEP)
+			he.tick(CatMind.STEP)
+		time += 100 * CatMind.STEP
+		if before.is_empty() and city.counts.get("decided", 0) == 1 and not he.architect.is_beginning() and world.buildings.unfinished().is_empty():
+			before = city.look
+			print("      after %d s: %s, from \"%s\", %d pictures" % [time, WayLook.told(city.look), city.about, city.counts.get("pictures", 0)])
+			_check(main.chat != null and city.wish("raccoon, make the roads black with red lights like a haunted lighthouse"), "you want it different, and he hears it")
+		await process_frame
+	var streets := world.buildings.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "street")
+	_check(streets.size() >= 5 and city.counts.get("decided", 0) >= 2, "he laid the middle and the four ways, and then again (%d s, %d pictures): %s" % [time, city.counts.get("pictures", 0), WayLook.told(city.look)])
+	_check(Color(str(city.look.ground[0])).v < 0.2 and city.look.light == [WayLook.COLORS.red] and city.look != before, "black, with red lights, as you said")
+	_check(streets.all(func(b: Dictionary) -> bool: return b.phase != "done" or b.plan.look.ground == city.look.ground), "everywhere the same")
+	_check(streets.all(func(b: Dictionary) -> bool: return Blueprint.is_sound(JSON.parse_string(JSON.stringify(Buildings.plan_of(b))))), "and all of it can be kept")
+	var g := world.ground
+	_check([Vector2(20, 0.5), Vector2(-20, 0.5), Vector2(0.2, 20), Vector2(0.2, -20)].all(func(to: Vector2) -> bool:
+		var way := g.path(g.nearest_free(Vector2(0.2, 5)), g.nearest_free(to))
+		return not way.is_empty() and way[-1].distance_to(to) < 1.6), "one can walk out in all four directions")
+	CityLook.searches = false
+	main.queue_free()
+	await process_frame
+
+
 func _check_bare(number: int) -> void:
 	Pastime.ahead = 0.0
 	var main := _open_world()

@@ -653,7 +653,7 @@ static func clean_word(text: String) -> String:
 
 
 func ask(who: WithYou, q: Dictionary) -> bool:
-	if not question.is_empty() or doing == "draw":
+	if not question.is_empty() or doing == "draw" or main.asking and not main.asking.waiting.is_empty(): # one at a time
 		return false
 	question = q
 	asker = who
