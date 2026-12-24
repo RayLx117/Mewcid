@@ -50,7 +50,7 @@ static func boxes_of(item: Dictionary) -> Array:
 
 static func size_of(item: Dictionary) -> Vector3:
 	if item.type == "piece":
-		return Vector3(World.design_of(item.recipe).size) * Design.CUBE
+		return World.design_of(item.recipe).metres()
 	if item.type == "drawing":
 		var big := CanvasBoard.big_of(item)
 		return Vector3(1.4 * big, CanvasBoard.up_of(big) + 0.58 * big, 0.45)
@@ -72,9 +72,9 @@ static func feet_of(item: Dictionary) -> Dictionary:
 			var at := PackedVector3Array()
 			var many := 0
 			for k: Vector2i in low:
-				at.append(Vector3((k.x + 0.5 - design.size.x * 0.5), low[k], (k.y + 0.5 - design.size.z * 0.5)) * Design.CUBE)
+				at.append(Vector3((k.x + 0.5 - design.size.x * 0.5), low[k], (k.y + 0.5 - design.size.z * 0.5)) * design.cube)
 				many += int(low[k] == 0)
-			mid = (mid / design.order.size() + Vector2.ONE * 0.5 - Vector2(design.size.x, design.size.z) * 0.5) * Design.CUBE
+			mid = (mid / design.order.size() + Vector2.ONE * 0.5 - Vector2(design.size.x, design.size.z) * 0.5) * design.cube
 			design.set_meta("feet", {"at": at, "many": many, "mid": mid})
 		return design.get_meta("feet")
 	var name: String = item.get("kind", "drawing %.2f" % CanvasBoard.big_of(item))
@@ -101,10 +101,10 @@ static func _tops(design: Design) -> Dictionary:
 
 
 static func _height_at(base: Dictionary, design: Design, p: Vector2) -> float:
-	var k := Vector2i((p / Design.CUBE + Vector2(design.size.x, design.size.z) * 0.5).floor())
+	var k := Vector2i((p / design.cube + Vector2(design.size.x, design.size.z) * 0.5).floor())
 	var top: int = _tops(design).get(k, 0)
 	if top > 0:
-		return base.podium + top * Design.CUBE
+		return base.podium + top * design.cube
 	return base.podium if base.podium > 0.0 and Rect2(-design.footprint() * 0.5, design.footprint()).grow(0.15).has_point(p) else 0.0
 
 
@@ -142,7 +142,7 @@ static func hit(base: Dictionary, from: Vector3, along: Vector3) -> Dictionary:
 				top = level - p.y < 0.13
 	else:
 		var design := World.design_of(base.recipe)
-		var box := AABB(Vector3(-design.size.x * 0.05, 0, -design.size.z * 0.05), Vector3(design.size.x * Design.CUBE, design.height() + base.podium, design.size.z * Design.CUBE)).grow(0.001)
+		var box := AABB(Vector3(-design.footprint().x * 0.5, 0, -design.footprint().y * 0.5), Vector3(design.footprint().x, design.height() + base.podium, design.footprint().y)).grow(0.001)
 		var p: Variant = box.intersects_ray(eye, way)
 		if not p is Vector3:
 			return {}
@@ -173,7 +173,7 @@ static func snap(item: Dictionary, base: Dictionary, spot: Vector2, turn: int) -
 	if base.type != "piece":
 		return at + _turned(p.snappedf(0.05), int(base.turn))
 	var off := (mine - World.design_of(base.recipe).footprint()) * 0.5
-	return at + _turned((p - off).snappedf(Design.CUBE) + off, int(base.turn))
+	return at + _turned((p - off).snappedf(World.design_of(base.recipe).cube) + off, int(base.turn))
 
 
 ## Let down there from above: {"ok", "up"}. up: over the ground that the base stands on. level: which board of a shelf.

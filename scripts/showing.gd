@@ -198,7 +198,7 @@ static func looks(item: Dictionary) -> String:
 	if item.get("type", "") == "drawing":
 		return "a drawing in %s" % _color_of(item)
 	var design := World.design_of(item.recipe)
-	var size := Vector3(design.size) * Design.CUBE
+	var size := design.metres()
 	var words := PackedStringArray(["tiny" if maxf(size.x, maxf(size.y, size.z)) < 0.6 else ("big" if maxf(size.x, maxf(size.y, size.z)) > 2.2 else "small")])
 	var wide := maxf(size.x, size.z)
 	if size.y > wide * 1.6:

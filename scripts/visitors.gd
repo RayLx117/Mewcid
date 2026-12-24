@@ -71,7 +71,7 @@ func come(item: Dictionary, what := "", about := "") -> bool:
 	v.look.placed = design.order.size()
 	v.look._body.collision_layer = 0
 	v.look._body.collision_mask = 0
-	v.look.scale = Vector3.ONE * TALL / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * Design.CUBE)
+	v.look.scale = Vector3.ONE * TALL / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * design.cube)
 	v.add_child(v.look)
 	var side := Vector2.from_angle(_rng.randf() * TAU)
 	v.position = _up(v.home + side * FROM, v.over)

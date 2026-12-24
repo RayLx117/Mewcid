@@ -896,7 +896,7 @@ static func picture(plan: Dictionary, recipe: Dictionary, colors: Array[Color]) 
 	while cubes.size() > FIGURE and step < 8:
 		step += 1
 		cubes = design.coarse(step)
-	var big := maxf(maxf(design.size.x, design.size.y), design.size.z) * Design.CUBE
+	var big := maxf(maxf(design.size.x, design.size.y), design.size.z) * design.cube
 	var flat := {}
 	plan.figure = []
 	for cube: Array in cubes:
@@ -906,7 +906,7 @@ static func picture(plan: Dictionary, recipe: Dictionary, colors: Array[Color]) 
 		var key := Vector2i(roundi(at.x * 1000.0), roundi(at.y * 1000.0))
 		if not flat.has(key) or at.z < flat[key][0]: # its front looks to -z
 			flat[key] = [at.z, c]
-	plan.dot3 = snappedf(step * Design.CUBE / big, 0.0001)
+	plan.dot3 = snappedf(step * design.cube / big, 0.0001)
 	plan.dot = plan.dot3
 	plan.dots = []
 	for key: Vector2i in flat:

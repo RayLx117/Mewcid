@@ -201,7 +201,7 @@ func next(doing: String) -> void:
 		if STANDS.has(_part().of):
 			var turned := Basis(Vector3.UP, int(_item.turn) * PI * 0.5)
 			for p in feet_of(d):
-				var local := (p - Vector3(d.low) + Vector3.ONE * 0.5 - Vector3(d.size.x, 0, d.size.z) * 0.5) * Design.CUBE
+				var local := (p - Vector3(d.low) + Vector3.ONE * 0.5 - Vector3(d.size.x, 0, d.size.z) * 0.5) * d.cube
 				_spots.append(Vector3(_item.at[0], _item.get("podium", 0.0), _item.at[1]) + turned * local)
 		_at = 0
 		_wait = 0.9

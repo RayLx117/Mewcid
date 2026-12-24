@@ -427,6 +427,8 @@ func from_data(d: Variant) -> void:
 					continue
 				if r.has("sheet") and not (r.sheet is Dictionary and r.sheet.has("next") and PlanSheet.is_sound(r.sheet)):
 					continue
+				if r.has("real") and not (r.real is String and Gate.kind_words(r.real)):
+					continue
 				if r.has("near") and not (r.near is Array and r.near.size() == 5 and r.near.all(func(n: Variant) -> bool: return (n is float or n is int) and is_finite(n))):
 					r.erase("near")
 				requests.append(r)
@@ -1010,7 +1012,7 @@ class Site extends Node3D:
 
 	## A crane, for what is too high for him.
 	func raise_crane() -> void:
-		if _crane or not _plan.kind in ["house", "mega", "raised"]:
+		if _crane or not _plan.kind in ["house", "mega", "raised"] and _plan.get("work", {}).get("real") != true:
 			return
 		var area := _yard()
 		var at := Vector2.INF
@@ -1029,8 +1031,9 @@ class Site extends Node3D:
 		_crane.position = Vector3(at.x, 0, at.y) - _s.position
 		var high := Blueprint.height_of(_plan) + 5.0
 		var yellow := Color("d9a83c")
-		var piece := 0.8 if _plan.kind == "house" else high / 44.0
-		var strong := 1.0 if _plan.kind == "house" else 3.4
+		var little: bool = _plan.kind == "house" or _plan.has("work") and high < 20.0
+		var piece := 0.8 if little else high / 44.0
+		var strong := 1.0 if little else 3.4
 		for i in ceili(high / piece):
 			box(_crane, Vector3(0, piece * (i + 0.5), 0), Vector3(0.26 if i % 2 == 0 else 0.34, 0.0, 0.26 if i % 2 == 0 else 0.34) * strong + Vector3(0, piece * 0.98, 0), yellow, 0.1)
 		box(_crane, Vector3(0, 0.15, 0), Vector3(0.9, 0.3, 0.9), Color("62656f"))
@@ -1040,7 +1043,7 @@ class Site extends Node3D:
 		var reach := Vector2(_crane.position.x, _crane.position.z).length() + 1.5
 		if _plan.kind == "mega":
 			reach = minf(_half.x * 1.2, 75.0)
-		var part := 0.7 if _plan.kind == "house" else reach / 30.0
+		var part := 0.7 if little else reach / 30.0
 		for i in ceili(reach / part):
 			box(_jib, Vector3(0, 0, -part * (i + 0.5)), Vector3(0.2 * strong, (0.2 if i % 2 == 0 else 0.28) * strong, part * 0.97), yellow, 0.1)
 		box(_jib, Vector3(0, -0.1, strong), Vector3(0.6, 0.6, 0.7) * strong, Color("62656f"))

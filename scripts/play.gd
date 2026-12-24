@@ -41,14 +41,14 @@ class Toy extends RigidBody3D:
 	static func copy_of(recipe: Dictionary, tall: float) -> Toy:
 		var design := World.design_of(recipe)
 		var toy := Toy.new(false, Vector3.ZERO, [], 0.0)
-		var by := tall / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * Design.CUBE)
+		var by := tall / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * design.cube)
 		toy.look.free()
 		var piece := VoxelPiece.new(design, Design.colors_of(recipe), recipe.name.hash())
 		piece.placed = design.order.size()
 		piece._body.collision_layer = 0
 		piece._body.collision_mask = 0
 		piece.scale = Vector3.ONE * by
-		var middle := design.size.y * Design.CUBE * 0.5 * by
+		var middle := design.size.y * design.cube * 0.5 * by
 		piece.position.y = -middle
 		toy.look = piece
 		toy.full = by

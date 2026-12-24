@@ -704,6 +704,23 @@ func _on_with_it() -> bool:
 			_did("looked for how it's done")
 			_search(words)
 			return true
+		"size":
+			var words := e.words()
+			if _looked_up.has(_fit_to_type(words)): # it stands in front of what the search found
+				if _page:
+					e.is_as_big_as(SizeSense.read(_page.answer + "\n" + "\n".join(PackedStringArray(_page.text.map(func(t: Dictionary) -> String: return t.words))), e.of))
+				if e.next() == "size":
+					e.done("size", "")
+				else:
+					_did("found out that a real one is %s" % SizeSense.told(e.size))
+				return _on_with_it()
+			_most = maxi(_most, pages + 1)
+			_take_in()
+			if not _its_errand() or e.next() != "size":
+				return _on_with_it()
+			_did("looked up how big it is")
+			_search(words)
+			return true
 		"shape":
 			if Cards.can_make(e.got) and not Sculptor.wants_model(e.got): # it can build that already
 				e.done("shape", "I had it")
@@ -737,6 +754,8 @@ func _without_a_page() -> bool:
 		e.done("know", "")
 	if e.next() == "how":
 		e.done("how", "")
+	if e.next() == "size":
+		e.done("size", "")
 	if e.next() != "shape":
 		return false
 	if not _fetching.is_empty(): # it knows which one, only its page doesn't come

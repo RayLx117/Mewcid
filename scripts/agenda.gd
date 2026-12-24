@@ -126,6 +126,41 @@ func _looks_first(p: Dictionary, name: String) -> bool:
 	return _looking[name] is String
 
 
+## How big is a real one? What nobody has read yet it finds out now, that takes a few seconds.
+func _knows_size(p: Dictionary, name: String) -> bool:
+	var key := "how big " + name
+	if p.has("sized") or not SizeSense.of(name).is_empty():
+		_looking.erase(key)
+		return true
+	if not _looking.has(key):
+		_looking[key] = _m.feelings.age
+		SizeSense.find_out(_m._world, name, "", Cards.fact_of(name), func(_size: Dictionary) -> void: _looking[key] = "")
+	if _looking[key] is String or _m.feelings.age - _looking[key] > 45.0:
+		_looking.erase(key)
+		p.sized = true
+		return true
+	return false
+
+
+## What's as big as a lighthouse doesn't come out of two paws: he builds it, as big as it is. true: he has it on his list.
+func _is_for_him(p: Dictionary, name: String) -> bool:
+	var he: CatMind = _m if _m.whose == "raccoon" else _m._world.friend
+	if he == null or RealThing.wants_small(p.words) or not SizeSense.is_big(name) or _m._world.strain.is_full or _m._world.buildings.list.size() >= Buildings.MOST:
+		return false
+	var size := RealThing.size_for(name, p.words)
+	if SizeSense.here(size.m) <= SizeSense.BIG or not he.architect.request_real(as_said(name, p.words), "you", p.words):
+		_m._with_you.colors_next = ""
+		return false
+	_m._with_you.colors_next = "" # that was about his, not about what it makes next
+	_m.feelings.feel("something as big as it really is", {"interest": 0.25, "joy": 0.08}, "%s is %s. I looked it up. Small, it would only be a stick." % [Feelings.a(name).capitalize(), SizeSense.told(size)])
+	var how := SizeSense.told(size)
+	if he == _m:
+		_m.talking.speak("a real %s is %s. i'll build it that big!" % [name, how], "idea")
+	else:
+		_m.talking.speak("a real %s is %s! i'll ask the raccoon, he does the big ones." % [name, how], "idea")
+	return true
+
+
 static func told(p: Dictionary) -> String:
 	return "%s %s" % [p.do, p.about]
 
@@ -207,6 +242,12 @@ func now() -> String:
 				p.asked = strange
 				_m._errand = strange
 				return "browse"
+			if p.by == "you" and p.do == "make":
+				if not _knows_size(p, name):
+					continue
+				if _is_for_him(p, name):
+					list.erase(p)
+					continue
 			if int(p.get("times", 1)) > 1: # "make me three"
 				p.times = int(p.times) - 1
 			else:

@@ -36,7 +36,7 @@ static func prepare(from: Design, colors: Array[Color], paint_seed: int, count: 
 
 
 func _ready() -> void:
-	var half := Vector3(design.size) * Design.CUBE * 0.5
+	var half := design.metres() * 0.5
 	bounds = AABB(Vector3(-half.x, 0, -half.z), half * 2.0)
 	add_child(_moving)
 	for mesh: ArrayMesh in [_mesh, _recent_mesh]:
@@ -87,7 +87,7 @@ func moved_to() -> Transform3D:
 ## Middle of a cube, in this node's space.
 func cube_position(index: int) -> Vector3:
 	var c := design.order[clampi(index, 0, design.order.size() - 1)]
-	return _corner(design, c) + Vector3.ONE * Design.CUBE * 0.5
+	return _corner(design, c) + Vector3.ONE * design.cube * 0.5
 
 
 func cube_color(index: int) -> Color:
@@ -119,10 +119,10 @@ static func faces_of(design: Design, paint: Dictionary, from: int, count: int) -
 			var d := Vector3(dir)
 			var u := Vector3(d.y, d.z, d.x)
 			var v := d.cross(u)
-			var mid := at + (Vector3.ONE + d) * 0.5 * Design.CUBE
+			var mid := at + (Vector3.ONE + d) * 0.5 * design.cube
 			var first := verts.size()
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				verts.append(mid + (u * corner.x + v * corner.y) * 0.5 * Design.CUBE)
+				verts.append(mid + (u * corner.x + v * corner.y) * 0.5 * design.cube)
 				normals.append(d)
 				colors.append(paint[c])
 			for k: int in [0, 2, 1, 0, 3, 2]:
@@ -138,7 +138,7 @@ static func faces_of(design: Design, paint: Dictionary, from: int, count: int) -
 
 static func _corner(design: Design, c: Vector3i) -> Vector3:
 	var p := Vector3(c - design.low)
-	return (p - Vector3(design.size.x, 0, design.size.z) * 0.5) * Design.CUBE
+	return (p - Vector3(design.size.x, 0, design.size.z) * 0.5) * design.cube
 
 
 func _bake() -> void:
@@ -166,7 +166,7 @@ static func boxes_of(design: Design, count: int) -> Array:
 	for i in count:
 		var c := design.order[i]
 		var band := (c.y - design.low.y) / 4
-		var box := AABB(_corner(design, c), Vector3.ONE * Design.CUBE)
+		var box := AABB(_corner(design, c), Vector3.ONE * design.cube)
 		bands[band] = box if not bands.has(band) else bands[band].merge(box)
 	return bands.values()
 

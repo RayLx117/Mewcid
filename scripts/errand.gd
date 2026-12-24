@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ##   know   what is it? What the search says itself, and a page or two
 ##   how    only for what people do: how does one do that?
+##   size   only for things: how big is a real one? Most of the time that stands where it read what it is (size_sense.gd)
 ##   shape  what does it look like from all sides? A model of it, out of a library that everybody may use. For what people do:
 ##          models of the things one needs for that
 ##   look   there is no model: pictures of it, and a shape made after those (sculptor.gd)
@@ -13,12 +14,12 @@ extends RefCounted
 ## A step that brings nothing is over, too, and the next one begins. So every way through ends somewhere. Where a step looks and
 ## when it has enough is in surfing.gd. This only keeps the list, and what came of each.
 
-const STEPS := {"thing": ["know", "shape", "look"], "doing": ["know", "how", "shape", "look"], "idea": ["know", "shape", "look"], "building": ["know", "look"]}
+const STEPS := {"thing": ["know", "size", "shape", "look"], "doing": ["know", "how", "shape", "look"], "idea": ["know", "shape", "look"], "building": ["know", "look"]}
 const DOINGS := "(?i)\\b(?:sports?|games?|hobby|pastime|activit(?:y|ies)|practice|act of|art of|art form|craft|technique|dance|exercise|process of|method of|recreation|performance|challenge|discipline|ceremony|festival|tradition|pursuit|making of|(?:form|type|style|way|manner) of \\w+ing|prank|trick|use of|collecting|growing|cooking|racing|skill)\\b"
 const NOT_DONE := "(?i)\\b(?:equipment|device|instrument|tool|toy|animal|plant|building|vehicle|food|dish|drink|garment|piece of|used (?:in|for)|board game|ball used)\\b"
 const IDEAS := "(?i)\\b(?:meme|phenomenon|concept|theory|feeling|emotion|belief|aesthetic|trend|genre|style|movement|event|story|legend|joke|video|phrase|slang|law|effect|principle)\\b"
 const LONG := 9000
-const TIMES := {"know": 3, "how": 2, "look": 1, "shape": 1}   # pages it looks at for each, before that's that
+const TIMES := {"know": 3, "how": 2, "size": 1, "look": 1, "shape": 1}   # pages it looks at for each, before that's that
 const KEPT := 12
 
 var of := ""
@@ -30,7 +31,12 @@ var tried := {}               # step -> pages so far
 var hurry := false            # somebody is waiting for it, so one page has to do
 var sat := 0                  # how often it sat down for this again
 var parts: Array = []         # what it takes, for something people do: names it can build
-var got := ""                 # the name it can be made by now
+var got := "":                # the name it can be made by now
+	set(v):
+		got = v
+		if v != "" and not size.is_empty():
+			SizeSense.keep(v, size)
+var size := {}                # how big a real one is, see size_sense.gd
 var past: Array = []          # the last few that are over: {"of", "came", "got"}
 
 
@@ -51,6 +57,7 @@ func begin(name: String, says := "") -> void:
 	tried = {}
 	sat = 0
 	parts = []
+	size = {}
 	got = Cards.named(name)
 	_is(says)
 
@@ -87,7 +94,7 @@ func next() -> String:
 	if of == "":
 		return "try"
 	for step: String in STEPS[kind]:
-		if came.has(step) or (step == "look" and came.get("shape", "") != ""):
+		if came.has(step) or (step == "look" and came.get("shape", "") != "") or (step == "size" and (not size.is_empty() or not SizeSense.of(got if got != "" else of).is_empty())):
 			continue
 		return step
 	return "try"
@@ -109,8 +116,19 @@ func hears(text: String, says := "") -> void:
 		_is(says)
 	if not said.contains(text.left(80)):
 		said = (said + "\n" + text).right(LONG)
+		if size.is_empty() and kind == "thing":
+			is_as_big_as(SizeSense.read(text, of))
 	if came.has("know") and kind == "doing" and not came.has("how") and steps_in(text) >= 3:
 		came.how = "%d things one does" % steps_in(text)
+
+
+func is_as_big_as(s: Dictionary) -> void:
+	if s.is_empty():
+		return
+	size = s
+	came.size = SizeSense.told(s)
+	if got != "":
+		SizeSense.keep(got, s)
 
 
 ## A few sentences that are really about it, and what sort of thing it is.
@@ -148,6 +166,8 @@ func words() -> String:
 	match next():
 		"how":
 			return "how to do %s for beginners" % it.to_lower() if kind == "doing" and not Surfing._word_in("(?i)game", what) else "how to play %s" % it.to_lower()
+		"size":
+			return SizeSense.question(it)
 		"know":
 			if kind == "building":
 				return Drafting.question(it, int(tried.get("know", 0)) + sat)
@@ -176,13 +196,13 @@ func told() -> PackedStringArray:
 
 static func _line(name: String, all: Dictionary, name_of_it: String, now: String) -> String:
 	var w := PackedStringArray()
-	for step: String in ["know", "how", "shape", "look"]:
+	for step: String in ["know", "how", "size", "shape", "look"]:
 		if all.has(step):
 			var good: bool = all[step] != ""
-			w.append({"know": "I know what it is" if good else "nobody could tell me what it is", "how": "I read how it's done" if good else "nobody says how it's done",
+			w.append({"know": "I know what it is" if good else "nobody could tell me what it is", "size": "it is %s" % all[step] if good else "nobody says how big it is", "how": "I read how it's done" if good else "nobody says how it's done",
 				"shape": "I found its shape (%s)" % all[step] if good else "nobody has its shape", "look": "I know it from pictures" if all[step] == "seen" else "I made one after a picture" if good else "the pictures didn't help"}[step])
 		elif step == now:
-			w.append({"know": "now I'm finding out what it is", "how": "now I'm looking how it's done", "shape": "now I'm looking for its shape", "look": "now I'm looking at pictures"}[step])
+			w.append({"know": "now I'm finding out what it is", "size": "now I'm finding out how big it is", "how": "now I'm looking how it's done", "shape": "now I'm looking for its shape", "look": "now I'm looking at pictures"}[step])
 	if now == "try":
 		w.append("now I can build it" if name_of_it != "" or all.get("look", "") == "seen" else "I can only paint it")
 	return "%s: %s." % [Senses._first(name), ", ".join(w)]

@@ -16,6 +16,7 @@ const SEARCH := "https://sketchfab.com/search?features=downloadable&q=%s&type=mo
 const MODEL := "https://sketchfab.com/3d-models/"
 const STORE := "https://huggingface.co/datasets/allenai/objaverse/resolve/main/"
 const GOOD := 1.6                  # what's worse than that is something else
+const FINE_TRIES := 5              # and for something as big as it really is
 const TRIES := 3                   # files it takes before it gives up on a name
 const AT_ONCE := 6                 # so many it asks for in one go
 const BIGGEST := 14.0e6            # bytes; the others take too long
@@ -169,6 +170,7 @@ static func know(world: World, name: String, what: String, text: String, done: C
 		var got := Sculptor.as_model(name, what, text, solid) if not solid.is_empty() else ""
 		if got != "":
 			thank(got, pick)
+			SizeSense.find_out(world, got, what, text, func(_size: Dictionary) -> void: pass)
 		elif world.web.on and _unsure.has(name): # they were busy. It asks once more when they had their rest
 			var pause := maxf(world.services.rests("https://api.sketchfab.com/"), world.services.rests(STORE)) + 2.0
 			if again and pause < 130.0 and not Services.pretend:
@@ -187,6 +189,8 @@ static func thank(name: String, pick: Dictionary) -> void:
 		s.thanks = ("\"%s\" by %s" % [Services.words(pick.name, 60), pick.credit]).left(180)
 		if pick.get("page", "").begins_with("https://"):
 			s.thanks_at = pick.page.left(300)
+		if pick.get("file", "").begins_with("https://"):
+			s.model = pick.file.left(400)
 		Cards.keep_scraps(name, s)
 
 
@@ -198,15 +202,82 @@ static func bring(world: World, name: String, what: String, done: Callable, firs
 		_take(world, name, first.slice(0, TRIES), done)
 
 
-static func _take(world: World, name: String, picks: Array, done: Callable) -> void:
+## The same thing once more, but in a lot more cubes, for something that gets as big as it is out there. The one it has already, if
+## there is one. done gets {"cubes", "colors", "size"} and the pick, or {} and {}.
+static func bring_fine(world: World, name: String, what: String, long: int, most: int, done: Callable) -> void:
+	var fine := {"long": long, "most": most}
+	var s := Cards.scraps_of(name)
+	if s.get("model", "") != "":
+		var it := {"name": name, "file": s.model, "page": s.get("thanks_at", ""), "credit": "", "off": 0.0}
+		ModelShelf.bring(world, it, name, func(shape: Dictionary) -> void:
+			if _is_good(shape):
+				done.call(shape, {})
+			else: # good enough small. That big one sees what's wrong with it
+				look(world, name, what, func(picks: Array) -> void: _take_fine(world, name, picks.slice(0, FINE_TRIES), fine, done, shape, {})), fine)
+		return
+	look(world, name, what, func(picks: Array) -> void: _take_fine(world, name, picks.slice(0, FINE_TRIES), fine, done))
+
+
+## The first one that nothing is wrong with, or else the best of them.
+static func _take_fine(world: World, name: String, picks: Array, fine: Dictionary, done: Callable, best := {}, whose := {}) -> void:
 	if picks.is_empty():
-		done.call({}, {})
+		done.call(best, whose)
+		return
+	ModelShelf.bring(world, picks[0], name, func(shape: Dictionary) -> void:
+		if _is_good(shape):
+			done.call(shape, picks[0])
+		elif not shape.is_empty() and _good(shape) > _good(best):
+			_take_fine(world, name, picks.slice(1), fine, done, shape, picks[0])
+		else:
+			_take_fine(world, name, picks.slice(1), fine, done, best, whose), fine)
+
+
+static func _is_good(shape: Dictionary) -> bool:
+	return _good(shape) > 0.9
+
+
+## Parts of it hang in the air, or it has only one color, or it's hardly more than a stick.
+static func _good(shape: Dictionary) -> float:
+	if shape.is_empty():
+		return -9.0
+	var tones: Array = shape.colors.map(func(c: Variant) -> Color: return Color(str(c)))
+	var apart := 0.0
+	for c: Color in tones:
+		apart = maxf(apart, Pixels._far(c, tones[0]))
+	return 1.0 - 2.5 * shape.flies - (0.35 if apart < 0.03 else 0.0) - (0.3 if shape.many < 500 else 0.0)
+
+
+## plain: one it has already, that has a shape but no colors. It's the one if nothing better comes.
+static func _take(world: World, name: String, picks: Array, done: Callable, plain := {}) -> void:
+	if picks.is_empty():
+		done.call(plain.get("solid", {}), plain.get("pick", {}))
 		return
 	ModelShelf.bring(world, picks[0], name, func(solid: Dictionary) -> void:
 		if solid.is_empty() or not is_something(solid):
-			_take(world, name, picks.slice(1), done)
+			_take(world, name, picks.slice(1), done, plain)
+			return
+		if is_plain(solid):
+			if not plain.is_empty() or picks.size() == 1:
+				done.call(plain.get("solid", solid), plain.get("pick", picks[0]))
+			else:
+				_take(world, name, picks.slice(1).filter(func(p: Dictionary) -> bool: return p.off < picks[0].off + 0.6), done, {"solid": solid, "pick": picks[0]})
 			return
 		done.call(solid, picks[0]))
+
+
+## Hardly more than one color on it, like something fresh out of a printer.
+static func is_plain(solid: Dictionary) -> bool:
+	var cells: Dictionary = Design.from_recipe(Design.mended(solid)).cells
+	var many := PackedInt32Array([0, 0, 0, 0, 0, 0])
+	for c: int in cells.values():
+		many[clampi(c, 0, 5)] += 1
+	var tones: Array = solid.colors.map(func(c: Variant) -> Color: return Color(str(c)))
+	var main := Array(many).find(Array(many).max())
+	var other := 0
+	for i in 6:
+		if Pixels._far(tones[i], tones[main]) > 0.03:
+			other += many[i]
+	return other < cells.size() * 0.06
 
 
 ## Did a thing come out of it, or only a floor, a crumb or a wall?

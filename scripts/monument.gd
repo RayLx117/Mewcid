@@ -18,6 +18,7 @@ const WAYS := {"turn": [-1.5, 1.5], "slices": [0.0, 0.5], "lean": [-1.6, 1.6], "
 const TALL := [2.5, 15.0]
 const MOST := 900                 # blocks of a figure
 const ALONE := 2400               # and of one of yours, that is nothing but the figure, see plan_sheet.gd
+const CUBES := 24000              # small ones in the biggest of them, see real_thing.gd
 const LONG := 5                   # cubes in one block
 ## Words for what he makes. In what order: the first form that a title names, then the one a page names most.
 const WORDS := {
@@ -154,7 +155,7 @@ static func put(work: Dictionary, recipe: Dictionary, name: String, most := MOST
 	for step in range(1, 7):
 		var cells := {}
 		for cube: Array in d.coarse(step):
-			var p: Vector3 = (cube[0] / Design.CUBE + Vector3(d.size.x, 0, d.size.z) * 0.5) / step - Vector3.ONE * 0.5
+			var p: Vector3 = (cube[0] / d.cube + Vector3(d.size.x, 0, d.size.z) * 0.5) / step - Vector3.ONE * 0.5
 			cells[Vector3i(p.round())] = int(cube[2])
 		if rows(cells).size() <= most:
 			if cells.is_empty():
@@ -231,7 +232,7 @@ static func blocks(out: Array, plan: Dictionary, colors: Array, pave: Color, rng
 	var water := Color.from_ok_hsl(0.56, 0.5, 0.55)
 	var y := 0.05
 	if w.has("alone"):
-		_figure(out, w, Vector3(0, y, 0), tall, r + 0.05, base, rng, 0, ALONE)
+		_figure(out, w, Vector3(0, y, 0), tall, r + 0.05, base, rng, 0, RealThing.MOST if w.has("real") else ALONE)
 		return
 	if w.form == "machine": # and what moves on it, see machines.gd
 		Machine.blocks(w, colors, base, part)
@@ -364,7 +365,7 @@ static func _bent(part: Callable, w: Dictionary, p: Vector3, s: Vector3, c: Colo
 static func _figure(out: Array, w: Dictionary, at: Vector3, high: float, wide: float, base: Color, rng: RandomNumberGenerator, first: int, most := MOST) -> void:
 	if not w.has("cubes") or high < 0.3:
 		return
-	var cells := Design.unpacked(w.cubes)
+	var cells := Design.unpacked(w.cubes, CUBES)
 	if cells.is_empty():
 		return
 	var low: Vector3i = cells.keys()[0]
@@ -467,16 +468,16 @@ static func is_sound(w: Variant) -> bool:
 		return false
 	if w.form == "machine" and not Machine.is_sound(w):
 		return false
-	for row: Array in [["tall", TALL[0], TALL[1]], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
+	for row: Array in [["tall", TALL[0] if not w.has("real") else 0.5, TALL[1] if not w.has("real") else SizeSense.HIGHEST + 0.1], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
 		if not (w.get(row[0]) is float or w.get(row[0]) is int) or not is_finite(w[row[0]]) or w[row[0]] < row[1] or w[row[0]] > row[2]:
 			return false
 	for key: Variant in w.way:
 		if not WAYS.has(key) or not (w.way[key] is float or w.way[key] is int) or not is_finite(w.way[key]):
 			return false
 		w.way[key] = clampf(w.way[key], WAYS[key][0], WAYS[key][1])
-	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= 10.2)) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
+	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= (10.2 if not w.has("real") else SizeSense.WIDEST * 0.5 + 0.2))) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
 		return false
-	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < (90000 if w.has("alone") else 40000) and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
+	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < (CUBES * 5 if w.has("real") else (90000 if w.has("alone") else 40000)) and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
 		return false
 	return true
 

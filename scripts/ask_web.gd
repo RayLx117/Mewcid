@@ -93,6 +93,29 @@ func ask(who: String, said: String, before: Array, done: Callable) -> void:
 	_page.open(Web.answers_address(full))
 
 
+## Something to know and not something to say: done gets the page's words as they are, or "".
+func look_up(words: String, done: Callable) -> void:
+	if is_busy() or not is_there():
+		done.call("")
+		return
+	asked += 1
+	if pretend.is_valid():
+		done.call(str(pretend.call(words)))
+		return
+	_page = _web.sit("asks", -2)
+	if _page == null:
+		done.call("")
+		return
+	if not _page.arrived.is_connected(_sees):
+		_page.arrived.connect(_sees)
+		_page.lost.connect(_is_lost)
+	_idle = 0.0
+	_look = 1.5
+	_now = {"done": done, "said": words, "question": words, "since": Time.get_ticks_msec(), "way": "searches", "words": "", "again": 0, "facts": true}
+	SurfLog.say("asks", "LOOKS UP", words)
+	_page.open(Web.ask_address(words.left(150), "asks"))
+
+
 func _took() -> float:
 	return (Time.get_ticks_msec() - _now.since) * 0.001
 
@@ -130,6 +153,13 @@ func _sees(page: Page) -> void:
 		_until = Time.get_unix_time_from_system() + 1800.0
 		_over("")
 		return
+	if _now.has("facts"): # what the results say counts, too, once they stopped coming
+		var all := page.answer + "\n" + "\n".join(PackedStringArray(page.text.map(func(t: Dictionary) -> String: return t.words)))
+		_now.again = _now.again + 1 if all.length() > 200 and absi(all.length() - _now.words.length()) < 40 else 0
+		_now.words = all
+		if _now.again >= (1 if page.answer.length() > 40 else 4):
+			_over(all)
+		return
 	if page.answer.length() < 12:
 		return
 	_now.again = _now.again + 1 if page.answer == _now.words else 0
@@ -148,6 +178,12 @@ func _over(words: String) -> void:
 	last_took = _took()
 	_now = {}
 	_idle = 0.0
+	if one.has("facts"):
+		answered += int(words != "")
+		SurfLog.say("asks", "FOUND", "%.1f s: %s <- %s" % [last_took, one.question, words.left(200)])
+		if one.done.is_valid():
+			one.done.call(words)
+		return
 	var says := clean(words, one.question, one.said)
 	answered += int(not says.is_empty())
 	SurfLog.say("asks", "TOLD", "%.1f s, by the page that %s: %s <- %s" % [last_took, one.way, " / ".join(says) if not says.is_empty() else "nothing", words.left(300)])

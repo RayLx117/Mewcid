@@ -370,7 +370,7 @@ func _next_job(only_look := false) -> Dictionary:
 				all.requests.erase(r)
 	if all.list.size() < Buildings.MOST: # you, then what holds the place together, then whoever wants something
 		for r in all.requests:
-			if r.by == "you" and not r.has("change") and not (_seeing.get(r.for) is float and sees_first(r.for)):
+			if r.by == "you" and not r.has("change") and not _is_finding_out(r):
 				return {"what": "room", "request": r}
 		if is_beginning():
 			return {"what": "street"} if city.is_ready() else {}
@@ -383,9 +383,10 @@ func _next_job(only_look := false) -> Dictionary:
 			if _street.get("part", {}).get("by", "") == "you":
 				return {"what": "street"}
 		if not all.requests.is_empty():
-			var r: Dictionary = all.requests[0]
-			if _seeing.get(r.for) is float and sees_first(r.for):
+			var ready := all.requests.filter(func(r: Dictionary) -> bool: return not _is_finding_out(r))
+			if ready.is_empty():
 				return {}
+			var r: Dictionary = ready[0]
 			return {"what": "house", "part": world.order.part(int(r.part)), "request": r} if r.has("part") else {"what": "room", "request": r}
 	for b in all.done():
 		if b.has("part") and _new_ways(b).size() > 0:
@@ -592,7 +593,10 @@ func _begin(job: Dictionary) -> bool:
 			var r: Dictionary = job.request
 			all.requests.erase(r)
 			if r.has("sheet"):
-				return _from_sheet(r.sheet)
+				for by: float in [1.0, 0.75, 0.55] if r.has("real") else [1.0]: # a bit smaller, if there's no room for all of it
+					if _from_sheet(RealThing.smaller(r.sheet, by) if by < 1.0 else r.sheet, r):
+						return true
+				return false
 			var order: Order = world.mind._order if r.by == "cat" else _m._order
 			_m._order.wanted = r.get("near", [])
 			if not _m._order.wanted.is_empty():
@@ -862,6 +866,9 @@ func _new_work(request: Dictionary) -> bool:
 			idea = {"form": "statue"}
 		if _big_works().any(func(b: Dictionary) -> bool: return Buildings.plan_of(b).work.of == of):
 			of = ""
+		if of != "" and SizeSense.is_big(of) and rng.randf() < 0.5 and request_real(of, ""): # not a statue of it. It
+			_big = ""
+			return false
 		if of != "" and sees_first(of): # in a moment
 			_big = of
 			_since.no_work = f.age - 870.0
@@ -1070,8 +1077,52 @@ func _what_it_is_about(p: Dictionary) -> String:
 	return World.name_of(best) if not best.is_empty() else ""
 
 
+## Something as big as it really is, see real_thing.gd. He measures and cuts it into blocks while he does something else.
+func request_real(name: String, by: String, words := "") -> bool:
+	var all := _all()
+	if name == "" or all.requests.size() > 4 or all.requests.any(func(r: Dictionary) -> bool: return r.get("real", "") == name):
+		return false
+	var r := {"for": Gate.cut(name, 40), "by": by, "at": _f().age, "words": words, "building": "", "real": name}
+	var near := _m.refer.spot_in(words) if by == "you" else []
+	if not near.is_empty():
+		r.near = near_of(near)
+	all.requests.append(r)
+	_is_finding_out(r)
+	return true
+
+
+## He doesn't know yet what it looks like. If it takes forever, he builds a statue of it.
+func _is_finding_out(r: Dictionary) -> bool:
+	if not r.has("real"):
+		return _seeing.get(r.for) is float and sees_first(r.for)
+	if r.has("sheet"):
+		return false
+	var key: String = "real " + r.real
+	if not _seeing.has(key):
+		_seeing[key] = _f().age
+		var what: String = Cards.of(r.real).get("vision", {}).get("what", "") if Cards.of(r.real).get("vision") is Dictionary else ""
+		RealThing.plan(_m._world, r.real, what, r.get("words", ""), func(sheet: Dictionary) -> void:
+			_seeing.erase(key)
+			if sheet.is_empty():
+				_as_a_statue(r)
+			elif not r.has("sheet"):
+				r.sheet = sheet)
+	elif _f().age - _seeing[key] > 240.0:
+		_seeing.erase(key)
+		_as_a_statue(r)
+	return r.has("real") and not r.has("sheet")
+
+
+func _as_a_statue(r: Dictionary) -> void:
+	if r.has("sheet"):
+		return
+	r.erase("real")
+	r.building = "statue"
+	r.words = "%s big" % r.words
+
+
 ## You gave him a plan, see plan_sheet.gd. Where it goes is his business, how it looks isn't.
-func _from_sheet(sheet: Dictionary) -> bool:
+func _from_sheet(sheet: Dictionary, r := {}) -> bool:
 	var order: Order = _m._order
 	var size := PlanSheet.size_of(sheet)
 	var green: bool = sheet.next.kind == "garden"
@@ -1090,12 +1141,17 @@ func _from_sheet(sheet: Dictionary) -> bool:
 			var door := Vector2(plan.openings[0][0], plan.openings[0][1])
 			if not order._plot_is_free(spot, door) or not _all().could_stand(plan, []):
 				continue
-			var p := order._add_part(spot, "garden" if green else "things", Color(str(sheet.colors[0])), "%s drew the plan. I only had to follow the lines." % Senses._first(_f().your_name()), door)
+			var p := order._add_part(spot, "garden" if green else "things", Color(str(sheet.colors[0])), "%s drew the plan. I only had to follow the lines." % Senses._first(_f().your_name()) if not r.has("real") else "As big as a real one. I measured.", door)
 			p.name = Gate.cut(sheet.kind, 22)
 			p.way = true
-			_b = _all().begin(plan, {"part": int(p.id), "name": sheet.kind, "for": "" if green else sheet.kind, "wished": "you", "words": "", "building": ""})
-			_changed_mind = false
+			_b = _all().begin(plan, {"part": int(p.id), "name": sheet.kind, "for": sheet.kind if r.has("real") or not green else "", "wished": r.get("by", "you"), "words": r.get("words", ""), "building": ""})
+			_changed_mind = r.has("real")
 			_since.site = _f().age
+			if r.has("real"):
+				var big := RealThing.size_for(r.real, r.words)
+				_f().feel("he builds something as big as it is", {"interest": 0.35, "joy": 0.15, "pride": 0.1}, "%s is %s. I looked it up. Mine will be, too, or people would step on it." % [Feelings.a(r.real).capitalize(), SizeSense.told(big)])
+				_f().say("a real %s is %s! i need a lot of blocks." % [r.real, SizeSense.told(big)], "idea", 0.9)
+				return true
 			_f().feel("he builds after your plan", {"interest": 0.3, "joy": 0.12}, "The plan says \"%s\". Somebody else drew it, so I don't have to argue with myself. Strange. Quiet." % sheet.kind)
 			return true
 	return false
@@ -1843,7 +1899,7 @@ func _raise(delta: float) -> void:
 
 ## Too high to do it from the ground.
 func _is_high() -> bool:
-	return _plan().get("kind", "") in ["mega", "raised"]
+	return _plan().get("kind", "") in ["mega", "raised"] or _plan().get("work", {}).get("real") == true and _plan().work.tall > 5.0
 
 
 ## A part of it stands. He steps back, says something, or takes a break. Sometimes that's enough for now.
@@ -2218,7 +2274,7 @@ func _head_high(to: Vector3) -> bool:
 		path = ways.route(here, to)
 	if path.is_empty():
 		return false
-	_high = {"path": path, "i": 0, "back": false, "lift": {}, "looks": 0}
+	_high = {"path": path, "i": 0, "back": false, "lift": {}, "looks": 0, "born": _f().age}
 	var foot := Vector2(path[0][0].x, path[0][0].z)
 	var free := _m._world.ground.nearest_free(foot)
 	if _m._world.ground.path(_m._here(), free).is_empty():
@@ -2231,16 +2287,17 @@ func _head_high(to: Vector3) -> bool:
 ## One step after another along the ways, over floors and bridges, and in the lift.
 func _way_up(delta: float) -> void:
 	var f := _f()
+	var stands := Vector3(_m.cat.position.x, _m.cat.level, _m.cat.position.z)
 	if _waits_there > 0.0:
 		_waits_there -= delta
 		_m.cat.speed = 0.0
 		if _waits_there > 0.0:
 			return
 		_high.looks += 1
-		var next_one := _all().ways.view(_b, _m._rng) if _high.looks < 3 and _m._rng.randf() < 0.55 else Vector3.INF
-		var way: Array = _all().ways.route(_m.cat.position, next_one) if next_one.is_finite() else []
+		var next_one := _all().ways.view(_b, _m._rng) if _high.looks < 3 and f.age - _high.born < 150.0 and _m._rng.randf() < 0.55 else Vector3.INF
+		var way: Array = _all().ways.route(stands, next_one) if next_one.is_finite() else []
 		if way.is_empty() or way.size() > 90: # home, then
-			way = _all().ways.route(_m.cat.position, Vector3(_high.path[0][0]) * Vector3(1, 0, 1)) if not _high.back else []
+			way = _all().ways.route(stands, Vector3(_high.path[0][0]) * Vector3(1, 0, 1)) if not _high.back else []
 			_high.back = true
 		if way.is_empty():
 			_down_again()
@@ -2252,6 +2309,16 @@ func _way_up(delta: float) -> void:
 		_high.i = 0
 		return
 	var path: Array = _high.path
+	if _high.i != _high.get("was", [-1])[0] or absf(_m.cat.level - _high.was[1]) > 1.0:
+		_high.was = [_high.i, _m.cat.level, f.age]
+	elif f.age - _high.was[2] > 75.0: # that lift doesn't come. On foot, then
+		var on_foot: Array = _all().ways.route(stands, path[-1][0], false) if not _high.has("walks") else []
+		if on_foot.is_empty():
+			_down_again()
+			return
+		_high.merge({"path": on_foot, "i": 0, "lift": {}, "walks": true}, true)
+		_high.was = [0, _m.cat.level, f.age]
+		return
 	if _high.i >= path.size():
 		if _high.back:
 			_down_again()
@@ -2272,7 +2339,7 @@ func _way_up(delta: float) -> void:
 		var inside := Vector2(at.x, at.z).distance_to(lift.at) < 0.3
 		if not inside:
 			if absf(lift.y - to.y) > 0.05:
-				_all().ways.call_lift(lift, to.y)
+				_all().ways.call_lift(lift, to.y, _m.whose)
 				_m.cat.speed = 0.0
 				_spot = Vector3(lift.at.x, lift.y, lift.at.y)
 				return
@@ -2284,7 +2351,7 @@ func _way_up(delta: float) -> void:
 			while last + 1 < path.size() and path[last + 1][1]:
 				last += 1
 			if absf(lift.y - path[last][0].y) > 0.05:
-				_all().ways.call_lift(lift, path[last][0].y)
+				_all().ways.call_lift(lift, path[last][0].y, _m.whose, true)
 				return
 			_high.i = last + 1
 			_high.lift = {}
@@ -2467,7 +2534,10 @@ func _ask() -> void:
 		_ask_for_walls(o)
 		return
 	if _m._rng.randf() < 0.3 and Cards.can_make(_asks): # it makes them small. He could make one that isn't
-		request(_asks, "cat", "big statue", "statue")
+		if SizeSense.is_big(_asks) and _m._rng.randf() < 0.7 and o.architect.request_real(_asks, "cat"):
+			pass
+		else:
+			request(_asks, "cat", "big statue", "statue")
 		_spot = o.cat.position + Vector3(0, 1.0, 0)
 		_f().feel("it asked for a statue", {"interest": 0.2, "them.liking": 0.03}, "I make small ones of %s. I asked him for one that I have to look up to." % Feelings.plural(_asks))
 		_f().say("can you build a really big %s?" % _asks, "idea", 0.95)

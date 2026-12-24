@@ -310,7 +310,7 @@ func size(id: int) -> Vector3:
 	var item := _world.by_id(id)
 	if item.is_empty() or not item.has("recipe"):
 		return Vector3.ONE
-	return Vector3(World.design_of(item.recipe).size) * Design.CUBE
+	return World.design_of(item.recipe).metres()
 
 
 ## Lifts a thing off the ground, so that move() works with it. Afterwards it goes back by itself.
@@ -464,7 +464,7 @@ func shape(parts: Array, colors: Array) -> int:
 	var piece := VoxelPiece.new(design, Design.colors_of(recipe), _count)
 	piece.place(design.order.size())
 	piece.set_meta("recipe", recipe)
-	return _add_part(piece, Vector3(design.size) * Design.CUBE)
+	return _add_part(piece, design.metres())
 
 
 ## Something that falls, rolls and gets pushed. A ball if all sides are the same and round is true.

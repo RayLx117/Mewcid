@@ -567,16 +567,16 @@ func throw(power: float) -> void:
 	var world: World = main.world
 	var eye: Camera3D = main.player.camera
 	var along := -eye.global_basis.z
-	var size := World.design_of(item.recipe).size
-	var big := maxi(size.x, maxi(size.y, size.z)) * Design.CUBE
+	var size := World.design_of(item.recipe).metres()
+	var big := maxf(size.x, maxf(size.y, size.z))
 	var from := eye.global_position + along * (0.7 + big * 0.5) + Vector3(0, -0.1, 0)
-	from.y = maxf(from.y, size.y * Design.CUBE * 0.5 + 0.05)
+	from.y = maxf(from.y, size.y * 0.5 + 0.05)
 	var look := PhysicsRayQueryParameters3D.create(eye.global_position, from + along * big * 0.6, 1)
 	if not main.get_world_3d().direct_space_state.intersect_ray(look).is_empty(): # right in front of a wall
 		return
 	world.pocket[chosen] = {}
 	var body := Play.Toy.copy_of(item.recipe, big)
-	var room := size.x * size.y * size.z * pow(Design.CUBE, 3) * 0.4
+	var room := size.x * size.y * size.z * 0.4
 	if item.has("stuff"):
 		Stuff.give(body, item.stuff, room)
 	else:

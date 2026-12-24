@@ -425,7 +425,7 @@ class Small extends Node3D:
 		if VoxelPiece.skip_meshes:
 			piece.place(i + 1)
 			return
-		var box := Buildings.Site.box(self, to_local(from), Vector3.ONE * Design.CUBE, piece.cube_color(i))
+		var box := Buildings.Site.box(self, to_local(from), Vector3.ONE * piece.design.cube, piece.cube_color(i))
 		_air.append([box, i, to_local(from), 0.0])
 
 	func live(delta: float) -> void:

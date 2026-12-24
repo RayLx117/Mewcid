@@ -258,12 +258,14 @@ static func _is_a_thing(head: String) -> bool:
 # --- Getting it -------------------------------------------------------------------------------
 
 ## done gets a recipe, or {}.
-static func bring(world: World, model: Dictionary, name: String, done: Callable) -> void:
+## fine: {"long", "most"} for something that gets as big as it really is, see ShapeReader.fine
+static func bring(world: World, model: Dictionary, name: String, done: Callable, fine := {}) -> void:
 	world.services.ask_file(model.file, func(bytes: PackedByteArray) -> void:
 		if bytes.is_empty():
 			done.call({})
 			return
-		var work := func() -> Dictionary: return ShapeReader.from_model(bytes, name, SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false)))
+		var six := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
+		var work := func() -> Dictionary: return ShapeReader.from_model(bytes, name, six) if fine.is_empty() else ShapeReader.fine(bytes, six, fine.long, fine.most)
 		if Services.pretend:
 			done.call(work.call())
 		else:

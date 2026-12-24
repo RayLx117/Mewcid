@@ -397,7 +397,14 @@ func lift_at(p: Vector3) -> Dictionary:
 	return {}
 
 
-func call_lift(l: Dictionary, y: float) -> void:
+## who: somebody who needs it for longer than a moment. Whoever stands in it goes first, then whoever called first. If two call it
+## to their own floor all the time, it hangs between them.
+func call_lift(l: Dictionary, y: float, who := "", inside := false) -> void:
+	if who != "":
+		var other: Array = l.get("for", [])
+		if not other.is_empty() and other[0] != who and other[2] > 0.0 and (other[1] or not inside):
+			return
+		l.for = [who, inside, 1.0]
 	for i in l.stops.size():
 		if absf(l.stops[i] - y) < 0.5:
 			l.goes_to = i
@@ -409,6 +416,8 @@ func live(delta: float) -> void:
 		return
 	var you: Vector3 = _world.player.position if _world.player else Vector3(0, -99, 0)
 	for l in lifts:
+		if l.has("for"):
+			l.for[2] -= delta
 		var to: float = l.stops[l.goes_to]
 		if absf(to - l.y) > 0.001:
 			var left := absf(to - l.y)

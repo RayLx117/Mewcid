@@ -1319,7 +1319,7 @@ func _find_words(text: String, meant: Dictionary) -> void:
 			meant.kind = "wonders"
 		var new_word: bool = meant.kind == "explains" or meant.kind in ["topic", ""] and _is_new(meant.about) and not said.ends_with("?") # it wants to know that first
 		var plain := _m.plain.reply(said) if not new_word else {}
-		if meant.get("since", "") != "" and meant.kind in ["like", "i like"] and meant.about != "" and not said.ends_with("?"):
+		if meant.get("since", "") != "" and meant.kind in ["like", "i like"] and meant.about != "" and not said.ends_with("?") and not YourWords._has("^(?:(?:so|and|but|hey|ok|okay|well),? )*(?:do|does|did|are|is|what|which|why|how|would|have)\\b", said):
 			plain = {"says": _f().pick("%s again! you really like them, right?|oh, %s again! what's new about them?".replace("%s", Cards.plural(meant.about))), "tone": "happy", "asks": "how"}
 		if not plain.is_empty():
 			_says_plainly(plain, meant)

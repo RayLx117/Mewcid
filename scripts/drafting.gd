@@ -98,7 +98,7 @@ func known(of: String) -> Dictionary:
 
 ## What an order is about, if it could be one certain building somewhere: "eiffel tower", "colosseum". "" for a house for frogs.
 static func named_in(r: Dictionary) -> String:
-	if r.get("home") != null or r.has("part") or r.has("change") or r.has("sheet") or Mega.is_order(r.get("building", "")) or Movers.is_order(r.get("building", "")) or Monument.form_of(r.get("building", "")) != "":
+	if r.get("home") != null or r.has("part") or r.has("change") or r.has("sheet") or r.has("real") or Mega.is_order(r.get("building", "")) or Movers.is_order(r.get("building", "")) or Monument.form_of(r.get("building", "")) != "":
 		return ""
 	var what: String = Gate.plain(str(r.for)).to_lower()
 	var kind: String = r.get("building", "")

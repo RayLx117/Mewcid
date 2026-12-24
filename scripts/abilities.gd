@@ -539,7 +539,7 @@ func from_data(d: Variant) -> void:
 				continue
 			node = VoxelPiece.new(design, Design.colors_of(one.recipe), 1)
 			node.place(design.order.size())
-			node.set_meta("size", Vector3(design.size) * Design.CUBE)
+			node.set_meta("size", design.metres())
 		node.position = Vector3(one.at[0], one.at[1], one.at[2])
 		node.rotation = Vector3(one.turn[0], one.turn[1], one.turn[2])
 		add_child(node)

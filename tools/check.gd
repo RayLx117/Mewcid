@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -93,6 +93,9 @@ func _run() -> void:
 		await _check_building(number)
 	if part in ["", "split"]:
 		await _check_split(number)
+	if part in ["", "sizes"]:
+		_check_reading_sizes()
+		await _check_sizes(number)
 	if part in ["", "belts"]:
 		await _check_belts(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "machines"]:
@@ -399,14 +402,14 @@ func _check_talking(number: int) -> void:
 	cat.agenda.list.clear()
 	cat.feelings.you.hurt = 0.0
 	for i in 30: # at some point it feels like it
-		t.now.goes_on("okay. i'll make a whale.", "whale", "make", "make")
+		t.now.goes_on("okay. i'll make a teapot.", "teapot", "make", "make")
 		say.call(cat, "a blue one")
 		if not cat.agenda.list.is_empty():
 			break
 	for i in 20:
 		if cat.agenda.now() == "piece":
 			break
-	_check(cat._with_you.colors_next == "tide" and cat._about == "whale", "a blue one, then: %s, %s" % [cat._about, cat._with_you.colors_next])
+	_check(cat._with_you.colors_next == "tide" and cat._about == "teapot", "a blue one, then: %s, %s" % [cat._about, cat._with_you.colors_next])
 	cat._about = ""
 	print("ok    what you say next belongs to it")
 	# You explain a word it doesn't know, and it can make that now.
@@ -1141,7 +1144,7 @@ func _check_carrying(number: int) -> void:
 		var before: int = t.lines.size()
 		t.lines.clear()
 		main.mind.doing = "rest"
-		t.hear("do you like owls")
+		t.hear("what would owls do on the moon") # what it can answer by itself never gets to the model
 		_check(t._reply.get("deed", "") in ["nothing", "look up"], "it does nothing you didn't ask for: %s" % t._reply, true)
 		live.call(80)
 		var says: Array = t.lines.filter(func(l: Array) -> bool: return l[0] == "it")
@@ -1246,7 +1249,7 @@ func _check_stacking(number: int) -> void:
 	all_right.call("as a tower")
 	_check(world.items_in(World.area_of(crate)).size() == 3 and not world.ground.is_free(World.area_of(crate)), "all on the ground of one", true)
 	# Tomorrow it still stands.
-	world.save(false)
+	world.save() # as when one leaves: it waits until the last one is written
 	await _close_world(main)
 	main = _open_world()
 	await process_frame
@@ -3742,6 +3745,25 @@ static func whistle() -> PackedByteArray:
 
 func _check_shapes() -> void:
 	var colors := ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"]
+	# A small box in a big ball: the ball is only the sky. And a box on a wide plate is a box.
+	var box := func(at: Vector3, big: Vector3) -> PackedVector3Array:
+		var mesh := BoxMesh.new()
+		mesh.size = big
+		mesh.subdivide_width = 3
+		return Transform3D(Basis.IDENTITY, at) * mesh.get_faces()
+	var ball := SphereMesh.new()
+	ball.radius = 9.0
+	ball.height = 18.0
+	var inside: PackedVector3Array = box.call(Vector3.ZERO, Vector3(2, 6, 1)) + box.call(Vector3(1, 0, 0), Vector3(3, 1, 1)) + box.call(Vector3(-1, 1, 0), Vector3(3, 1, 1)) + box.call(Vector3(0, 2, 0), Vector3(1, 1, 3))
+	var scene := {"points": inside + ball.get_faces(), "colors": PackedColorArray(), "spots": PackedVector2Array(), "which": PackedInt32Array(), "begins": PackedInt32Array([0, inside.size() / 3])}
+	ShapeReader._without_a_sky(scene)
+	_check(scene.points.size() == inside.size() and scene.begins.size() == 1, "what an artist put around a thing for the sky is left out")
+	var tower := Design.from_recipe(ShapeReader.from_triangles(box.call(Vector3(0, 4, 0), Vector3(2, 8, 2)) + box.call(Vector3(0, -0.1, 0), Vector3(14, 0.2, 14)), PackedColorArray(), "tower", colors))
+	_check(tower.size.y > 20 and tower.size.x < 12, "a tower on a wide plate is a tower: %s" % tower.size)
+	_check(ModelHunt.is_plain({"name": "x", "cubes": Design.packed({Vector3i.ZERO: 0, Vector3i.UP: 0}), "colors": colors}), "one color is plain", true)
+	for row: Array in [["trex", "T-Rex", true], ["dog", "Dog house", false], ["lamp", "Old Lamp [free download]", true], ["hot air balloon", "Hot Air Balloon - Low Poly", true], ["cat", "Caterpillar", false], ["guitar", "Guitar case", false]]:
+		_check((ModelHunt.fit(ModelShelf.words_of(row[0]), {"name": row[1]}, "") <= ModelHunt.GOOD) == row[2], "\"%s\" is %sa %s" % [row[1], "" if row[2] else "not ", row[0]], true)
+	print("ok    it takes the right one out of what a search finds")
 	var r := ShapeReader.from_model(pyramid(), "pyramid", colors)
 	_check(not r.is_empty(), "a 3D model becomes cubes " + ShapeReader.why_not)
 	if not r.is_empty():
@@ -4194,6 +4216,7 @@ func _check_lived(number: int) -> void:
 				longest[who.whose] = [l[1] * CatMind.STEP, l[0]]
 		if world.web.is_busy():
 			world.web._process(CatMind.STEP)
+		world.buildings.ways.live(CatMind.STEP) # lifts, or somebody waits for one forever
 		if i % 6000 == 0: # you come and go, and stand in the way
 			var at: Vector2 = main.mind._here() if you.randf() < 0.3 else world.ground.random_place(Vector2.ZERO, 24.0, you)
 			main.player.position = Vector3(at.x, 0, at.y)
@@ -5231,6 +5254,107 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 # --- He can't choose --------------------------------------------------------------------------
+
+## How big things really are: what a text says about it, and what that makes of it here.
+func _check_reading_sizes() -> void:
+	for row: Array in [
+			["lighthouse", "The lighthouse stands 30 metres tall. Most lighthouses are between 10 and 45 m (33 and 148 ft) tall. The light is visible for 20 nautical miles. The tallest lighthouse in the world is 133 m tall.", 15.0, 32.0],
+			["windmill", "Windmills in the Netherlands typically have a height of 25 metres. The sails have a span of 28 m. The record is held by De Noord, 33.3 m high.", 24.0, 28.5],
+			["teapot", "Capacity 1.2 litres. The teapot is 15 cm high and 24 cm wide.", 0.14, 0.25],
+			["giraffe", "Fully grown giraffes stand 4.3–5.7 m (14–19 ft) tall. The tongue is about 45 cm (18 in) long. A newborn giraffe is about 1.8 m tall.", 4.2, 5.8],
+			["blue whale", "Adult blue whales are typically 24 to 27 metres long. They dive to 500 m depth. A blue whale weighs up to 199 t.", 24.0, 27.0],
+			["coffee mug", "The average coffee mug is 3.75 inches tall with a diameter of 3 inches.", 0.07, 0.1]]:
+		var s := SizeSense.read(row[1], row[0])
+		_check(not s.is_empty() and SizeSense.is_sound(s) and s.m >= row[2] and s.m <= row[3], "a %s is %s" % [row[0], SizeSense.told(s) if not s.is_empty() else "of no size"])
+	_check(SizeSense.read("The samurai were the nobility from the late 12th century until 1876. The castle is 40 km away.", "samurai").is_empty(), "and what says nothing about it isn't taken for a size", true)
+	var last := 0.0
+	for m in [0.01, 0.1, 0.5, 1.2, 3.0, 12.0, 24.0, 60.0, 300.0]:
+		_check(SizeSense.here(m) > last and SizeSense.here(m) >= SizeSense.LEAST, "%s m are %.1f m here" % [m, SizeSense.here(m)], true)
+		last = SizeSense.here(m)
+	_check(RealThing.wants_small("make me a tiny lighthouse") and not RealThing.wants_small("make me a lighthouse"), "a tiny one is a tiny one", true)
+
+
+## A tower with a roof on a lot of water, and a balloon that belongs to nothing.
+static func tower_at_sea(with_balloon := false) -> PackedByteArray:
+	var all := PackedVector3Array()
+	for row: Array in [[Vector3(0, 10, 0), Vector3(4, 20, 4)], [Vector3(0, 21, 0), Vector3(6, 2, 6)], [Vector3(0, -0.25, 0), Vector3(30, 0.5, 30)]] + ([[Vector3(9, 30, 0), Vector3(5, 5, 5)]] if with_balloon else []):
+		var mesh := BoxMesh.new()
+		mesh.size = row[1]
+		all.append_array(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO) * (Transform3D(Basis.IDENTITY, row[0]) * mesh.get_faces())) # in such files z is up
+	var out := PackedByteArray()
+	out.resize(84)
+	out.encode_u32(80, all.size() / 3)
+	for t in all.size() / 3:
+		var one := PackedByteArray()
+		one.resize(50)
+		for k in 3:
+			for axis in 3:
+				one.encode_float(12 + k * 12 + axis * 4, all[t * 3 + k][axis])
+		out.append_array(one)
+	return out
+
+
+## "Make me a lighthouse": they find out how big that is, and he builds it that big, out of thousands of blocks.
+func _check_sizes(number: int) -> void:
+	seed(number)
+	_clear_folder()
+	var colors := ["c4523f", "e08a58", "ecc07c", "8e3c4c", "5f9160", "98ba6c"]
+	var fine := ShapeReader.fine(tower_at_sea(), colors, 80, RealThing.MOST)
+	_check(not fine.is_empty() and fine.size[1] > 70 and fine.size[0] < 30 and fine.flies == 0.0 and Design.unpacked(fine.cubes, Monument.CUBES).size() > 3000, "a tower in the sea is a tower, a lot finer than before: %s" % [fine.get("size")])
+	var strange := ShapeReader.fine(tower_at_sea(true), colors, 80, RealThing.MOST)
+	_check(not ModelHunt._is_good(strange) and strange.flies > 0.05, "and it sees when a part of it hangs in the air (%.2f)" % strange.get("flies", 0.0))
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.arrive()
+	var his: CatMind = world.friend
+	his.with_pictures = false
+	his.set_process(false)
+	_live(world, mind, func() -> bool: return not his.architect.is_beginning(), 5400.0)
+	Services.pretended = {"file": func(address: String) -> PackedByteArray:
+			return tower_at_sea() if address.begins_with(ModelShelf.FILES) or address.begins_with(ModelHunt.STORE) else PackedByteArray(),
+		"article": func(about: String) -> Dictionary:
+			return {"text": "A lighthouse is a tower. Most lighthouses are about 20 metres tall."} if about.to_lower() == "lighthouse" else {},
+		"sketch": func(about: String) -> Dictionary:
+			return {"models": [{"uid": "a".repeat(32), "name": about, "likes": 5.0, "faces": 900.0, "shelves": [], "credit": "Somebody on Sketchfab, CC BY"}]},
+		"there": func(about: String) -> Dictionary:
+			var files := {}
+			for uid in about.split(","):
+				files[uid] = ["glbs/000-007/%s.glb" % uid, 50000.0]
+			return {"files": files}}
+	ModelHunt.nothing.clear()
+	StandInBrowser.more = {"lighthouse": ["Tower that shows ships the way", "A lighthouse is a tower with a lamp on top. A lighthouse shows ships the way at night. Most lighthouses are about 20 metres tall."],
+		"teapot": ["Pot for tea", "A teapot is a pot for making tea. A teapot has a handle. The teapot is usually 15 cm high."]}
+	var his_one := func() -> Array: return world.buildings.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).get("work", {}).get("real") == true)
+	var surfs := func(until: Callable) -> Callable: return func() -> bool:
+		if world.web.is_busy():
+			world.web._process(CatMind.STEP)
+		return until.call()
+	mind.talking.hear("make me a lighthouse")
+	var took := _live(world, mind, surfs.call(func() -> bool: return not his_one.call().is_empty() and his_one.call()[0].phase in ["open", "done"]), 7200.0)
+	var name := Cards.named("lighthouse")
+	var b: Dictionary = his_one.call()[0] if not his_one.call().is_empty() else {}
+	_check(SizeSense.of(name).get("from") == "read" and absf(SizeSense.of(name).get("m", 0.0) - 20.0) < 1.0, "it read how big a lighthouse is: %s" % SizeSense.of(name))
+	_check(not b.is_empty() and Buildings.plan_of(b).work.tall > 15.0 and b.phase in ["open", "done"], "\"make me a lighthouse\": he built one that is %.0f m high, after %.0f minutes. %s, requests %s" % [Buildings.plan_of(b).work.tall if not b.is_empty() else 0.0, took / 60.0, b.get("phase", "nothing"), world.buildings.requests])
+	if not b.is_empty():
+		var many := Blueprint.blocks(Buildings.plan_of(b)).size()
+		_check(many > 700 and many < RealThing.MOST + 900, "out of %d blocks" % many)
+		_check(Blueprint.is_sound(JSON.parse_string(JSON.stringify(Buildings.plan_of(b)))), "and it can be saved", true)
+	mind.talking.hear("make me a teapot")
+	var pots := func() -> Array: return world.items.filter(func(i: Dictionary) -> bool: return i.type == "piece" and World.name_of(i) == Cards.named("teapot") and not i.has("making") and not i.has("left"))
+	took = _live(world, mind, surfs.call(func() -> bool: return not pots.call().is_empty()), 5400.0)
+	_check(not pots.call().is_empty(), "the teapot it makes itself, after %.0f minutes" % (took / 60.0))
+	if not pots.call().is_empty():
+		var d := World.design_of(pots.call()[0].recipe)
+		_check(d.cube < Design.CUBE and maxf(d.metres().y, maxf(d.metres().x, d.metres().z)) < 1.1 and d.cells.size() > 300, "small, and with everything on it: %s cubes of %.1f cm" % [d.size, d.cube * 100.0])
+		_check(World.is_sound(JSON.parse_string(JSON.stringify(pots.call()[0]))), "it can be saved, too", true)
+	Services.pretended = {}
+	StandInBrowser.more = {}
+	await _close_world(main)
+
 
 func _check_split(number: int) -> void:
 	_check(Split.which("the second one", ["dome", "flat roof"]) == 1 and Split.which("take the first", ["dome", "flat roof"]) == 0 and Split.which("i like the dome more", ["dome, higher", "flat roof"]) == 0 and Split.which("purple", ["dome", "flat roof"]) == -1, "he understands which one you mean")
@@ -6586,6 +6710,20 @@ func _check_mega(number: int) -> void:
 	world = main.world
 	megas = world.buildings.list.filter(is_mega)
 	_check(megas.size() == 1 and megas[0].name == name and megas[0].phase == "done" and Mega.is_sound(Buildings.plan_of(megas[0])), "it still stands after loading")
+	# Two want the same lift, each on another floor.
+	var ways := world.buildings.ways
+	var lift := {"of": -1, "at": Vector2(900, 900), "stops": [0.0, 12.0, 24.0], "y": 12.0, "goes_to": 1, "waits": 0.0, "node": null, "up": true, "turns": false}
+	ways.lifts.append(lift)
+	var got_it := {}
+	for i in 60 * 30:
+		for one: Array in [["cat", 0.0], ["raccoon", 24.0]]:
+			if not got_it.has(one[0]):
+				ways.call_lift(lift, one[1], one[0])
+				if absf(lift.y - one[1]) < 0.05:
+					got_it[one[0]] = i / 30.0
+		ways.live(1.0 / 30.0)
+	ways.lifts.erase(lift)
+	_check(got_it.size() == 2, "a lift two of them want comes to both: %s" % got_it)
 	# Without corners, and out of anything.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
@@ -7014,6 +7152,7 @@ func _live(world: World, mind: CatMind, until: Callable, most: float) -> float:
 		if world.friend:
 			world.friend.tick(CatMind.STEP)
 		world.buildings.machines.live(CatMind.STEP)
+		world.buildings.ways.live(CatMind.STEP)
 		time += CatMind.STEP
 	return time
 

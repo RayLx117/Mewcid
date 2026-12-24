@@ -39,6 +39,7 @@ const LINES := {
 	"roll_drawer": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=categorymembers&cmprop=title&cmtype=page%7Csubcat&cmlimit=400&cmtitle=Category:{0}&cmstartsortkeyprefix={1}", 7.0],
 	"roll_known": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&sites=enwiki&props=descriptions%7Csitelinks&languages=en&titles={0}", 7.0],
 	"roll_day": ["https://en.wikipedia.org/api/rest_v1/feed/featured/{0}", 0.0],
+	"article": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles={0}", 30.0],
 	"tunes": ["https://thesession.org/tunes/search?format=json&q={0}", 30.0],
 	"tune": ["https://thesession.org/tunes/{0}?format=json", 30.0],
 }
@@ -384,6 +385,10 @@ static func read(need: String, said: Variant) -> Dictionary:
 	if need.begins_with("roll_"):
 		return Roller.read(need, said)
 	match need:
+		"article": # what an encyclopedia says about it, only the words
+			for p: Dictionary in _list(_dict(said, "query"), "pages"):
+				if p.get("extract") is String and p.extract.length() > 40:
+					return {"text": p.extract.left(40000)}
 		"weather", "sea":
 			var now := _dict(said, "current")
 			for row: Array in [["wind", "wind_speed_10m"], ["rain", "precipitation"], ["heat", "temperature_2m"], ["clouds", "cloud_cover"], ["from", "wind_direction_10m"], ["waves", "wave_height"], ["tide", "sea_level_height_msl"]]:

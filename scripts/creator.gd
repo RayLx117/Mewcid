@@ -387,7 +387,7 @@ func question(a: Dictionary) -> String:
 		out += "With: %s\n" % a.on
 		for item in _world.items:
 			if item.type == "piece" and Abilities.is_a(World.name_of(item), a.on) and item.has("recipe"):
-				var size := Vector3(World.design_of(item.recipe).size) * Design.CUBE
+				var size := World.design_of(item.recipe).metres()
 				out += "The one they built is %.1f m wide, %.1f high and %.1f long. Its front looks to -Z.\n" % [size.x, size.y, size.z]
 				break
 	if a.get("words", "") != "":

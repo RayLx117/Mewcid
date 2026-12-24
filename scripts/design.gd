@@ -14,7 +14,7 @@ extends RefCounted
 
 ## Or, for shapes from outside: "cubes": rows of cubes, packed into one text, see packed().
 
-const CUBE := 0.1 # metres
+const CUBE := 0.1 # metres, for whatever nobody knows the real size of, see size_sense.gd
 const MAX_SIZE := Vector3i(25, 30, 25)
 const MIN_CUBES := 12
 const MAX_CUBES := 6000
@@ -26,12 +26,14 @@ var low := Vector3i.ZERO
 var size := Vector3i.ZERO
 var problem := ""               # empty if it can be built
 var exact := false              # its colors are meant just so
+var cube := CUBE                # how big its cubes are. A teapot has small ones
 
 
 static func from_recipe(recipe: Dictionary) -> Design:
 	var d := Design.new()
 	d.title = str(recipe.get("name", "thing")).left(40)
 	d.exact = _yes(recipe.get("exact"))
+	d.cube = clampf(_number(recipe.get("cube"), CUBE), 0.02, 0.2)
 	if recipe.get("cubes") is String: # something from outside, cube by cube
 		d.cells = unpacked(recipe.cubes)
 		d._finish()
@@ -73,15 +75,15 @@ static func packed(from: Dictionary) -> String:
 	return Marshalls.raw_to_base64(bytes)
 
 
-static func unpacked(text: String) -> Dictionary:
+static func unpacked(text: String, most := MAX_CUBES * 2) -> Dictionary:
 	var out := {}
-	if text.length() > 60000:
+	if text.length() > most * 5:
 		return out
 	var bytes := Marshalls.base64_to_raw(text)
 	for i in range(0, bytes.size() - 4, 5):
 		for k in mini(bytes[i + 3], MAX_SIZE.x * 2):
 			out[Vector3i(bytes[i] - 64 + k, bytes[i + 1] - 64, bytes[i + 2] - 64)] = mini(bytes[i + 4], 5)
-		if out.size() > MAX_CUBES * 2:
+		if out.size() > most:
 			break
 	return out
 
@@ -287,7 +289,11 @@ static func _biggest_piece(from: Dictionary) -> Dictionary:
 
 ## Metres, before turning.
 func footprint() -> Vector2:
-	return Vector2(size.x, size.z) * CUBE
+	return Vector2(size.x, size.z) * cube
+
+
+func metres() -> Vector3:
+	return Vector3(size) * cube
 
 
 ## One big cube for every few small ones: [middle in metres, how big, color number] each.
@@ -302,12 +308,12 @@ func coarse(step: int) -> Array:
 	for p: Vector3i in votes:
 		if votes[p][0] >= step:
 			var mid := (Vector3(p) + Vector3.ONE * 0.5) * step - Vector3(size.x, 0, size.z) * 0.5
-			out.append([mid * CUBE, step * CUBE, votes[p][1]])
+			out.append([mid * cube, step * cube, votes[p][1]])
 	return out
 
 
 func height() -> float:
-	return size.y * CUBE
+	return size.y * cube
 
 
 func _add_part(part: Dictionary, side: float) -> void:

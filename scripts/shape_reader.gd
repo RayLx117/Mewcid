@@ -124,7 +124,7 @@ static func _glb(bytes: PackedByteArray) -> Dictionary:
 		if str(needed).contains("draco") or str(needed).contains("meshopt"):
 			why_not = "It's folded up too tightly. I don't know how to unfold it."
 			return {}
-	var out := {"points": PackedVector3Array(), "colors": PackedColorArray(), "spots": PackedVector2Array(), "which": PackedInt32Array(), "looks": []}
+	var out := {"points": PackedVector3Array(), "colors": PackedColorArray(), "spots": PackedVector2Array(), "which": PackedInt32Array(), "looks": [], "begins": PackedInt32Array()}
 	var total := 0
 	for m in _all(plan, "meshes"):
 		for p in _all(m, "primitives"):
@@ -139,7 +139,62 @@ static func _glb(bytes: PackedByteArray) -> Dictionary:
 		roots = first if first is Array else []
 	for n: Variant in roots:
 		_node(plan, data, int(_n(n, -1)), Transform3D.IDENTITY, 0, out)
+	_without_a_sky(out)
 	return out
+
+
+## Some put a ball or a box around what they made, for the sky or the air. From outside one would only see that.
+static func _without_a_sky(out: Dictionary) -> void:
+	var points: PackedVector3Array = out.points
+	for turn in 2:
+		var begins: PackedInt32Array = out.begins
+		if begins.size() < 2:
+			return
+		var boxes: Array[AABB] = []
+		for k in begins.size():
+			var to := begins[k + 1] if k + 1 < begins.size() else points.size() / 3
+			var box := AABB(points[begins[k] * 3], Vector3.ZERO)
+			for i in range(begins[k] * 3, to * 3):
+				box = box.expand(points[i])
+			boxes.append(box)
+		var sky := -1
+		for k in begins.size():
+			var others := AABB()
+			for o in begins.size():
+				if o != k:
+					others = boxes[o] if others.size == Vector3.ZERO else others.merge(boxes[o])
+			var to := begins[k + 1] if k + 1 < begins.size() else points.size() / 3
+			if not boxes[k].grow(boxes[k].size.length() * 0.01).encloses(others) or to - begins[k] < 12:
+				continue
+			# Is every bit of it just as far from the middle?
+			var middle := boxes[k].get_center()
+			var sum := 0.0
+			var squares := 0.0
+			var many := 0
+			for i in range(begins[k] * 3, to * 3, maxi((to - begins[k]) / 400, 1)):
+				var far := ((points[i] - middle) / boxes[k].size.max(Vector3.ONE * 1e-6)).length()
+				sum += far
+				squares += far * far
+				many += 1
+			var mean := sum / many
+			if sqrt(maxf(squares / many - mean * mean, 0.0)) < mean * 0.05:
+				sky = k
+				break
+		if sky < 0:
+			return
+		var from := begins[sky]
+		var end := begins[sky + 1] if sky + 1 < begins.size() else points.size() / 3
+		if points.size() / 3 - (end - from) < 100: # there's hardly anything else
+			return
+		points = points.slice(0, from * 3) + points.slice(end * 3)
+		out.points = points
+		out.spots = out.spots.slice(0, from * 3) + out.spots.slice(end * 3)
+		out.colors = out.colors.slice(0, from) + out.colors.slice(end)
+		out.which = out.which.slice(0, from) + out.which.slice(end)
+		begins.remove_at(sky)
+		for k in range(sky, begins.size()):
+			begins[k] -= end - from
+		out.begins = begins
 
 
 static func _node(plan: Dictionary, data: PackedByteArray, index: int, over: Transform3D, deep: int, out: Dictionary) -> void:
@@ -243,6 +298,7 @@ static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, h
 	var joints := _column(plan, data, p.attributes.get("JOINTS_0"), 4) if not bones.is_empty() else PackedFloat32Array()
 	var pull := _column(plan, data, p.attributes.get("WEIGHTS_0"), 4) if not joints.is_empty() else PackedFloat32Array()
 	var by_bone := joints.size() == count * 4 and pull.size() == count * 4
+	var first: int = out.points.size() / 3
 	for i in range(0, order.size() - 2, 3 * int(out.skip)):
 		if maxi(order[i], maxi(order[i + 1], order[i + 2])) >= count or mini(order[i], mini(order[i + 1], order[i + 2])) < 0:
 			continue
@@ -268,6 +324,8 @@ static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, h
 		color.a = 1.0
 		out.colors.append(color)
 		out.which.append(on_it)
+	if out.points.size() / 3 > first:
+		out.begins.append(first)
 
 
 ## What color is a material? {"flat", "picture", "set": which places on the picture, "holes": may parts of it be see-through, "unseen"}
@@ -290,7 +348,7 @@ static func _look_of(plan: Dictionary, data: PackedByteArray, which: int, had: D
 		out.flat = Color(c[0], c[1], c[2]).linear_to_srgb()
 		out.flat.a = 1.0
 	out.holes = m.get("alphaMode") in ["MASK", "BLEND"]
-	if m.get("alphaMode") == "BLEND" and not c.is_empty() and c[3] < 0.12: # glass, or a shadow somebody put under it
+	if m.get("alphaMode") == "BLEND" and not c.is_empty() and c[3] < 0.3: # glass, or a shadow somebody put under it
 		out.unseen = true
 	# What glows, and is black otherwise, has the color it glows in.
 	var glow := _numbers(m.get("emissiveFactor"), 3)
@@ -449,16 +507,170 @@ static func _count_of(plan: Dictionary, index: Variant) -> float:
 
 ## skin: where every corner lies on which picture, for models that have some (see _glb).
 static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array, skin := {}) -> Dictionary:
-	var sums := _cubes_of(points, tints, skin, -INF)
+	var sums := _without_plate(points, tints, skin)
 	if sums.is_empty():
 		why_not = "There was nothing in it."
 		return {}
+	return _finished(sums.cells, name, colors)
+
+
+static func _without_plate(points: PackedVector3Array, tints: PackedColorArray, skin: Dictionary) -> Dictionary:
+	var sums := _cubes_of(points, tints, skin, -INF)
+	if sums.is_empty():
+		return sums
 	var plate := _plate(sums.cells)
 	if plate > 0: # it stands on something flat that is much wider. Without that there is more of it to see
-		var whole := _cubes_of(points, tints, skin, sums.low + (plate - 0.45) / sums.by)
+		var above: float = sums.low + (plate - 0.45) / sums.by
+		var whole := _cubes_of(points, tints, skin, above)
 		if not whole.is_empty() and whole.cells.size() > 60:
-			sums = whole
-	return _finished(sums.cells, name, colors)
+			whole.above = above
+			return whole
+	return sums
+
+
+## The same for something that gets as big as it really is: a lot finer, and only what one sees from outside. long: cubes along its
+## longest side. most: blocks it may take, see Monument.rows. {"cubes", "colors", "size"}, or {}.
+static func fine(bytes: PackedByteArray, colors: Array, long: int, most: int) -> Dictionary:
+	var got := triangles_of(bytes)
+	if got.is_empty() or got.points.is_empty():
+		return {}
+	var points: PackedVector3Array = _broadside(got.points)
+	var above: float = _without_plate(points, got.colors, got).get("above", -INF)
+	for attempt in 5:
+		var sums := _cubes_of(points, got.colors, got, above, Vector2(long, long))
+		if sums.is_empty():
+			return {}
+		var cells := _only_outside(_off_the_ground(sums.cells))
+		var flies := _drop_loose(cells)
+		if cells.size() < 60:
+			return {}
+		var six := colors
+		var painted := _painted(cells, colors)
+		six = painted.colors
+		var many := Monument.rows(painted.cells).size()
+		if many <= most and painted.cells.size() < Monument.CUBES:
+			var low := Vector3i.MAX
+			var top := Vector3i.MIN
+			for c: Vector3i in painted.cells:
+				low = low.min(c)
+				top = top.max(c)
+			var down := {}
+			for c: Vector3i in painted.cells:
+				down[c - Vector3i((low.x + top.x) / 2, low.y, (low.z + top.z) / 2)] = painted.cells[c]
+			var size := top - low + Vector3i.ONE
+			return {"cubes": Design.packed(down), "colors": six, "size": [size.x, size.y, size.z], "flies": flies, "many": down.size()}
+		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
+	return {}
+
+
+## What air from outside gets to. What is in there, floors, engines and all, nobody would see.
+static func _only_outside(cells: Dictionary) -> Dictionary:
+	var low := Vector3i.MAX
+	var high := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = low.min(c)
+		high = high.max(c)
+	low -= Vector3i.ONE
+	high += Vector3i.ONE
+	var wide := high - low + Vector3i.ONE
+	var seen := PackedByteArray()
+	seen.resize(wide.x * wide.y * wide.z)
+	for c: Vector3i in cells:
+		var p := c - low
+		seen[p.x + wide.x * (p.y + wide.y * p.z)] = 2
+	var steps := PackedInt32Array([1, -1, wide.x, -wide.x, wide.x * wide.y, -wide.x * wide.y])
+	var todo := PackedInt32Array([0])
+	seen[0] = 1
+	var out := {}
+	while not todo.is_empty():
+		var at := todo[todo.size() - 1]
+		todo.resize(todo.size() - 1)
+		var x := at % wide.x
+		var y := (at / wide.x) % wide.y
+		var z := at / (wide.x * wide.y)
+		for k in 6:
+			if k == 0 and x == wide.x - 1 or k == 1 and x == 0 or k == 2 and y == wide.y - 1 or k == 3 and y == 0 or k == 4 and z == wide.z - 1 or k == 5 and z == 0:
+				continue
+			var n := at + steps[k]
+			if seen[n] == 0:
+				seen[n] = 1
+				todo.append(n)
+			elif seen[n] == 2:
+				seen[n] = 3
+				var c := Vector3i(n % wide.x, (n / wide.x) % wide.y, n / (wide.x * wide.y)) + low
+				out[c] = cells[c]
+	return out
+
+
+## Crumbs beside it go. What's bigger than a crumb belongs to it, even if one can't see what holds it: how much of the whole that is,
+## 0 to 1. A wheel far up in the air means that something about this model is wrong.
+static func _drop_loose(cells: Dictionary) -> float:
+	var seen := {}
+	var groups := []
+	var most := 0
+	for start: Vector3i in cells.keys():
+		if seen.has(start):
+			continue
+		var group: Array[Vector3i] = [start]
+		seen[start] = true
+		var i := 0
+		var low := start.y
+		while i < group.size():
+			var at := group[i]
+			i += 1
+			low = mini(low, at.y)
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					for z in range(-1, 2):
+						var n := at + Vector3i(x, y, z)
+						if not seen.has(n) and cells.has(n):
+							seen[n] = true
+							group.append(n)
+		groups.append([group, low])
+		most = maxi(most, group.size())
+	var all := cells.size()
+	var ground := 1 << 30
+	for g: Array in groups:
+		if g[0].size() >= maxi(all / 40, 4):
+			ground = mini(ground, g[1])
+	var flies := 0
+	for g: Array in groups:
+		if g[0].size() < maxi(all / 40, 4):
+			for c: Vector3i in g[0]:
+				cells.erase(c)
+		elif g[0].size() < most and g[1] > ground + 1:
+			flies += g[0].size()
+	return float(flies) / maxi(all, 1)
+
+
+## A sea around a lighthouse, a meadow under a mill: flat, and a lot wider than what stands on it. That's not it.
+static func _off_the_ground(cells: Dictionary) -> Dictionary:
+	var rows := {}
+	var top := 0
+	var bottom := 1 << 30
+	for c: Vector3i in cells:
+		var at := Vector2i(c.x, c.z)
+		var r: Array = rows.get(c.y, [at, at, 0])
+		rows[c.y] = [at.min(r[0]), at.max(r[1]), r[2] + 1]
+		top = maxi(top, c.y)
+		bottom = mini(bottom, c.y)
+	var cut := bottom
+	var over := Vector2i.ZERO # how wide it is from here up
+	for y in range(top, bottom - 1, -1):
+		if not rows.has(y):
+			continue
+		var wide: Vector2i = rows[y][1] - rows[y][0] + Vector2i.ONE
+		if y - bottom < (top - bottom) * 0.22 and top - y > maxi(over.x, over.y) * 0.45 and wide.x * wide.y > over.x * over.y * 2.2 and rows[y][2] > wide.x * wide.y * 0.35:
+			cut = y + 1
+			break
+		over = over.max(wide)
+	if cut == bottom:
+		return cells
+	var out := {}
+	for c: Vector3i in cells:
+		if c.y >= cut:
+			out[c] = cells[c]
+	return out if out.size() > 60 else cells
 
 
 ## Layers of a plate it stands on, or 0. A hat has a brim, too, but isn't tall on top of it.
@@ -489,15 +701,21 @@ static func _plate(cells: Dictionary) -> int:
 
 
 ## {"cells": cell -> [sum of colors, how many], "low": where its bottom is, "by": cubes for each step of the model}
-static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin: Dictionary, above: float) -> Dictionary:
+static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin: Dictionary, above: float, room := Vector2(WIDE, TALL)) -> Dictionary:
 	# Its real size, leaving out points that lie astray.
 	var box := AABB()
 	var begun := false
-	for p in points:
-		if p.is_finite() and p.length_squared() < 1e18 and p.y >= above:
+	for i in points.size():
+		var p := points[i]
+		if p.y < above: # does the rest of it reach over the edge?
+			var k := i - i % 3
+			if k + 2 >= points.size() or maxf(points[k].y, maxf(points[k + 1].y, points[k + 2].y)) < above:
+				continue
+			p.y = above
+		if p.is_finite() and p.length_squared() < 1e18:
 			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
 			begun = true
-	var longest := maxf(maxf(box.size.x, box.size.z) / WIDE, box.size.y / TALL)
+	var longest := maxf(maxf(box.size.x, box.size.z) / room.x, box.size.y / room.y)
 	if not begun or longest <= 0.0:
 		return {}
 	var middle := box.position + Vector3(box.size.x * 0.5, 0.0, box.size.z * 0.5)
@@ -522,11 +740,11 @@ static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin:
 			holes = skin.looks[which[i / 3]].holes
 		var along := ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.6)
 		var across := ceili(b.distance_to(c) / 0.6)
-		along = clampi(along, 1, 80)
+		along = clampi(along, 1, 80 if room.x < 30.0 else 180)
 		for u in along + 1:
 			var one := a.lerp(b, float(u) / along)
 			var two := a.lerp(c, float(u) / along)
-			var steps := clampi(ceili(across * float(u) / along), 0, 80)
+			var steps := clampi(ceili(across * float(u) / along), 0, 80 if room.x < 30.0 else 180)
 			for v in steps + 1:
 				var at := one.lerp(two, float(v) / maxf(steps, 1.0))
 				if at.y < -0.5:
@@ -556,6 +774,17 @@ static func _finished(sums: Dictionary, name: String, colors: Array) -> Dictiona
 	if sums.size() < Design.MIN_CUBES:
 		why_not = "It came out as a speck."
 		return {}
+	var painted := _painted(sums, colors)
+	var cells: Dictionary = painted.cells
+	_fill_inside(cells)
+	var out := Design.settled(cells, name, painted.colors)
+	if out.is_empty():
+		why_not = "It wouldn't stand up."
+	return out
+
+
+## {"cells": cell -> which color, "colors": six of them}
+static func _painted(sums: Dictionary, colors: Array) -> Dictionary:
 	var tinted: bool = sums.values()[0][0].a > 0.0
 	var seen: Array[Color] = []
 	var tones := {}
@@ -586,11 +815,7 @@ static func _finished(sums: Dictionary, name: String, colors: Array) -> Dictiona
 	else: # bands, from the ground up
 		for c: Vector3i in sums:
 			cells[c] = clampi(int(float(c.y) / (top + 1) * 4.0), 0, 3)
-	_fill_inside(cells)
-	var out := Design.settled(cells, name, six)
-	if out.is_empty():
-		why_not = "It wouldn't stand up."
-	return out
+	return {"cells": cells, "colors": six}
 
 
 ## Every cube a bit like the ones around it, so there are surfaces and no speckles. Where two colors really meet, they stay apart.

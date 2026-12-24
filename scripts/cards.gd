@@ -80,6 +80,17 @@ static func act_of(name: String) -> Dictionary:
 
 ## A recipe for it that stands up and fits. It never comes out quite the same twice.
 static func recipe(name: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	var out := _recipe(name, rng)
+	if not SizeSense.of(name).is_empty():
+		var d := World.design_of(out)
+		var cube := SizeSense.cube_of(name, d.size) if d.problem == "" else Design.CUBE
+		if cube != Design.CUBE:
+			out = out.duplicate()
+			out.cube = cube
+	return out
+
+
+static func _recipe(name: String, rng: RandomNumberGenerator = null) -> Dictionary:
 	if is_born(name):
 		return StarterDesigns.varied(rng, [], name) if rng else StarterDesigns.named(name)
 	var c := of(name)
@@ -254,7 +265,9 @@ static func scraps_are_sound(s: Variant) -> bool:
 		return false
 	if s.has("word") and not (s.word is Array and s.word.size() == 2 and s.word.all(func(v: Variant) -> bool: return v is String and v.length() >= 2 and v.length() <= 24 and Gate.kind_words(v))):
 		return false
-	for key: String in ["file", "news"]:
+	if s.has("big") and not SizeSense.is_sound(s.big):
+		return false
+	for key: String in ["file", "news", "model"]:
 		if s.has(key) and not (s[key] is String and s[key].begins_with("https://") and s[key].length() < 500):
 			return false
 	return not s.has("solid") or (s.solid is Dictionary and s.solid.get("cubes") is String and s.solid.get("colors") is Array and s.solid.colors.size() == 6 and s.solid.get("name") is String)

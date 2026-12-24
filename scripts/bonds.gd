@@ -119,7 +119,7 @@ func go(item: Dictionary, other: Dictionary) -> Small:
 		s.look.placed = design.order.size()
 		s.look._body.collision_layer = 0
 		s.look._body.collision_mask = 0
-		s.look.scale = Vector3.ONE * TALL / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * Design.CUBE)
+		s.look.scale = Vector3.ONE * TALL / (maxi(design.size.y, maxi(design.size.x, design.size.z)) * design.cube)
 		s.add_child(s.look)
 	var from := _edge(s.home, World.spot_of(s.to))
 	s.position = Vector3(from.x, s.over, from.y)

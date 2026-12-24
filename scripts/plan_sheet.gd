@@ -83,10 +83,23 @@ static func _giant(recipe: Dictionary, name: String, tall: float, rng: RandomNum
 	if maxf(size.x, size.z) * by > SPAN * 2.0:
 		return {}
 	work.spread = [snappedf(size.x * by * 0.5, 0.01), snappedf(size.z * by * 0.5, 0.01)]
-	var plan := _empty("garden", 0.0, 0.0, Design.colors_of(recipe), rng)
+	return _around(work, Design.colors_of(recipe), rng)
+
+
+## The place it stands on.
+static func _around(work: Dictionary, colors: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var plan := _empty("garden", 0.0, 0.0, colors, rng)
 	var wide := Monument.tiles(work).x * Halls.TILE
 	plan.merge({"area": [-wide * 0.5, -wide * 0.5, wide, wide], "openings": [[0.0, wide * 0.5 + 0.5]], "style": Monument.STYLE, "grown": 1.0, "work": work}, true)
 	return plan
+
+
+## The sheet for a work somebody has worked out already, see real_thing.gd.
+static func of_work(work: Dictionary, name: String, colors: Array) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = name.hash()
+	var paint: Array = colors.map(func(c: Variant) -> Color: return Color(str(c)))
+	return FRESH.duplicate(true).merged({"as": "giant", "kind": called(name), "colors": paint.map(func(c: Color) -> String: return c.to_html(false)), "seed": absi(name.hash()) % 97, "next": _around(work, paint, rng)}, true)
 
 
 ## One can walk into it, and it has the shape and the colors of the thing.
@@ -159,7 +172,7 @@ static func placed(item: Dictionary, middle: Vector2, side: int) -> Dictionary:
 ## Quarter turns, from +x to +z, as the sides are counted.
 static func _turned(cubes: String, quarter: int) -> String:
 	var out := {}
-	var from := Design.unpacked(cubes)
+	var from := Design.unpacked(cubes, Monument.CUBES)
 	for c: Vector3i in from:
 		var p := c
 		for i in quarter:
@@ -178,7 +191,7 @@ static func blocks_of(item: Dictionary) -> Array:
 	var design := World.design_of(item.recipe)
 	var paint := VoxelPiece.choose_colors(design, colors_of(item), int(item.seed))
 	for c in design.order:
-		Blueprint._add(out, 5, VoxelPiece._corner(design, c) + Vector3.ONE * Design.CUBE * 0.5, Vector3.ONE * Design.CUBE, paint[c], 0.85)
+		Blueprint._add(out, 5, VoxelPiece._corner(design, c) + Vector3.ONE * design.cube * 0.5, Vector3.ONE * design.cube, paint[c], 0.85)
 	return out
 
 

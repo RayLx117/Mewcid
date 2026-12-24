@@ -124,7 +124,7 @@ static func colors_of(item: Dictionary) -> Array:
 
 static func big_of(item: Dictionary) -> Vector3:
 	if item.get("type", "") == "piece" and item.has("recipe"):
-		return Vector3(World.design_of(item.recipe).size) * Design.CUBE
+		return World.design_of(item.recipe).metres()
 	return Stacking.size_of(item)
 
 
