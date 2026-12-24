@@ -188,8 +188,12 @@
 = okay, wait here. i'll find something.|hm, let me look.
 [not like that;looks wrong;something wrong with it;matter with it]
 = oh. what's wrong with it?|okay. how should it look?
-[try again;like this]
-= okay, i'll try again.|okay! like this?
+[try again]
+= okay, i'll try again.|okay! i'll do it better this time.
+[like this]
+= yes, exactly.|okay! like this?
+[i like that]
+= me too!|yay! i'm happy you like it.|i like it, too!
 [maybe;not sure;not decided]
 = okay. tell me when you know.|you don't have to know now.
 [whatever;i do not care;not my worry]

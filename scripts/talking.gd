@@ -975,6 +975,13 @@ func hear(text: String, the_rest := false) -> void:
 		f.feel("we played a game with words", {"joy": 0.06, "company": 0.08}, "")
 		_later(f.pick(played[0]), played[1], "nothing", "", 0.5, {"kind": "talk"})
 		return
+	if not now.is_open() and not _m.plain._is_fresh() and YourWords._has("^(?:but |and |oh |um+ )*(?:why|why not|how come|what for|why though)[?!. ]*$", said): # nobody said anything for a while
+		_later(f.pick("why what?|hm? what do you mean?"), "idea", "nothing", "", 0.5, {"kind": "talk"})
+		return
+	var game := _m._world.playing.hears(_m, said) if f.you.hurt < 0.8 else []
+	if not game.is_empty(): # "let's play tag"
+		_later(f.pick(game[0]), game[1], "play" if game[2] else "nothing", "", 0.5, {"kind": "talk"})
+		return
 	var two := _two_in(said) if not the_rest and _m.doing != "sleep" and f.you.hurt < 0.8 else []
 	if not two.is_empty(): # one after the other
 		hear(two[0], true)
@@ -1574,7 +1581,8 @@ func _order_a_building(meant: Dictionary) -> void:
 		if _m.whose == "cat":
 			says = "okay, i'll tell the raccoon!|the raccoon can do that. i'll tell him."
 		else:
-			says = ("%s? okay, after this one!|okay, %s is next." if busy else "%s? okay, i'll build it!|sure! i'll make %s.").replace("%s", Cards.a(what))
+			var has: Array = world.buildings.list.filter(func(b: Dictionary) -> bool: return b.name.trim_prefix("the ").to_lower() == what.to_lower())
+			says = ("another %s? okay!|we already have one, but sure! i'll make another %s." % [what, what]) if not has.is_empty() else ("%s? okay, after this one!|okay, %s is next." if busy else "%s? okay, i'll build it!|sure! i'll make %s.").replace("%s", Cards.a(what))
 			f.feel("you ordered a building", {"joy": 0.2, "pride": 0.15, "interest": 0.2, "you.warmth": 0.02}, "%s wants %s. From me! I'm sharpening everything." % [Senses._first(f.your_name()), Cards.a(what)])
 	_later(f.pick(says), "idea" if takes else "plain", "nothing", meant.about, 0.5 + _m._rng.randf() * 0.8, meant)
 
@@ -1809,8 +1817,12 @@ func _by_instinct(meant: Dictionary) -> void:
 			tone = "sad" if f.you.warmth > 0.2 else "plain"
 		"play":
 			deed = "play" if _would("play") else "nothing"
-			says = "yes! let's play.|okay! what do we play?" if deed == "play" else "later, okay?|not right now."
-			tone = "happy" if deed == "play" else "plain"
+			says = "later, okay?|not right now."
+			if deed == "play":
+				var game := _m._world.playing.hears(_m, "let's play a game")
+				says = game[0]
+				tone = game[1]
+				deed = "play" if game[2] else "nothing"
 		"sleep":
 			deed = "sleep" if f.now.energy < 0.1 else "nothing"
 			says = "good night!|good night! sleep well." if deed == "sleep" else "i'm not tired yet."

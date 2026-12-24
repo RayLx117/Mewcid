@@ -209,16 +209,14 @@ func _of_the_job() -> String:
 	return why if why != "" else "i had the idea, so i made it."
 
 
-## The last thing it wrote down while it felt like this.
+## What it did last is mostly why it feels like this.
 func _of_the_mood() -> String:
-	var f := _m.feelings
-	var mood := f.mood()
-	for i in range(f.notes.size() - 1, maxi(f.notes.size() - 14, -1), -1):
-		if f.notes[i].get("mood") == mood:
-			var says_it := first_part(str(f.notes[i].text))
-			if says_it != "":
-				return says_it
-	return ""
+	if _m.sharing.mad > 0.3 and _m.sharing.mad_about != "":
+		return "because of %s." % Feelings.the(_m.sharing.mad_about)
+	if _m.feelings.now.joy < -0.2:
+		return "because i'm tired, i think." if _m.feelings.now.energy < -0.4 else ("because i was alone for a while." if _m.feelings.now.company < -0.4 else "i don't know. some days are like that.")
+	var did := _m.plain._did_lately(1)
+	return "because i %s. that was fun." % did if did != "" else "i don't know. i just feel good."
 
 
 ## The first sentences, as many as can be said in one breath.

@@ -125,12 +125,12 @@
 ~ we have {n} things here now!|{n} things already! that's a lot.
 
 [read something] 0.55 500 idea
-= i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?
-~ i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?
+= i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?|guess what i just read! {fact}|did you know this? {fact}|i read something about {x}. {fact}
+~ i just read about {x}. do you know much about {it}?|did you ever hear about {x}? i just read about {it}.|{x} {is} really interesting! do you want to know more?|guess what i just read! {fact}|did you know this? {fact}|i read something about {x}. {fact}
 
 [craze new] 0.8 300 happy
-= i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.
-~ i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.
+= i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.|{x} {is} so cool! {fact}|i can't stop reading about {x}. {fact}|{fact} i love that. i want to know more about {x}!
+~ i love {x} now! do you like {it}, too?|{x} {is} so cool! i want to know everything about {it}.|{x} {is} so cool! {fact}|i can't stop reading about {x}. {fact}|{fact} i love that. i want to know more about {x}!
 
 [craze] 0.35 900 idea
 = i keep thinking about {x}.|i want to make something with {x}. what do you think?
@@ -144,9 +144,9 @@
 = he's at the computer again.|i wonder what he's looking up.
 ~ the cat's at the computer. i'm next!|i wonder what the cat's reading.
 
-[tired] 0.45 1500 plain
-= i'm a bit sleepy.|i think i need a nap soon.
-~ i'm a bit sleepy.|i think i need a nap soon.
+[tired] 0.45 5400 plain
+= i'm a bit sleepy.|i think i need a nap soon.|i worked a lot today. i'll sleep a bit later.|i can't stop yawning. are you tired, too?
+~ i'm a bit sleepy.|i think i need a nap soon.|i worked a lot today. i'll sleep a bit later.|i can't stop yawning. are you tired, too?
 
 [lonely] 0.5 1500 sad
 = can you stay a bit?|i was alone for a while. what are you doing?

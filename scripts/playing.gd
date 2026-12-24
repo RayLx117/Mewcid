@@ -18,9 +18,14 @@ var record := {}                # who -> {name: {"played", "won", "love"}}
 var played := 0
 var last := {}                  # how the last one ended, for the checks
 
+var wanted := {}                # the game you asked for
+var _teach := {}                # one of them asked you how a game goes: {"who", "name", "until"}
+var _with_you_last := {}        # what you played last, for "again": {"card", "at"}
 var _world: World
 var _asked := {}                # who -> when it last wanted to
 var _phase := ""
+var _yours := false              # you asked for this one
+var _first := ""                 # who begins, if you said so
 var _with := ""                 # who it is going to ask
 var _tries := 0
 var _waits := 0
@@ -69,6 +74,108 @@ func _others() -> Array:
 	return players.filter(func(w: String) -> bool: return w != _is_it())
 
 
+# --- You want to -----------------------------------------------------------------------------
+
+const PLAY := "^(?:(?:hey|ok|okay|so|then|now|come on|please|yes|yeah|oh|hm+|and|maybe|how about(?: we)?|what about)[,.! ]+)*(?:(?:let'?s|let us|wanna|(?:do |would )?(?:you |u )?(?:want to|wanna|like to)|can we|could we|shall we|should we|we (?:could|should|can)|i (?:want to|wanna)|will you|can you|could you|i(?:'d| would) like to)(?: (?:go|both|all|two|three|please|now|just))*) (?:play|do|have) (.{3,120})$|^(?:play|playing) (.{3,60})$"
+const DARE := "^(?:(?:hey|ok|okay|so|then|now|come on|haha|oh)[,.! ]+)*(?:(?:let'?s|let us|wanna|(?:do you )?want to|can we|shall we|i(?:'ll| will)|(?:i )?bet (?:i|you) can(?:'?t| ?not)?|i(?:'m| am) gonna|you can'?t|you can not|try to|come)(?: (?:and|all|both|go))* )?(race|catch|chase|hide|tag|find)(?: (?:me|you|each other|us|together|there|if you can|and seek))*$|^tag,? you'?re it$|^(?:ok(?:ay)?,? |now |then )*(?:(?:i(?:'ll| will)? |you |go |go and )(?:count|hide|seek)|count to ten|(?:come )?find me|hide)(?:,? (?:and |then )?(?:i|you) (?:hide|count|seek|look))*(?: now)?$"
+## Said like this, it's their turn to run after you, or to look for you.
+const THEIR_TURN := "\\b(?:catch|chase|find) me\\b|\\byou'?re it\\b|^(?:ok(?:ay)?,? |now |then )*(?:i(?:'ll| will)? hide|you (?:count|seek)|count to ten)|\\byou can(?:'?t| ?not) catch\\b"
+const AGAIN_PLEASE := "^(?:(?:ok|okay|yes|yeah|haha|sure|please|one|let'?s|play|do|that was fun|good game|gg)[,.! ]*)*(?:again|one more(?: time| round| game)?|another (?:one|round|game)|once more|rematch|more)(?: please)?$"
+const ENOUGH := "\\b(?:stop (?:it|playing|the game|now)|no more(?: games?| playing)?|enough|i(?:'m| am) (?:done|out)|i don'?t want to (?:play|do this)|let'?s stop|i (?:quit|give up)|end the game)\\b|^stop$"
+
+
+## You said something about playing. What it answers, or nothing: [words, tone, whether they start].
+func hears(m: CatMind, said: String) -> Array:
+	var bare := said.to_lower().strip_edges().rstrip("?!., ")
+	var now := m.feelings.age
+	var slow := maxf(m.pace, 1.0)
+	if is_on() and players.has("you") and Game._match(ENOUGH).search(bare):
+		_with_you_last = {"card": card, "at": now}
+		_stop()
+		return ["okay! that was fun.|okay. good game!", "happy", false]
+	if is_on() and players.has(m.whose):
+		return []
+	if not _with_you_last.is_empty() and now - float(_with_you_last.at) < 90.0 * slow and Game._match(AGAIN_PLEASE).search(bare):
+		return _agrees(m, _with_you_last.card)
+	if not _teach.is_empty(): # it asked how that goes
+		var t := _teach
+		_teach = {}
+		if now < t.until and t.who == m.whose:
+			var plain := Game._match("^(?:you|we|i|one|well|so|it's|its|it is|like|when|first|um+|ok|okay)[, ]+").sub(bare, "")
+			var new := Game.from_words(t.name if t.name != "" else ("" if plain.split(" ").size() > 4 else plain), bare)
+			if not new.is_empty():
+				return _learned(m, new)
+			if t.has("creator"):
+				match Talking.agrees(bare):
+					1:
+						m.deeds.do(m.deeds.weigh("wish", "playing " + t.name))
+						return [Calling.in_words("playing " + t.name), "idea", false]
+					-1: return ["okay. then let's play something else.", "plain", false]
+			elif t.name != "" and bare.split(" ").size() > 3 and Game._match("^(?:no\\b|never ?mind|forget it|what|who|why|where|when|can you|do you|are you)").search(bare) == null: # it understood, but nobody can do that here
+				_teach = {"who": m.whose, "name": t.name, "until": now + 60.0 * slow, "creator": true}
+				return ["oh, we can't do that here yet. should i ask the creator for it?|that sounds fun! but it's not here yet. should i ask the creator?", "idea", false]
+			if Game._match("^(?:idk|i don'?t know|no idea|not sure|you (?:choose|pick|decide)|look it up|dunno)\\b").search(bare):
+				m._with_you.heard.wants("%s game rules" % t.name if t.name != "" else "playground games")
+				return ["okay, then i'll look it up.|okay. i'll find out on the computer.", "idea", false]
+	var ask := Game._match(PLAY).search(bare)
+	var dare := Game._match(DARE).search(bare)
+	if ask == null and dare == null:
+		if Game._match("^(?:what|which) games? (?:do you know|can (?:we|you) play|are there|do you (?:like|have))\\b|^do you know (?:any|some) games?\\b").search(bare) and not Game.known.is_empty():
+			var names := Game.known.keys().slice(-3)
+			return ["i know %s. do you want to play?" % (names[0] if names.size() == 1 else ", ".join(PackedStringArray(names.slice(0, -1))) + " and " + names[-1]), "happy", false]
+		var how := Game._match("^(?:how (?:do (?:you|we|i)|does (?:one )?)(?: play)?|what are the rules (?:of|for)) (?:the game )?(.{3,40}?)(?: go| work)?$").search(bare)
+		if how and Game.known.has(how.get_string(1)):
+			return ["%s! do you want to play it?" % Game.told(Game.known[how.get_string(1)]), "idea", false]
+		return []
+	var name := dare.get_string(0).trim_suffix(" with me") if dare else (ask.get_string(1) + ask.get_string(2))
+	if dare:
+		name = {"race": "a race", "hide": "hide and seek", "find": "hide and seek"}.get(dare.get_string(1), "tag" if Game._match("\\b(?:tag|catch|chase)\\b").search(bare) else "hide and seek")
+	_first = m.whose if Game._match(THEIR_TURN).search(bare) else "you"
+	var any := Game._match("^(?:with (?:me|us)|an?(?:other)? (?:new |different |fun |little )?game|games?|something|anything|together|now|outside|some games?)(?: (?:with me|together|now|please|outside|else))*$").search(name) != null
+	if any:
+		if not Game.known.is_empty():
+			var one := _which(m, "you")
+			if not one.is_empty():
+				return ["yes! let's play %s!|okay! i want to play %s." % [one.name, one.name], "happy", _agrees(m, one)[2]]
+		_teach = {"who": m.whose, "name": "", "until": now + 60.0 * slow}
+		return ["yes! which game? how does it go?|okay! but i don't know any games yet. how does yours go?", "happy", false]
+	var parts := Game._match("^(?:(?:an?|the|this|my) (?:\\w+ )?game (?:called )?|something )?(.{0,40}?)(?:,? (?:where|in which|and|that goes|like this:?)(?= ))(?! seek)(.*)$").search(name)
+	var first := parts.get_string(1).strip_edges() if parts else name
+	var rest := parts.get_string(2) if parts else ""
+	for known: String in Game.known:
+		if known == first or known == name or first.trim_prefix("a ") == known:
+			return _agrees(m, Game.known[known])
+	var new := Game.from_words(first, rest)
+	if not new.is_empty():
+		return _learned(m, new)
+	if Game._match("^(?:an? |the |some )?games?$").search(first):
+		first = ""
+	first = Game._match("^(?:an?|the|some) +|(?: game| again| with (?:me|us|you)| together| please| now)+$").sub(first, "", true).strip_edges()
+	if first.length() < 3 or first.split(" ").size() > 4 or not Gate.kind_words(first) or Game._match("\\b(?:music|song|songs|guitar|piano|videos?|pretend|dead|dress up|sounds?|it|that|this|me|you|jokes?|a trick)\\b").search(first):
+		return []
+	_teach = {"who": m.whose, "name": first, "until": now + 60.0 * slow}
+	return ["i don't know %s yet. how does it go?|%s? how do you play that?" % [first, first], "idea", false]
+
+
+func _learned(m: CatMind, new: Dictionary) -> Array:
+	if Game.learn(new):
+		m.feelings.feel("you taught it a game", {"interest": 0.2, "joy": 0.15, "company": 0.15, "you.gratitude": 0.05}, "%s showed me a game. It's called \"%s\": %s." % [Senses._first(m.feelings.your_name()), new.name, Game.told(new)])
+	return _agrees(m, new)
+
+
+func _agrees(m: CatMind, c: Dictionary) -> Array:
+	if m.feelings.now.energy < -0.75 or m.feelings.you.hurt > 0.45:
+		return ["not now. i'm too tired to run. later, okay?" if m.feelings.you.hurt <= 0.45 else "not right now. i'm still upset.", "sleepy", false]
+	if c.play in ["copy", "toss"] and _partner(m) in ["", "you"]:
+		return ["we need one more for %s. let's play it when %s has time, too." % [c.name, "the raccoon" if m.whose == "cat" else "the cat"], "plain", false]
+	wanted = c
+	if not m.deeds._can_now() and m.doing != "tap":
+		var then := "we race" if c.name.contains("rac") else "we play %s" % c.name
+		return ["yes! i'll just finish this, then %s.|okay! one moment, then %s." % [then, then], "happy", true]
+	var mine := _first == m.whose
+	return [{"chase": "okay! run, i'm coming!|yes! i'll get you!" if mine else "yes! i'll run, and you catch me!|okay! you're it. try to catch me!", "seek": "okay! you hide, i count.|yes! go and hide. i won't look." if mine else "yes! you count, i hide.|okay! close your eyes, i'll hide.", "race": "okay! ready?|yes! i'm fast, just so you know."}.get(c.play, "yes! let's play %s!" % c.name), "happy", true]
+
+
 # --- Wanting to ----------------------------------------------------------------------------
 
 func _partner(m: CatMind) -> String:
@@ -93,7 +200,14 @@ func wish(m: CatMind, w: Dictionary) -> void:
 func start(m: CatMind) -> bool:
 	_asked[m.whose] = m.feelings.age
 	var with := _partner(m)
-	card = _which(m, with)
+	if not wanted.is_empty() and not is_on(): # you did
+		if wanted.play in ["chase", "seek", "race"]:
+			with = "you"
+		card = wanted
+	else:
+		card = _which(m, with)
+	_yours = not wanted.is_empty()
+	wanted = {}
 	if card.is_empty() or is_on() or with == "":
 		return false
 	host = m
@@ -153,13 +267,14 @@ func _ask(m: CatMind) -> void:
 			_waits += 1
 			m._be("game_go", 4.0)
 			return
-	f.say("do you want to play?|let's play!", "happy", 0.86)
+	if not _yours:
+		f.say("do you want to play?|let's play!", "happy", 0.86)
 	m._be("game", 60.0)
-	if o and o._here().distance_to(m._here()) < 4.5 and not o.in_bed and (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing) and 0.45 + o.feelings.them.liking + 0.4 * o.feelings.who.playful - 0.8 * o.feelings.them.hurt > m._rng.randf()):
+	if o and o._here().distance_to(m._here()) < (12.0 if _yours else 4.5) and not o.in_bed and (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing) and 0.45 + o.feelings.them.liking + 0.4 * o.feelings.who.playful - 0.8 * o.feelings.them.hurt > m._rng.randf()):
 		o._walking = false
 		o._be("game", 60.0)
 		players.append(o.whose)
-	if _you_are_there(m, NEAR_YOU) and card.play in ["chase", "seek", "race"]:
+	if (_you_are_there(m, NEAR_YOU) or _yours and not _world.player.seated and m._here().distance_to(_at("you")) < 14.0) and card.play in ["chase", "seek", "race"]:
 		players.append("you")
 	if players.size() < 2:
 		_asked[m.whose] = f.age - AGAIN + 180.0 # soon again
@@ -181,7 +296,9 @@ func _ask(m: CatMind) -> void:
 			_middle = p
 	_rounds = 0
 	_turn = m._rng.randi() % mini(players.size(), 2)
-	if _is_it() == "you":
+	if _yours and _first != "" and players.has(_first) and card.play != "race":
+		_turn = players.find(_first)
+	elif _is_it() == "you":
 		_turn = 0
 	_ready()
 
@@ -246,7 +363,7 @@ func _ready() -> void:
 			_goal = _world.ground.nearest_free(_middle + Vector2.from_angle(host._rng.randf() * TAU) * 6.0)
 			for i in players.size():
 				_go(players[i], _middle + (_goal - _middle).orthogonal().normalized() * (i * 1.7 - 0.85))
-	if it == "you":
+	if it == "you" and not (_yours and _rounds == 0): # it said so already
 		host.feelings.say({"seek": "now you count!|you look for me!"}.get(card.play, "you're it!"), "happy", 0.9)
 
 
@@ -612,6 +729,12 @@ func _finish() -> void:
 			even = true
 	played += 1
 	last = {"name": card.name, "score": score.duplicate(), "won": "" if even else best, "with": players.duplicate(), "rounds": _rounds}
+	if players.has("you"):
+		_with_you_last = {"card": card, "at": host.feelings.age}
+		var tell := "good game! nobody won. again?|a tie! one more?"
+		if not even:
+			tell = "you won! again?|good game! you're good at this." if best == "you" else ("i won! one more?|yay, i won! that was fun." if best == host.whose else "good game! %s won." % host.feelings.their_name())
+		host.talking.speak(tell, "happy")
 	var numbers := " to ".join(PackedStringArray(players.map(func(w: String) -> String: return str(score[w]))))
 	for who in players:
 		var m := _mind(who)

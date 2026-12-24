@@ -316,11 +316,16 @@ static func is_sound(c: Variant) -> bool:
 
 # --- In a sentence ------------------------------------------------------------------------
 
+## "How the owl became a tower, the scene" is written on it. Nobody says it like that.
+static func _spoken(name: String) -> String:
+	return "the one called \"%s\"" % name.trim_suffix(", the scene").trim_suffix(", in pictures") if name.begins_with("How ") or name.begins_with("Why ") else name.trim_suffix(", the scene").trim_suffix(", in pictures")
+
+
 static func _way(name: String) -> String:
 	var c := of(name)
 	if c.is_empty() and name.left(1) != name.left(1).to_lower(): # somewhere or someone with a name
 		return "p"
-	if c.is_empty() and name.ends_with("ing"): # baking, sailing
+	if c.is_empty() and (name.ends_with("ing") or RegEx.create_from_string("\\b(?:architecture|music|art|furniture|weather|food|photography|pottery|jewell?ery|history|lightning|machinery)$").search(name.to_lower())): # baking, sailing
 		return "m"
 	if not c.is_empty():
 		return c.grammar
@@ -332,6 +337,7 @@ static func _way(name: String) -> String:
 
 
 static func a(name: String) -> String:
+	name = _spoken(name)
 	if name.begins_with("a ") or name.begins_with("an ") or name.begins_with("the ") or name.begins_with("some "):
 		return name
 	match _way(name):
@@ -346,6 +352,7 @@ static func a(name: String) -> String:
 
 
 static func the(name: String) -> String:
+	name = _spoken(name)
 	for word: String in ["a ", "an ", "some "]:
 		name = name.trim_prefix(word)
 	return name if _way(name) == "p" or name.begins_with("the ") else "the " + name

@@ -81,12 +81,12 @@ static func learn_form(name: String, recipe: Dictionary) -> bool:
 ## Several things as one: a scene to build, or a story in little pictures to draw. Returns its name, or "".
 static func learn_together(name: String, cast: Array, how: String) -> String:
 	cast = cast.filter(can_be_used)
-	var v := {"base": name.left(44), "how": how, "cast": cast.slice(0, 4)}
+	var v := {"base": Gate.cut(name, 44), "how": how, "cast": cast.slice(0, 4)}
 	if not is_sound(v) or not Gate.kind_words(name):
 		return ""
 	if Cards.can_make(v.base): # the same story once built and once drawn, or a thing of that name
 		if Cards.of(v.base).get("vision", {}).get("how", "") != how:
-			v.base = (v.base + (", the scene" if how == "scene" else ", in pictures")).left(48)
+			v.base = Gate.cut(v.base, 34) + (", the scene" if how == "scene" else ", in pictures")
 		if Cards.can_make(v.base):
 			return v.base
 	var made := _build_together(v, v.base, null)

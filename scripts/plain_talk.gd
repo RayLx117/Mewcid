@@ -264,12 +264,24 @@ func _about_me(said: String) -> Dictionary:
 	var fav := _re("^(?:what(?:'s| is| are)|which is|do you have) (?:your|a) (?:all-?time )?fav(?:ou?rite|e)? (\\w+(?: \\w+)?)(?: of all time| ever)?$").search(said)
 	if fav:
 		return _favorite(fav.get_string(1))
+	var of := _re("^(?:so |and |well )*what do you think (?:of|about) (me|yourself|(?:the |mr\\.? |your friend the )?(?:cat|raccoon)|my (?:house|home|room|building))$").search(said)
+	if of:
+		var who := of.get_string(1)
+		if who == "me":
+			return _row("i like you! it's nice when you're here.|you're nice. you always come back." if f.you.hurt < 0.5 else "you're okay. but you hurt me before.", "happy", "", "because you talk to me.|because you listen.")
+		if who.begins_with("my "):
+			return _row("i like it! did you build it all by yourself?" if _m._world.items.any(func(i: Dictionary) -> bool: return World.maker_of(i) == "you") else "i didn't see it yet. what does it look like?", "happy", "with")
+		if who == "yourself" or who.contains(_m.whose):
+			return _row("that's me! i think i'm pretty good at %s." % ("making little things" if _m.whose == "cat" else "building houses"), "happy", "", "i practice a lot.")
+		if f.them.liking > -0.2:
+			return _row("he's nice. he builds really big things!|i like him. he's my friend." if _m.whose == "cat" else "i like the cat. it makes such cute little things.|the cat is my friend. it's a bit quiet sometimes.", "happy", "", "we do a lot together.")
+		return _row("we had a fight. but i still like %s, a bit." % ("him" if _m.whose == "cat" else "the cat"), "sad", "", "it happens. it'll be okay.")
 	var like := _re("^(?:do|did) you (?:really |even |also |actually )?(?:like|love|enjoy|hate) (?!me\\b|us\\b|it\\b|this\\b|that\\b|him\\b|her\\b|them\\b)(?:the |a |an |to )?([a-z][a-z' -]{2,28}?)(?: too| as well| or not| at all)?$|^(?:what do you think (?:of|about)|how do you (?:like|feel about)) (?!me\\b|us\\b|it\\b|this\\b|that\\b|him\\b|her\\b|them\\b)(?:the |a |an )?([a-z][a-z' -]{2,28})$").search(said)
 	if like:
 		var it := like.get_string(1) + like.get_string(2)
 		if it.contains(" or ") or it in ["raccoon", "cat", "raccoons", "cats", "computer", "house", "yourself"] or _re("\\bmy\\b|\\byour\\b").search(it) or not Gate.kind_words(it):
 			return {}
-		return _opinion(it)
+		return _opinion(it, said.contains("think"))
 	if _re("^do you (?:really |even |still )?(?:like|love|miss) me(?: too)?$|^are we friends$|^am i your friend$|^are you my friend$").search(said):
 		return _row("yes! a lot.|of course. you're my friend.|yes. i'm always happy when you come." if f.you.hurt < 0.5 else "yes. but you hurt me before.", "happy", "", "you're nice to me, and you come back.|because you talk to me.")
 	if _re("^(?:who(?:'s| is)|do you have) (?:your|a) (?:best )?friend$|^who(?:'s| is| are) your friends?$").search(said):
@@ -372,16 +384,20 @@ func _favorite(what: String) -> Dictionary:
 	return _row("%s! what's yours?|%s, i think. and yours?" % [it, it], "happy", "how", "i don't know. i just like it.|it makes me feel good.")
 
 
-func _opinion(it: String) -> Dictionary:
+func _opinion(it: String, thinks := false) -> Dictionary:
 	var much := likes(it)
+	var them := "them" if Cards.many(it) or it == Cards.plural(it) and it.ends_with("s") else "it"
 	var fact := _m._with_you.heard.line_about(it)
 	if fact == "":
 		fact = Cards.fact_of(Pastime.one_of(it))
 	var because := Talking.sayable(fact) if fact != "" and fact.length() < 84 else ""
+	if thinks: # "what do you think of owls?" is no question for a yes
+		var how := "i love %s!|i really like %s." if much > 0.7 else ("i like %s.|%s? pretty nice, i think." if much > 0.42 else "not my favorite, to be honest.|%s? they're okay, i guess." if them == "them" else "not my favorite, to be honest.|%s? it's okay, i guess.")
+		return _row(how.replace("%s", it if it.length() < 26 else them) + (" " + because if because.length() in range(8, 50) else ""), "happy" if much > 0.7 else "plain", "same", because if because != "" else "i don't know. i just think so.")
 	if much > 0.7:
 		return _row("yes! a lot. do you?|yes, i love %s. you too?" % it if it.length() < 20 else "yes! a lot. do you?", "happy", "same", because if because != "" else "it's fun.|i don't know. it makes me happy.")
 	if much > 0.42:
-		return _row("yes, i do. and you?|it's okay. do you like it?", "plain", "same", because if because != "" else "it's nice. but there are things i like more.")
+		return _row("yes, i do. and you?|yes, i like %s. do you?" % them, "plain", "same", because if because != "" else "it's nice. but there are things i like more.")
 	return _row("not so much. do you?|no, not really. you?", "plain", "same", "it's just not for me.|i tried it. i like other things more.")
 
 

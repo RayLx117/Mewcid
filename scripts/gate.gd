@@ -128,4 +128,4 @@ static func cut(text: String, longest: int) -> String:
 	text = text.left(end if end > longest / 3 else longest).strip_edges()
 	while text.contains(" ") and text.get_slice(" ", text.get_slice_count(" ") - 1).to_lower() in ["of", "the", "a", "an", "and", "in", "on", "with", "for", "to", "at", "from", "by", "&", "-"]: # not "the lighthouse of"
 		text = text.left(text.rfind(" ")).strip_edges()
-	return text
+	return text.rstrip(",;:-. ")

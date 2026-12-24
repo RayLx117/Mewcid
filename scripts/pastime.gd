@@ -89,13 +89,16 @@ static func from_text(title: String, about: String, text: String) -> Dictionary:
 
 ## "Gardening" stays; "How to Make a Kite" is "making a kite"; a page on bread that tells how it's made is "making bread".
 static func _name_of(title: String, about: String, start: String) -> String:
-	var t := title.to_lower()
+	var t := _match(" (?:for beginners|step by step|shape|sound|tune|today|building|architecture)$").sub(title.to_lower(), "") # that's how it was asked for
+	t = _match("^(?:how to )?(?:do|doing|go|going) (?=[a-z]+ing\\b)").sub(t, "") # "how to do gardening"
+	if _match("^how (?:to|do you|i) (?:an?|the|do|is)\\b").search(t):
+		return ""
 	var how := _match("^how (?:to|do you|i) (\\w+)(?: (.+))?$").search(t)
 	if how:
 		var verb := how.get_string(1)
-		var ing: String = verb.trim_suffix("e") + "ing" if not verb.ends_with("ee") else verb + "ing"
-		if verb in ["sew", "grow", "fly", "draw", "bake", "make", "build", "fold", "knit", "plant", "keep", "cook", "paint", "carve", "weave"]:
-			ing = {"knit": "knitting"}.get(verb, ing)
+		var ing := Wants.gerund(verb)
+		if ing == "":
+			return ""
 		return Gate.cut((ing + " " + how.get_string(2)).strip_edges(), 28)
 	if not _match("^[a-z][a-z '-]+$").search(t) or t.length() > 26:
 		return ""

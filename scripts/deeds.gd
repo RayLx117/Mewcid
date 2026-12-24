@@ -762,7 +762,7 @@ func do(one: Dictionary) -> void:
 		_m.refer.last_b = -1
 	if one.what in NEEDS_PAWS:
 		_next.append(one)
-		one.until = _f().age + WAITS * maxf(_m.pace, 1.0)
+		one.until = _f().age + WAITS * (3.0 if one.what == "play" else 1.0) * maxf(_m.pace, 1.0)
 		while _next.size() > 3:
 			_next.pop_front()
 		_when_free()
@@ -1021,15 +1021,18 @@ func _put_first(p: Dictionary) -> void:
 
 ## Its paws and its feet. true if it began.
 func _can_now() -> bool:
-	return _m.is_free_for_you() or _m.doing in ["go", "imagine", "work", "move", "pace", "tell", "follow", "follow_go", "show", "lead"] and _m._flight <= 0.0 and _m._hold.is_empty()
+	return _m.is_free_for_you() or _m.doing == "tap_go" and _m._try == null or _m.doing in ["go", "imagine", "work", "move", "pace", "tell", "follow", "follow_go", "show", "lead"] and _m._flight <= 0.0 and _m._hold.is_empty()
 
 
 func _when_free() -> void:
 	while not _next.is_empty() and _next[0].until < _f().age:
 		_next.pop_front()
-	if _next.is_empty() or not _can_now():
+	if _next.is_empty() or _m.talking.is_busy(): # first it says so
 		return
-	if _m.talking.is_busy(): # first it says so
+	if _m.doing == "tap" and _m._try == null and _next[0].what in ["come", "follow", "play", "lead", "look", "bring", "ride"]: # you go before any page. It finds its way back there later
+		_m._get_down()
+		return
+	if not _can_now():
 		return
 	var one: Dictionary = _next.pop_front()
 	_m.listens = 0.0
@@ -1051,8 +1054,12 @@ func _when_free() -> void:
 			if not (_m.architect.operating.start(one.machine) if one.has("machine") else _m.architect.riding.start(one.line)):
 				_m._rest()
 		"play":
+			var late: bool = _f().age - (float(one.until) - WAITS * 3.0 * maxf(_m.pace, 1.0)) > 12.0
+			var game: String = _world().playing.wanted.get("name", "")
 			if not _world().playing.start(_m):
 				_m._rest()
+			elif late and game != "":
+				_f().say("now! let's play %s!|okay, i'm done. let's play %s!" % [game, game], "happy", 1.0)
 		"sleep": _m._go_to_bed()
 		"look": _m.showing.begins(one.how == "this")
 		"bring":

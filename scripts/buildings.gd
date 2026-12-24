@@ -317,10 +317,26 @@ func begin(plan: Dictionary, about: Dictionary) -> Dictionary:
 		id = maxi(id, int(b.id) + 1)
 	var b := {"id": id, "plan": {}, "next": plan, "step": 0, "phase": "survey", "stakes": 0, "name": "", "for": "", "born": _world.feelings_of("raccoon").age, "visits": 0}
 	b.merge(about, true)
+	b.name = own_name(b.name)
+	if b.has("part") and not _world.order.part(int(b.part)).is_empty():
+		_world.order.part(int(b.part)).name = b.name
 	list.append(b)
 	_note(b)
 	_show(b)
 	return b
+
+
+## Two libraries are "the library" and "the second library", or nobody knows which one is meant.
+func own_name(name: String) -> String:
+	const NTH := ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
+	var taken := func(n: String) -> bool: return list.any(func(b: Dictionary) -> bool: return b.name.to_lower() == n.to_lower())
+	if name == "" or name == "home" or not taken.call(name):
+		return name
+	var bare := name.trim_prefix("the ")
+	for nth: String in NTH:
+		if not taken.call("the %s %s" % [nth, bare]):
+			return "the %s %s" % [nth, bare]
+	return name
 
 
 ## The same building, but different.

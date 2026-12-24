@@ -71,6 +71,33 @@ static func from_text(title: String, about: String, text: String) -> Dictionary:
 	return out if is_sound(out) else {}
 
 
+## What somebody says a game is called, or how it goes, is enough for one, too: "tag", "one hides and the others look",
+## "we hop and chase each other". Empty if the words don't tell.
+static func from_words(name: String, how := "") -> Dictionary:
+	name = _match("^(?:an?|the|some|another|a (?:round|game) of) +|(?: game| again| with (?:me|us|you)| together| please| now| then)+$").sub(name.to_lower().strip_edges(), "", true).strip_edges()
+	var all := name + ". " + how.to_lower()
+	var top := 0.0
+	var play := ""
+	for what: String in PLAYS:
+		var many: float = _match("(?i)\\b(?:%s)\\b" % PLAYS[what].words).search_all(all).size() + 1.5 * _match("(?i)\\b(?:%s)\\b" % PLAYS[what].words).search_all(name).size()
+		if many > top:
+			top = many
+			play = what
+	var still := _match("(?i)\\b(?:%s)\\b" % STILL).search(all) != null
+	if play == "" and still:
+		play = "race"
+	if play == "":
+		return {}
+	var out := {"name": name, "play": play, "still": still and play in ["race", "chase"], "goes": "", "to": 2, "because": how.left(200)}
+	for goes: String in GOES:
+		if play in ["chase", "race"] and _match("(?i)\\b(?:%s)\\b" % GOES[goes].words).search(all):
+			out.goes = goes
+			break
+	if name.length() < 3 or name.length() > 40 or name in ["game", "games", "something"]:
+		out.name = {"chase": "catching", "seek": "hiding", "copy": "copying", "race": "racing", "toss": "throwing"}[play] + (" " + GOES[out.goes].name if out.goes != "" else "")
+	return out if is_sound(out) else {}
+
+
 static func is_sound(c: Variant) -> bool:
 	return c is Dictionary and c.get("name") is String and c.name.length() >= 3 and c.name.length() <= 60 and Gate.kind_words(c.name) and PLAYS.has(c.get("play")) and c.get("still") is bool \
 			and (c.get("goes") is String and (c.goes == "" or GOES.has(c.goes))) and (c.get("to") is int or c.get("to") is float) and c.to >= 2 and c.to <= 5 and c.get("because") is String and c.because.length() <= 220

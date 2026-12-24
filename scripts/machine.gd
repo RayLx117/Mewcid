@@ -23,7 +23,7 @@ const WORDS := {
 }
 ## What makes a page one about machines.
 const ABOUT := "windmills?|water ?wheels?|water ?mills?|carousels?|merry-go-rounds?|turntables?|elevators?|catapults?|trebuchets?|trampolines?|pendulums?|clockwork|automat(?:on|a)|machines?|mechanisms?|music(?:al)? box(?:es)?|carillons?|cranes?|amusement rides?|gears?|pulleys?|engines?|ferris wheels?|roller ?coasters?|contraptions?"
-const ORDERS := "carousels?|merry-?go-?rounds?|turntables?|trampolines?|(?:launch|jump|bounce|bouncy) ?pads?|springboards?|catapults?|(?:giant |big )?swings?|swing ?sets?|pendulums?|music machines?|bell machines?|windmills?|water ?mills?|water ?wheels?|lifting platforms?|(?<!pinball |arcade |candy |bubble |espresso |ticket |sandwich |karaoke |washing |sewing |vending |slot |coffee |time |fax |answering |ice )machines?|contraptions?"
+const ORDERS := "carousels?|merry-?go-?rounds?|turntables?|trampolines?|(?:launch|jump|bounce|bouncy) ?pads?|springboards?|catapults?|(?:giant |big )?swings?|swing ?sets?|pendulums?|music machines?|bell machines?|(?:wind|water)[ -]?(?:powered )?machines?|lifting platforms?|(?<!pinball |arcade |candy |bubble |espresso |ticket |sandwich |karaoke |washing |sewing |vending |slot |coffee |time |fax |answering |ice )machines?|contraptions?"
 
 
 static func is_order(building: String) -> bool:

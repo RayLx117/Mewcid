@@ -433,10 +433,21 @@ func _watch_the_place(there: Vector2, here: bool) -> void:
 	var reads := _m.doing.begins_with("tap")
 	if _changed("reads", reads) and not reads and _f().subjects.size() > 0:
 		var top: String = _f().subjects.keys()[-1]
-		saw("read something", {"x": _many(top), "about": top}, 40.0)
+		saw("read something", _with_a_fact({"x": _many(top), "about": top}), 40.0)
 	var mad := _m.craze.of()
 	if _changed("craze", mad) and mad != "":
-		saw("craze new", {"x": _many(mad), "about": mad}, 120.0)
+		saw("craze new", _with_a_fact({"x": _many(mad), "about": mad}), 120.0)
+
+
+## One thing it read about that, short enough to say. What it read is different every time, so what it says is, too.
+func _with_a_fact(facts: Dictionary) -> Dictionary:
+	var could := [Cards.fact_of(facts.about)]
+	for i in 4:
+		could.append(_m._with_you.heard.line_about(facts.about, i))
+	could = could.filter(func(l: String) -> bool: return l.length() in range(12, 62))
+	if not could.is_empty():
+		facts.fact = Talking.sayable(YourWords.in_its_words(could[_m._rng.randi() % could.size()], facts.about)).trim_suffix(".") + "."
+	return facts
 
 
 func _watch_the_day(delta: float, here: bool) -> void:
@@ -638,6 +649,8 @@ func _answers(said: String) -> bool:
 	var a := short_of(bare)
 	if how == "any" and (not q.has("any") or a == ""):
 		return false
+	if how == "any" and (YourWords._has("^(?:i'?m|i am|i feel)(?: so| really| very| a bit| kind of| pretty)* (?:%s)\\b" % PlainTalk.LOW, bare) and not key in ["scared", "small you"] or _m.smalltalk.hears(said, {}).get("score", 0.0) >= 0.97 and bare.split(" ", false).size() > 1 or YourWords._has("^(?:hi|hello|hey|thanks?|sorry|bye|why|what|come|stop|wow|ok|okay|cool|nice)\\b", bare)):
+		return false # that's about something else
 	var bare_word: bool = how in ["yes", "no"] and YourWords._has("^(?:(?:yes|yeah|yep|yup|ya|no|nope|nah|sure|of course|not really|kind of|oh|um+|hm+|well|i do|i don't|i am|i'm not|a bit|a little|haha|lol)[,. !]*)+$", bare) != null
 	if how in ["yes", "no"] and not q.has(how):
 		how = "any" if q.has("any") and a != "" and not bare_word else how
