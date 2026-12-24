@@ -537,7 +537,7 @@ func _go_on() -> bool:
 			r.asked = int(r.get("asked", 0)) + 1
 			r.looked = true
 			_since.build = _f().age - 400.0
-			_m.go_surfing(Drafting.question(real) if r.asked != 2 else real)
+			_m.go_surfing(Drafting.question(real, r.asked - 1))
 			_m.errand.hurry = true
 			return true
 		if r.by == "you" and not r.has("looked") and not r.has("change"): # he looks at some real ones first

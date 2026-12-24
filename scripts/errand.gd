@@ -7,12 +7,13 @@ extends RefCounted
 ##   shape  what does it look like from all sides? A model of it, out of a library that everybody may use. For what people do:
 ##          models of the things one needs for that
 ##   look   there is no model: pictures of it, and a shape made after those (sculptor.gd)
+##          For a building nobody needs a model: how it is described, and pictures, that is what the raccoon takes apart (drafting.gd)
 ##   try    out of the computer, and do something with it: build it, do it, or, if nothing else works, paint it
 ##
 ## A step that brings nothing is over, too, and the next one begins. So every way through ends somewhere. Where a step looks and
 ## when it has enough is in surfing.gd. This only keeps the list, and what came of each.
 
-const STEPS := {"thing": ["know", "shape", "look"], "doing": ["know", "how", "shape", "look"], "idea": ["know", "shape", "look"]}
+const STEPS := {"thing": ["know", "shape", "look"], "doing": ["know", "how", "shape", "look"], "idea": ["know", "shape", "look"], "building": ["know", "look"]}
 const DOINGS := "(?i)\\b(?:sports?|games?|hobby|pastime|activit(?:y|ies)|practice|act of|art of|art form|craft|technique|dance|exercise|process of|method of|recreation|performance|challenge|discipline|ceremony|festival|tradition|pursuit|making of|(?:form|type|style|way|manner) of \\w+ing|prank|trick|use of|collecting|growing|cooking|racing|skill)\\b"
 const NOT_DONE := "(?i)\\b(?:equipment|device|instrument|tool|toy|animal|plant|building|vehicle|food|dish|drink|garment|piece of|used (?:in|for)|board game|ball used)\\b"
 const IDEAS := "(?i)\\b(?:meme|phenomenon|concept|theory|feeling|emotion|belief|aesthetic|trend|genre|style|movement|event|story|legend|joke|video|phrase|slang|law|effect|principle)\\b"
@@ -35,7 +36,7 @@ var past: Array = []          # the last few that are over: {"of", "came", "got"
 
 func begin(name: String, says := "") -> void:
 	if name.to_lower() == of.to_lower():
-		if what == "" and says != "":
+		if what == "" and says != "" and kind != "building":
 			_is(says)
 		sat += 1
 		if sat >= 3 and not came.has("know"): # it came back for this again and again, and no page would open
@@ -104,7 +105,7 @@ func turned_a_page(step: String) -> void:
 
 
 func hears(text: String, says := "") -> void:
-	if what == "" and says != "":
+	if what == "" and says != "" and kind != "building":
 		_is(says)
 	if not said.contains(text.left(80)):
 		said = (said + "\n" + text).right(LONG)
@@ -147,6 +148,9 @@ func words() -> String:
 	match next():
 		"how":
 			return "how to do %s for beginners" % it.to_lower() if kind == "doing" and not Surfing._word_in("(?i)game", what) else "how to play %s" % it.to_lower()
+		"know":
+			if kind == "building":
+				return Drafting.question(it, int(tried.get("know", 0)) + sat)
 	return it
 
 
@@ -184,16 +188,16 @@ static func _line(name: String, all: Dictionary, name_of_it: String, now: String
 		if all.has(step):
 			var good: bool = all[step] != ""
 			w.append({"know": "I know what it is" if good else "nobody could tell me what it is", "how": "I read how it's done" if good else "nobody says how it's done",
-				"shape": "I found its shape (%s)" % all[step] if good else "nobody has its shape", "look": "I made one after a picture" if good else "the pictures didn't help"}[step])
+				"shape": "I found its shape (%s)" % all[step] if good else "nobody has its shape", "look": "I know it from pictures" if all[step] == "seen" else "I made one after a picture" if good else "the pictures didn't help"}[step])
 		elif step == now:
 			w.append({"know": "now I'm finding out what it is", "how": "now I'm looking how it's done", "shape": "now I'm looking for its shape", "look": "now I'm looking at pictures"}[step])
 	if now == "try":
-		w.append("now I can build it" if name_of_it != "" else "I can only paint it")
+		w.append("now I can build it" if name_of_it != "" or all.get("look", "") == "seen" else "I can only paint it")
 	return "%s: %s." % [Senses._first(name), ", ".join(w)]
 
 
 func to_data() -> Dictionary:
-	return {"of": of, "what": what, "said": said.right(3000), "came": came.duplicate(), "tried": tried.duplicate(), "parts": parts.duplicate(), "got": got, "past": past.duplicate(true)}
+	return {"of": of, "what": what, "building": kind == "building", "said": said.right(3000), "came": came.duplicate(), "tried": tried.duplicate(), "parts": parts.duplicate(), "got": got, "past": past.duplicate(true)}
 
 
 func from_data(d: Variant) -> void:
@@ -201,6 +205,8 @@ func from_data(d: Variant) -> void:
 		return
 	of = d.of
 	_is(str(d.get("what", "")))
+	if d.get("building") == true:
+		kind = "building"
 	said = str(d.get("said", "")).left(LONG)
 	got = str(d.get("got", "")).left(60)
 	came = _steps_of(d.get("came"))

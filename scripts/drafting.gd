@@ -108,8 +108,20 @@ static func named_in(r: Dictionary) -> String:
 
 
 ## What he asks the web, so that the answer says what he needs to know.
-static func question(of: String) -> String:
-	return "%s architecture shape size" % of
+const ASKS := ["%s architecture shape size", "%s building description dimensions", "what does the %s look like from outside"]
+
+static func question(of: String, time := 0) -> String:
+	return ASKS[time % ASKS.size()] % of
+
+
+## The other way round: which building he is asking about, or "".
+static func asked_about(words: String) -> String:
+	for ask: String in ASKS:
+		var before := ask.get_slice("%s", 0)
+		var after := ask.get_slice("%s", 1)
+		if words.begins_with(before) and words.ends_with(after) and words.length() > before.length() + after.length() + 2:
+			return words.substr(before.length(), words.length() - before.length() - after.length())
+	return ""
 
 
 # --- His own ------------------------------------------------------------------------------------------------------------------

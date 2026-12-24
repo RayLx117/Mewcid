@@ -387,6 +387,15 @@ func _begin() -> void:
 			_goal = ""
 		_search(_as_said)
 		return
+	var building := Drafting.asked_about(_goal)
+	if building != "": # how that one is built, in words and in pictures
+		var asks := _goal
+		_goal = building
+		_set_out(building)
+		if _finding == building:
+			_mind.errand.kind = "building"
+		_search(asks)
+		return
 	if _goal != "":
 		if _goal.get_slice_count(" ") < 5:
 			_set_out(_goal)
@@ -398,6 +407,9 @@ func _begin() -> void:
 		_goal = _mind.errand.of
 		_set_out(_goal)
 		_search(_mind.errand.words())
+		return
+	if _f.subjects.is_empty() and _rng.randf() < 0.8: # a head with nothing in it yet begins with whatever comes out of there
+		_roll()
 		return
 	if _rng.randf() < 0.65 and _goes_online():
 		return
@@ -819,9 +831,27 @@ static func _page_about(e: Errand) -> Page:
 	return p
 
 
+## Three pictures of it, from different sides. What he sees in them goes to what he has read.
+func _look_at_the_building(e: Errand) -> void:
+	var seen := 0
+	for p: Variant in _page.pictures:
+		if seen < 3 and p.at.size.x > 80.0 and p.at.size.y > 80.0 and _page.seen_part(p.at).get_area() > p.at.get_area() * 0.8 and Gate.kind_words(p.words):
+			var piece := _web.piece(p.at)
+			if piece:
+				seen += 1
+				_mind.architect.see(piece, e.of + " building", 0.7)
+	_log("GOT", "%d pictures of \"%s\". He understood: %s" % [seen, e.of, _mind.architect.draft.known(e.of).get("saw", "nothing")])
+	_keep_picture("", e.of)
+	e.done("look", "seen" if seen > 0 else "")
+	_after_a_step()
+
+
 ## Nobody had a model. Then after a picture, or out of its own head.
 func _make_it_after_a_picture() -> void:
 	var e := _mind.errand
+	if e.kind == "building":
+		_look_at_the_building(e)
+		return
 	_keep_picture(e.got if Cards.can_make(e.got) else "", e.of)
 	var name := e.of
 	if Cards.can_make(e.got): # its picture helps that one, too
@@ -855,7 +885,7 @@ func _after_a_step() -> void:
 	_steps += 1
 	if not _mind.errand.is_on():
 		_finding = ""
-		if Cards.can_make(_mind.errand.got) and (_rng.randf() < 0.75 or _mind.agenda.wants(_mind.errand.of)):
+		if _mind.errand.kind == "building" or Cards.can_make(_mind.errand.got) and (_rng.randf() < 0.75 or _mind.agenda.wants(_mind.errand.of)):
 			_state = "over"
 			return
 	elif _on_with_it():
@@ -1996,7 +2026,9 @@ static func _fit_to_type(words: String, as_said := false) -> String:
 			out += letter
 	if as_said:
 		return out.strip_edges().left(100) if not Gate.never(words) else ""
-	out = out.strip_edges().left(40)
+	out = out.strip_edges()
+	if out.length() > 60:
+		out = out.left(61).get_slice(" ", 0) if out.left(61).get_slice_count(" ") < 2 else out.left(out.left(61).rfind(" ")) # whole words only
 	return out if Gate.kind_words(out) else ""
 
 

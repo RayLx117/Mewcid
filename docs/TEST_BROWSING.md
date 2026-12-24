@@ -1,0 +1,60 @@
+# Testing how the animals use the internet
+
+For whoever tests the game on a real computer. The game does it all by itself in its practice mode. You only fill two lists, wait, and
+read what it wrote.
+
+## Start
+
+1. Close the game. Start `Mewcid.exe -- --surf-test` (add `--fresh` to go on with the same run, `--minutes=20` to end by itself).
+2. Everything is in `%APPDATA%\Godot\app_userdata\Mewcid\surf_test`.
+3. First look at `summary.txt`. It must show the version of the newest release and a thinking model that is awake. "there is no browser in
+   this copy" in `report.txt` means the browser didn't start: send that and the game's own log, and stop there.
+
+| File | What it is |
+| --- | --- |
+| `todo.txt` | you write: a subject in each line. `build: colosseum` is for the raccoon |
+| `talk.txt` | you write: `cat: hello` or `raccoon: hello` in each line |
+| `summary.txt` | how it goes, in numbers |
+| `report.txt` | what came of every visit |
+| `talked.txt` | every line you wrote, the answer, how long it took, and whether the web was asked |
+| `log.txt` | every page, click and reason |
+| `001_cat.jpg` ... | every page as they saw it |
+| `built_colosseum.jpg` | what the raccoon would build after reading about it |
+
+## Rounds
+
+**1. By themselves (20 minutes, both lists empty).** Do they look like people who use the internet? They have their own places, watch
+something, look up what they like, or begin a question and take one that others ask. Something new should come out of it now and then.
+
+**2. Subjects.** `todo.txt`: a mix of things (kite, teapot, axolotl), things people do (skipping stones, origami, juggling), and ideas
+(cottagecore, déjà vu). For each: did it find out what it is, and how it's done or what it looks like?
+
+**3. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
+Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
+
+**4. Talking.** `talk.txt`, a few lines that belong together, for example `i went to the zoo today` / `we saw a huge elephant` / `why do
+elephants have big ears` / `that's cool` / `what do you want to do now`. Is each answer what a nice 9 year old could say? "asked the web"
+is where the search engine's AI helped out: did that work, how long did it take, and does the answer fit?
+
+**5. In the game itself**, if you can steer the window: sit down at the computer while the animals surf at the other sides. Search, scroll,
+click, type, watch a video. Is the picture sharp, does it react at once, does the game stay smooth?
+
+## What the words in log.txt mean
+
+| Word | Means | Worth a report |
+| --- | --- | --- |
+| BEGIN, END | a visit, and what came of it | visits that end with nothing |
+| WAY | why it went online: places, watch, mine, wander | the same one all the time |
+| OFFER | what the search suggested while it typed | always "none for" |
+| HEAR | the search engine's own answer | never there, or cut off, or not the answer |
+| ASK, TOLD | a question for a talk, and what came back | "nothing", or longer than 12 s |
+| WEIGH | how much a page was about what it wanted | a good page with a low number, or the other way round |
+| GOT | a model or pictures it takes home | |
+| CITY | pictures for the look of the world | |
+| MISS | a click that did nothing | what was there, and the picture |
+| LOST, STUCK | the page didn't come, or it stood there for 30 s | always |
+
+## What to send back
+
+For each round: the numbers from `summary.txt`, three things that worked, everything that didn't (with its lines from `log.txt` and the
+picture's name), and one sentence on how it felt to watch.
