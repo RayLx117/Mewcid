@@ -154,22 +154,14 @@ func words() -> String:
 	return it
 
 
-## The models to look for now: what it is itself, or for something people do, what one needs for it. [{"name", "model"}]
-func models(rng: RandomNumberGenerator, most := 3) -> Array:
-	var itself := ModelShelf.find(of, what, rng)
-	if not itself.is_empty():
-		return [{"name": of, "model": itself}]
-	if kind == "thing":
-		itself = ModelShelf.find_like(of, what, rng)
-		if not itself.is_empty():
-			return [{"name": of, "model": itself}]
-	if kind == "thing" and what != "": # nothing like it out there
+## What one needs for something people do: a few names of things it read about, the ones it read about most first.
+func things_for_it(most := 3) -> Array:
+	if kind == "thing" and what != "": # that has one shape, or none
 		return []
 	var out := []
 	for row: Array in ModelShelf.things_in(what + ". " + said, 8):
-		var one := ModelShelf.find(row[0], "", rng)
-		if not one.is_empty() and out.size() < most and (row[1] > 1 or out.size() < 2) and Gate.kind_words(row[0]):
-			out.append({"name": row[0], "model": one})
+		if out.size() < most and (row[1] > 1 or out.size() < 2) and Gate.kind_words(row[0]) and row[0].to_lower() != of.to_lower():
+			out.append(row[0])
 	return out
 
 

@@ -32,14 +32,20 @@ something, look up what they like, or begin a question and take one that others 
 blue jay, flamingo, poison dart frog, clownfish, fly agaric. Look at `thing_*.jpg`: does it have the colors and the shape of the picture beside it?
 Nothing is built in any more, not even an owl: all of it has to come from the web.
 
-**3. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
+**3. Shapes from the web.** They look for a 3D model of a thing on Sketchfab, live, like a person: type the word, look along the results, click one,
+take the shape home. `todo.txt`: samurai helmet, axolotl, gramophone, taco, hot air balloon, theremin, eiffel tower, your own favorite thing.
+In `log.txt` look for GO with `sketchfab.com/search`, then MODEL (which one it took, and from whom), then GOT. Does the page open in the game's browser?
+Does it click on a result? Does `thing_*.jpg` look like the thing? How long from GO to GOT?
+Then in the game: ask the cat "make me a gramophone", and the raccoon "build me a statue of a samurai". Both should come from a real model.
+
+**4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 
-**4. Talking.** `talk.txt`, a few lines that belong together, for example `i went to the zoo today` / `we saw a huge elephant` / `why do
+**5. Talking.** `talk.txt`, a few lines that belong together, for example `i went to the zoo today` / `we saw a huge elephant` / `why do
 elephants have big ears` / `that's cool` / `what do you want to do now`. Is each answer what a nice 9 year old could say? "asked the web"
 is where the search engine's AI helped out: did that work, how long did it take, and does the answer fit?
 
-**5. In the game itself**, if you can steer the window: sit down at the computer while the animals surf at the other sides. Search, scroll,
+**6. In the game itself**, if you can steer the window: sit down at the computer while the animals surf at the other sides. Search, scroll,
 click, type, watch a video. Is the picture sharp, does it react at once, does the game stay smooth?
 
 ## What the words in log.txt mean
@@ -52,6 +58,7 @@ click, type, watch a video. Is the picture sharp, does it react at once, does th
 | HEAR | the search engine's own answer | never there, or cut off, or not the answer |
 | ASK, TOLD | a question for a talk, and what came back | "nothing", or longer than 12 s |
 | WEIGH | how much a page was about what it wanted | a good page with a low number, or the other way round |
+| MODEL | the 3D model it chose, or that nobody has one | "nobody has" for something common |
 | GOT | a model or pictures it takes home | |
 | CITY | pictures for the look of the world | |
 | MISS | a click that did nothing | what was there, and the picture |

@@ -189,26 +189,30 @@ static func is_called(name: String) -> bool:
 
 ## It isn't there under its name. But a beagle is a dog, and what a page says first about it says so.
 static func find_like(name: String, what: String, rng: RandomNumberGenerator = null) -> Dictionary:
+	for other: String in like_names(name, what):
+		var found := _best(words_of(other), what, rng) if words_of(name).slice(-1) == words_of(other) else find(other, what, rng)
+		if not found.is_empty() and (words_of(name).slice(-1) != words_of(other) or found.off < 1.0):
+			found.off += 0.5
+			return found
+	return {}
+
+
+## What it is a kind of, the closest first: an alarm clock is a clock, a beagle is a "small hunting dog" and a dog.
+static func like_names(name: String, what: String) -> Array:
 	_open()
+	var out := []
 	var own := words_of(name)
-	if own.size() > 1 and sort_of(what) != "" and not _dull(own.slice(-1)): # an alarm clock is a clock
-		var one := _best(own.slice(-1), what, rng)
-		if not one.is_empty() and one.off < 1.0:
-			one.off += 0.4
-			return one
+	if own.size() > 1 and sort_of(what) != "" and not _dull(own.slice(-1)):
+		out.append(own[-1])
 	var text := Gate.plain(what).to_lower()
 	var hit := Pastime._match("(?i)\\b(?:type|kind|form|breed|species|variety|style|sort|genus|family) of ([a-z' -]{3,50})").search(text)
 	var from := hit.get_string(1) if hit else text
 	from = Pastime._match("(?i)\\s*(?:[,.;:(]|\\b(?:in|from|that|which|with|used|made|for|of|by|on|native|played|worn|found|consisting|containing|where|and|or)\\b).*$").sub(from, "")
 	var words := words_of(from)
 	for many in [3, 2, 1]:
-		if words.size() >= many:
-			var head: Array = words.slice(-many)
-			var found := find(" ".join(PackedStringArray(head)), what, rng)
-			if not found.is_empty() and not _dull(head):
-				found.off += 0.6
-				return found
-	return {}
+		if words.size() >= many and not _dull(words.slice(-many)):
+			out.append(" ".join(PackedStringArray(words.slice(-many))))
+	return out
 
 
 static func _dull(head: Array) -> bool:

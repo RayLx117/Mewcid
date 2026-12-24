@@ -99,8 +99,9 @@ var _piece: Image                 # the picture it kept last, as it is on the pa
 var _films := {}                  # videos, by page: 1 when it pressed play, 2 when it has watched
 var _seeking := ""               # it asked for this and hasn't seen what was found yet. It doesn't wander off before that
 var _asked_for_it := 0           # how often it has tried
-var _fetching := []               # models it is getting: [{"name", "model"}]
-var _brought: Array = []          # and what came: [[name, recipe]]
+var _hunting := {}                # it's at the site with the 3D models, looking along what came up: {"picks", "is_back"}
+var _fetching := []               # shapes it is getting: [{"name", "picks": see model_hunt.gd, or none yet}]
+var _brought: Array = []          # and what came: [[name, recipe, pick]]
 var _asked_out := false           # the one it needs now is on its way
 var _finding := ""                # the subject it is here for, see errand.gd
 var _led := {}                   # the link that brought it here: {"to", "words"}
@@ -232,6 +233,10 @@ func tick(delta: float) -> bool:
 		"scrolling":
 			if _timer <= 0.0:
 				_scroll_on()
+		"hunting":
+			_wait += delta
+			if _timer <= 0.0 and (_hunting.get("is_back", true) or _wait > 40.0):
+				_choose_a_model()
 		"taking":
 			_take_it(delta)
 		"rolling":
@@ -567,7 +572,7 @@ func _what_others_ask(can: Array[Dictionary]) -> Dictionary:
 
 ## It reads about one thing, and there is a word that won't let its eye go. So much for what it came for.
 func _something_catches_its_eye() -> bool:
-	if not _aside.is_empty() or _strayed >= 2 or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or Web.is_search(_page.host()):
+	if not _hunting.is_empty() or not _aside.is_empty() or _strayed >= 2 or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or Web.is_search(_page.host()):
 		return false
 	if _rng.randf() > 0.08 + 0.06 * _f.who.open + 0.06 * (1.0 - _liking) + 0.25 * float(_way == "wander") or not _waiting_game(options()).is_empty():
 		return false
@@ -703,21 +708,16 @@ func _on_with_it() -> bool:
 			if Cards.can_make(e.got) and not Sculptor.wants_model(e.got): # it can build that already
 				e.done("shape", "I had it")
 				return _on_with_it()
-			var all := e.models(_rng)
-			if all.is_empty():
-				e.done("shape", "")
-				return _on_with_it()
 			_take_in()
 			if not _its_errand() or e.next() != "shape":
 				return false
-			_fetching = all
-			_brought = []
-			_asked_out = false
-			_did("went to see a model of it")
+			_did("went to look for a 3D model of it")
 			_mind.cat.wonder = maxf(_mind.cat.wonder, 0.5)
-			_go(all[0].model.page)
+			_fetching = []
+			_hunting = {"picks": [], "is_back": true}
+			_go(ModelHunt.page_for(e.of))
 			if _state != "loading" and _state != "moving":
-				_stand_before_it()
+				_look_along(null)
 			return true
 		"look":
 			if _page and Web.shows_pictures(_page.address):
@@ -739,14 +739,61 @@ func _without_a_page() -> bool:
 		e.done("how", "")
 	if e.next() != "shape":
 		return false
-	_fetching = e.models(_rng)
-	if _fetching.is_empty():
-		e.done("shape", "")
-		return false
+	if not _fetching.is_empty(): # it knows which one, only its page doesn't come
+		_stand_before_it()
+		return true
+	_hunting = {"picks": [], "is_back": true}
+	_look_along(null)
+	return true
+
+
+## A page full of 3D models. Which of them is really one, and which can it have?
+func _look_along(page: Page) -> void:
+	var e := _mind.errand
+	var mine := {"picks": [], "is_back": false, "blind": page == null}
+	_hunting = mine
+	_state = "hunting"
+	_timer = _rng.randf_range(1.8, 3.6) if page else 0.4
+	_wait = 0.0
+	_left = maxf(_left, 60.0)
+	ModelHunt.look(_world, e.of, e.what, func(picks: Array) -> void:
+		mine.picks = picks
+		mine.is_back = true, ModelHunt.seen_on(page) if page else [])
+
+
+## The one it wants: a click on it, or its address if it isn't on this part of the page. None? Then what one needs for it.
+func _choose_a_model() -> void:
+	var e := _mind.errand
+	var picks: Array = _hunting.get("picks", [])
+	var blind: bool = _hunting.get("blind", false) # pages don't come today
+	_hunting = {}
 	_brought = []
 	_asked_out = false
-	_stand_before_it()
-	return true
+	if picks.is_empty():
+		var parts := e.things_for_it()
+		_log("MODEL", "nobody has \"%s\"%s" % [e.of, ", so what one needs for it: " + ", ".join(PackedStringArray(parts)) if not parts.is_empty() else ""])
+		if parts.is_empty():
+			e.done("shape", "")
+			_after_a_step()
+			return
+		_fetching = parts.map(func(n: String) -> Dictionary: return {"name": n, "picks": []})
+		if not blind:
+			_go(ModelHunt.page_for(parts[0]))
+		if _state != "loading" and _state != "moving":
+			_stand_before_it()
+		return
+	_fetching = [{"name": e.of, "picks": picks}]
+	_log("MODEL", "\"%s\" for \"%s\" (%s), %d to choose from" % [picks[0].name, e.of, picks[0].credit, picks.size()])
+	if _page and picks[0].get("uid", "") != "" and _web.is_on_page():
+		for t in _page.things:
+			if str(t.get("to", "")).contains(picks[0].uid) and _page.seen_part(t.at).get_area() > 200.0:
+				_choice = {"do": "click", "thing": t}
+				_aim(t.at, "press")
+				return
+	if not blind:
+		_go(picks[0].page)
+	if _state != "loading" and _state != "moving":
+		_stand_before_it()
 
 
 ## There it is, on the big screen, from all sides. It takes it along.
@@ -761,20 +808,20 @@ func _stand_before_it() -> void:
 
 func _take_it(delta: float) -> void:
 	_wait += delta
-	if _asked_out and _wait < 40.0:
+	if _asked_out and _wait < 60.0:
 		return
-	if _brought.size() < _fetching.size() and _wait < 40.0:
+	if _brought.size() < _fetching.size() and _wait < 60.0:
 		var one: Dictionary = _fetching[_brought.size()]
 		_asked_out = true
 		if Cards.named(one.name) != "" and not Sculptor.wants_model(Cards.named(one.name)):
-			_brought.append([one.name, {}])
+			_brought.append([one.name, {}, {}])
 			_asked_out = false
 			return
 		var here := _fetching
-		ModelShelf.bring(_world, one.model, one.name, func(solid: Dictionary) -> void:
-			if _state == "taking" and _fetching == here:
-				_brought.append([one.name, solid])
-				_asked_out = false)
+		ModelHunt.bring(_world, one.name, _mind.errand.what if one.name == _mind.errand.of else "", func(solid: Dictionary, pick: Dictionary) -> void:
+			if _state == "taking" and is_same(_fetching, here):
+				_brought.append([one.name, solid, pick])
+				_asked_out = false, one.picks)
 		return
 	if _timer > 0.0:
 		return
@@ -789,7 +836,8 @@ func _take_it(delta: float) -> void:
 		var name := Sculptor.as_model(b[0], e.what if its_own else "", clean if its_own else "", b[1])
 		if name != "":
 			names.append(name)
-	var from: String = _fetching[0].model.name
+			ModelHunt.thank(name, b[2])
+	var from: String = _brought[0][2].get("name", "") if not _brought.is_empty() else ""
 	var itself: bool = _fetching[0].name == e.of
 	_fetching = []
 	_brought = []
@@ -973,7 +1021,7 @@ func _weigh(much: float, why := "") -> void:
 
 ## It came for something. Then there was a video, or something it always wanted to see. Not when somebody is waiting for it.
 func _drifts() -> bool:
-	if _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > 0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand()):
+	if not _hunting.is_empty() or _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > 0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand()):
 		return false
 	if not _waiting_game(options()).is_empty(): # a puzzle comes first
 		return false
@@ -1023,6 +1071,9 @@ func _on_lost(why: String) -> void:
 	if _state != "loading" and _state != "settling":
 		return
 	_log("LOST", "%s at %s" % [why, _web.address()])
+	if not _hunting.is_empty():
+		_look_along(null)
+		return
 	if not _fetching.is_empty():
 		_stand_before_it()
 		return
@@ -1071,6 +1122,11 @@ func _on_arrived(page: Page) -> void:
 		var shot := SurfLog.shoot(_name, _web)
 		_log("PAGE", "%s | %s | %s | %d texts, %d things, %d pictures, %d high, waited %.1f s%s%s%s" % [page.address.left(200), page.title.left(90), page.about.left(120), page.text.size(), page.things.size(), page.pictures.size(), page.tall, _wait,
 				", asks for something secret" if page.secret else "", ", it answers: " + page.answer.left(160) if page.answer != "" else "", " | " + shot if shot != "" else ""])
+	if not _hunting.is_empty() or not _fetching.is_empty():
+		_lines = {} # what it read on the page before doesn't stand here
+	if not _hunting.is_empty():
+		_look_along(page)
+		return
 	if not _pressed.is_empty() and _fetching.is_empty(): # it clicked, and nothing happened. Then the address goes up there, like anyone would do it
 		var to: String = _pressed.to
 		var missed: bool = page_key(page.address) == _pressed.at and page_key(to) != _pressed.at and _web.may_go(to)
@@ -2153,7 +2209,7 @@ func _take_in() -> void:
 	_scrolls = 0
 	_sweeps = []
 	_mind.cat.wonder = 0.0
-	if _page == null or path.is_empty() or Web.is_search(_page.host()):
+	if _page == null or path.is_empty() or Web.is_search(_page.host()) or _page.address.begins_with(ModelHunt.SEARCH.get_slice("?", 0)):
 		return
 	var title := short_title(_page.title)
 	_world.remember_page(title, _page.address, _liking, _name)

@@ -14,6 +14,7 @@ const OWN_PARTS := "^(?:eyes?|ears?|legs?|arms?|hands?|paws?|foot|feet|tails?|he
 
 var list: Array[Dictionary] = []
 var begun: Array[Dictionary] = []  # what you asked for and it went to do: {"plan", "name", "at"}. That counts as done when it's there, not before
+var _looking := {}               # name -> since when it's finding out how that looks, or what came of it
 
 var _m: CatMind
 
@@ -107,6 +108,24 @@ static func put_on(name: String, words: String) -> Dictionary:
 	return out
 
 
+## How does one really look? It goes and sees, or if the computer is taken, it finds out by itself. false: wait a moment.
+func _looks_first(p: Dictionary, name: String) -> bool:
+	if _looking.has(name):
+		if _looking[name] is String or _m.feelings.age - _looking[name] > 60.0:
+			_looking.erase(name)
+			p.seen = true
+			return true
+		return false
+	if not _m._world.web.on:
+		p.seen = true
+		return true
+	if _m._can_surf():
+		return true
+	_looking[name] = _m.feelings.age
+	ModelHunt.know(_m._world, name, "", "", func(got: String) -> void: _looking[name] = got)
+	return _looking[name] is String
+
+
 static func told(p: Dictionary) -> String:
 	return "%s %s" % [p.do, p.about]
 
@@ -176,6 +195,13 @@ func now() -> String:
 		if name != "":
 			if full and p.do == "make" or p.do == "draw" and _m._easel_is_taken():
 				continue
+			if p.by == "you" and p.do in ["make", "draw"] and not p.has("seen") and Sculptor.wants_model(name): # it knows one roughly. You get a real one
+				if not _looks_first(p, name):
+					continue
+				if not p.has("seen"):
+					p.seen = true
+					_m._errand = p.about
+					return "browse"
 			var strange: String = put_on(name, p.words).unknown if p.by == "you" and p.do in ["make", "draw"] and not p.has("asked") else ""
 			if strange != "" and _m._can_surf() and Gate.kind_words(strange): # what's that on it?
 				p.asked = strange

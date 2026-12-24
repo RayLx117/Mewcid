@@ -25,7 +25,7 @@ static func from_model(bytes: PackedByteArray, name: String, colors: Array) -> D
 		if why_not == "":
 			why_not = "I couldn't read its shape."
 		return {}
-	return from_triangles(_broadside(soup.points), soup.colors, name, colors)
+	return from_triangles(_broadside(soup.points), soup.colors, name, colors, soup)
 
 
 ## Turned so that its long side is the one you see.
@@ -124,13 +124,14 @@ static func _glb(bytes: PackedByteArray) -> Dictionary:
 		if str(needed).contains("draco") or str(needed).contains("meshopt"):
 			why_not = "It's folded up too tightly. I don't know how to unfold it."
 			return {}
-	var out := {"points": PackedVector3Array(), "colors": PackedColorArray()}
+	var out := {"points": PackedVector3Array(), "colors": PackedColorArray(), "spots": PackedVector2Array(), "which": PackedInt32Array(), "looks": []}
 	var total := 0
 	for m in _all(plan, "meshes"):
 		for p in _all(m, "primitives"):
 			total += int(_count_of(plan, p.get("indices", p.get("attributes", {}).get("POSITION") if p.get("attributes") is Dictionary else null))) / 3
 	out.skip = maxi(ceili(float(total) / MOST_TRIANGLES), 1)
 	out.pictures = {}
+	out.bones = {}
 	var scenes := _all(plan, "scenes")
 	var roots: Array = []
 	if not scenes.is_empty():
@@ -146,30 +147,68 @@ static func _node(plan: Dictionary, data: PackedByteArray, index: int, over: Tra
 	if index < 0 or index >= nodes.size() or deep > 24:
 		return
 	var n: Dictionary = nodes[index]
-	var here := Transform3D.IDENTITY
-	var m := _numbers(n.get("matrix"), 16)
-	if not m.is_empty():
-		here = Transform3D(Vector3(m[0], m[1], m[2]), Vector3(m[4], m[5], m[6]), Vector3(m[8], m[9], m[10]), Vector3(m[12], m[13], m[14]))
-	else:
-		var t := _numbers(n.get("translation"), 3)
-		var r := _numbers(n.get("rotation"), 4)
-		var s := _numbers(n.get("scale"), 3)
-		var turn := Basis.IDENTITY
-		if not r.is_empty() and absf(Quaternion(r[0], r[1], r[2], r[3]).length() - 1.0) < 0.1:
-			turn = Basis(Quaternion(r[0], r[1], r[2], r[3]).normalized())
-		here = Transform3D(turn * Basis.from_scale(Vector3(s[0], s[1], s[2]) if not s.is_empty() else Vector3.ONE), Vector3(t[0], t[1], t[2]) if not t.is_empty() else Vector3.ZERO)
-	here = over * here
+	var here := over * _place(n)
 	var meshes := _all(plan, "meshes")
 	var mesh := int(_n(n.get("mesh"), -1))
 	if mesh >= 0 and mesh < meshes.size():
+		var bones := _bones(plan, data, int(_n(n.get("skin"), -1)), out.bones)
 		for p in _all(meshes[mesh], "primitives"):
-			_primitive(plan, data, p, here, out)
+			_primitive(plan, data, p, here, out, bones)
 	if n.get("children") is Array:
 		for c: Variant in n.children:
 			_node(plan, data, int(_n(c, -1)), here, deep + 1, out)
 
 
-static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, here: Transform3D, out: Dictionary) -> void:
+## Something with bones is only in one piece, and the right way up, when every bone is where it belongs. One transform for each.
+static func _bones(plan: Dictionary, data: PackedByteArray, skin: int, had: Dictionary) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var skins := _all(plan, "skins")
+	if skin < 0 or skin >= skins.size() or not skins[skin].get("joints") is Array:
+		return out
+	if had.has(skin):
+		return had[skin]
+	if not had.has("all"):
+		had.all = {}
+		var over := {}
+		var nodes := _all(plan, "nodes")
+		for i in nodes.size():
+			for c: Variant in nodes[i].get("children") if nodes[i].get("children") is Array else []:
+				over[int(_n(c, -1))] = i
+		for i in nodes.size():
+			var here := _place(nodes[i])
+			var up: int = over.get(i, -1)
+			var steps := 0
+			while up >= 0 and steps < 60:
+				here = _place(nodes[up]) * here
+				up = over.get(up, -1)
+				steps += 1
+			had.all[i] = here
+	var back := _column(plan, data, skins[skin].get("inverseBindMatrices"), 16)
+	for k: int in skins[skin].joints.size():
+		var here: Transform3D = had.all.get(int(_n(skins[skin].joints[k], -1)), Transform3D.IDENTITY)
+		out.append(here * _matrix(back.slice(k * 16, k * 16 + 16)) if back.size() >= k * 16 + 16 else here)
+	had[skin] = out
+	return out
+
+
+static func _matrix(m: PackedFloat32Array) -> Transform3D:
+	return Transform3D(Vector3(m[0], m[1], m[2]), Vector3(m[4], m[5], m[6]), Vector3(m[8], m[9], m[10]), Vector3(m[12], m[13], m[14]))
+
+
+static func _place(n: Dictionary) -> Transform3D:
+	var m := _numbers(n.get("matrix"), 16)
+	if not m.is_empty():
+		return _matrix(m)
+	var t := _numbers(n.get("translation"), 3)
+	var r := _numbers(n.get("rotation"), 4)
+	var s := _numbers(n.get("scale"), 3)
+	var turn := Basis.IDENTITY
+	if not r.is_empty() and absf(Quaternion(r[0], r[1], r[2], r[3]).length() - 1.0) < 0.1:
+		turn = Basis(Quaternion(r[0], r[1], r[2], r[3]).normalized())
+	return Transform3D(turn * Basis.from_scale(Vector3(s[0], s[1], s[2]) if not s.is_empty() else Vector3.ONE), Vector3(t[0], t[1], t[2]) if not t.is_empty() else Vector3.ZERO)
+
+
+static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, here: Transform3D, out: Dictionary, bones: Array[Transform3D]) -> void:
 	if int(_n(p.get("mode"), 4)) != 4 or not p.get("attributes") is Dictionary or out.points.size() > MOST_TRIANGLES * 4:
 		return
 	var where := _column(plan, data, p.attributes.get("POSITION"), 3)
@@ -183,36 +222,85 @@ static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, h
 	else:
 		for i in count:
 			order.append(i)
-	# What color is it?
-	var flat := Color(0.75, 0.75, 0.78)
-	var picture: Image = null
-	var materials := _all(plan, "materials")
-	var which := int(_n(p.get("material"), -1))
-	if which >= 0 and which < materials.size():
-		var look: Variant = materials[which].get("pbrMetallicRoughness")
-		flat = Color.WHITE
-		if look is Dictionary:
-			var c := _numbers(look.get("baseColorFactor"), 4)
-			if not c.is_empty():
-				flat = Color(c[0], c[1], c[2]).linear_to_srgb()
-			if look.get("baseColorTexture") is Dictionary:
-				picture = _picture(plan, data, int(_n(look.baseColorTexture.get("index"), -1)), out.pictures)
-	var spots := _column(plan, data, p.attributes.get("TEXCOORD_0"), 2) if picture else PackedFloat32Array()
+	var look := _look_of(plan, data, int(_n(p.get("material"), -1)), out.pictures)
+	if look.unseen:
+		return
+	var picture: Image = look.picture
+	var spots := _column(plan, data, p.attributes.get("TEXCOORD_%d" % look.set), 2) if picture else PackedFloat32Array()
+	var on_it := -1
+	if picture and spots.size() == count * 2:
+		on_it = out.looks.size()
+		out.looks.append(look)
+	# Colors that were painted right onto the points.
+	var painted := _column(plan, data, p.attributes.get("COLOR_0"), 4)
+	var each := 4
+	if painted.is_empty():
+		painted = _column(plan, data, p.attributes.get("COLOR_0"), 3)
+		each = 3
+	if painted.size() != count * each:
+		painted.clear()
+	# Which bone moves it most?
+	var joints := _column(plan, data, p.attributes.get("JOINTS_0"), 4) if not bones.is_empty() else PackedFloat32Array()
+	var pull := _column(plan, data, p.attributes.get("WEIGHTS_0"), 4) if not joints.is_empty() else PackedFloat32Array()
+	var by_bone := joints.size() == count * 4 and pull.size() == count * 4
 	for i in range(0, order.size() - 2, 3 * int(out.skip)):
-		var a := order[i]
-		var b := order[i + 1]
-		var c := order[i + 2]
-		if maxi(a, maxi(b, c)) >= count or mini(a, mini(b, c)) < 0:
+		if maxi(order[i], maxi(order[i + 1], order[i + 2])) >= count or mini(order[i], mini(order[i + 1], order[i + 2])) < 0:
 			continue
-		out.points.append(here * Vector3(where[a * 3], where[a * 3 + 1], where[a * 3 + 2]))
-		out.points.append(here * Vector3(where[b * 3], where[b * 3 + 1], where[b * 3 + 2]))
-		out.points.append(here * Vector3(where[c * 3], where[c * 3 + 1], where[c * 3 + 2]))
-		var color := flat
-		if picture and spots.size() == count * 2:
-			var uv := Vector2(spots[a * 2] + spots[b * 2] + spots[c * 2], spots[a * 2 + 1] + spots[b * 2 + 1] + spots[c * 2 + 1]) / 3.0
-			if uv.is_finite():
-				color = flat * picture.get_pixel(int(fposmod(uv.x, 1.0) * (picture.get_width() - 1)), int(fposmod(uv.y, 1.0) * (picture.get_height() - 1)))
+		var paint := Color(0, 0, 0)
+		for k in 3:
+			var n := order[i + k]
+			var at := Vector3(where[n * 3], where[n * 3 + 1], where[n * 3 + 2])
+			if by_bone:
+				var most := 0
+				for b in range(1, 4):
+					if pull[n * 4 + b] > pull[n * 4 + most]:
+						most = b
+				var bone := int(joints[n * 4 + most])
+				out.points.append(bones[bone] * at if bone >= 0 and bone < bones.size() else here * at)
+			else:
+				out.points.append(here * at)
+			out.spots.append(Vector2(spots[n * 2], spots[n * 2 + 1]) if on_it >= 0 else Vector2.ZERO)
+			if not painted.is_empty():
+				paint += Color(painted[n * each], painted[n * each + 1], painted[n * each + 2])
+		var color: Color = look.flat
+		if not painted.is_empty():
+			color *= Color(paint.r / 3.0, paint.g / 3.0, paint.b / 3.0).linear_to_srgb()
+		color.a = 1.0
 		out.colors.append(color)
+		out.which.append(on_it)
+
+
+## What color is a material? {"flat", "picture", "set": which places on the picture, "holes": may parts of it be see-through, "unseen"}
+static func _look_of(plan: Dictionary, data: PackedByteArray, which: int, had: Dictionary) -> Dictionary:
+	var out := {"flat": Color(0.75, 0.75, 0.78), "picture": null, "set": 0, "holes": false, "unseen": false}
+	var materials := _all(plan, "materials")
+	if which < 0 or which >= materials.size():
+		return out
+	var m: Dictionary = materials[which]
+	var plain: Dictionary = m.pbrMetallicRoughness if m.get("pbrMetallicRoughness") is Dictionary else {}
+	var from: Variant = plain.get("baseColorTexture")
+	var c := _numbers(plain.get("baseColorFactor"), 4)
+	var older: Variant = m.extensions.get("KHR_materials_pbrSpecularGlossiness") if m.get("extensions") is Dictionary else null
+	if older is Dictionary: # the way it was written down some years ago
+		from = older.get("diffuseTexture", from)
+		if not older.get("diffuseFactor") == null:
+			c = _numbers(older.get("diffuseFactor"), 4)
+	out.flat = Color.WHITE
+	if not c.is_empty():
+		out.flat = Color(c[0], c[1], c[2]).linear_to_srgb()
+		out.flat.a = 1.0
+	out.holes = m.get("alphaMode") in ["MASK", "BLEND"]
+	if m.get("alphaMode") == "BLEND" and not c.is_empty() and c[3] < 0.12: # glass, or a shadow somebody put under it
+		out.unseen = true
+	# What glows, and is black otherwise, has the color it glows in.
+	var glow := _numbers(m.get("emissiveFactor"), 3)
+	if not glow.is_empty() and glow[0] + glow[1] + glow[2] > 0.3 and (out.flat.v < 0.12 or (from == null and m.get("emissiveTexture") is Dictionary)):
+		out.flat = Color(glow[0], glow[1], glow[2]).linear_to_srgb().clamp()
+		from = m.get("emissiveTexture")
+	if from is Dictionary:
+		out.picture = _picture(plan, data, int(_n(from.get("index"), -1)), had)
+		out.set = clampi(int(_n(from.get("texCoord"), 0)), 0, 1)
+	return out
 
 
 ## A column of numbers: the points, their order, or where they are on a picture.
@@ -228,7 +316,7 @@ static func _column(plan: Dictionary, data: PackedByteArray, index: Variant, wid
 	var count := int(_n(a.get("count"), 0))
 	var kind := int(_n(a.get("componentType"), 0))
 	var size: int = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}.get(kind, 0)
-	if v < 0 or v >= views.size() or size == 0 or count <= 0 or count > MOST_POINTS * 3 or {"SCALAR": 1, "VEC2": 2, "VEC3": 3}.get(a.get("type"), 0) != wide:
+	if v < 0 or v >= views.size() or size == 0 or count <= 0 or count > MOST_POINTS * 3 or {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}.get(a.get("type"), 0) != wide:
 		return out
 	var from := int(_n(views[v].get("byteOffset"), 0)) + int(_n(a.get("byteOffset"), 0))
 	var step := int(_n(views[v].get("byteStride"), 0))
@@ -359,31 +447,79 @@ static func _count_of(plan: Dictionary, index: Variant) -> float:
 
 # --- Into cubes -----------------------------------------------------------------------------
 
-static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array) -> Dictionary:
+## skin: where every corner lies on which picture, for models that have some (see _glb).
+static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array, skin := {}) -> Dictionary:
+	var sums := _cubes_of(points, tints, skin, -INF)
+	if sums.is_empty():
+		why_not = "There was nothing in it."
+		return {}
+	var plate := _plate(sums.cells)
+	if plate > 0: # it stands on something flat that is much wider. Without that there is more of it to see
+		var whole := _cubes_of(points, tints, skin, sums.low + (plate - 0.45) / sums.by)
+		if not whole.is_empty() and whole.cells.size() > 60:
+			sums = whole
+	return _finished(sums.cells, name, colors)
+
+
+## Layers of a plate it stands on, or 0. A hat has a brim, too, but isn't tall on top of it.
+static func _plate(cells: Dictionary) -> int:
+	var low := {}
+	var high := {}
+	var many := {}
+	var top := 0
+	for c: Vector3i in cells:
+		var at := Vector2i(c.x, c.z)
+		low[c.y] = at.min(low.get(c.y, at))
+		high[c.y] = at.max(high.get(c.y, at))
+		many[c.y] = many.get(c.y, 0) + 1
+		top = maxi(top, c.y)
+	for thick in [1, 2, 3]:
+		if not low.has(thick - 1) or not low.has(thick) or top - thick < 6:
+			return 0
+		var under: Vector2i = high[0] - low[0] + Vector2i.ONE
+		if many[0] < under.x * under.y * 0.5:
+			return 0
+		var over := Vector2i.ONE
+		for y in range(thick, top + 1):
+			if low.has(y):
+				over = over.max(high[y] - low[y] + Vector2i.ONE)
+		if under.x * under.y > over.x * over.y * 2.8 and top - thick > maxi(under.x, under.y) * 0.4:
+			return thick
+	return 0
+
+
+## {"cells": cell -> [sum of colors, how many], "low": where its bottom is, "by": cubes for each step of the model}
+static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin: Dictionary, above: float) -> Dictionary:
 	# Its real size, leaving out points that lie astray.
 	var box := AABB()
 	var begun := false
 	for p in points:
-		if p.is_finite() and p.length_squared() < 1e18:
+		if p.is_finite() and p.length_squared() < 1e18 and p.y >= above:
 			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
 			begun = true
 	var longest := maxf(maxf(box.size.x, box.size.z) / WIDE, box.size.y / TALL)
 	if not begun or longest <= 0.0:
-		why_not = "There was nothing in it."
 		return {}
 	var middle := box.position + Vector3(box.size.x * 0.5, 0.0, box.size.z * 0.5)
 	# Flat ones, like maps, get their bumps made bigger. Otherwise there's nothing to see.
 	var by := Vector3.ONE / longest
 	if box.size.y > 0.0 and box.size.y * by.y < 6.0 and box.size.y < minf(box.size.x, box.size.z) * 0.3:
 		by.y = 6.0 / box.size.y
-	var sums := {}                 # cell -> [color, how much]
+	var which: PackedInt32Array = skin.get("which", PackedInt32Array())
+	var spots: PackedVector2Array = skin.get("spots", PackedVector2Array())
+	var sums := {}
 	for i in range(0, points.size() - 2, 3):
 		var a := (points[i] - middle) * by
 		var b := (points[i + 1] - middle) * by
 		var c := (points[i + 2] - middle) * by
-		if not (a + b + c).is_finite():
+		if not (a + b + c).is_finite() or maxf(a.y, maxf(b.y, c.y)) < -0.01:
 			continue
 		var tint := tints[i / 3] if i / 3 < tints.size() else Color(0, 0, 0, 0)
+		var picture: Image = null
+		var holes := false
+		if i / 3 < which.size() and which[i / 3] >= 0:
+			picture = skin.looks[which[i / 3]].picture
+			holes = skin.looks[which[i / 3]].holes
 		var along := ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.6)
 		var across := ceili(b.distance_to(c) / 0.6)
 		along = clampi(along, 1, 80)
@@ -392,12 +528,27 @@ static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, 
 			var two := a.lerp(c, float(u) / along)
 			var steps := clampi(ceili(across * float(u) / along), 0, 80)
 			for v in steps + 1:
-				var cell := Vector3i(one.lerp(two, float(v) / maxf(steps, 1.0)).round())
+				var at := one.lerp(two, float(v) / maxf(steps, 1.0))
+				if at.y < -0.5:
+					continue
+				var its := tint
+				if picture:
+					# A little in from the edge, so that it isn't the color of what lies next to it on the picture
+					var far := clampf(float(u) / along, 0.15, 0.9)
+					var side := clampf(float(v) / maxf(steps, 1.0), 0.1, 0.9)
+					var spot := spots[i] * (1.0 - far) + spots[i + 1] * (far * (1.0 - side)) + spots[i + 2] * (far * side)
+					if spot.is_finite():
+						its = picture.get_pixel(int(fposmod(spot.x, 1.0) * (picture.get_width() - 1)), int(fposmod(spot.y, 1.0) * (picture.get_height() - 1)))
+						if holes and its.a < 0.4:
+							continue
+						its *= tint
+						its.a = 1.0
+				var cell := Vector3i(at.round())
 				if not sums.has(cell):
 					sums[cell] = [Color(0, 0, 0, 0), 0]
-				sums[cell][0] += tint
+				sums[cell][0] += its
 				sums[cell][1] += 1
-	return _finished(sums, name, colors)
+	return {"cells": sums, "low": box.position.y, "by": by.y}
 
 
 ## sums: cell -> [sum of colors, how many]. No alpha means no color of its own.

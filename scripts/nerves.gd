@@ -320,6 +320,18 @@ func most_beautiful(plans: Array) -> Dictionary:
 	return best
 
 
+## The one it would nearly have taken instead, or {} if it is sure.
+func second_thought(plans: Array, best: Dictionary) -> Dictionary:
+	var other := {}
+	var least := 0.35
+	for plan: Dictionary in plans:
+		var less := absf(eye.finds(best) - eye.finds(plan)) * eye.sure()
+		if not is_same(plan, best) and less < least:
+			least = less
+			other = plan
+	return other
+
+
 # --- The other one ----------------------------------------------------------------------------------
 
 ## It watches. What was good for the other one is worth a try.

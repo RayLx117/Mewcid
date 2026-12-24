@@ -204,7 +204,6 @@ func look_for(text: String) -> void:
 		return
 	_asked += 1
 	var mine := _asked
-	var model := ModelShelf.find(name)
 	var known := func() -> void:
 		if Cards.can_make(name) or Show.get_to_know(name):
 			take_shape(Cards.recipe(name), name, "I know that one.")
@@ -212,17 +211,17 @@ func look_for(text: String) -> void:
 			say("I've never seen one. Look for a picture of it, and press the printer in the bar.")
 			_desk.open_app("browser")
 			_desk.web.open(Web.pictures_of(name, "you"))
-	if model.is_empty() or not _world.web.on:
+	if not _world.web.on:
 		known.call()
 		return
-	say("There is a real one on the shelf. Wait...")
-	ModelShelf.bring(_world, model, name, func(recipe: Dictionary) -> void:
+	say("I'm looking for a 3D model of that on the internet. Wait...")
+	ModelHunt.bring(_world, name, "", func(recipe: Dictionary, pick: Dictionary) -> void:
 		if not is_instance_valid(self) or mine != _asked:
 			return
 		if recipe.is_empty():
 			known.call()
 		else:
-			take_shape(recipe, name, "A real one, from a shelf of 3D models."))
+			take_shape(recipe, name, "\"%s\" by %s." % [pick.name, pick.credit]))
 
 
 ## Everything you could have twice.

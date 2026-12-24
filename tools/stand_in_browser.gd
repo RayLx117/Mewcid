@@ -155,6 +155,11 @@ static func _all() -> Dictionary:
 	return THINGS if more.is_empty() else THINGS.merged(more)
 
 
+## What that site has for a word: something else, the thing itself, and one more.
+static func models_of(asked: String) -> Array:
+	return ["Old boot", asked.capitalize() + " (low poly)", asked.capitalize() + " skull on a chair"].map(func(n: String) -> Array: return [("%s %s" % [asked, n]).md5_text(), n])
+
+
 func _look_up(at: String) -> Dictionary:
 	var host := Page.host_of(at)
 	if Web.is_search(host):
@@ -190,6 +195,11 @@ func _look_up(at: String) -> Dictionary:
 				rows.append(["text", "More about it, in quite a few words so there is something to read here, number %d." % i, ""])
 			rows.append(["link", "Edit", "https://en.wikipedia.org/w/index.php?action=edit"])
 			return {"title": name.capitalize() + " - Wikipedia", "about": _all()[name][0], "rows": rows}
+	if host == "sketchfab.com":
+		if at.contains("/3d-models/"):
+			return {"title": "A model from all sides - Sketchfab", "rows": [["big", "Turn me around", ""], ["button", "Download 3D Model", ""]]}
+		var asked := at.get_slice("q=", 1).get_slice("&", 0).uri_decode()
+		return {"title": "%s - Search - Sketchfab" % asked, "rows": [["field", "Search 3D models", ""]] + models_of(asked).map(func(m: Array) -> Array: return ["link", m[1], "https://sketchfab.com/3d-models/%s-%s" % [m[1].to_lower().replace(" ", "-"), m[0]]])}
 	if at.contains("/games/wordle"):
 		return {"title": "Wordle - The New York Times", "game": true, "rows": [["button", "Reject all", "cookies"], ["button", "Play", "play"]]}
 	if at.contains("/puzzles/sudoku"):

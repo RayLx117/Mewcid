@@ -50,6 +50,8 @@ var _item := {}
 var _asks := ""
 var _ordered := {}            # what you said when you asked for it
 var _changed_mind := false
+var split := Split.new(self)   # two drawings of what you ordered, and he can't choose
+var _seeing := {}                # name -> since when he's finding out how that really looks, or what came of it
 var _climb := 0.0
 var _top := 0.0
 var _path := PackedVector3Array()
@@ -368,7 +370,7 @@ func _next_job(only_look := false) -> Dictionary:
 				all.requests.erase(r)
 	if all.list.size() < Buildings.MOST: # you, then what holds the place together, then whoever wants something
 		for r in all.requests:
-			if r.by == "you" and not r.has("change"):
+			if r.by == "you" and not r.has("change") and not (_seeing.get(r.for) is float and sees_first(r.for)):
 				return {"what": "room", "request": r}
 		if is_beginning():
 			return {"what": "street"} if city.is_ready() else {}
@@ -382,6 +384,8 @@ func _next_job(only_look := false) -> Dictionary:
 				return {"what": "street"}
 		if not all.requests.is_empty():
 			var r: Dictionary = all.requests[0]
+			if _seeing.get(r.for) is float and sees_first(r.for):
+				return {}
 			return {"what": "house", "part": world.order.part(int(r.part)), "request": r} if r.has("part") else {"what": "room", "request": r}
 	for b in all.done():
 		if b.has("part") and _new_ways(b).size() > 0:
@@ -858,6 +862,10 @@ func _new_work(request: Dictionary) -> bool:
 			idea = {"form": "statue"}
 		if _big_works().any(func(b: Dictionary) -> bool: return Buildings.plan_of(b).work.of == of):
 			of = ""
+		if of != "" and sees_first(of): # in a moment
+			_big = of
+			_since.no_work = f.age - 870.0
+			return false
 	_big = ""
 	var m := _manner_for(of)
 	var from := idea # as it stands in what he remembers
@@ -1098,7 +1106,7 @@ func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	var rng := _m._rng
 	var eye := _m.nerves.eye
 	var drawn: Array = []
-	for i in 1 if eye.sure() < 0.2 else 3: # once his eye knows something, he draws a few and lets it choose
+	for i in 1 if eye.sure() < 0.2 and not (by == "you" and split.may_ask()) else 3: # once his eye knows something, he draws a few and lets it choose
 		var one := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")) or _ordered.has("grand"))
 		if not one.is_empty():
 			drawn.append(one)
@@ -1111,7 +1119,7 @@ func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	var b := all.begin(plan, {"part": int(p.id), "name": _ordered.get("called", p.name), "for": about, "wished": by, "words": _ordered.get("words", ""), "building": _ordered.get("building", "")})
 	if _ordered.has("home"):
 		b.home = _ordered.home
-	_changed_mind = false
+	_changed_mind = split.begins(b, drawn) if by == "you" else false
 	_since.site = _f().age
 	if _ordered.has("home"):
 		_f().feel("he found a spot for the cat's home", {"interest": 0.3, "joy": 0.15, "pride": 0.1}, "This is where the cat will live. I turned around on it three times, like a cat would. It's right.")
@@ -1624,6 +1632,9 @@ func _begin_drawing() -> void:
 
 
 func _drawn() -> void:
+	if split.asks(_b):
+		_m._be("sketch", Split.WAITS + 4.0)
+		return
 	var p := _m._world.order.part(int(_b.get("part", -1)))
 	if not _changed_mind and _plan().kind == "house" and _b.plan.is_empty() and not p.is_empty() and _m._rng.randf() < 0.3:
 		_changed_mind = true
@@ -2483,7 +2494,20 @@ func request(what: String, by: String, words := "", building := "") -> bool:
 	if not near.is_empty():
 		r.near = near_of(near)
 	all.requests.append(r)
+	if Monument.form_of(building) != "" and what != building:
+		sees_first(what)
 	return true
+
+
+## Before something gets as big as a house, he wants to know how it really looks. true: he's still finding out.
+func sees_first(name: String) -> bool:
+	if _seeing.has(name):
+		return _seeing[name] is float and _f().age - _seeing[name] < 75.0
+	if not Sculptor.wants_model(name) or not _m._world.web.on:
+		return false
+	_seeing[name] = _f().age
+	ModelHunt.know(_m._world, name, "", "", func(got: String) -> void: _seeing[name] = got)
+	return _seeing[name] is float
 
 
 ## See Referring.spot_in. As it's saved: [x, y, how far, the way there x, y].

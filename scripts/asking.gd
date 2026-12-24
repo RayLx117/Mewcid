@@ -5,10 +5,13 @@ extends CanvasLayer
 ## Who doesn't gets something, too: they decide themselves when the time is over.
 ##
 ## A question: {"key", "who": "cat" or "raccoon", "text", "hint": in the empty box, "options": [words for buttons], "wait": seconds,
-##   "opens": the box comes by itself, "done": gets what you wrote, or the words of an option, or null if you said nothing}
+##   "pictures": [Image, one for each option], "opens": the box comes by itself, "done": gets what you wrote, or the words of an option, or null if you said nothing}
 
 const MOST := 3
 const WIDE := 760.0
+const SHOT := Vector2(372, 233)
+
+static var pretend := false     # for checks: somebody is there
 
 var waiting: Array[Dictionary] = []
 var answered := 0
@@ -20,6 +23,7 @@ var _who: Label
 var _text: Label
 var _field := LineEdit.new()
 var _row := HBoxContainer.new()
+var _shots := HBoxContainer.new()
 var _bar := ColorRect.new()
 var _time := 0.0
 var _touched := 0.0             # when you typed something last
@@ -64,6 +68,9 @@ func _ready() -> void:
 	_row.size = Vector2(WIDE - 56, 40)
 	_row.add_theme_constant_override("separation", 12)
 	_panel.add_child(_row)
+	_shots.position = Vector2(0, -SHOT.y - 16)
+	_shots.add_theme_constant_override("separation", 16)
+	_panel.add_child(_shots)
 	_bar.color = Color("7fd6ff")
 	_bar.position = Vector2(28, 240)
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,7 +78,7 @@ func _ready() -> void:
 
 
 func is_somebody_there() -> bool:
-	return DisplayServer.get_name() != "headless" and not SurfTest.is_wanted() and not main.world.away
+	return (DisplayServer.get_name() != "headless" or pretend) and not SurfTest.is_wanted() and not main.world.away
 
 
 func is_open() -> bool:
@@ -143,8 +150,10 @@ func open() -> void:
 	_text.text = q.text
 	_field.text = ""
 	_field.placeholder_text = q.get("hint", "write anything")
-	for c in _row.get_children():
+	for c in _row.get_children() + _shots.get_children():
 		c.queue_free()
+	for i in q.get("pictures", []).size():
+		_picture(q.pictures[i], q.options[i])
 	for o: String in q.get("options", []):
 		_button(o, func() -> void: give(o))
 	_button("not now", close)
@@ -161,6 +170,21 @@ func _button(words: String, then: Callable) -> void:
 	b.custom_minimum_size.y = 38
 	b.pressed.connect(then)
 	_row.add_child(b)
+
+
+func _picture(image: Image, words: String) -> void:
+	var b := Button.new()
+	b.custom_minimum_size = SHOT
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void: give(words))
+	var shot := TextureRect.new()
+	shot.texture = ImageTexture.create_from_image(image)
+	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	shot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+	shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(shot)
+	_shots.add_child(b)
 
 
 func close() -> void:

@@ -33,6 +33,9 @@ const LINES := {
 	"recording": ["https://api.openverse.org/v1/audio/?license=cc0,by,by-sa&page_size=12&q={0}", 30.0],
 	"model": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=filetype%3A3d%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"model_too": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch={0}%20stl&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
+	"sketch": ["https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&q={0}", 14.0],
+	"sketch_liked": ["https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&sort_by=-likeCount&q={0}", 14.0],
+	"there": ["https://huggingface.co/api/datasets/allenai/objaverse/paths-info/main", 30.0],
 	"roll_drawer": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=categorymembers&cmprop=title&cmtype=page%7Csubcat&cmlimit=400&cmtitle=Category:{0}&cmstartsortkeyprefix={1}", 7.0],
 	"roll_known": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&sites=enwiki&props=descriptions%7Csitelinks&languages=en&titles={0}", 7.0],
 	"roll_day": ["https://en.wikipedia.org/api/rest_v1/feed/featured/{0}", 0.0],
@@ -46,9 +49,13 @@ const FILES := [
 	"https://cdn.freesound.org/previews/",
 	"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/",
 	ModelShelf.FILES,
+	ModelHunt.STORE,
 	Web.LISTS,
 ]
 const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public domain|pd|cc[ -]by([ -]sa)?([ -][\\d.]+)?|by|by-sa|pdm|no restrictions)"
+
+## Hugging Face sends one on to where its files lie. Nobody else gets to do that.
+const SENDS_ON := {"https://huggingface.co/": ".hf.co"}
 
 ## Automatic checks never touch the internet. They can put answers here: need -> func(about) -> Dictionary, "file" -> func(address) -> PackedByteArray.
 static var pretend := false
@@ -59,6 +66,7 @@ static var folder := "user://found"
 var web: Web                    # its switch is the switch for all of the internet
 var _code := 0                  # how the last answer began
 var trouble := ""               # why the last question got no answer
+var unsure := false             # the last one couldn't be asked, so nothing came. That doesn't mean there is nothing
 
 var _waiting: Array = []        # [need or "file" or "feed", about or address, callback]
 var _busy := false
@@ -205,20 +213,27 @@ func _fetch(need: String, about: String, done: Callable) -> void:
 	if need == "page":
 		_give(done, await _read_number(address, about.get_slice("\n", 1)))
 		return
-	var kept := _kept(address, days)
+	var asks := ""
+	var key := address
+	if need == "there": # many questions in one
+		asks = paths_asked(about)
+		key = "%s#%s" % [address, about]
+	var kept := _kept(key, days)
 	if not kept.is_empty():
 		var before: Variant = parse(kept.get_string_from_utf8())
 		if before is Dictionary:
+			unsure = false
 			_give(done, before)
 			return
-	var body := await _bring(address, "application/rss+xml, application/atom+xml" if need == "news" else "application/json")
+	var body := await _bring(address, "application/rss+xml, application/atom+xml" if need == "news" else "application/json", asks)
+	unsure = body.is_empty() and trouble != "nothing there"
 	var found := {}
 	if need == "news":
 		found = news_from(body)
 	elif not body.is_empty():
 		found = read(need, parse(body.get_string_from_utf8()))
 	if days > 0.0 and not found.is_empty():
-		_keep(address, JSON.stringify(found).to_utf8_buffer())
+		_keep(key, JSON.stringify(found).to_utf8_buffer())
 	_give(done, found)
 
 
@@ -264,7 +279,22 @@ func _give(done: Callable, what: Variant) -> void:
 		done.call(what)
 
 
-func _bring(address: String, kinds: String) -> PackedByteArray:
+## Seconds until the place at this address may be asked again.
+func rests(address: String) -> float:
+	return maxf(_rest.get(Page.host_of(address), [0.0])[0] - _now(), 0.0)
+
+
+## Where in the library a model lies isn't known, only that it's in one of its 160 rooms. It answers with the ones that are there.
+static func paths_asked(uids: String) -> String:
+	var paths := PackedStringArray()
+	for uid in uids.split(",", false):
+		for room in 160:
+			paths.append("glbs/000-%03d/%s.glb" % [room, uid])
+	return JSON.stringify({"paths": paths})
+
+
+## asks: what is sent along, if it's more than an address.
+func _bring(address: String, kinds: String, asks := "") -> PackedByteArray:
 	var host := Page.host_of(address)
 	if web and not web.on:
 		trouble = "the internet is switched off"
@@ -280,20 +310,30 @@ func _bring(address: String, kinds: String) -> PackedByteArray:
 	_asked[host] = _asked.get(host, 0) + 1
 	_code = 0
 	_next_at = _now() + APART
-	if _http.request(address, ["User-Agent: " + WHO, "Accept: " + kinds]) != OK:
+	var heads := ["User-Agent: " + WHO, "Accept: " + kinds]
+	if asks != "":
+		heads.append("Content-Type: application/json")
+	if _http.request(address, heads, HTTPClient.METHOD_GET if asks == "" else HTTPClient.METHOD_POST, asks) != OK:
 		trouble = "couldn't ask"
 		return PackedByteArray()
 	var r: Array = await _http.request_completed
 	_next_at = _now() + APART
 	if kin:
 		_family_at = _now() + SLOWLY
+	for home: String in SENDS_ON:
+		if r[1] in [302, 307] and address.begins_with(home):
+			for header: String in r[2]:
+				var to := header.substr(9).strip_edges()
+				if header.to_lower().begins_with("location:") and to.begins_with("https://") and Page.host_of(to).ends_with(SENDS_ON[home]) and Web._is_plain(to) and _http.request(to, ["User-Agent: " + WHO]) == OK:
+					r = await _http.request_completed
+					break
 	var code: int = r[1]
 	_code = code
 	if r[0] == HTTPRequest.RESULT_SUCCESS and code == 200:
 		trouble = ""
 		_rest.erase(host)
 		return r[3]
-	var pause: float = _rest.get(host, [0.0, 90.0])[1]
+	var pause: float = _rest.get(host, [0.0, 45.0])[1]
 	if code in [429, 500, 502, 503]:
 		# Asked too much, or they're busy. Leave them alone, longer each time.
 		trouble = "they need a rest"
@@ -404,6 +444,23 @@ static func read(need: String, said: Variant) -> Dictionary:
 					all.append(_shared(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size")), ["stl"]))
 			all = all.filter(func(s: Dictionary) -> bool: return not s.is_empty())
 			return {"models": all} if not all.is_empty() else {}
+		"sketch", "sketch_liked":
+			var all := []
+			for m in _list(said, "results"):
+				var whose := words(_dict(m, "user").get("displayName", _dict(m, "user").get("username")), 50)
+				var license := str(_dict(m, "license").get("label", "")).to_lower()
+				var by := "CC0" if license.contains("cc0") or license.contains("public domain") else ("CC BY" if license.contains("attribution") and not license.contains("non") and not license.contains("nod") and not license.contains("no d") else "")
+				if by == "" or m.get("isAgeRestricted") == true or not m.get("uid") is String or Pastime._match("^[0-9a-f]{32}$").search(m.uid) == null:
+					continue
+				all.append({"uid": m.uid, "name": words(m.get("name"), 80), "likes": maxf(number(m.get("likeCount")), 0.0), "faces": maxf(number(m.get("faceCount")), 0.0), "credit": "%s on Sketchfab, %s" % [whose, by],
+					"shelves": _list(m, "categories").map(func(c: Dictionary) -> String: return str(c.get("slug", c.get("name", ""))).to_lower())})
+			return {"models": all} if not all.is_empty() else {}
+		"there":
+			var files := {}
+			for f: Variant in said if said is Array else []:
+				if f is Dictionary and f.get("path") is String and Pastime._match("^glbs/000-\\d{3}/[0-9a-f]{32}\\.glb$").search(f.path):
+					files[f.path.get_file().get_basename()] = [f.path, maxf(number(f.get("size")), 0.0)]
+			return {"files": files} if not files.is_empty() else {}
 		"recording":
 			var all := []
 			for a in _list(said, "results"):

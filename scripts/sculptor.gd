@@ -1,7 +1,7 @@
 class_name Sculptor
 extends RefCounted
 ## Something it likes and has no shape for. It tries to make one anyway, before it settles for a painting:
-##  0. from a model of it that somebody made for everyone (model_shelf.gd),
+##  0. from a model of it that somebody made for everyone (model_hunt.gd),
 ##  1. from a picture, if the thing stands clear in it,
 ##  2. from the shape it is most like, bent and added to. The small model says which (brain.gd),
 ##  3. from the first word in what it read that has a shape,
@@ -27,18 +27,11 @@ static func could_try(title: String, what: String) -> bool:
 ## picture: a piece of the page, or null. done gets the name it can be made by, or "" when nothing worked.
 static func attempt(world: World, who: String, title: String, what: String, text: String, picture: Image, done: Callable) -> void:
 	var clean := Gate.plain(Gate.opening(title, text))
-	var model := ModelShelf.find(title, what, world.rng)
-	if model.is_empty():
-		model = ModelShelf.find_like(title, what if what != "" else Surfing.meaning(clean, title), world.rng)
-	if not model.is_empty():
-		ModelShelf.bring(world, model, title, func(solid: Dictionary) -> void:
-			var name := as_model(title, what, clean, solid)
-			if name != "":
-				done.call(name)
-			else:
-				_by_itself(world, who, title, what, clean, picture, done))
-		return
-	_by_itself(world, who, title, what, clean, picture, done)
+	ModelHunt.know(world, title, what if what != "" else Surfing.meaning(clean, title), clean, func(name: String) -> void:
+		if name != "":
+			done.call(name)
+		else:
+			_by_itself(world, who, title, what, clean, picture, done))
 
 
 static func _by_itself(world: World, who: String, title: String, what: String, clean: String, picture: Image, done: Callable) -> void:

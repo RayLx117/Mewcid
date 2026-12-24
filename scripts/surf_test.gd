@@ -190,30 +190,9 @@ func _show_building(name: String) -> void:
 	var at := Vector2(-900.0, -900.0)
 	var plan := {"kind": "raised", "area": [at.x - size.x * 0.5, at.y - size.y * 0.5, size.x, size.y], "seed": 7, "manner": manner, "openings": [[at.x, at.y + size.y * 0.5], [at.x, at.y - size.y * 0.5]], "quirks": [],
 			"study": s, "faces": 1}
-	var shown := Buildings.Shown.new(_main.world.buildings, {"id": -1, "plan": plan, "phase": "done", "step": 0, "name": name})
-	_main.world.buildings.add_child(shown)
-	shown.stand()
-	var view := SubViewport.new()
-	view.size = Vector2i(1280, 800)
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.world_3d = _main.world.get_world_3d()
-	add_child(view)
-	var eye := Camera3D.new()
-	view.add_child(eye)
-	var high := Blueprint.height_of(plan)
-	var far := maxf(maxf(size.x, size.y), high * 1.25)
-	eye.look_at_from_position(Vector3(at.x + far * 0.62, high * 0.55 + 3.0, at.y + far), Vector3(at.x, high * 0.42, at.y))
-	eye.far = far * 6.0
-	for i in 8:
-		await get_tree().process_frame
-	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		var image := view.get_texture().get_image()
-		image.convert(Image.FORMAT_RGB8)
+	var image := await Portrait.of(_main.world, plan)
+	if image:
 		image.save_jpg(PLACE.path_join("built_%s.jpg" % Gate.plain(name).to_lower().replace(" ", "_").left(30)), 0.85)
-	view.queue_free()
-	shown.leave()
-	shown.queue_free()
 
 
 ## What would be built of it now, seen from its side, and beside it the picture it was made after, if there was one.

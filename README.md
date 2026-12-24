@@ -109,6 +109,7 @@ it in the notebook, and the number keys rub it out again.
 
 Drop a picture, a sound, some words or a 3D model on the window and it's a **present** for the cat. In the menu you can also open a
 **mailbox**, so your own programs can tell the cat things. Where everything comes from is in [data/CREDITS.md](data/CREDITS.md).
+How to test what the animals do on the internet: [docs/TEST_BROWSING.md](docs/TEST_BROWSING.md).
 
 ## How it works
 

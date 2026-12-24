@@ -73,11 +73,11 @@ func anchor() -> Vector3:
 static func harmonize(c: Color) -> Color:
 	var s := c.ok_hsl_s
 	var l := clampf(c.ok_hsl_l, 0.3, 0.88)
-	if s < 0.1:
-		# Nothing here is plain gray: light ones turn to sand, then rose and lilac, and dark ones to night blue.
+	if s < 0.07:
+		# Nothing here is plain gray, but stone should still look like stone: dark ones are slate, light ones cream.
 		var t := (l - 0.3) / 0.58
-		return Color.from_ok_hsl(fposmod(lerpf(0.72, 1.17, t), 1.0), lerpf(0.42, 0.55, t), lerpf(l, 0.3 + t * 0.5, 0.8))
-	return Color.from_ok_hsl(c.ok_hsl_h, clampf(s, 0.38, 0.82), l)
+		return Color.from_ok_hsl(0.7, lerpf(0.3, 0.14, t / 0.5), l) if t < 0.5 else Color.from_ok_hsl(0.19, lerpf(0.14, 0.34, (t - 0.5) / 0.5), l)
+	return Color.from_ok_hsl(c.ok_hsl_h, clampf(maxf(s, remap(s, 0.07, 0.4, 0.22, 0.46)), 0.22, 0.82), l)
 
 
 ## Six colours from two families, for when the cat makes up its own.

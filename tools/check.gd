@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -91,6 +91,8 @@ func _run() -> void:
 	if part in ["", "builds"]:
 		_check_blueprints(number)
 		await _check_building(number)
+	if part in ["", "split"]:
+		await _check_split(number)
 	if part in ["", "belts"]:
 		await _check_belts(int(args[1]) if args.size() > 1 else 6)
 	if part in ["", "machines"]:
@@ -2815,8 +2817,16 @@ func _check_errands(number: int) -> void:
 	var asked: Array = []
 	Services.pretended = {"file": func(address: String) -> PackedByteArray:
 		asked.append(address)
-		return pyramid() if address.begins_with(ModelShelf.FILES) else PackedByteArray()}
+		return pyramid() if address.begins_with(ModelShelf.FILES) or address.begins_with(ModelHunt.STORE) else PackedByteArray(),
+		"sketch": func(about: String) -> Dictionary: # half of the things are there
+			return {"models": StandInBrowser.models_of(about).map(func(m: Array) -> Dictionary: return {"uid": m[0], "name": m[1], "likes": 5.0, "faces": 900.0, "shelves": [], "credit": "Somebody on Sketchfab, CC BY"})} if about.length() % 2 == 0 else {},
+		"there": func(about: String) -> Dictionary:
+			var files := {}
+			for uid in about.split(","):
+				files[uid] = ["glbs/000-007/%s.glb" % uid, 50000.0]
+			return {"files": files}}
 	StandInBrowser.visits.clear()
+	ModelHunt.nothing.clear()
 	var ways := {}
 	var could := 0
 	var long := 0.0
@@ -2850,7 +2860,8 @@ func _check_errands(number: int) -> void:
 		print("      %s: %s" % [name, ways[name]])
 	_check(could >= SUBJECTS.size() - 4, "without a single picture, %d of %d things it wondered about can be built now, %d pages, the longest visit %.0f minutes" % [could, SUBJECTS.size(), turned, long / 60.0])
 	_check(mind.errand.past.size() >= 10 and mind.errand.kind != "" and not mind.errand.told().is_empty(), "it knows how each went: %s" % mind.errand.told()[0])
-	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with(ModelShelf.PAGES)) and not asked.is_empty(), "it stood in front of the models themselves, and took %d of them along" % asked.size())
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with("https://sketchfab.com/search")) and StandInBrowser.visits.any(func(u: String) -> bool: return u.begins_with(ModelHunt.MODEL)) and asked.any(func(u: String) -> bool: return u.begins_with(ModelHunt.STORE)), "it searched where the 3D models are, stood in front of them, and took %d of them along" % asked.size())
+	_check(Cards.scraps.values().any(func(s: Dictionary) -> bool: return str(s.get("thanks", "")).contains("Somebody on Sketchfab")), "and it remembers whose they are")
 	# You ask for things nobody here has ever heard of.
 	var wishes := {"can you make me a hot air balloon?": "hot air balloon", "build me a giraffe please": "giraffe", "i want a pinball machine": "pinball machine"}
 	for text: String in wishes:
@@ -5218,6 +5229,60 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 
 
 # --- Saving --------------------------------------------------------------------------------
+
+# --- He can't choose --------------------------------------------------------------------------
+
+func _check_split(number: int) -> void:
+	_check(Split.which("the second one", ["dome", "flat roof"]) == 1 and Split.which("take the first", ["dome", "flat roof"]) == 0 and Split.which("i like the dome more", ["dome, higher", "flat roof"]) == 0 and Split.which("purple", ["dome", "flat roof"]) == -1, "he understands which one you mean")
+	_clear_folder()
+	Asking.pretend = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	world.arrive()
+	var his: CatMind = world.friend
+	his.with_pictures = false
+	his.set_process(false)
+	main.player.position = Vector3(0, 0, 60)
+	_live(world, mind, func() -> bool: return not his.architect.is_beginning(), 5400.0)
+	var answers := ["", "you decide", "", "make it all pink"]
+	var asked := 0
+	for i in answers.size():
+		var split: Split = his.architect.split
+		split._quiet_until = -1.0
+		while not main.asking.waiting.is_empty(): # what he wanted to know before he began
+			main.asking.give(null)
+		var before: int = split.counts.asked
+		var had: Array = world.buildings.list.map(func(b: Dictionary) -> int: return int(b.id))
+		_check(his.architect.request(["library", "bakery", "museum", "school"][i], "you", "build me one", "house"), "you order one", true)
+		var is_new := func(b: Dictionary) -> bool: return not had.has(int(b.id)) and b.wished == "you"
+		_live(world, mind, func() -> bool: return split.counts.asked > before or world.buildings.list.any(func(b: Dictionary) -> bool: return is_new.call(b) and b.phase in ["work", "done", "open"]), 5400.0)
+		if split.counts.asked == before: # he was sure of that one
+			_live(world, mind, func() -> bool: return world.buildings.unfinished().is_empty(), 7200.0)
+			continue
+		asked += 1
+		var b := world.buildings.unfinished()
+		var both: Array = split._plans.duplicate()
+		var words: Array = split._words.duplicate()
+		_check(main.asking.waiting.size() == 1 and main.asking.waiting[0].options.size() == 3 and words[0] != words[1], "he can't choose for \"%s\": %s or %s?" % [b.name, words[0], words[1]])
+		main.asking.give(words[1] if answers[i] == "" else answers[i])
+		if answers[i] == "":
+			_check(is_same(b.next, both[1]) or b.next == both[1], "you take the other one, and he'll build that")
+		elif i == 1:
+			_check(b.next == both[0] and not split.may_ask(), "you leave it to him, and he won't ask again for a while")
+		else:
+			_check(b.next != both[0] and b.next != both[1], "you want something else than both, and he draws that")
+		_live(world, mind, func() -> bool: return b.phase in ["done", "open"], 7200.0)
+		_check(b.phase in ["done", "open"], "and it gets built")
+	_check(asked >= 1, "he asked you %d times out of %d" % [asked, answers.size()])
+	# Nobody answers.
+	Asking.pretend = false
+	await _close_world(main)
+	print("ok    he asks when he is split, and never waits forever")
+
 
 # --- Asking for what isn't possible -----------------------------------------------------------
 
