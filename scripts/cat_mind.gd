@@ -589,7 +589,7 @@ func _decide() -> void:
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
-		elif _hosting.tempted() or _wanting.tempted() or _with_you.tempted():
+		elif _hosting.tempted() or _wanting.tempted() or _with_you.tempted() or nerves.tempted():
 			pass # it comes back to its work after that
 		elif _in_the_way() or _other_in_the_way():
 			_put_it_off()

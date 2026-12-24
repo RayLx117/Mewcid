@@ -91,7 +91,7 @@ static func as_mine(cause: String) -> String:
 		out = " they " + out.substr(5)
 	for pair: Array in [[" its ", " my "], [" you ", " them "], [" your ", " their "]]:
 		out = out.replace(pair[0], pair[1])
-	if out.begins_with(" it "):
+	if out.begins_with(" it ") and not YourWords._has("^ it (?:was (?:better|worse|usually|gone|too|all)|worked|fell|melted|burned|rolled|came|isn't|didn't work|doesn't (?:work|fit))\\b", out):
 		out = " I " + out.substr(4)
 	out = out.left(2).to_lower() + out.substr(2) if not out.begins_with(" I ") else out
 	return out.trim_suffix(" it ").strip_edges() + (" me" if out.ends_with(" it ") else "")
@@ -103,8 +103,7 @@ func weigh(wishes: Dictionary) -> void:
 	chain.weigh(wishes)
 	if not copying.is_empty() and wishes.has(copying.what):
 		wishes[copying.what] *= 2.2
-	var rests := 600.0 * (1.0 + 2.0 * float(missed) / (knew + missed + 1)) # the more often it was wrong, the seldomer it tries
-	if _next != "" and _f().age - _went_at > rests and not _m._world.away and _m._with_you.comfort() > 0.2:
+	if _could_go_ahead():
 		wishes.ahead = 9.0 * _m._with_you.comfort() * clampf(1.0 + _f().who.open * 0.4, 0.5, 1.4)
 
 
@@ -172,12 +171,12 @@ func hears(said: String) -> bool:
 	var out := ""
 	const HEY := "^(?:hey |so |ok |and |but )*"
 	if YourWords._has(HEY + "(?:what(?:'s| is| are) your favou?rite (?:places?|spots?)|where (?:do|would) you (?:like|love|feel)(?: to be| being| best| good| most| happy)+|where(?:'s| is) your (?:favou?rite|happy) (?:place|spot))\\b", ask):
-		var best := heart.dearest(2)
+		var best := _places(1)
 		if not best.is_empty():
-			out = "%s. %s. the ground there still knows it." % [_named(HeartMap.middle(best[0][0])), _because(best[0][2])]
+			out = "%s. %s. the ground there still knows it." % [best[0][0], _because(best[0][1])]
 	elif YourWords._has(HEY + "(?:where (?:don't|do not) you like (?:to be|being|it|to go)|(?:is there|are there) (?:a |any |some)?(?:places?|where) you (?:don't like|do not like|hate|avoid)|(?:what|which) places? do you (?:hate|avoid|not like))\\b", ask):
-		var worst := heart.dearest(1, true)
-		out = "%s. %s. my paws walk around it." % [_named(HeartMap.middle(worst[0][0])), _because(worst[0][2])] if not worst.is_empty() else ("nowhere. not yet." if not heart.spots.is_empty() else "")
+		var worst := _places(1, true)
+		out = "%s. %s. my paws walk around it." % [worst[0][0], _because(worst[0][1])] if not worst.is_empty() else ("nowhere. not yet." if not heart.spots.is_empty() else "")
 	elif YourWords._has(HEY + "(?:(?:do you know |guess |can you guess )?where (?:am i|i'm|i am|will i|i'll|i will) (?:going|go|headed|be)(?: to go)?(?: next| now)?|where do you think (?:i'm|i am|i'll|i will) (?:going|go|be)(?: to go)?(?: next)?|(?:do you know )?what i(?:'ll| will|'m going to|'m gonna) do next|what (?:will|do) i (?:usually )?do next)$", ask):
 		var to := you.foresees(0.3)
 		if to != "":
@@ -347,6 +346,16 @@ func _mirror(delta: float) -> void:
 	_watching.since += delta
 
 
+## It knows where you go next, and hasn't tried that for a while. The more often it was wrong, the seldomer it tries.
+func _could_go_ahead() -> bool:
+	return _next != "" and _f().age - _went_at > 600.0 * (1.0 + 2.0 * float(missed) / (knew + missed + 1)) and not _m._world.away and _m._with_you.comfort() > 0.2
+
+
+## In the middle of its work. That can wait a minute, you can't.
+func tempted() -> bool:
+	return _could_go_ahead() and _m._rng.randf() < clampf(0.6 * _m._with_you.comfort(), 0.0, 0.6) and start("ahead")
+
+
 # --- You ---------------------------------------------------------------------------------------
 
 func it_said(text: String, tone: String) -> void:
@@ -476,12 +485,12 @@ func told() -> Array:
 	var loves := eye.knows()
 	if not loves[0].is_empty():
 		out.append(["what is beautiful", "%s%s" % [" and ".join(PackedStringArray(loves[0].slice(0, 2))), ", but not %s" % loves[1][0] if not loves[1].is_empty() else ""]])
-	for row: Array in heart.dearest(3):
-		out.append(["where it is good to be", "%s, because of this: %s" % [_named(HeartMap.middle(row[0])), row[2]]])
+	for row: Array in _places(3):
+		out.append(["where it is good to be", "%s, because of this: %s" % row])
 	if paws.off() >= 0.0:
 		out.append(["its throws", "%.1f steps off, after %d of them. The first ones were %.1f off" % [paws.off() / 0.7, paws.throws, paws.first / 0.7]])
-	for row: Array in heart.dearest(1, true):
-		out.append(["where it doesn't like to be", "%s, because of this: %s" % [_named(HeartMap.middle(row[0])), row[2]]])
+	for row: Array in _places(1, true):
+		out.append(["where it doesn't like to be", "%s, because of this: %s" % row])
 	for row: Array in you.rows(0.4, 3):
 		out.append(["what it thinks you do", "from %s to %s" % [row[0], row[1]]])
 	return out
@@ -498,7 +507,26 @@ func in_short() -> String:
 
 func _named(p: Vector2) -> String:
 	var name := place_of(p)
-	return "at " + name if name != "" else "%d steps from the computer" % int(p.length())
+	if name != "":
+		return "at " + name
+	var near := 11.0
+	for item in _m._world.items_in(Rect2(p, Vector2.ZERO).grow(11.0)):
+		if item.type in ["piece", "drawing"] and World.spot_of(item).distance_to(p) < near:
+			near = World.spot_of(item).distance_to(p)
+			name = "near the " + World.name_of(item)
+	return name if name != "" else "%d steps from the computer" % int(p.length())
+
+
+## The dearest places by name, each once: [[its name, why], ...]
+func _places(many: int, least := false) -> Array:
+	var out := []
+	var had := {}
+	for row: Array in heart.dearest(20, least):
+		var name := _named(HeartMap.middle(row[0]))
+		if not had.has(name) and out.size() < many:
+			had[name] = true
+			out.append([name, row[2]])
+	return out
 
 
 func to_data() -> Dictionary:
