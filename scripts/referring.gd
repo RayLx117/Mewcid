@@ -583,8 +583,8 @@ static func called(item: Dictionary) -> String:
 ## A few words for each that only fit that one: ["the pink one", "the yellow one"].
 func apart(some: Array) -> Array:
 	var ways: Array[Callable] = [
-		func(i: Dictionary) -> String: return str(i.own) if i.has("own") and some.all(func(o: Dictionary) -> bool: return o.has("own")) else "",
-		func(i: Dictionary) -> String: return "the %s" % World.name_of(i),
+		func(i: Dictionary) -> String: return str(i.own) if some.all(func(o: Dictionary) -> bool: return o.has("own") and not o.has("named_for")) else "",
+		func(i: Dictionary) -> String: return Feelings.the(World.name_of(i)),
 		func(i: Dictionary) -> String: return "the %s one" % colors_of(i)[0] if not colors_of(i).is_empty() else "",
 		func(i: Dictionary) -> String: return {"you": "yours", _m.whose: "mine"}.get(World.maker_of(i), "his" if World.maker_of(i) == "raccoon" else "the cat's"),
 		func(i: Dictionary) -> String: return _place_words(i),

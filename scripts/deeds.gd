@@ -256,6 +256,10 @@ func which(said: String, among: Array) -> Array:
 	var stand := among.filter(func(p: Dictionary) -> bool: return p.kind == "thing")
 	var meant: Dictionary = _m.refer.pick(said, stand.map(func(p: Dictionary) -> Dictionary: return p.ref), false) if not stand.is_empty() else {"items": [], "named": false}
 	if words.is_empty() and not meant.items.is_empty(): # "the pink one"
+		if meant.items.size() > 1 and _hit("^(?:it|this|that|this one|that one|this thing|that thing)$", said.strip_edges()): # "make it bigger", right after it finished something
+			var just := _of_late(among)
+			if not just.is_empty():
+				return [just]
 		return stand.filter(func(p: Dictionary) -> bool: return meant.items.any(func(i: Dictionary) -> bool: return is_same(i, p.ref))).slice(0, 3)
 	for p: Dictionary in among:
 		var s := 0.0

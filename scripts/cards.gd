@@ -329,7 +329,7 @@ static func _way(name: String) -> String:
 				return _way(name.left(name.find(word)))
 	if c.is_empty() and name.left(1) != name.left(1).to_lower(): # somewhere or someone with a name
 		return "p"
-	if c.is_empty() and (name.ends_with("ing") or RegEx.create_from_string("\\b(?:architecture|music|art|furniture|weather|food|photography|pottery|jewell?ery|history|lightning|machinery)$").search(name.to_lower())): # baking, sailing
+	if c.is_empty() and (name.ends_with("ing") or RegEx.create_from_string("\\b(?:architecture|music|art|furniture|weather|food|photography|pottery|jewell?ery|history|lightning|machinery|bread|cheese|water|rice|sand|snow|ice|gold|silver|honey|milk|coffee|tea|sugar|chocolate|butter|pasta|spaghetti|sushi|grass|moss|seaweed|fog|smoke|rain|wool|chess|tennis|soccer|golf|hockey|poker|yoga|karate|judo|magic|math|poetry|amber|lava|ice cream|popcorn|cotton candy|broccoli|corn|jazz)$").search(name.to_lower())): # baking, sailing
 		return "m"
 	if not c.is_empty():
 		return c.grammar

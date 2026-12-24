@@ -7152,7 +7152,7 @@ func _check_favorites(it: CatMind) -> void:
 	it._with_you.for_you = "owl"
 	it._with_you.dress(item)
 	it._with_you.for_you = ""
-	_check(Color(str(item.colors[0])).h < 0.05 and item.colors.size() == 4, "in your favorite color: %s" % [item.colors])
+	_check(Color(str(item.colors[0])).h < 0.05 and item.colors.size() == 6, "in your favorite color: %s" % [item.colors])
 	_check(said.call("what is my favorite movie").contains("what is it") and said.call("shrek") != "" and it._with_you.favorite_of("movie") == "shrek", "what it doesn't know it asks, and keeps your answer")
 	_check(Pastime.is_doing("Juggling", "a skill") and Pastime.is_doing("Musical statues", "a children's party game") and not Pastime.is_doing("Sewing machine", "a machine used to sew") and not Pastime.is_doing("Kite", "a toy that flies"), "juggling is done, a sewing machine is made")
 	_check(Takes.in_short("tulip").contains("plant") and Takes.in_short("hammer") == "" and not Takes.in_short("owl").contains("nocturnal"), "it says what a tulip is like a child would")

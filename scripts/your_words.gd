@@ -606,12 +606,14 @@ func telling(n: Dictionary) -> PackedStringArray:
 		return PackedStringArray(["hey, i looked up %s for you." % word, "but i didn't find much. i'll try again another time.|i didn't find anything good today, though."])
 	if not n.found:
 		return PackedStringArray(["hey, i looked up \"%s\" for you." % word, "i couldn't find anything about it! what is it?|but i found nothing. what does it mean?"])
-	var open := "hey, i looked up %s for you!|you know what? i read about %s." % [word, word]
+	var open := "hey, i looked up %s for you!|you know what? i read about %s." % [word, Remarks._many(word)]
 	if n.own != "":
 		return PackedStringArray([open, n.own])
 	if n.lines.is_empty():
 		return PackedStringArray([open, "there were a lot of pictures. now i know how it looks!"])
 	var line := in_its_words(n.lines[0], word)
+	if Remarks._are_many(word):
+		line = of_many(line)
 	if line.length() < 60:
 		var after := [" i didn't know that!", " did you know that?", "", " cool, right?"]
 		line += after[_m._rng.randi() % after.size()]

@@ -225,7 +225,7 @@ func fill(text: String, facts: Dictionary) -> String:
 	for key: String in facts:
 		text = text.replace("{%s}" % key, str(facts[key]))
 	if facts.has("x"):
-		var many: bool = Cards.many(facts.x) or facts.has("about") and facts.x != Cards.plural(facts.x) and facts.x.to_lower() == Cards.plural(facts.about.to_lower()) and facts.x.to_lower() != facts.about.to_lower()
+		var many: bool = facts.many if facts.has("many") else Cards.many(facts.x) or facts.has("about") and facts.x != Cards.plural(facts.x) and facts.x.to_lower() == Cards.plural(facts.about.to_lower()) and facts.x.to_lower() != facts.about.to_lower()
 		text = text.replace("{ax}", Cards.a(facts.x)).replace("{is}", "are" if many else "is").replace("{it}", "them" if many else "it")
 	for i in 3:
 		var from := text.find("{")
@@ -305,11 +305,32 @@ func _changed(name: String, now: Variant) -> bool:
 ## "tawny owl" -> "tawny owls"
 static func _many(name: String) -> String:
 	var low := name.to_lower()
-	return Cards.plural(low) if Cards.can_make(low) or Kinds.is_a_thing(low) or Kinds.is_a_thing(low.get_slice(" ", low.get_slice_count(" ") - 1)) else name
+	if Pastime.is_doing(name, ""):
+		return low
+	if name.contains(" ") and name.get_slice(" ", name.get_slice_count(" ") - 1) != low.get_slice(" ", low.get_slice_count(" ") - 1): # there is only one Eiffel Tower
+		return Cards.the(name)
+	if Cards.can_make(low) or Kinds.is_a_thing(low) or Kinds.is_a_thing(low.get_slice(" ", low.get_slice_count(" ") - 1)):
+		return Cards.plural(low)
+	if Takes.what_is(low) != "" or Array(low.split(" ")).all(func(w: String) -> bool: return Spelling.is_common(w, 2)):
+		return Cards.plural(low) if Takes.in_short(low).contains("kind of animal") or Ways.is_alive(low) or Takes.what_is(low) in ["animal", "creature"] else low
+	return name
+
+
+## "sea otters" and "fish" are many, juggling isn't.
+static func _are_many(name: String) -> bool:
+	var low := name.to_lower()
+	return Cards.many(low) or _many(name) != low and _many(name) == Cards.plural(low) or low.ends_with("fish") and _many(name) == low
+
+
+static func _is_a_tale(name: String) -> bool:
+	var low := name.to_lower()
+	return low.begins_with("how ") or low.begins_with("why ") or low.begins_with("the ") and low.contains(" and the ")
 
 
 ## "cuckoo clock, the scene" -> "cuckoo clock"
 static func _one(item: Dictionary) -> String:
+	if _is_a_tale(World.name_of(item)):
+		return "picture from our play" if item.get("type", "") == "drawing" else "scene from our play"
 	return World.name_of(item).get_slice(",", 0).to_lower()
 
 
@@ -437,11 +458,12 @@ func _watch_the_place(there: Vector2, here: bool) -> void:
 	var reads := _m.doing.begins_with("tap")
 	if _changed("reads", reads) and not reads and _f().subjects.size() > 0:
 		var top: String = _f().subjects.keys()[-1]
-		saw("read something", _with_a_fact({"x": _many(top), "about": top}), 40.0)
+		if not _is_a_tale(top):
+			saw("read something", _with_a_fact({"x": _many(top), "about": top, "many": _are_many(top)}), 40.0)
 	var mad := _m.craze.of()
-	if _changed("craze", mad) and mad != "" and _now() - float(said_of.get("craze " + mad, -1e6)) > 14400.0 * maxf(_m.pace, 1.0): # it comes back to the same things. That's no news
+	if _changed("craze", mad) and mad != "" and not _is_a_tale(mad) and _now() - float(said_of.get("craze " + mad, -1e6)) > 14400.0 * maxf(_m.pace, 1.0): # it comes back to the same things. That's no news
 		said_of["craze " + mad] = _now()
-		saw("craze new", _with_a_fact({"x": _many(mad), "about": mad}), 120.0)
+		saw("craze new", _with_a_fact({"x": _many(mad), "about": mad, "many": _are_many(mad)}), 120.0)
 
 
 ## One thing it read about that, short enough to say. What it read is different every time, so what it says is, too.
@@ -452,10 +474,13 @@ func _with_a_fact(facts: Dictionary) -> Dictionary:
 	could = could.filter(func(l: String) -> bool: return l.length() in range(12, 62))
 	if not could.is_empty():
 		var line := Talking.sayable(YourWords.in_its_words(could[_m._rng.randi() % could.size()], facts.about)).trim_suffix(".") + "."
-		var many: bool = facts.x.to_lower() != facts.about.to_lower()
+		var many: bool = facts.get("many", facts.x.to_lower() != facts.about.to_lower())
 		facts.fact = YourWords.of_many(line) if many else line
 		# On its own it has to say what it's about: "tawny owls hunt at night"
 		facts.whole = RegEx.create_from_string("^they're ").sub(RegEx.create_from_string("^their ").sub(RegEx.create_from_string("^they ").sub(facts.fact, facts.x + " "), facts.x + "' " if facts.x.ends_with("s") else "their "), facts.x + " are ") if many else RegEx.create_from_string("^it ").sub(RegEx.create_from_string("^it's ").sub(line, facts.x + " is "), facts.x + " ")
+		if not many:
+			var one := str(facts.x) if Cards._way(facts.x.to_lower()) != "c" else Cards.a(facts.x)
+			facts.whole = RegEx.create_from_string("^it(?='s\\b| )").sub(facts.whole, one)
 	return facts
 
 
@@ -538,23 +563,23 @@ func _of_itself(least: float) -> Dictionary:
 	add.call("wants a story", 0.4)
 	add.call("about the other", 1.4 if world.other_of(_m.whose) != null else 0.0)
 	var top := f.favorite()
-	if top != "":
-		add.call("favorite", 1.3, {"x": _many(top), "about": top})
+	if top != "" and not _is_a_tale(top):
+		add.call("favorite", 1.3, {"x": _many(top), "about": top, "many": _are_many(top)})
 	var mad := _m.craze.of()
-	if mad != "":
-		add.call("craze", 1.8, {"x": _many(mad), "about": mad})
+	if mad != "" and not _is_a_tale(mad):
+		add.call("craze", 1.8, {"x": _many(mad), "about": mad, "many": _are_many(mad)})
 	var near := world.items.filter(func(i: Dictionary) -> bool: return i.has("recipe") and not i.has("unfinished") and not i.has("map") and World.spot_of(i).distance_to(_m._here()) < 11.0)
 	if not near.is_empty():
 		var item: Dictionary = near[_m._rng.randi() % near.size()]
 		var by := World.maker_of(item)
 		var name := _one(item)
 		add.call("thing mine" if by == _m.whose else ("thing yours" if by == "you" else "thing his"), 2.4, {"x": name, "about": name})
-	var known: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.fact_of(n) != "" and not said_of.has("fact " + n))
+	var known: Array = f.subjects.keys().filter(func(n: String) -> bool: return Cards.fact_of(n) != "" and not said_of.has("fact " + n) and not _is_a_tale(n))
 	if not known.is_empty():
 		var n: String = known[_m._rng.randi() % known.size()]
 		var fact := Talking.sayable(YourWords.in_its_words(Cards.fact_of(n), n))
 		if fact.length() < 52:
-			add.call("fact", 1.2, {"x": _many(n), "fact": fact, "about": n})
+			add.call("fact", 1.2, {"x": _many(n), "fact": YourWords.of_many(fact) if _are_many(n) else fact, "about": n, "many": _are_many(n)})
 	var could := f.subjects.keys().filter(func(n: String) -> bool: return Cards.can_make(n) and Kinds.is_a_thing(n) and world.names_made(400, _m.whose).find(n) < 0)
 	if not could.is_empty():
 		var n: String = could[_m._rng.randi() % could.size()]

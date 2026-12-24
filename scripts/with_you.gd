@@ -914,7 +914,7 @@ func dress(item: Dictionary) -> void:
 	var said_it := favorite_of("color")
 	if item.get("for_you", false) and WayLook.COLORS.has(said_it): # exactly the one you said, darker and lighter
 		var c := Color(str(WayLook.COLORS[said_it]))
-		item.colors = [c, c.lightened(0.3), c.darkened(0.25), c.lightened(0.6)].map(func(o: Color) -> String: return o.to_html(false))
+		item.colors = [c, c.lightened(0.3), c.darkened(0.25), c.lightened(0.6), c.lightened(0.85), c.darkened(0.7)].map(func(o: Color) -> String: return o.to_html(false))
 		item.why = "%s And %s is %s's favorite color." % [item.why, said_it.capitalize(), _f().your_name()]
 	elif family != "" and SoftThing.FAMILIES.has(family):
 		var names: Array = SoftThing.FAMILIES.keys()

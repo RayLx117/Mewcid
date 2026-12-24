@@ -78,6 +78,13 @@ func likes(word: String) -> float:
 	for name: String in [word, one]:
 		if _f().subjects.has(name):
 			return clampf(0.45 + 0.6 * float(_f().subjects[name].interest), 0.0, 1.0)
+	if one != "": # it loves tawny owls, so it likes owls
+		var most := 0.0
+		for name: String in _f().subjects:
+			if name.to_lower().ends_with(" " + one.to_lower()):
+				most = maxf(most, float(_f().subjects[name].interest))
+		if most > 0.0:
+			return clampf(0.45 + 0.6 * most, 0.0, 1.0)
 	return 0.25 + 0.75 * _own(one)
 
 
@@ -375,7 +382,7 @@ func _did_lately(many: int) -> String:
 
 func _on_mind() -> String:
 	var mind: Array = _m._imagining.on_its_mind(2)
-	mind = mind.filter(func(n: Variant) -> bool: return str(n).length() < 24 and not str(n).get_slice(" ", 0).ends_with("ing")) # juggling isn't something one makes
+	mind = mind.filter(func(n: Variant) -> bool: return str(n).length() < 24 and not Pastime.is_doing(str(n), "") and not Remarks._is_a_tale(str(n)) and not str(n).get_slice(" ", 0).ends_with("ing")) # juggling isn't something one makes
 	return str(mind[0]) if not mind.is_empty() else ""
 
 
