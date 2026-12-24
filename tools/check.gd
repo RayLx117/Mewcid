@@ -5303,6 +5303,16 @@ func _check_sizes(number: int) -> void:
 	_check(not fine.is_empty() and fine.size[1] > 70 and fine.size[0] < 30 and fine.flies == 0.0 and Design.unpacked(fine.cubes, Monument.CUBES).size() > 3000, "a tower in the sea is a tower, a lot finer than before: %s" % [fine.get("size")])
 	var strange := ShapeReader.fine(tower_at_sea(true), colors, 80, RealThing.MOST)
 	_check(not ModelHunt._is_good(strange) and strange.flies > 0.05, "and it sees when a part of it hangs in the air (%.2f)" % strange.get("flies", 0.0))
+	# Of a few towers and one that is something else, it takes a tower.
+	var some := []
+	for sort: Vector3i in [Vector3i(4, 24, 4), Vector3i(20, 6, 8), Vector3i(5, 25, 4), Vector3i(4, 22, 5)]:
+		var cells := {}
+		for x in sort.x:
+			for y in sort.y:
+				for z in sort.z:
+					cells[Vector3i(x, y, z)] = 2 if sort.x < 9 else 0
+		some.append({"off": -0.5 if sort.x > 9 else 0.0, "good": 1.0, "line": ModelHunt.outline(cells), "tones": ModelHunt.tones(cells, colors)})
+	_check(some.find(ModelHunt.typical(some)) != 1 and ModelHunt._far(some[1], some) > 2.0 * ModelHunt._far(some[0], some), "it takes the one most like the others: %d" % some.find(ModelHunt.typical(some)))
 	var main := _open_world()
 	await process_frame
 	var world: World = main.world

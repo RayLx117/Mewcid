@@ -2271,9 +2271,9 @@ func _head_high(to: Vector3) -> bool:
 		return false
 	var here := _m.cat.position
 	var path := ways.route(here, to, _m._rng.randf() < 0.75)
-	if path.is_empty():
+	if path.is_empty() or path.size() > 70: # nobody walks up fifty meters when there is a lift
 		path = ways.route(here, to)
-	if path.is_empty():
+	if path.is_empty() or path.size() > 130:
 		return false
 	_high = {"path": path, "i": 0, "back": false, "lift": {}, "looks": 0, "born": _f().age}
 	var foot := Vector2(path[0][0].x, path[0][0].z)

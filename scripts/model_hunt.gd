@@ -16,8 +16,11 @@ const SEARCH := "https://sketchfab.com/search?features=downloadable&q=%s&type=mo
 const MODEL := "https://sketchfab.com/3d-models/"
 const STORE := "https://huggingface.co/datasets/allenai/objaverse/resolve/main/"
 const GOOD := 1.6                  # what's worse than that is something else
-const FINE_TRIES := 5              # and for something as big as it really is
-const TRIES := 3                   # files it takes before it gives up on a name
+const ENOUGH := 24.0e6            # bytes, to look at a few of one thing
+const TRIES := 5                   # files it takes home at most, to see what such a thing mostly looks like
+const ALIKE := 0.16                # so close to the others is close enough
+const LEVELS := 12
+const SOME := 4                    # and it looks along the results until it has that many to choose from
 const AT_ONCE := 6                 # so many it asks for in one go
 const BIGGEST := 14.0e6            # bytes; the others take too long
 const NOISE := " 3d model models modell lowpoly poly low high highpoly hd free download downloadable rigged rig animated animation anim game ready asset assets prop props pbr scan scanned photogrammetry blender maya zbrush final test version ver new updated wip textured untextured texture textures stylized stylised stylize realistic real cartoon cute simple basic retopo sculpt sculpted unity unreal ue4 obj fbx glb gltf stl vr ar print printable the a an my of "
@@ -84,7 +87,7 @@ static func _look_for(world: World, names: Array, at: int, what: String, seen: A
 				next.call([] if shelf.is_empty() else [shelf])))
 
 
-static func _sketchfab(world: World, name: String, what: String, seen: Array, ways: Array, done: Callable) -> void:
+static func _sketchfab(world: World, name: String, what: String, seen: Array, ways: Array, done: Callable, had := []) -> void:
 	world.services.ask(ways[0], name, func(found: Dictionary) -> void:
 		if world.services.unsure:
 			_unsure[name] = true
@@ -98,31 +101,30 @@ static func _sketchfab(world: World, name: String, what: String, seen: Array, wa
 				best[m.uid] = m.merged({"off": off, "page": MODEL + m.uid, "for": name}, true)
 		var row := best.values()
 		row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.off < b.off)
-		_which_are_there(world, row.slice(0, AT_ONCE * 3), func(picks: Array) -> void:
-			if picks.is_empty() and ways.size() > 1:
-				_sketchfab(world, name, what, [], ways.slice(1), done)
+		row = row.filter(func(m: Dictionary) -> bool: return not had.any(func(p: Dictionary) -> bool: return p.uid == m.uid))
+		_which_are_there(world, row.slice(0, AT_ONCE * 4), func(picks: Array) -> void:
+			if picks.size() < SOME and ways.size() > 1:
+				_sketchfab(world, name, what, [], ways.slice(1), done, picks)
 			else:
-				done.call(picks)))
+				picks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.off < b.off)
+				done.call(picks), had))
 
 
-static func _which_are_there(world: World, row: Array, done: Callable) -> void:
-	if row.is_empty():
-		done.call([])
+static func _which_are_there(world: World, row: Array, done: Callable, had := []) -> void:
+	if row.is_empty() or had.size() >= SOME:
+		done.call(had)
 		return
 	var few := row.slice(0, AT_ONCE)
 	world.services.ask("there", ",".join(PackedStringArray(few.map(func(m: Dictionary) -> String: return m.uid))), func(found: Dictionary) -> void:
 		if world.services.unsure:
 			for m: Dictionary in few:
 				_unsure[m["for"]] = true
-		var picks := []
+		var picks := had.duplicate()
 		for m: Dictionary in few:
 			var there: Array = found.get("files", {}).get(m.uid, [])
 			if there.size() == 2 and there[1] > 3000.0 and there[1] < BIGGEST:
-				picks.append({"name": m.name, "uid": m.uid, "file": STORE + there[0], "page": m.page, "credit": m.get("credit", "somebody on Sketchfab, CC BY"), "off": m.off})
-		if picks.is_empty():
-			_which_are_there(world, row.slice(AT_ONCE), done)
-		else:
-			done.call(picks))
+				picks.append({"name": m.name, "uid": m.uid, "file": STORE + there[0], "page": m.page, "credit": m.get("credit", "somebody on Sketchfab, CC BY"), "off": m.off, "bytes": there[1]})
+		_which_are_there(world, row.slice(AT_ONCE), done, picks))
 
 
 static func _commons(world: World, name: String, done: Callable) -> void:
@@ -197,9 +199,9 @@ static func thank(name: String, pick: Dictionary) -> void:
 ## The shape itself. done gets the recipe and the pick it came from, or {} and {}. first: picks it has already.
 static func bring(world: World, name: String, what: String, done: Callable, first := []) -> void:
 	if first.is_empty():
-		look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), done))
+		look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), {}, done))
 	else:
-		_take(world, name, first.slice(0, TRIES), done)
+		_take(world, name, first.slice(0, TRIES), {}, done)
 
 
 ## The same thing once more, but in a lot more cubes, for something that gets as big as it is out there. The one it has already, if
@@ -213,23 +215,103 @@ static func bring_fine(world: World, name: String, what: String, long: int, most
 			if _is_good(shape):
 				done.call(shape, {})
 			else: # good enough small. That big one sees what's wrong with it
-				look(world, name, what, func(picks: Array) -> void: _take_fine(world, name, picks.slice(0, FINE_TRIES), fine, done, shape, {})), fine)
+				look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), fine, done, [] if shape.is_empty() else [_seen(shape, {})])), fine)
 		return
-	look(world, name, what, func(picks: Array) -> void: _take_fine(world, name, picks.slice(0, FINE_TRIES), fine, done))
+	look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), fine, done))
 
 
-## The first one that nothing is wrong with, or else the best of them.
-static func _take_fine(world: World, name: String, picks: Array, fine: Dictionary, done: Callable, best := {}, whose := {}) -> void:
+## Out there are odd ones, too: a lighthouse with a face, half a windmill, a rocket for a cartoon mouse. Whoever looks at a few of them sees
+## what such a thing mostly looks like. So it takes some home, and builds the one that is most like the others.
+static func _take(world: World, name: String, picks: Array, fine: Dictionary, done: Callable, had := []) -> void:
 	if picks.is_empty():
-		done.call(best, whose)
+		var one := typical(had)
+		done.call(one.get("shape", {}), one.get("pick", {}))
 		return
 	ModelShelf.bring(world, picks[0], name, func(shape: Dictionary) -> void:
-		if _is_good(shape):
-			done.call(shape, picks[0])
-		elif not shape.is_empty() and _good(shape) > _good(best):
-			_take_fine(world, name, picks.slice(1), fine, done, shape, picks[0])
-		else:
-			_take_fine(world, name, picks.slice(1), fine, done, best, whose), fine)
+		if not shape.is_empty() and (not fine.is_empty() or is_something(shape)):
+			had.append(_seen(shape, picks[0]))
+			var one := typical(had)
+			var heavy: float = had.reduce(func(sum: float, h: Dictionary) -> float: return sum + h.pick.get("bytes", 0.0), 0.0)
+			if one.good > 0.9 and (had.size() >= 3 and _far(one, had) < ALIKE or heavy > ENOUGH): # they all look like that
+				done.call(one.shape, one.pick)
+				return
+		_take(world, name, picks.slice(1), fine, done, had), fine)
+
+
+static func _seen(shape: Dictionary, pick: Dictionary) -> Dictionary:
+	var cells: Dictionary = Design.unpacked(shape.cubes, Monument.CUBES) if shape.has("flies") else Design.from_recipe(Design.mended(shape)).cells
+	return {"shape": shape, "pick": pick, "off": pick.get("off", 0.0), "line": outline(cells), "tones": tones(cells, shape.colors), "good": _good(shape) if shape.has("flies") else (0.65 if is_plain(shape) else 1.0)}
+
+
+## Of a few, the one most like all the others. {} if there is none.
+static func typical(had: Array) -> Dictionary:
+	var best := {}
+	var top := -INF
+	for one: Dictionary in had:
+		var worth: float = one.good - 0.35 * one.off - 2.0 * _far(one, had)
+		if worth > top:
+			top = worth
+			best = one
+	return best
+
+
+## How far it is from all the others, on the whole.
+static func _far(one: Dictionary, had: Array) -> float:
+	var sum := 0.0
+	for other: Dictionary in had:
+		sum += apart(one.line, other.line) + 0.15 * apart(one.tones, other.tones)
+	return sum / maxf(had.size() - 1, 1.0)
+
+
+## How much of it is dark, grey, white, red, orange, yellow, green, blue or purple.
+static func tones(cells: Dictionary, colors: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(10)
+	for n: int in cells.values():
+		var c := Color(str(colors[clampi(n, 0, colors.size() - 1)]))
+		var which := 3 + int(fposmod(c.h * 6.0 + 0.4, 6.0))
+		if c.v < 0.22 or c.s < 0.2:
+			which = 0 if c.v < 0.3 else (1 if c.v < 0.66 else 2)
+		out[which] += 1.0 / cells.size()
+	return out
+
+
+## How wide it is, and how full, from the bottom to the top, whichever way it's turned and however big it is.
+static func outline(cells: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(LEVELS * 3 + 1)
+	if cells.is_empty():
+		return out
+	var low := Vector3i.MAX
+	var high := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = low.min(c)
+		high = high.max(c)
+	var size := high - low + Vector3i.ONE
+	var most := float(maxi(size.x, maxi(size.y, size.z)))
+	var from := []
+	for i in LEVELS:
+		from.append([Vector2i.MAX, Vector2i.MIN, 0])
+	for c: Vector3i in cells:
+		var row: Array = from[mini(int((c.y - low.y) / most * LEVELS), LEVELS - 1)]
+		row[0] = row[0].min(Vector2i(c.x, c.z))
+		row[1] = row[1].max(Vector2i(c.x, c.z))
+		row[2] += 1
+	for i in LEVELS:
+		if from[i][2] > 0:
+			var wide: Vector2i = from[i][1] - from[i][0] + Vector2i.ONE
+			out[i] = maxi(wide.x, wide.y) / most
+			out[LEVELS + i] = mini(wide.x, wide.y) / most
+			out[LEVELS * 2 + i] = minf(sqrt(from[i][2] / (most * most * most / LEVELS)), 1.0)
+	out[-1] = size.y / most
+	return out
+
+
+static func apart(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
+	var sum := 0.0
+	for i in a.size() - 1:
+		sum += absf(a[i] - b[i])
+	return sum / (a.size() - 1) + 0.25 * absf(a[-1] - b[-1]) if a.size() > 10 else sum * 0.5
 
 
 static func _is_good(shape: Dictionary) -> bool:
@@ -245,24 +327,6 @@ static func _good(shape: Dictionary) -> float:
 	for c: Color in tones:
 		apart = maxf(apart, Pixels._far(c, tones[0]))
 	return 1.0 - 2.5 * shape.flies - (0.35 if apart < 0.03 else 0.0) - (0.3 if shape.many < 500 else 0.0)
-
-
-## plain: one it has already, that has a shape but no colors. It's the one if nothing better comes.
-static func _take(world: World, name: String, picks: Array, done: Callable, plain := {}) -> void:
-	if picks.is_empty():
-		done.call(plain.get("solid", {}), plain.get("pick", {}))
-		return
-	ModelShelf.bring(world, picks[0], name, func(solid: Dictionary) -> void:
-		if solid.is_empty() or not is_something(solid):
-			_take(world, name, picks.slice(1), done, plain)
-			return
-		if is_plain(solid):
-			if not plain.is_empty() or picks.size() == 1:
-				done.call(plain.get("solid", solid), plain.get("pick", picks[0]))
-			else:
-				_take(world, name, picks.slice(1).filter(func(p: Dictionary) -> bool: return p.off < picks[0].off + 0.6), done, {"solid": solid, "pick": picks[0]})
-			return
-		done.call(solid, picks[0]))
 
 
 ## Hardly more than one color on it, like something fresh out of a printer.

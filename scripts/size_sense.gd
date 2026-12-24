@@ -35,6 +35,7 @@ const KINDS := [
 	["fruit|vegetable|bread|cake|dish|food|dessert|bottle|gramophone|phonograph|typewriter|sewing machine|lantern|vase|basket|teapot|bowl|toy|tool|lamp|clock|telephone|camera|radio|helmet|hat|shoe|boot|book|device|gadget", 0.28, "high"], ["animal|mammal|creature", 1.2, "long"],
 ]
 
+static var _rough := {}            # name -> what it would guess
 static var _asking := {}           # name -> those who wait for the same answer
 
 
@@ -100,6 +101,10 @@ static func is_big(name: String, shape := Vector3.ZERO) -> bool:
 ## How big the cubes are out of which somebody makes one with their paws. What would be too big gets a model that's as big as it can be.
 static func cube_of(name: String, shape: Vector3i) -> float:
 	var size := of(name)
+	if size.is_empty(): # nobody looked it up yet, so it goes by what such things mostly are
+		if not _rough.has(name):
+			_rough[name] = by_kind(name, Cards.fact_of(name))
+		size = _rough[name]
 	return clampf(snappedf(step(size, Vector3(shape)), 0.002), 0.02, 0.12) if not size.is_empty() and not is_big(name, Vector3(shape)) else Design.CUBE
 
 

@@ -654,6 +654,7 @@ world turns out different and none gets stuck.
    encyclopedia, a search of their own ("how big is a real ..."), the small model, and only then a guess. A mug gets small cubes, so it stays a mug with all of its cubes. What's bigger than two
    paws can make (a lighthouse, a whale, a car) goes to the raccoon: its 3D model is read a second time, up to 88 cubes long instead of 25, and he builds it as high as it is, out of up to
    5000 blocks. He looks for a model where nothing hangs in the air, and leaves out the sea around it. "A tiny lighthouse" stays tiny, "10 meters tall" is 10 meters, "a blue one" is blue.
+   Out there are odd ones, too (a lighthouse with a face, half a windmill). So it takes up to five models home, compares their outlines and colors, and builds the one that is most like the others.
    What you ask for is never crossed out because the computer is taken or has no browser: the shape comes without a page then, and with no browser at all they still roll for new things to like.
 10. **Building faster** (twice as fast since your message), and faster still the more often someone has built that kind of thing (their expertise is kept).
 11. **The camera** (built, `watching.gd`). What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
