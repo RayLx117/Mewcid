@@ -180,9 +180,9 @@ func hears(said: String) -> bool:
 	elif YourWords._has(HEY + "(?:(?:do you know |guess |can you guess )?where (?:am i|i'm|i am|will i|i'll|i will) (?:going|go|headed|be)(?: to go)?(?: next| now)?|where do you think (?:i'm|i am|i'll|i will) (?:going|go|be)(?: to go)?(?: next)?|(?:do you know )?what i(?:'ll| will|'m going to|'m gonna) do next|what (?:will|do) i (?:usually )?do next)$", ask):
 		var to := you.foresees(0.3)
 		if to != "":
-			out = "from %s you go to %s. mostly. i watched." % [you.last, to] if cat else "%s. you always do that after %s. i keep a list." % [to, you.last]
+			out = "you go from %s to %s a lot, right?" % [you.last, to] if cat else "you go to %s a lot after %s, right?" % [to, you.last]
 		elif not you.threads.is_empty():
-			out = "i don't know. you never do the same thing twice. i'm still trying." if cat else "no idea. you walk like somebody without a plan. i respect that."
+			out = "i don't know! you always do something else." if cat else "i don't know! you always do something else."
 	elif YourWords._has(HEY + "(?:what does your (?:gut|belly|stomach|tummy) say|what(?:'s| is) your (?:gut|belly) (?:feeling|saying)|what (?:do|would) you feel like doing)\\b", ask):
 		var known := belly.done.keys().filter(func(k: String) -> bool: return belly.done[k] >= 5 and SAYS.has(k))
 		if known.size() > 1:

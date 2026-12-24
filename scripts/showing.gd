@@ -75,7 +75,7 @@ func next(doing: String) -> void:
 		_m._be("show", WAITS)
 	elif is_waiting() and _m._around_player(9.0):
 		_until = -1.0
-		_m.talking.speak("was that it?|i didn't see anything." if _m.whose == "cat" else "and? empty hands?|i came for nothing?", "plain")
+		_m.talking.speak("was that it? i didn't see anything.|where is it?" if _m.whose == "cat" else "was that it? i didn't see anything.|where is it?", "plain")
 		_m._rest()
 	else:
 		_until = -1.0
@@ -146,15 +146,15 @@ func sees(item: Dictionary) -> void:
 		asks = "what is this"
 		f.feel("you showed it something", {"interest": 0.3, "company": 0.15, "you.curiosity": 0.12, "you.warmth": 0.02}, "%s held something out to me. %s. I had never seen one." % [Senses._first(f.your_name()), looks(item).capitalize()])
 		if guess != "":
-			says = "oh. is it %s?|what's this? %s?" % [Cards.a(guess), Cards.a(guess)] if cat else "ooh. %s? no. what is it?|is that %s? tell me." % [Cards.a(guess), Cards.a(guess)]
+			says = "ooh, is it %s?|what is it? it looks like %s." % [Cards.a(guess), Cards.a(guess)] if cat else "ooh, is it %s?|what is it? it looks like %s." % [Cards.a(guess), Cards.a(guess)]
 		else:
-			says = "oh. what's this?|what is that? it's %s." % _color_of(item) if cat else "ooh. what's that?|what is it? is it worth something?"
+			says = "ooh, what is it? it's so %s!" % _color_of(item) if cat else "ooh, what's that?|cool! what is it?"
 		_m.cat.hop = 0.4
 	elif mine:
 		asks = ""
 		tone = "happy"
 		f.feel("you showed it its own %s" % name, {"joy": 0.08, "company": 0.1}, "")
-		says = "that's my %s.|i made that. you kept it." % name if cat else "hey. that's mine. nice, isn't it?|i know that %s. i made it." % name
+		says = "hey, that's my %s! i made it." % name if cat else "hey, that's my %s! i made it." % name
 	else:
 		var s: Dictionary = f.subjects.get(name, {})
 		asks = "what for" if not _knows_use(name) and s.get("fondness", 0.0) > -0.3 and _m._rng.randf() < 0.6 else ""
@@ -274,7 +274,7 @@ func hears(said: String, kind: String) -> Dictionary:
 		if it == "what for":
 			_m._with_you.heard.wants(name)
 			return {"says": "then i'll find out." if cat else "i'll find out. i always do.", "tone": "idea", "asks": "", "about": name, "hint": "They don't know what it does. You will look it up on the computer. "}
-		return {"says": "then it can be anything.|it doesn't have to be something." if cat else "you made it and you don't know? i like that.", "tone": "happy", "asks": "", "about": "", "hint": "They don't know themselves what it is. "}
+		return {"says": "then it can be anything! i like it.|haha, okay. it still looks cool." if cat else "haha, okay. it still looks cool.", "tone": "happy", "asks": "", "about": "", "hint": "They don't know themselves what it is. "}
 	if asks == "what is this":
 		if kind in ["yes", "no"] and bare.length() < 6: # "is it a boat?" "yes"
 			var guess := _guess(thing)
@@ -313,7 +313,7 @@ func _is_called(name: String, use: String) -> Dictionary:
 		return more
 	if _knows_use(real) and knew:
 		asks = ""
-		return {"says": "%s. of course. i know those. yours is different.|oh. %s. now i see it." % [Cards.a(real), Cards.a(real)] if cat else "%s! i knew it. almost.|%s? i read about those." % [Cards.a(real), Cards.a(real)], "tone": "happy", "asks": "", "about": real, "hint": "Now you know: it's %s. You had heard of that before. " % Cards.a(real)}
+		return {"says": "%s? oh yes, now i see it!|cool, %s! i read about that." % [Cards.a(real), Cards.a(real)] if cat else "%s? oh yes, now i see it!|cool, %s! i read about that." % [Cards.a(real), Cards.a(real)], "tone": "happy", "asks": "", "about": real, "hint": "Now you know: it's %s. You had heard of that before. " % Cards.a(real)}
 	asks = "what for"
 	return {"says": "%s. what does it do?|%s. i never had one here. what is it for?" % [real, real] if cat else "%s? and what does it do?|%s. okay. what can you do with it?" % [Cards.a(real), Cards.a(real)], "tone": "idea", "asks": "what for", "about": real,
 			"hint": "Now you know its name: it's %s. You don't know what one does with it, so ask that. You will look it up on the computer as well. " % Cards.a(real)}
@@ -340,7 +340,7 @@ func _is_for(name: String, use: String) -> Dictionary:
 		Cards.keep_scraps(name, scraps)
 	if _m._world.abilities.find(doing, name) != "" and doing != "":
 		return {"says": "%s. i can do that!" % doing, "tone": "happy", "asks": "", "about": name, "hint": "You have learned to do exactly that already, tell them. "}
-	return {"says": ("%s. i want to try that.|really? %s?" % [doing, doing] if cat else "%s? i need that. now.|%s. can i? can i?" % [doing, doing]) if doing != "" else ("okay. i didn't know that." if cat else "huh. clever thing."), "tone": "idea", "asks": "", "about": name,
+	return {"says": ("%s? cool! i want to try that.|really? %s? wow!" % [doing, doing] if cat else "%s? cool! i want to try that.|really? %s? wow!" % [doing, doing]) if doing != "" else ("oh, i didn't know that!" if cat else "oh, i didn't know that!"), "tone": "idea", "asks": "", "about": name,
 			"hint": "They told you what it does. You find that exciting%s. " % (", and you would love to try %s" % doing if doing != "" else "")}
 
 

@@ -11,8 +11,7 @@ const SHE := "grandma grandmother nana granny mom mother aunt sister girlfriend 
 const HE := "grandpa grandfather dad father uncle brother boyfriend husband son boy guy man nephew him"
 const KEPT := 12
 
-static var _themes: Array = []  # {"what", "tone", "starts": RegEx, "strict", "first": {}, "parts": [{"like": RegEx, "cat", "raccoon"}], "on": {}, "later": {}}
-static var _any := {}
+static var _themes: Array = []  # {"what", "tone", "starts": RegEx, "strict", "first", "later"}
 
 var what := ""                  # what it's about: "grief", "love", or nothing
 var who := ""                   # and about whom
@@ -35,35 +34,17 @@ static func themes() -> Array:
 	if not _themes.is_empty():
 		return _themes
 	var theme := {}
-	var part := {}
 	for line in FileAccess.get_file_as_string(FILE).split("\n", false):
-		if line.begins_with("#"):
-			continue
 		if line.begins_with("["):
-			part = {}
-			theme = {"what": line.get_slice("]", 0).trim_prefix("["), "tone": line.get_slice("] ", 1).strip_edges(), "first": part, "parts": [], "strict": false}
-			if theme.what == "any":
-				_any = theme
-			else:
-				_themes.append(theme)
+			theme = {"what": line.get_slice("]", 0).trim_prefix("["), "tone": line.get_slice("] ", 1).strip_edges(), "first": "", "later": "", "strict": false}
+			_themes.append(theme)
 		elif line.begins_with("starts"):
 			theme.strict = line.begins_with("starts!")
 			theme.starts = RegEx.create_from_string(line.substr(line.find(" ") + 1))
-		elif line.begins_with("- "):
-			part = {}
-			var like := line.substr(2)
-			if like == "goes on":
-				theme.on = part
-			elif like == "later":
-				theme.later = part
-			else:
-				part.like = RegEx.create_from_string(like)
-				part.asks_you = like.contains("you") or theme.what == "any"
-				theme.parts.append(part)
 		elif line.begins_with("= "):
-			part.cat = line.substr(2)
-		elif line.begins_with("~ "):
-			part.raccoon = line.substr(2)
+			theme.first = line.substr(2)
+		elif line.begins_with("> "):
+			theme.later = line.substr(2)
 	return _themes
 
 
@@ -122,13 +103,7 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 				if not stories.is_empty():
 					stories.back().who = who
 					stories.back().she = _she
-				return _says(t, t.first)
-	if on and not asks_you and what != "": # "i saw crumbs on your face" can be part of it
-		var its := _part_for(_theme(), bare)
-		if not its.is_empty() and not _is_about_us(said.replace("your ", "a ")):
-			if what == "plan" and _parts.size() < 7:
-				_parts.append(bare)
-			return _says(_theme(), its)
+				return _says(t, true)
 	if _is_about_us(said):
 		return {}
 	var known := Ear.hears(bare, _m.whose, {})
@@ -140,94 +115,36 @@ func hears(said: String, meant: Dictionary) -> Dictionary:
 		if hit and not (t.what == "my day" and (on or meant.get("kind", "") in ["down", "glad", "tired", "in need", "sweet", "bye"] or known.get("score", 0.0) >= 0.8 or _waits() or _new_word(meant))):
 			starts = t
 			break
-	if on:
-		var now := _theme()
-		if starts.is_empty() or starts.what == what:
-			var its := _part_for(now, bare)
-			if not its.is_empty():
-				if what == "plan" and _parts.size() < 7:
-					_parts.append(bare)
-				return _says(now, its)
 	if not starts.is_empty() and not (on and starts.what == what):
 		_begins(starts, hit)
-		var its := {} if starts.strict else _part_for(starts, bare)
-		if its.is_empty():
-			its = starts.first
-			_found = PackedStringArray()
-			if starts.what == "my day":
-				var echo := _m.smalltalk.echoes(bare)
-				if not echo.is_empty():
-					its = {"cat": echo[0], "raccoon": echo[1]}
-				elif YourWords._has("^(?:so |ok |well |and |oh |hey )*(?:(?:i|we)(?:'m| am|'re| are)|(?:my|our) [a-z]+(?: [a-z]+)? (?:is|are|keeps?|won't|has|have|smells?|looks?|hurts?)) ", bare):
-					its = {"cat": "oh. since when?|is that good, or do we have to do something?|okay. and how is that for you?", "raccoon": "right now? as we speak? tell me more.|okay. is that a problem, or are we celebrating?|noted. need anything? snack? hammer?"}
-		return _says(starts, its)
-	if on and starts.get("what", "") == what and not starts.parts.is_empty(): # the same once more, in other words
-		return _says(starts, _on_your_day(starts, bare))
+		return _says(starts, true)
+	if on and starts.get("what", "") == what: # the same once more, in other words
+		return _says(starts)
 	if not on and not (_m.talking.now.is_open() and _m.talking.now.kind in ["telling", "", "talk"]):
 		return {}
 	if not on and (sure or bare.split(" ").size() < 4):
 		return {}
 	if on and sure and not known.kind in ["agree", "exclaim", "disagree", "maybe", "not sure", "thanks", "how was yours", "sigh", "whatever", "it was good", "it was bad", "i am happy", "doing good", "why", "good idea"]:
 		return {}
-	var also := _part_for(_any, bare)
-	if not also.is_empty():
-		var out := _says(_any, also)
-		if YourWords._has("^(?:anyway|anyways|whatever|never ?mind|enough|let's|new topic|moving on|but enough|that's it|that's all|end of story)", bare):
-			what = ""
-		return out
-	if on and what != "plan" and not sure:
-		var detail := _detail(bare, said)
-		if not detail.is_empty():
-			return detail
+	if on and what != "plan" and not sure and _is_a_detail(bare, said):
+		return _says(_theme())
 	if not on or _on >= PATIENT or sure or not _goes_with_it(said, meant):
 		return {}
 	_on += 1
 	if what == "plan" and _parts.size() < 7:
 		_parts.append(bare)
-	return _says(_theme(), _on_your_day(_theme(), bare))
-
-
-## An ordinary day has no part of its own for "I put salt on it before I tasted it": then it goes by your words.
-func _on_your_day(theme: Dictionary, bare: String) -> Dictionary:
-	if theme.what != "my day" or _m._rng.randf() < 0.2:
-		return theme.on
-	var echo := _m.smalltalk.echoes(bare)
-	if not echo.is_empty():
-		return {"cat": echo[0], "raccoon": echo[1]}
-	match Smalltalk.how_it_is(bare):
-		"bad": return {"cat": "oh. that's the part that pinches.|mm. i'm still here. what did you do then?|hm. can one do something about it, or only wait?", "raccoon": "ugh. of course that happened too.|okay, who do we blame? i'll start a list.|yikes. and you're still standing. respect."}
-		"good": return {"cat": "oh. that's the good part. say it again.|then it turned nice after all.|i like where this goes.", "raccoon": "there it is! the good part!|ha! knew it. go on.|see? you had that coming."}
-	return theme.on
+	return _says(_theme())
 
 
 ## "Wonderwall." "Of a wolf." "Like five times." Only a word or two more about what you were telling: it takes them in.
-func _detail(bare: String, said: String) -> Dictionary:
+func _is_a_detail(bare: String, said: String) -> bool:
 	if said.ends_with("?") or _waits() or _m.smalltalk.last_kind != "telling" and what != "my day" or not _m.talking.now.is_open() or not _m.talking.orders_in(said).is_empty():
-		return {}
+		return false
 	var hit := YourWords._has("^(?:(?:and|but|so|well|oh|um+|uh+|like|just|only|maybe|probably|mostly|i think|i guess|it's|its|it is|it was|they're|he's|she's|with|of|about|on|in|at|to|for|from|by|near|a|an|the|my|some|called|named|kind of|really|very|around|almost|over) )*([a-z0-9][a-z0-9' -]{0,28}?)(?: (?:maybe|i think|i guess|probably|or something|though|now|actually))?$", bare)
 	if hit == null or bare.split(" ", false).size() > 5:
-		return {}
+		return false
 	var it := Talking.sayable(hit.get_string(1))
-	if it.length() < 2 or it.split(" ", false).size() > 3 or YourWords._has("\\b(?:you|your|it|this|that|is|are|was|were|do|does|did|don't|have|has|make|build|come|go|stop|yes|no|ok|okay|hi|hello|hey|thanks|please|sorry|bye|why|what|how|who|where|when|lol|haha|wait|help|look|sit|dance|jump|music|raccoon|cat|again|more|nothing|never|yet|same|somebody|someone|everybody|everyone|nobody|he|she|they|we|i|me|good|bad|okay|fine|late|early|true|right|wrong|really|crazy|weird|sure)\\b", it):
-		return {}
-	var sad: bool = _theme().get("tone", "") in ["sad", "scared"]
-	var row := {"kind": "telling", "tone": _theme().get("tone", "idea"), "deed": "", "question": "", "score": 1.0, "about": it}
-	if YourWords._has("\\d", it):
-		row.cat = "%s? that sounds like many. is it many?|%s. i count it in my head, slowly.|%s. okay. now i know how big it is." % [it, it, it]
-		row.raccoon = "%s?! okay, now i'm paying attention.|%s. is that a record? it sounds like a record.|%s. noted. underlined." % [it, it, it]
-	elif sad:
-		row.cat = "%s. mm. i'm still here. go on, if you like.|%s. okay. i put it next to the rest, carefully." % [it, it]
-		row.raccoon = "%s. okay. i get it. what else?|%s. yeah. that doesn't make it easier." % [it, it]
-	elif YourWords._has("^(?:so |very |really |too |kind of |a bit |all |super |pretty )*(?:scary|creepy|loud|dark|late|cold|packed|crowded|full|expensive|broken|sad|hard|difficult|gross|smelly|boring|weird|dirty|heavy|tight|slow|stupid|dumb|annoying|awful|terrible|horrible|messy|rough|long|empty|lonely|old|strict|mean|angry|sticky|wet|itchy|dangerous|spicy|burnt|burned|hopeless|zombies?|ghosts?|monsters?|spiders?|rats?|cockroach(?:es)?|traffic|rain|mold|blood)$", it):
-		row.cat = ("oh. %s. do you like that, or is it only like that?|%s. hm. i'd stand a bit behind you there.|that %s? then it's good that you tell it here, where it isn't." if not it.ends_with("s") else "oh. %s. i'd stand a bit behind you there.|%s? did they see you?|%s. okay. i pull my paws in.") .replace("%s", it)
-		row.raccoon = "%s, huh? respect that you're still standing.|%s. ugh. okay. and then?|%s? i'd have left. through the window.|ooh, %s. that's where the good stories start.".replace("%s", it)
-	elif it.contains(" ") or Kinds.is_a_thing(it) or Takes.sort_of(it) != "" and Takes.sort_of(it) != "quality":
-		row.cat = "%s. okay. now i see it better.|%s. i put that in, too. what else is in there?|%s? i wouldn't have guessed that. go on.|mhm. %s. that's the part i'll remember.|%s. ... yes. now the picture has a middle.".replace("%s", it)
-		row.raccoon = "%s! now it's getting good.|%s. of course. it all makes sense now.|ooh. %s. go on, go on.|%s? didn't see that coming.|hold on. %s? okay. okay. continue.".replace("%s", it)
-	else:
-		row.cat = "%s. mhm. and how was that for you?|%s? how much? a little, or all over?|okay. %s. i color it in like that.|%s. that's a good word for it.".replace("%s", it)
-		row.raccoon = "%s? like, how %s are we talking?|%s! say no more. say more.|%s. got it. next detail.|okay, %s. i like where this goes.".replace("%s", it)
-	return row
+	return not (it.length() < 2 or it.split(" ", false).size() > 3 or YourWords._has("\\b(?:you|your|it|this|that|is|are|was|were|do|does|did|don't|have|has|make|build|come|go|stop|yes|no|ok|okay|hi|hello|hey|thanks|please|sorry|bye|why|what|how|who|where|when|lol|haha|wait|help|look|sit|dance|jump|music|raccoon|cat|again|more|nothing|never|yet|same|somebody|someone|everybody|everyone|nobody|he|she|they|we|i|me|good|bad|okay|fine|late|early|true|right|wrong|really|crazy|weird|sure)\\b", it))
 
 
 ## It asked you something of its own and wants to know that first.
@@ -248,29 +165,6 @@ func _is_about_us(said: String) -> bool:
 
 var _whom := ""                      # "my dog": who "he" may be later
 var _whom_at := -1e6
-var _found := PackedStringArray()   # what the pattern caught, the whole of it first
-
-func _part_for(theme: Dictionary, bare: String) -> Dictionary:
-	var rest := RegEx.create_from_string("^(?:(?:yeah|yes|yep|no|nah|oh|ok|okay|well|hm+|ah|aw+|haha\\w*|lol|wow|right|true|honestly|i mean|idk|ugh)\\b[,.! ]*)+(?=\\S)").sub(bare, "")
-	for text: String in [bare, rest] if rest != bare and rest.split(" ").size() > 2 else [bare]:
-		var one := _fits_in(theme, text)
-		if not one.is_empty():
-			return one
-	return {}
-
-
-func _fits_in(theme: Dictionary, bare: String) -> Dictionary:
-	var asks_you := YourWords._has("^(?:(?:so|and|but|ok|okay|hey|wait|then|well|no|yes|yeah|now|anyway|because)[, ]+)*(?:do|did|have|are|were|would|can|could|will|what|how|which|who|where|when|why)(?:'s|'d|'re|n't)?\\b(?! you (?:think|believe|know if|reckon) (?:he|she|they|it|i|we|that|this|there|my|the)\\b).*\\b(?:you|u)\\b", bare) != null
-	for part: Dictionary in theme.parts:
-		if asks_you and not part.asks_you: # "do you like ice cream?" isn't about the one that fell down
-			continue
-		var hit: RegExMatch = part.like.search(bare)
-		if hit:
-			_found = hit.strings
-			return part
-	return {}
-
-
 ## It has "she" in it, or starts with "and": then it goes on.
 func _goes_with_it(said: String, meant: Dictionary) -> bool:
 	if what == "my day" and meant.get("kind", "") in ["i like", "dislike"]:
@@ -307,7 +201,7 @@ func _begins(theme: Dictionary, hit: RegExMatch) -> void:
 	_she = "she" if (" " + SHE + " ").contains(" " + who + " ") else ("he" if (" " + HE + " ").contains(" " + who + " ") else "they")
 	_on = 0
 	_at = _m.feelings.age
-	if theme.has("later"):
+	if theme.later != "":
 		stories = stories.filter(func(s: Dictionary) -> bool: return s.what != what or s.who != who)
 		stories.append({"what": what, "who": who, "she": _she, "day": Days.day_number(), "age": _m.feelings.age, "asked": 0})
 		stories = stories.slice(-KEPT)
@@ -333,15 +227,10 @@ func as_order(said: String) -> String:
 	return ("build a %s%s" % [who, ", with " + RegEx.create_from_string("^(?:and |with |but |also |maybe |it (?:has|needs) |or )+").sub(more, "") if more != "" else ""]).left(180)
 
 
-func _says(theme: Dictionary, part: Dictionary) -> Dictionary:
+## The first time it asks about it; after that it goes by your words (plain_talk.gd).
+func _says(theme: Dictionary, first := false) -> Dictionary:
 	_at = _m.feelings.age
-	var said_it := _m.feelings.said.slice(-16)
-	if part != theme.get("on", {}) and Array(filled(part[_m.whose]).split("|")).all(func(w: String) -> bool: return said_it.has(w)):
-		var now := _theme()
-		part = now.on if now.has("on") else part # it said all it has for that
-	if part != theme.get("on", {}):
-		_on = 0
-	return {"kind": "telling", "tone": theme.tone, "deed": "", "cat": filled(part.cat), "raccoon": filled(part.raccoon), "question": "", "score": 1.0}
+	return {"kind": "telling", "tone": theme.tone, "deed": "", "says": filled(theme.first) if first else "", "question": "", "score": 1.0}
 
 
 ## "He", "she": the moment you say it, it knows.
@@ -373,9 +262,7 @@ func filled(text: String, name := who, she := _she) -> String:
 		text = text.replace("does your {who}", "do your {who}").replace("is your {who}", "are your {who}").replace("was your {who}", "were your {who}").replace("has your {who}", "have your {who}")
 	if text.contains("{a_who}"):
 		text = text.replace("{a_who}", (name if name.ends_with("s") and not name.ends_with("ss") or Takes.MASS.contains(" " + name + " ") else Cards.a(name)) if name != "" else "an idea")
-	text = text.replace("{who}", name if name != "" else "somebody").replace("{what}", name if name != "" else "one")
-	for i in 2:
-		text = text.replace("{%d}" % i, _found[i].strip_edges() if _found.size() > i else "that")
+	text = text.replace("{other}", "the raccoon" if _m.whose == "cat" else "the cat").replace("{who}", name if name != "" else "somebody").replace("{what}", name if name != "" else "one")
 	return text
 
 
@@ -392,7 +279,7 @@ func to_ask() -> Dictionary:
 
 func asks_about(s: Dictionary) -> String:
 	for t: Dictionary in themes():
-		if t.what == s.what and t.has("later"):
+		if t.what == s.what and t.later != "":
 			s.asked = int(s.asked) + 1
 			s.last = Days.day_number()
 			what = s.what
@@ -400,7 +287,7 @@ func asks_about(s: Dictionary) -> String:
 			_she = s.she
 			_on = 0
 			_at = _m.feelings.age
-			return _m.feelings.pick(filled(t.later[_m.whose], s.who, s.she))
+			return _m.feelings.pick(filled(t.later, s.who, s.she))
 	return ""
 
 

@@ -57,7 +57,7 @@ func you_took(item: Dictionary) -> void:
 	if sore < 0.35:
 		f.feel("you picked up %s" % Feelings.the(name), {"interest": 0.12, "you.curiosity": 0.06}, "%s is holding %s. That's all right. I want to see where it goes." % [who, Feelings.the(name)])
 		if near > 0.3 and _m.senses.ready_for("said you may hold it", 60.0):
-			f.say("you can hold it. careful.|that's my %s. do you like it?" % name if _m.whose == "cat" else "nice, isn't it? don't drop it.|look, don't lick.", "happy", 1.0)
+			f.say("you can hold it. but be careful, okay?|that's my %s. do you like it?" % name if _m.whose == "cat" else "nice, right? but don't drop it.|do you like it?", "happy", 1.0)
 		return
 	_gets_mad(0.55 * sore + 0.25 * mad, name)
 	_m.cat.hop = 0.6
@@ -65,11 +65,11 @@ func you_took(item: Dictionary) -> void:
 	f.feel("you took %s" % Feelings.the(name), {"calm": -0.25 * sore, "you.hurt": 0.03 * sore}, ("%s took %s. I had only just put it there." if just > 0.4 else "%s took %s. It got small in that hand. I didn't say they could.") % [who, Feelings.the(name)])
 	var says := "hey. that's mine.|careful with that. it's mine.|where are you going with it?"
 	if mad > 0.6:
-		says = "no. put it back. now.|i'm mad at you. you keep taking my things." if _m.whose == "cat" else "thief! i know thieves. i am one.|that's it. i'm counting my things now."
+		says = "no! put it back, please.|hey! you always take my things." if _m.whose == "cat" else "no! put it back, please.|hey! you always take my things."
 	elif just > 0.4:
 		says = "i just put that there!|i was using that.|hey. i only just made that."
 	elif messes > 0.7:
-		says = "not that one, too.|again? put it back, please.|you have so many of my things." if _m.whose == "cat" else "again? i have a list, you know.|the paws. off."
+		says = "not that one, too!|again? put it back, please." if _m.whose == "cat" else "not that one, too!|again? put it back, please."
 	f.say(says, "angry", 1.0)
 
 
@@ -84,7 +84,7 @@ func makes_up(by: float) -> void:
 	mad = maxf(mad - by, 0.0)
 	if was > 0.35 and mad < 0.2:
 		_f().feel("you two made up", {"calm": 0.2, "joy": 0.15, "company": 0.15, "you.warmth": 0.03, "you.trust": 0.02}, "I was mad at %s. Now I'm not. It went out like a light." % _f().your_name())
-		_m.talking.speak("okay. i'm not mad anymore.|good. we're good." if _m.whose == "cat" else "fine. friends. but i'm watching my shelf.|okay. forgiven. come here.", "happy")
+		_m.talking.speak("okay, i'm not mad anymore.|okay, let's be friends again." if _m.whose == "cat" else "okay, i'm not mad anymore.|okay, let's be friends again.", "happy")
 
 
 func tick(delta: float) -> void:
@@ -122,13 +122,13 @@ func you_put(item: Dictionary) -> void:
 		if mad > 0.35:
 			makes_up(0.8)
 		elif was.sore > 0.35:
-			_m.talking.speak("thank you.|yes. right there.", "happy")
+			_m.talking.speak("thank you!|yes, right there. thanks!", "happy")
 	elif not was.is_empty():
 		var tidy: float = f.who.tidy
 		f.feel("%s stands somewhere else now" % Feelings.the(name), {"calm": -0.1 * maxf(tidy, 0.0), "interest": 0.15}, "%s moved %s. It looks different from here. I'll think about it." % [Senses._first(f.your_name()), Feelings.the(name)])
 		if tidy > 0.1 and messes > 0.5 and _m.senses.ready_for("that isn't where it goes", 40.0):
 			_gets_mad(0.25 * tidy, name)
-			f.say("that's not where it goes.|it was in the right place before.", "angry", 1.0)
+			f.say("hey, that doesn't go there.|please put it back where it was.", "angry", 1.0)
 	elif World.maker_of(item) == "you" or not _is_its(item):
 		f.feel("you put something down", {"interest": 0.06}, "")
 
@@ -168,19 +168,19 @@ func takes(item: Dictionary) -> bool:
 	if _m.doing == "sleep" or f.asleep:
 		return false
 	if not _m.is_free_for_you():
-		_m.talking.speak("my paws are full.|in a minute.|put it down. i'll look later.", "plain")
+		_m.talking.speak("i can't right now, my paws are full.|can you put it down? i'll look at it later.", "plain")
 		return false
 	if item.type == "plan":
 		var big := item.has("next")
 		if _m.whose == "cat" and big and _m._world.friend == null:
-			_m.talking.speak("that's bigger than me. a lot.|i can't lift a house.", "plain")
+			_m.talking.speak("that's way too big for me!|i can't carry that, haha.", "plain")
 			return false
 		if (_m._world.buildings.requests.size() > 4) if big or _m.whose == "raccoon" else _m._presents.size() >= 5:
-			_m.talking.speak("i still have to do the others first.|the pile is high enough. later.", "plain")
+			_m.talking.speak("i still have to do the others first.|okay, but later. there's so much to do.", "plain")
 			return false
 		return true
 	if item.type == "furniture":
-		_m.talking.speak("put it where you like it.|i have nowhere to carry that." if _m.whose == "cat" else "that's furniture. i have standards.|you carry that. i'll watch.", "plain")
+		_m.talking.speak("put it where you like it.|i don't know where to put that." if _m.whose == "cat" else "put it where you like it.|i don't know where to put that.", "plain")
 		return false
 	if f.you.hurt > 0.55 and not _is_its(item):
 		_m.talking.speak("i don't want it.|no.", "plain")
@@ -222,16 +222,16 @@ func receive(item: Dictionary, from: Transform3D) -> void:
 		messes = 0.0
 		mad = 0.0
 		f.feel("you gave %s back" % Feelings.the(name), {"calm": 0.2, "joy": 0.12, "you.trust": 0.05, "you.hurt": -0.12}, "%s gave me %s back. It was warm from the hand." % [Senses._first(f.your_name()), Feelings.the(name)])
-		_m.talking.speak("mine. thank you.|there it is.|you kept it safe." if _m.whose == "cat" else "ha. mine again.|i knew you had it.", "happy")
+		_m.talking.speak("there it is! thank you.|oh, it's mine! thanks." if _m.whose == "cat" else "there it is! thank you.|oh, it's mine! thanks.", "happy")
 		return
 	mad = maxf(mad - 0.6, 0.0)
 	f.feel("you gave it %s" % Feelings.a(name), {"joy": 0.18 + 0.25 * love, "company": 0.2, "interest": 0.2, "you.warmth": 0.05, "you.gratitude": 0.25}, "%s gave me %s. In my paws. I'm going to find the right place for it." % [Senses._first(f.your_name()), Feelings.a(name)])
 	if World.maker_of(item) == "you":
-		_m.talking.speak("you made this. for me?|i'll keep it.|it's a bit crooked. i like it.", "happy")
+		_m.talking.speak("you made this for me? thank you!|wow, thank you! i'll keep it.", "happy")
 	elif love > 0.6:
-		_m.talking.speak("%s. you know me.|oh. %s." % [Feelings.a(name), Feelings.a(name)], "idea")
+		_m.talking.speak("%s! thank you, i love it!|oh wow, %s!" % [Feelings.a(name), Feelings.a(name)], "idea")
 	else:
-		_m.talking.speak("for me?|okay. i'll keep it." if _m.whose == "cat" else "ooh. what's it worth?|for me? no take backs.", "happy")
+		_m.talking.speak("for me? thank you!|ooh, thanks! i'll keep it." if _m.whose == "cat" else "for me? thank you!|ooh, thanks! i'll keep it.", "happy")
 
 
 ## A plan of yours is something to do. The cat makes the small ones. Everything one could get lost in goes to the one with the helmet.
@@ -264,10 +264,10 @@ func _take_plan(item: Dictionary, from: Transform3D) -> void:
 	world.buildings.requests.append({"for": Gate.cut(name, 40), "by": "you", "at": world.feelings_of("raccoon").age, "words": "", "building": "", "sheet": sheet})
 	if _m.whose == "cat":
 		f.feel("you gave it a plan", {"interest": 0.2, "company": 0.1, "you.warmth": 0.02}, "%s gave me a plan of %s. It's too big for my paws. I put it on his pile, right on top." % [Senses._first(f.your_name()), Feelings.a(name)])
-		_m.talking.speak("that's a big one. i'll give it to him.|he does the big ones. i'll put it on his pile.", "happy")
+		_m.talking.speak("that's a big one. i'll give it to the raccoon.|he does the big ones. i'll ask him!", "happy")
 	else:
 		f.feel("you gave him a plan", {"interest": 0.35, "joy": 0.2, "pride": 0.1, "you.warmth": 0.05, "you.gratitude": 0.15}, "%s drew a plan. For me to build. %s. I checked the lines twice, they're straight." % [Senses._first(f.your_name()), Senses._first(Feelings.a(name))])
-		_m.talking.speak("a real plan. with lines and everything.|%s. i'll build it. where's my helmet?|you draw, i build. deal." % Feelings.a(name) if item.has("next") else "%s? nice. but i'm making it BIG.|i like it. it's just too small. i'll fix that." % Feelings.a(name), "idea")
+		_m.talking.speak("wow, a real plan! i'll build it.|%s? okay, i'll build it!" % Feelings.a(name) if item.has("next") else "%s? cool! i'll make a really big one." % Feelings.a(name), "idea")
 
 
 ## It stands where it belongs now.

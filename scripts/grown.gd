@@ -574,19 +574,19 @@ static func why(plan: Dictionary, said: String, cat := false) -> String:
 	if g.is_empty():
 		return ""
 	if YourWords._has("\\b(?:round|curv\\w+|organic|shape\\w*|corners?|look(?:s)? like|walls?|bent|wobbly|weird)\\b", said):
-		return "it looks like %s. i walked around it twice to find the corner where i wanted to sit. there isn't one." % _a(g) if cat else g.says[0]
+		return "it's like %s! i really like that it's so round." % _a(g) if cat else g.says[0]
 	if g.ribs > 0 and YourWords._has("\\b(?:ribs?|lines|beams?|branches|bones)\\b", said):
-		return "they hold it up. he says it's like in me. i checked and i have some, too." if cat else "i built the ribs first. they carry it. the skin only keeps the wind out."
+		return "they hold it up, like bones. the raccoon told me." if cat else "i built the ribs first. they carry it. the skin only keeps the wind out."
 	if YourWords._has("\\b(?:windows?|eyes?|holes?)\\b", said):
-		return "they look like eyes. friendly ones." if cat else "a hole in a bent wall wants to be round. corners are where cracks begin. so no corners in the windows either."
+		return "they look like eyes, haha." if cat else "a hole in a bent wall wants to be round. corners are where cracks begin. so no corners in the windows either."
 	if g.broken > 0.0 and YourWords._has("\\b(?:broken|ruin\\w*|gone|missing|half|old|crumbl\\w+|wrong|happened)\\b", said):
-		return "it was like that when it was new. he did it on purpose. i asked twice." if cat else "it's broken on purpose. what still stands is what was strong. that's the honest part of a house."
+		return "it's broken on purpose. the raccoon wanted it like that." if cat else "it's broken on purpose. what still stands is what was strong. that's the honest part of a house."
 	if not g.lips.is_empty() and YourWords._has("\\b(?:brims?|ledges?|balcon\\w+|lines|edges?|rings?)\\b", said):
-		return "the edges are for looking at. i tried to get up there. they're for looking at." if cat else "each brim swings out where the one below doesn't. so there's always shade somewhere, and it never looks the same twice when you walk around it."
+		return "they're just for looking at, i think." if cat else "each brim swings out where the one below doesn't. so there's always shade somewhere, and it never looks the same twice when you walk around it."
 	if YourWords._has("\\b(?:stands?|hold|fall|safe|stable|stays? up|collapse)\\b", said):
-		return "it won't fall. he jumped on it." if cat else g.says[0]
+		return "don't worry, it won't fall down." if cat else g.says[0]
 	if YourWords._has("\\b(?:roof|top|tip)\\b", said):
-		return "where the wall stops and the roof starts? nobody knows. i asked it." if cat else "there's no roof. the wall just kept going until it met itself."
+		return "i don't know where the roof starts, haha." if cat else "there's no roof. the wall just kept going until it met itself."
 	return ""
 
 

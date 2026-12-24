@@ -33,7 +33,7 @@ var feelings: Feelings
 var web := Web.new()      # the real one
 var beside: SideBySide    # what goes on between those who use it
 var brain := Brain.new()
-var far_mind := FarMind.new()
+var ask_web := AskWeb.new()        # what to say when nobody here knows
 var asking: Asking             # when they need you, see there
 var services := Services.new() # what has no page
 var roller := Roller.new()     # a number, and whatever is behind it out there
@@ -133,8 +133,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(abilities)
 	creator.setup(self)
 	add_child(creator)
-	far_mind.setup(creator)
-	add_child(far_mind)
+	ask_web.setup(web)
+	add_child(ask_web)
 	halls.setup(self)
 	add_child(halls)
 	buildings.setup(self)

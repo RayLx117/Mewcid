@@ -115,7 +115,7 @@ func _begin() -> void:
 	_tickled = 0.0
 	_melted = false
 	if _m.sharing.mad > 0.3:
-		_f().say("i'm still mad. don't stop.|i'm not looking at you. a bit to the left." if _m.whose == "cat" else "this doesn't change anything. keep going.|i'm mad. my fur isn't.", "plain", 1.0)
+		_f().say("i'm still mad. but don't stop." if _m.whose == "cat" else "i'm still mad. but don't stop.", "plain", 1.0)
 
 
 ## The first time you find out about a place, it lets you know.
@@ -128,13 +128,13 @@ func _find_out(part: String, speed: float, delta: float) -> void:
 			_tickled = -4.0
 			_m.cat.hop = 0.5
 			if not found.has(part) or _m.senses.ready_for("tickled", 30.0):
-				_f().say("that tickles!|hihi. not there. okay, there." if cat else "hehe. stop. don't stop.|that tickles! do it again.", "happy", 1.0)
+				_f().say("haha, that tickles!" if cat else "haha, that tickles!", "happy", 1.0)
 			_f().feel("you tickled its %s" % part, {"joy": 0.14, "company": 0.08}, "" if found.has(part) else "My %s is ticklish. I didn't know. Now %s knows, too." % [part, _f().your_name()])
 			found[part] = like
 	elif like > 0.3 and not found.has(part) and seconds > 2.0:
 		found[part] = like
 		if like >= 1.0:
-			_f().say("there.|yes. that's the place." if cat else "oh. there. that's the spot.|how did you know?", "happy", 1.0)
+			_f().say("oh, that's nice.|yes, right there!" if cat else "oh, that's nice.|yes, right there!", "happy", 1.0)
 			_f().feel("you found the place", {"joy": 0.3, "company": 0.25, "you.warmth": 0.06, "you.trust": 0.03}, "%s found the place. My %s. Nobody ever found it before." % [Senses._first(_f().your_name()), part])
 
 
@@ -151,7 +151,7 @@ func _while_busy(delta: float) -> void:
 	if _busy > 1.6 and _m.senses.ready_for("hand at work", 60.0):
 		_busy = 0.0
 		_m.cat.hop = 0.3
-		_f().say("mm. i'm working. you can stay.|that's nice. look, i'm almost done." if _m.whose == "cat" else "mind the paws. the back is free.|good for the work, that.", "happy", 1.0)
+		_f().say("that's nice. i'm almost done here.|mm. i can work like this." if _m.whose == "cat" else "that's nice. i'm almost done here.|mm. i can work like this.", "happy", 1.0)
 		_f().feel("a hand while it was busy", {"calm": 0.08, "company": 0.12, "joy": 0.05, "you.warmth": 0.02}, "")
 
 
@@ -181,7 +181,7 @@ func _melts() -> void:
 	_melted = true
 	_m.cat.pose = Vector4(-0.05, 0, 0, 0.16)
 	if _m.senses.ready_for("melted", 90.0):
-		_f().say("i'm a puddle now.|mmmm.|i forgot what i was doing. it's good." if _m.whose == "cat" else "i have no bones anymore.|okay. i live here now. under this hand.|best. visitor.", "happy", 1.0)
+		_f().say("mmmm. that's so nice.|i could fall asleep like this." if _m.whose == "cat" else "mmmm. that's so nice.|don't stop, please.", "happy", 1.0)
 		_f().feel("it melted under your hand", {"joy": 0.2, "calm": 0.3, "you.warmth": 0.03, "you.trust": 0.02}, "For a while there was only %s's hand and me. I would like to have that again." % _f().your_name() if _m.senses.ready_for("wrote about melting", 900.0) else "")
 
 
@@ -200,9 +200,9 @@ func _over() -> void:
 		var note := "%s petted me. I stayed.|A hand on my %s. I would do that every day.|%s has a warm hand." % [Senses._first(who), _part, Senses._first(who)]
 		_f().feel("you petted it", {"calm": 0.3 * much, "company": 0.35 * much, "joy": 0.2 * much, "safety": 0.12, "you.warmth": 0.06 * much, "you.trust": 0.035 * much, "you.hurt": -0.12 * much, "you.gratitude": 0.12 * much, "you.missing": -0.4}, note if _m.senses.ready_for("wrote about petting", 240.0) else "")
 		if _m.whose == "raccoon" and _part == "paws" and _m.senses.ready_for("held hands", 900.0):
-			_f().say("you have big paws.|warm paw.", "happy", 1.0)
+			_f().say("high five!|your hand is so big.", "happy", 1.0)
 		elif _m.senses.ready_for("more petting", 45.0):
-			_f().say("already?|you can come back. any time.|thank you. that was good." if _m.whose == "cat" else "that's it? one more. for luck.|same time tomorrow?|i'd pay for that. almost.", "happy", 1.0)
+			_f().say("already? you can come back any time.|thank you! that was nice." if _m.whose == "cat" else "aww, one more?|thank you! that was nice.", "happy", 1.0)
 			if _m._rng.randf() < 0.6: # and then it goes where you go, for a bit
 				_m.deeds.following = maxf(_m.deeds.following, 14.0)
 	_m._rest()

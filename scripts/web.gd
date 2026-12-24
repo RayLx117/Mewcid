@@ -118,7 +118,7 @@ func pages() -> Array[Web]:
 
 
 func is_busy() -> bool:
-	return pages().any(func(w: Web) -> bool: return w.in_use != "")
+	return pages().any(func(w: Web) -> bool: return not w.in_use in ["", "asks"])
 
 
 ## Who sits at a side of the computer, with a page open. null if nobody does.
@@ -498,6 +498,11 @@ static func ask_address(words: String, who: String) -> String:
 	return how + words.uri_encode()
 
 
+## Where one gets an answer in whole sentences.
+static func answers_address(words: String) -> String:
+	return SEARCH.Brave[0] + "ask?q=" + words.uri_encode() if theirs == "Brave" else ask_address(words, "asks")
+
+
 static func pictures_of(words: String, who: String) -> String:
 	if who != "you" and Gate.is_bare(words):
 		words += " museum"
@@ -592,7 +597,7 @@ func back() -> bool:
 
 ## Where an animal may go: anywhere that's safe to reach, but not where people keep private things.
 func may_go(url: String) -> bool:
-	if not url.begins_with("https://") or url.length() > 1000:
+	if not url.begins_with("https://") or url.length() > 1400:
 		return false
 	if _private == null:
 		_private = RegEx.create_from_string(PRIVATE)
@@ -604,7 +609,7 @@ func may_go(url: String) -> bool:
 		var its := Page.host_of(SEARCH[name][0])
 		if site_of(host) == site_of(its) and (name == "Google" and (host == its or host == "google.com") or name != "Google"):
 			var there := url.get_slice("://", 1).get_slice("#", 0).get_slice("?", 0).trim_suffix("/")
-			if name == "Google" or host != its or not there in [its, its + "/images", its + "/videos", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
+			if name == "Google" or host != its or not there in [its, its + "/images", its + "/videos", its + "/ask", SEARCH[name][1].get_slice("://", 1).get_slice("?", 0).trim_suffix("/")]:
 				return false
 	if is_search(host): # what you ask them to look for is typed as you said it
 		return not Gate.never(url.uri_decode().replace("+", " "))

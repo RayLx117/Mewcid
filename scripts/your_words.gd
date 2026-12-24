@@ -400,12 +400,12 @@ func ask_again(about: String) -> String:
 	var cat := _m.whose == "cat"
 	var many := Cards.plural(about)
 	match talks.get(about, {}).get("kind", ""):
-		"i like", "like": return "do you still like %s?|you said something about %s. do you still think of it?" % [many, many] if cat else "still into %s?|so. %s. still your thing?" % [many, many]
+		"i like", "like": return "do you still like %s?|you told me about %s. do you still like it?" % [many, many] if cat else "do you still like %s?|you told me about %s. do you still like it?" % [many, many]
 		"make":
 			if _m._world.names_made(60, _m.whose).has(about):
-				return "did you see %s? you asked for one." % Cards.the(about) if cat else "you never said anything about my %s. well?" % about
-			return "you wanted %s. do you still?" % Cards.a(about) if cat else "do you still want %s? prices went up." % Cards.a(about)
-	return "did you find out more about %s?|is %s still in your head, too?" % [many, about] if cat else "any news about %s?|%s. did you ever find out more?" % [many, about]
+				return "did you see %s? i made it for you!" % Cards.the(about) if cat else "how do you like my %s?" % about
+			return "you wanted %s, right? do you still want it?" % Cards.a(about) if cat else "you wanted %s, right? do you still want it?" % Cards.a(about)
+	return "did you find out more about %s?|do you still think about %s?" % [many, about] if cat else "did you find out more about %s?|do you still think about %s?" % [many, about]
 
 
 # --- What you told it ------------------------------------------------------------------------------

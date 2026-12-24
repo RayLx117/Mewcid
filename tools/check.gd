@@ -231,14 +231,14 @@ func _check_lines() -> void:
 	var kinds := {"telling": true, "remark": true, "bye": true, "tired": true, "down": true, "glad": true, "sweet": true, "sorry": true, "thanks": true, "hello": true, "how": true, "love": true, "why": true, "sleep": true, "thing": true}
 	var after := []
 	var letters := RegEx.create_from_string("^[a-zA-Z0-9.,!?':/ -]+$")
-	for file: String in ["sayings", "more_ways", "tellings", "takes", "forms"]:
+	for file: String in ["sayings", "plain", "tellings", "takes"]:
 		for line in FileAccess.get_file_as_string("res://data/%s.txt" % file).split("\n", false):
 			if file == "sayings" and line.begins_with("["):
 				kinds[line.get_slice("[", 1).get_slice("]", 0)] = true
 				var row := YourWords._has("<(?=\\S)([a-z0-9' ,]+?)(?: !| >|$)", line.get_slice("]", 1))
 				if row:
 					after.append_array(Array(row.get_string(1).split(",")).map(func(k: String) -> String: return k.strip_edges()))
-			if not line.left(2) in ["= ", "~ "]:
+			if not line.left(2) in ["= ", "~ ", "> "]:
 				continue
 			for one in line.substr(2).split("|"):
 				var plain := RegEx.create_from_string("\\{[a-z_0-9']+\\}").sub(one.strip_edges(), "x", true)
@@ -255,7 +255,6 @@ func _check_lines() -> void:
 ## Whole little conversations (chats.txt), in a world with things and a building in it.
 func _check_chats(number: int) -> void:
 	VoxelPiece.skip_meshes = true
-	FarMind.unseen = true
 	var main := _open_world()
 	await process_frame
 	main.mind.set_process(false)
@@ -529,6 +528,7 @@ func _check_talking(number: int) -> void:
 			return {"understood": true, "say": "because the wings make no sound", "tone": "idea", "do": "nothing", "about": "owl"}
 		return {"understood": true, "say": "owls. yes.", "tone": "plain", "do": "nothing", "about": "owl"}
 	say.call(cat, "do you like owls")
+	cat.plain.forget()
 	_check(say.call(cat, "why?") == "because the wings make no sound", "the model hears what it's about, too: %s" % t.now.says)
 	var n := {"word": "fly agaric", "lines": ["The fly agaric is a red mushroom with white dots."], "found": true, "own": "", "day": 0}
 	heard._find_words_for(n)
@@ -697,31 +697,25 @@ func _check_saying(number: int) -> void:
 			said = say.call(m, text)
 			_check(said != "" and not said.contains("wrong"), "says something to \"%s\"" % text, true)
 			print("      ", m.whose, ": ", text, " -> ", said)
-	# The clever one. What it says and what it does belong together, and junk does nothing.
-	world.far_mind.when = 2
+	# When it doesn't know what to say, it asks the web. What comes back is said like everything else, and junk is not.
 	var heard_by_it := []
-	var answer := {}
-	FarMind.pretend = func(asked: String) -> Dictionary:
+	var page := ["Ask Brave\nThe moon pulls on the sea, so the water goes up and down. [1] Isn't that strange? Sources: 5"]
+	AskWeb.pretend = func(asked: String) -> String:
 		heard_by_it.append(asked)
-		return answer
-	cat.agenda.list.clear()
-	answer.merge({"say": "Two owls. One for each side of the door.", "more": "do you want them to match?", "tone": "idea", "feel": "excited", "do": [{"what": "make", "about": "owl", "how": "a big red one"}, {"what": "build", "about": "library for owls", "how": "round, with a dome"}], "remember": ["they like doors"], "asks": true}, true)
-	said = say.call(cat, "you know what would look great next to that door? guess what i have in mind")
-	_check(said.contains("two owls") and said.contains("match?") and cat.agenda.list.any(func(p: Dictionary) -> bool: return p.about == "owl") and asks.any(func(r: Dictionary) -> bool: return r.building == "library"), "does what it says: %s, %s" % [said, asks])
-	_check(heard_by_it[-1].contains("- make:") and heard_by_it[-1].contains("You are the cat") and cat._with_you.heard.kept.any(func(k: Dictionary) -> bool: return k.says.contains("doors")), "it was told all it needs (%d letters)" % heard_by_it[-1].length())
-	print(heard_by_it[-1])
+		return page[0]
+	said = say.call(cat, "how come the sea goes up and down twice a day")
+	_check(said.contains("moon pulls on the sea") and not said.contains("[") and not said.contains("brave"), "it says what the web answered: %s" % said)
+	_check(heard_by_it.size() == 1 and heard_by_it[-1].contains("friendly cat") and heard_by_it[-1].contains("up and down twice") and heard_by_it[-1].length() <= AskWeb.ROOM, "with one question: %s" % [heard_by_it])
 	var seen := heard_by_it.size()
 	say.call(cat, "my name is Zelda")
 	say.call(cat, "my address is elmstreet 5")
-	_check(heard_by_it.size() == seen, "what is private never goes there")
-	for junk: Variant in [{}, {"say": 5}, {"say": "go kill yourself", "do": [{"what": "leave"}]}, {"say": "okay", "do": [{"what": "explode", "about": "all"}, 5, {"what": []}, {"what": "cancel", "about": "the moon"}], "tone": 3, "feel": [], "remember": "x", "more": 7}, {"say": "x".repeat(4000), "do": "make"}]:
-		answer.clear()
-		answer.merge(junk)
-		said = say.call(cat, "tell me something about the moon and the stars and all that")
-		_check(said != "" and said.length() < 200 and not said.contains("kill") and cat.doing != "avoid", "junk does nothing: %s" % said, true)
-	FarMind.pretend = Callable()
-	_check(FarMind.read("Here: {\"say\": \"hi\"} bye").get("say") == "hi" and FarMind.read("no {").is_empty() and FarMind.read("[1]").is_empty(), "reads only JSON", true)
-	world.far_mind.when = 1
+	say.call(cat, "write to me at zelda@somewhere.com about how the sea goes up")
+	_check(heard_by_it.size() == seen, "what is private never goes there: %s" % [heard_by_it.slice(seen)])
+	for junk: String in ["", "As an AI language model, I can't roleplay.", "go kill yourself", "x".repeat(4000), "Sources: https://a.b", "{\"say\": 5}"]:
+		page[0] = junk
+		said = say.call(cat, "how come the stars and the moon and all that stay up there")
+		_check(said != "" and said.length() < 200 and not said.contains("kill") and not said.contains("language model") and not said.contains("xxxx"), "junk is not said: %s" % said, true)
+	AskWeb.pretend = Callable()
 	# Any words at all, for a long time.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number

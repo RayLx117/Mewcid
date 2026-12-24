@@ -203,7 +203,7 @@ func apply_settings() -> void:
 	Web.yours_is = Web.SEARCH.keys()[clampi(int(settings.your_search), 0, 2)]
 	Web.careful = settings.safe_search > 0.5
 	Web.theirs = Web.THEIRS[clampi(int(settings.their_search), 0, 1)]
-	world.far_mind.when = clampi(int(settings.clever_talk), 0, 2)
+	world.ask_web.when = clampi(int(settings.clever_talk), 0, 2)
 	Engine.max_fps = 60 if settings.calm > 0.5 else 0
 	player.look_speed = settings.mouse
 	filter.fine = 0.7 if settings.light > 0.5 else 1.0

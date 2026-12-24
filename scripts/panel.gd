@@ -430,6 +430,9 @@ func _animals_page(box: VBoxContainer) -> void:
 	var web := _tick(box, "Internet", func() -> bool: return main.world.web.on, func(on: bool) -> void: main.world.web.on = on, "They surf the real web on the big computer")
 	_search_row(box, "They search with", "their_search", Web.THEIRS)
 	_search_row(box, "You search with", "your_search", Web.SEARCH.keys())
+	_search_row(box, "They ask it in a talk", "clever_talk", AskWeb.WHEN)
+	var talk := _wrapped(box, "", 0.95)
+	_wakes.append(func() -> void: talk.text = main.world.ask_web.how_it_is() + ".")
 	_tick(box, "Safe search", func() -> bool: return main.settings.safe_search > 0.5, func(on: bool) -> void: _put("safe_search", float(on)), "The search engine's own filter, for all three of you")
 	_gap(box)
 	var how := _tick(box, "Thinking model", func() -> bool: return main.world.brain.on, func(on: bool) -> void:
@@ -694,8 +697,6 @@ func _link_part(box: VBoxContainer) -> void:
 	var most := _slider(rules, "Most a day", 1.0, 30.0, func() -> float: return creator.settings.limit, func(v: float) -> void: creator.settings.limit = roundi(v), func(v: float) -> String: return str(roundi(v)))
 	most.step = 1.0
 	most.drag_ended.connect(func(_c: bool) -> void: creator.keep())
-	_search_row(rules, "It helps them talk", "clever_talk", FarMind.WHEN)
-	var talk := _wrapped(rules, "", 0.95)
 	_wakes.append(func() -> void:
 		var way: String = creator.settings.way
 		for w: String in ways:
@@ -704,7 +705,6 @@ func _link_part(box: VBoxContainer) -> void:
 		by_key.visible = way == "key"
 		nobody.visible = way == ""
 		rules.visible = way != ""
-		talk.text = _begin_big(main.world.far_mind.how_it_is()) + "."
 		var here := creator._exe != ""
 		var known := here and creator.signed == "yes"
 		var runs := known and creator.has_session()

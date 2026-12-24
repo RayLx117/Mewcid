@@ -274,7 +274,7 @@ static func why(plan: Dictionary, said: String, cat := false) -> String:
 			it = rows[key][3 if cat else 2]
 			break
 		if YourWords._has("\\bwhy (?:does|is|do|did|are)\\b.*\\b(?:%s)\\b" % rows[key][1], said) and not key in ["portal", "order", "cornice", "stacked"]:
-			it = "there's none on this one. i looked twice. ask him for one!" if cat else "there isn't one here. should there be? say it, i have my pencil."
+			it = "there's none on this one. ask the raccoon for one!" if cat else "there's none here. do you want one?"
 	return it
 
 

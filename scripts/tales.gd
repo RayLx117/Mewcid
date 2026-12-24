@@ -85,15 +85,15 @@ func about_it(said: String) -> Dictionary:
 	var bare := said.strip_edges().rstrip("?!., ")
 	var row := func(as_cat: String, as_raccoon: String, tone := "idea") -> Dictionary: return {"kind": "about the story", "tone": tone, "deed": "", "cat": as_cat, "raccoon": as_raccoon, "question": "", "score": 1.0}
 	if YourWords._has("^(?:so |and |but |wait |oh )*(?:was|is|were) (?:that|it|he|she|they|this) (?:really |about )?(?:you|me|us|him|the (?:cat|raccoon))\\b|^(?:is|was) (?:it|that) about\\b", bare):
-		return row.call("maybe. it had ears like mine.|i don't tell who it was. but i know them very well.", "no. ... a bit. ... the good parts.|any likeness is on purpose.")
+		return row.call("haha, maybe a little.|no, it was somebody else.", "haha, maybe a little.|no, it was somebody else.")
 	if YourWords._has("^(?:so |and |but |wait |oh |really |ok )*(?:is|was|did) (?:that|it|this) (?:a )?(?:really )?(?:true|real|happen|really happen|made up|a true story)|\\byou made (?:that|it) up\\b", bare):
-		return row.call("it's true now. i told it.|all of it. except where i forgot something.", "every word. i was there. mostly.|would i lie? it's a story. of course i'd lie.")
+		return row.call("no, i made it up.|well... a part of it is true.", "no, i made it up.|well... a part of it is true.")
 	if YourWords._has("^(?:so |and |but |wait |oh )*(?:who|what) (?:was|is|were) (?:the|that|he|she|it|they)\\b", bare):
-		return row.call("i don't say. but when you walk past it, you'll know.|somebody small who thought nobody saw. i saw.", "names cost extra.|a friend. a cousin. me in a hat. pick one.")
+		return row.call("nobody you know, haha.|just somebody i made up.", "nobody you know, haha.|just somebody i made up.")
 	if YourWords._has("^(?:so |and |but |wait |oh )*(?:why|how) (?:did|was|would|does|could|didn't)\\b", bare):
-		return row.call("i asked that, too. the story didn't say. i like that about it.|i think because nobody else did.", "it's a story. it has reasons i don't.|because otherwise it'd be very short.")
+		return row.call("i don't know! it's just a story.|hm. what do you think?", "i don't know! it's just a story.|hm. what do you think?")
 	if not is_on() and YourWords._has("\\b(?:good|great|nice|lovely|cute|beautiful|sweet|sad|funny|weird|best|love|loved|liked|like) (?:story|one|that|it|ending|this|end)\\b|^(?:aw+|wow|haha\\w*|lol|oh)\\b", bare):
-		return row.call("i keep it for days when it's grey. now you have it, too.|good. i like it when it's quiet after.", "thank you, thank you. i'm here all week.|there's more where that came from. most of it's true.", "happy")
+		return row.call("thank you! i'm glad you liked it.|yay! do you want another one?", "thank you! i'm glad you liked it.|yay! do you want another one?", "happy")
 	if YourWords._has("^(?:please |ok |haha |can you |now )*(?:tell me |do )?(?:another|one more|again|a new one|next one)(?: one| story)?(?: please)?$", bare):
 		return _m.smalltalk.by_kind("story")
 	return {}

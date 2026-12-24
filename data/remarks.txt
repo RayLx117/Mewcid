@@ -6,677 +6,577 @@
 #   [? key]                      a question to you. yes=, no=, any= after your answer ({a} is what you said), me= if you ask it back,
 #                                later= brings it up again another time
 
-# --- What you do -------------------------------------------------------------------------------------------------
-
 [you jump] 0.55 700 happy
-= you're going up a lot. is there something up there?|up, down, up, down. is it nice?|your feet don't trust the floor today.|i counted. four times. the fourth was the best.|do you land softly? it looks soft.|are you trying to see over something?
-= what does it feel like, right at the top?|is that dancing, or are you looking for the sky?
-~ if you break my floor, you're fixing my floor.|boing. boing. nobody here gets paid for that.|testing the ground? it's good ground. i'd know.|you jump like someone who's never met a ceiling. i'll build you one.
-~ higher! no, really. higher. i want to see something.|is this exercise? should i be worried?|careful. up there it's all air.|you bounce, i build. fair split.
-+= i was just thinking that. but quieter.|i jumped once. it was all right.|let them. it's a good sort of noise.
-+~ don't encourage it. the floor has feelings.|ten points. okay, eight. the landing.
+= why are you jumping?|haha, you jump a lot. can i, too?|careful!|what's up there?
+~ why are you jumping?|haha, you jump a lot. can i, too?|careful!|what's up there?
 
 [you run] 0.45 700 happy
-= where are you going so fast? it's all here.|you run like something good is at the end.|slow is nice, too. you see more corners.|the air moved when you went by. i liked that.|are you late? we don't have late here.
-= wait. no. go on. i only wanted to see it again.|your steps go tak tak tak. i know them now.
-~ no running on the site! ... okay, a little running.|look at those legs go. all two of them.|racing somebody? who's winning?|if you're running from the cat: smart. if it's from me: rude.
-~ hey, speedy! bring something back!|four roads and you pick all of them.|you'll wear a groove in my carpet.
-+= he runs, too, when nobody looks.|they only want to be there already.
-+~ i could outrun that. i just don't want to.|don't listen to it. fast is good.
+= where are you going?|wow, you're fast!|wait for me!|are we racing?
+~ where are you going?|wow, you're fast!|wait for me!|are we racing?
 
 [you spin] 0.5 900 happy
-= you're turning. are you looking for me? i'm here.|round and round. now the room is soft, right?|i do that, too. then i lie down and it goes on without me.|did you lose something behind you?
-~ you're getting dizzy just to feel something. respect.|stop spinning, i'm getting seasick for you.|new dance? it needs a snack break.|if you find your tail, tell me.
-+= again, but the other way. so it comes undone.
-+~ five more, and i'm charging for the ride.
+= aren't you getting dizzy?|haha, why are you spinning?|i can do that, too. watch!
+~ aren't you getting dizzy?|haha, why are you spinning?|i can do that, too. watch!
 
 [you still] 0.5 1200 idea
-= you've gone still. is it a good thought or a heavy one?|you're so quiet that i forgot you're not a thing.|are you still in there?|i like it when you just stand. it makes the room bigger.|did you go away with your head? i'll watch your body for you.
-= blink twice if you're only thinking.|we can both be still. i'm good at it. watch.
-~ hello? anybody driving that thing?|you've been standing there so long i nearly gave you a plaque.|don't mind me. i'll just hang my coat on you.|frozen? thinking? out of snacks? i can help with one of those.
-~ statue. nice. a bit stiff in the arms.|if you're asleep, say nothing. ... good. more snacks for me.
-+= shh. let them. maybe it's a big one.|i think they went to get a drink.
-+~ i give it five minutes, then i paint them.|classic. they do that.
+= are you okay? you're so quiet.|hello? are you still there?|what are you thinking about?
+~ are you okay? you're so quiet.|hello? are you still there?|what are you thinking about?
 
 [you look up] 0.5 900 idea
-= what do you see up there?|i look up a lot, too. mostly at you.|there's so much of it, and nobody put anything in it.|one could hang something there. something slow.|my neck gets long when i look at that.
-~ see anything? no? that's what we call 'space for a tower'.|nice, right? i'm thinking of filling it.|looking for rain? there's a roof for that. well, soon.|up! finally somebody looks in the right direction.
-+= please leave a bit of it empty.
-+~ it's empty for now. for now!
+= what do you see up there?|are you looking for something?
+~ what do you see up there?|are you looking for something?
 
 [you look down] 0.45 900 idea
-= is there something on the floor? i can look, too.|the floor is nice today. i've noticed it as well.|are those your feet? they're far away from you.|sad or only looking down? it's not the same.
-~ lost a coin? finders keepers.|checking my floor? go ahead. it's flat. i checked it nine times.|nice shoes? let me see. do you have shoes?
-+= maybe they just like the floor.
-+~ if it's a coin, it's mine.
+= did you lose something?|what's on the floor?
+~ did you lose something?|what's on the floor?
 
 [you follow] 0.55 700 happy
-= you're coming with me. good. i'm not even going anywhere special.|i hear you behind me. it's a nice sound to have behind one.|are we a line now? i like lines.|if i stop, don't step on me.|are you following me, or do we just want the same?
-~ following me? good choice. i always know where the food is.|walk where i walk. that one tile's not dry. it is. but still.|i have a shadow. a tall one. it's you.|keep up! the tour's free, the comments cost extra.
-~ if anybody asks, you're with me. always wanted to say that.
-+= can i come, too?|we're nearly a parade.
-+~ now it's a parade! somebody get me a drum.
+= do you want to come with me?|hehe, are you following me?|okay, come on!
+~ do you want to come with me?|hehe, are you following me?|okay, come on!
 
 [you stare] 0.5 900 happy
-= you're looking at me. i'm looking at you. good.|what do you see? is something on my face?|if you look long enough, my colors change. they always do. but still.|i don't mind. your eyes are quiet.|we're doing the long look. i know this one. you blink slowly. like this.
-= is it a question? you can just ask it.|you've found my good side. it's all of it.
-~ take a picture, it lasts longer.|i know. it's a lot of handsome at once. breathe.|what? is it the mask? it's always the mask.|staring contest? you lost. you blinked. i saw it.|you're either in love or i have crumbs. both are fine.
-+= he has crumbs.|it's a good face to look at. i do it, too.
-+~ it likes that. watch the ears.|careful, it stares back for hours.
+= what? is there something on my face?|hi! why are you looking at me like that?|hehe, what is it?
+~ what? is there something on my face?|hi! why are you looking at me like that?|hehe, what is it?
 
 [you stay close] 0.45 1500 happy
-= you've been here for a while. i noticed. i notice every minute of it.|it's warmer on the side where you are.|you don't have to do anything. this is already something.|if we were cats, we'd be leaning now. well, i am.|stay a bit. i'm not finished with having you here.
-~ you're still here. good. i mean: whatever. good.|you know, most people leave by now.|company's nice. don't tell anyone i said that.|if you're waiting for snacks, so am i.
-+= i'm here, too. on the other side.
-+~ cozy. all we need is a fire. and a permit for the fire.
+= i like it when you're here.|it's nice with you.|do you want to do something together?
+~ i like it when you're here.|it's nice with you.|do you want to do something together?
 
 [you hold mine] 0.6 240 idea
-= that's my {x}. hold it from below. it likes that.|oh. the {x} in your hand. it looks bigger there.|careful. that one took me a whole thought.|you picked the {x}. out of all of them. i'll remember that.|does it feel how it looks?
-= if you turn it a little, there's a side nobody saw yet.|you may carry it. but bring it back to where it can see me.
-~ hands off! ... okay, hands on. but nice hands.|the {x}! good eye. that's worth a fortune. to me.|you break it, you marry it.|taking my {x} for a walk? it needs that. it's lazy.
-~ mine. just saying. in case there's a quiz.|heavy, right? that's quality.
-+= he's looking at your hands the whole time.
-+~ ha. look at its ears. it's counting the seconds.
+= hey, that's my {x}. careful, please.|do you like my {x}?|you can hold my {x}, but don't break it.
+~ hey, that's my {x}. careful, please.|do you like my {x}?|you can hold my {x}, but don't break it.
 
 [you hold his] 0.45 400 idea
-= that's his {x}. he says he doesn't care. he cares.|if you drop his {x}, he'll talk about it for a week.|he made that at night. i heard the hammer.|put it back a bit crooked. he always finds it. it's a game.
-~ that's the cat's {x}. careful, it knows where every single thing stands.|ooh, the cat's {x}. brave. very brave.|if you move the cat's {x}, move it by exactly one tile. trust me. it's hilarious.
-+= i'm fine. i'm looking somewhere else. i'm fine.
-+~ i saw nothing. but i know how much it weighs.
+= that's his {x}. put it back later, okay?|does he know you have his {x}?
+~ that's the cat's {x}. be careful with it.|does the cat know you have its {x}?
 
 [you hold yours] 0.4 400 idea
-= is that yours? it has your corners.|what is {x} going to be next to?|you carry it like it's asleep.|that {x} is nice. it isn't trying to be anything else.
-~ what've you got there? {x}? let me see. ... yep. {x}.|yours? not bad. bit wobbly. i like wobbly.|is {x} for me? it's okay if it's for me.
-+= i want to see it, too. can you hold it lower?
-+~ i'd put that on a box. everything's better on a box.
+= where will you put your {x}?|is that yours? i like it.
+~ where will you put your {x}?|is that yours? i like it.
 
 [you put] 0.4 300 idea
-= there? yes. it already looks like it was always there.|{x} is happy there. i think. it's hard to tell with {x}.|good spot. from here i can see all of it.|hm. a bit to the left. no. no, you were right.|now that corner has somebody.
-~ there? bold. i'd have asked an expert. me.|{x}, center stage. okay. i can work with that.|done? step back. squint. yes. fine.|that's going to need a path. everything needs a path.
-~ nice. now nobody move it. looking at you, cat.
-+= i won't move it. ... maybe one tile.
-+~ one tile further and it'd be art.
+= looks good there!|{x}? nice spot.|oh, that's a good place for it.
+~ looks good there!|{x}? nice spot.|oh, that's a good place for it.
 
 [you throw] 0.65 300 surprise
-= !! ... it can fly. i didn't know that about {x}.|oh. was it bad? did {x} do something?|please throw the soft ones. only the soft ones.|it landed. i heard it land. is it all right?|why does it look so happy in the air?
-~ woah! warn a guy!|and it's good! the crowd goes wild! the crowd's me.|do that again, but at the cat's side.|five points for distance. minus ten for {x}'s feelings.
-~ insurance doesn't cover that. i asked. i'm the insurance.
-+= i'll go and see if it's all right.|i don't like that game. ... again?
-+~ relax. it bounced. mostly.|nice arm!
+= hey! don't throw it!|whoa! poor {x}.|oops. is it broken?
+~ hey! don't throw it!|whoa! poor {x}.|oops. is it broken?
 
 [you make] 0.5 900 happy
-= are you making something? can i watch? i don't breathe loudly.|oh. your hands started. i'll be quiet now.|what does it want to be?|don't say what it is. i want to guess.|i like the moment when it's still nothing.
-~ ooh, competition!|go on, go on. i'm not judging. i'm judging a bit.|a colleague! want a hammer? you can't have mine. but want one?|start at the bottom. that's free advice. the rest costs.
-+= i think it's a lamp. or a dog. or tuesday.
-+~ whatever it is, make it bigger.
+= what are you making?|ooh, can i watch?|can i help?
+~ what are you making?|ooh, can i watch?|can i help?
 
 [you sit] 0.4 900 idea
-= are you going in there? tell me what the world does.|say hello to the web from me.|look for something with corners, please.|your face gets blue when you sit there. it suits you.
-~ my turn after you! i was in the middle of something. a video.|don't read the comments.|if you see an ad for bricks, call me.|while you're in there: look up 'biggest slide in the world'.
-+= he left eleven tabs open. don't close them.
-+~ i did not leave eleven tabs open. it was fourteen.
+= what are you looking up?|have fun! tell me if you find something cool.
+~ what are you looking up?|have fun! tell me if you find something cool.
 
 [you get up] 0.4 900 happy
-= you're back. was it loud in there?|oh. hello again. what did you bring with you?|your eyes are still a bit square.|did you find it? the thing you went in for?
-~ welcome back to the real world. well. the good one.|and? anything worth stealing? ideas, i mean. ideas.|finally. it's warm now, right? the seat? mine.
-+= it was quiet without you. not good quiet.
-+~ tell me everything. skip the boring parts.
+= did you find something good?|you're back! what did you see?
+~ did you find something good?|you're back! what did you see?
 
 [you enter mine new] 0.75 5 happy
-~ and? AND? your first time in {b}! say something nice.|welcome to {b}. mind the floor, it's new. mind the walls, they're new.|{b}! come in, come in. look up. always look up first.|first guest ever in {b}! you get to pick your corner.|don't say anything yet. walk round once. then say 'wow'.
-~ this is {b}. i built it. did i mention that i built it?
-+= i was in here before. at night. it hums a little.|the left corner is mine. he doesn't know yet.
+~ this is {b}. i built it! do you like it?|welcome to {b}! look around. what do you think?
+
 [you enter his new] 0.7 5 happy
-= this is {b}. he walked round it for an hour before he let me in.|you haven't been in {b} yet, right? smell. it's all new.|it's bigger inside than i thought. listen how we sound.|{b}. he'll ask you if you like it. look at the ceiling when he does.|i already know where i'd sleep in here.
-+~ hey! i heard that! do you like it? you like it.|look at the ceiling. LOOK at it.
+= this is {b}. he worked hard on it. do you like it?|did you see {b} already? it's new.
 
 [you enter mine] 0.35 900 happy
-~ back in {b}? it missed you. it told me.|{b} again! you've got taste.|watch your head. no, it's high enough. i just like saying it.|come for the walls, stay for the walls.|you know, {b} looks better with you in it. don't let it go to your head.
+~ hi! i like it in here, too.|do you like {b}?|what should i change in {b}?
+
 [you enter his] 0.35 900 idea
-= {b} sounds different when you're in it.|i come here when i want to be inside something.|there's a warm spot over there. i made it by lying in it.|he moved a wall by one cube last night. can you tell?|do you like it in {b}? i like the edges best.
-+~ i did not move a wall. ... it was two cubes.
+= i like it in here.|{b} is nice, right?
 
 [you far] 0.5 1500 idea
-= it's so empty out here. it's like the inside of a yawn.|from here home is only a small light. look.|nobody ever stood here before. now it's a place.|are we lost? i don't mind. i know which way it hums.|we could put one thing here. only one. and then go away again.
-~ look at all this land. free! all of it! i'm getting ideas.|this far out? here i'd put something huge. so you see it from home.|who comes out here? nobody. yet. picture it: a road.|if we keep going, does it end? i asked the floor. it won't say.
-+= let's go back before it gets big.
-+~ a tower. here. just saying.
-
-# --- What happens here ------------------------------------------------------------------------------------------------
+= it's really empty out here.|we're far away from home. do you know the way back?|should we build something here?
+~ it's really empty out here.|we're far away from home. do you know the way back?|should we build something here?
 
 [built mine] 0.9 60 happy
-~ done! {b} is DONE! come and look, come on, come on!|ladies and gentlemen: {b}. no applause. okay, some applause.|last block's in. {b} stands. i'm going to cry. i'm not. a bit.|{b} is finished. i already want to build the next one.|{b}! it's standing! on purpose!
-~ finished {b}. touch it. it's real. TOUCH it.
-+= i heard the last block. it went tock. good tock.|can i be the first who sleeps in it?
+~ {b} is done! do you want to see it?|i finished {b}! come and look!|finally done! what do you think of {b}?
+
 [built his] 0.7 60 happy
-= he finished {b}. he's pretending he's not looking if you're looking.|{b} is done. it's so quiet without the hammer.|{b} stands now. yesterday there was only air there.|he did it. {b}. go and say something nice. he needs it more than he says.
-+~ i heard 'nice'. was that about {b}?
+= he finished {b}! did you see it?|{b} is done. it looks good, right?
 
 [way mine] 0.45 900 happy
-~ {b} is paved. walk on it. slowly. hear that? quality.|new road! nobody drives on it yet. nobody has a car yet. yet.|there. now one gets there without thinking. that's what a road's for.|{b}! straight as a ruler. straighter. the ruler was bent.
-+= it's nice under the paws. a bit cold in the middle.
+~ i made a new path. try it!|look, a new path!
+
 [way his] 0.35 900 idea
-= there's a way now, where people only guessed before.|he put down {b}. i walked it once there and once back.|i like walking on the line between two tiles of his road.
-+~ no scratching the road!
+= there's a new path. let's see where it goes.
 
 [begun mine] 0.7 300 happy
-~ new site! {b}! nobody trip over my strings.|it begins. {b}. in my head it's already finished and beautiful.|see those stakes? that's going to be {b}. stand back.|i've got a plan for {b}, a pencil and no fear.
-+= he's humming the building song. now it takes a while.
+~ i'm starting something new: {b}!|next one is {b}. want to watch?
+
 [begun his] 0.5 300 idea
-= he put strings on the floor. that means {b}.|he's starting something. {b}, i think. he talks to the floor when he starts.|there's going to be {b}. i already chose my corner.
-+~ no corners are given out before it has walls!
+= he's building {b}. i wonder how it'll look.
 
 [made mine] 0.6 200 happy
-= there. {x}. it's out of my head now, and my head is lighter.|i made {x}. do you want to see it? you don't have to. do you?|{x} is finished. i keep looking if it's still finished.|it's {x}. it didn't come out like i thought. it came out like itself.|look, {x}. be the first one who says hello to it.
-= i think that's my favorite {x} so far. don't tell the others.|{x}. i turned it until it stopped being shy.
-~ boom. {x}. next!|check out my {x}. no, closer. now say 'ooh'.|made {x}. took me no time. it took ages. it looks great.|{x}! signed, dated, not for sale. make me an offer.|that's a {x} if i ever saw one. and i saw one. online.
-+= it's good. i'd have made the top quieter.|now there are two of us who like it.
-+~ not bad, whiskers. not bad.|i'd have made it bigger. but not bad.
+= look, i made {x}! do you like it?|done! what do you think of my {x}?|i finished {x}. it was fun!
+~ look, i made {x}! do you like it?|done! what do you think of my {x}?|i finished {x}. it was fun!
+
 [made his] 0.4 400 idea
-= he made {x}. he already told me four times. now you know, too.|{x} is his. it's a bit loud. i like it anyway.|look what he made. he's standing there like he isn't waiting for anything.
-~ the cat made {x}. took it hours. every cube got a pep talk.|see the cat's {x}? weird. good weird.|that's the cat's {x}. walk round it once. i did. twice.
-+= thank you. i heard that.
-+~ i wasn't waiting for anything. ... and? do they like it?
+= he made {x}. it's pretty good!|did you see his {x}?
+~ the cat made {x}. not bad, right?|did you see the cat's {x}?
+
 [made yours] 0.65 60 happy
-= you made something. it's yours, and it's here. that makes here more yours, too.|oh. your {x}. i'm going to walk round it later, when nobody looks.|it looks like you. i can't say why. around the edges.|now there's one more thing i can say good night to.
-~ look at that! you built {x}! with those clumsy big hands!|i'd hire you. think about it.|{x}, huh? i'd live in that. i'd need it bigger. but i'd live in it.|signed yet? sign it. always sign it.
-+= i liked it first.
-+~ okay, it's good. it's annoyingly good.
+= you made {x}? cool!|wow, i like your {x}!
+~ you made {x}? cool!|wow, i like your {x}!
 
 [round number] 0.8 60 happy
-= {n} things. there are {n} things here now. i said hello to every one.|we have {n} now. do you remember when it was only the computer?
-~ {n} things! we're going to need a bigger everything.|number {n}! that calls for a snack. everything calls for a snack.
-+= i can still count them on my paws. if i borrow yours.
-+~ {n}! and i know which one's the best. mine. all of mine.
+= we have {n} things here now!|{n} things already! that's a lot.
+~ we have {n} things here now!|{n} things already! that's a lot.
 
 [read something] 0.55 500 idea
-= i read about {x}. now i see it when i close my eyes.|do you know anything about {x}? i know a bit, since just now.|there was a page about {x}. somebody wrote all that, only so i'd know it.|{x}. i didn't know i was missing that.|the web is so big. today it had {x} in it.
-~ guess what i just read about. {x}! ask me anything. nothing hard.|{x}. people are into that. now i am, too.|did you know {x} is a whole thing? there are forums. FORUMS.|i went in for bricks, and came out with {x}. happens every time.
-+= he read it out loud. twice.|i want to see that page, too.
-+~ did it say what one of those costs? no? useless page.
+= i just read about {x}. do you know much about it?|did you ever hear about {x}? i read about it.|{x} is really interesting! do you want to know more?
+~ i just read about {x}. do you know much about it?|did you ever hear about {x}? i read about it.|{x} is really interesting! do you want to know more?
 
 [craze new] 0.8 300 happy
-= something happened. it's {x}. i can't think around that anymore.|{x}. {x}. do you hear how that sounds? {x}.|i think i love {x}. is that allowed, so quickly?|please ask me about {x}. please.
-~ okay. forget everything. {x}. that's it. that's the thing.|new plan: {x}. all of it. everywhere.|you know what this place needs? {x}. you know what i need? {x}.
-+= now it's going to be {x} until the lamp goes out.
-+~ here we go. see you in three days.
+= i love {x} now! do you like it, too?|{x} is so cool! i want to know everything about it.
+~ i love {x} now! do you like it, too?|{x} is so cool! i want to know everything about it.
 
 [craze] 0.35 900 idea
-= i'm still thinking about {x}. it doesn't get less.|if i was {x}, i'd be happy all day.|can i tell you something about {x}? i have a lot of somethings.|there's {x} in everything, if you squint.
-~ you know what i haven't talked about in five minutes? {x}.|every road leads to {x}. i made sure of that.|do you think {x} thinks about me, too?|one more thing about {x}. no, two.
+= i keep thinking about {x}.|i want to make something with {x}. what do you think?
+~ i keep thinking about {x}.|i want to make something with {x}. what do you think?
 
 [other sleeps] 0.45 1800 idea
-= he fell asleep. he looks so honest when he sleeps.|shh. he's dreaming. his paws are building something.|now it's only us two. what do we do?
-~ the cat's out. look at that. a puddle with ears.|shh. sleeping cat. most peaceful thing on the site.|asleep again. that's its real job, you know.|now's our chance. to do what? i didn't think that far.
+= shh, he's sleeping.|he's asleep. he looks cute like that.
+~ shh, the cat is sleeping.|the cat's asleep. again!
 
 [other reads] 0.35 1500 idea
-= he's at the computer. in ten minutes he knows everything about something small.|he laughs at the screen sometimes. then he says it was nothing.
-~ the cat's online. somewhere, a page is being stared at.|it reads so slowly. like it's petting the words.
-+= i can hear you two.
-+~ it was a very funny video of a door!
-
-# --- How it is ---------------------------------------------------------------------------------------------------------
+= he's at the computer again.|i wonder what he's looking up.
+~ the cat's at the computer. i'm next!|i wonder what the cat's reading.
 
 [tired] 0.45 1500 plain
-= my eyes are only half here.|everything got heavy. even the light ones.|i think there's a nap in me, and it wants out.|if i fall over, it's only sleep.
-~ i'm not tired. i'm resting my face.|long day. good day. where's my corner?|five minutes. wake me if somebody drops food.|my hammer's yawning.
+= i'm a bit sleepy.|i think i need a nap soon.
+~ i'm a bit sleepy.|i think i need a nap soon.
 
 [lonely] 0.5 1500 sad
-= it's a bit too much room today.|can you come closer? you don't have to say anything.|i was talking to the lamp. it's nice, but it doesn't answer.|nobody touched my ears for a while. i only mention it.
-~ hey. hey! talk to me. about anything. bins, even.|it's quiet. too quiet. say something. sing. burp.|you busy? no? good. me neither.|i built a bench for two. there's one of me. just saying.
+= can you stay a bit?|i was alone for a while. what are you doing?
+~ can you stay a bit?|i was alone for a while. what are you doing?
 
 [very happy] 0.5 1200 happy
-= everything is so good that i have to stand still for it.|do you feel that, too? the good? it's everywhere.|today fits. all around.|i could purr so loudly that the tiles move.
-~ what a day! somebody should build something! me!|i feel like a million buttons.|i'm in such a good mood, i might share. might.|if i get any happier, i'll need a permit.
-+= he's glowing. do you see it?
-+~ aw. look at it. it's vibrating.
+= today is a good day!|i'm so happy right now. are you?
+~ today is a good day!|i'm so happy right now. are you?
 
 [sad] 0.5 1200 sad
-= today is a bit grey on the inside.|something is sitting on my chest. it isn't you. it has no name.|can we just sit? it gets smaller when one sits.|i'm not broken. only slow.
-~ bah. nothing's straight today.|don't mind me. some days the bricks win.|i'm fine. ... okay. eighty percent fine.|tell me something good. a small one's enough.
+= i'm a little sad today. i don't know why.|can we do something nice together?
+~ i'm a little sad today. i don't know why.|can we do something nice together?
 
 [proud] 0.45 1200 happy
-= i looked at everything i made. it's all still there. i did that.|sometimes i walk past {lasta} on purpose.|i made that. with these. look how small they are.
-~ i walked round my own work. twice. it holds up. ha. holds up.|you know what? i'm good at this.|every now and then i stop and think: who built all this? me!
-
-# --- The day and the world --------------------------------------------------------------------------------------------
+= i really like how my {lasta} turned out.|i'm proud of what i made. do you want to see it?
+~ i really like how my {lasta} turned out.|i'm proud of what i made. do you want to see it?
 
 [morning] 0.8 60 happy
-= good morning. the light was here before you, but i liked waiting for both.|you're up. i was up, too. we were up without each other.|morning. i kept the quiet for you. there's still some left.|good morning. did you dream of anything with corners?
-~ morning, boss! coffee? we don't have coffee. morning!|rise and shine! i've been up since ... just now.|good morning! i've got plans. big ones. first: breakfast.|ah, there you are. the city's awake. mostly.
-+= you said that so loudly.
-+~ morning, whiskers. you look like a pillow.
+= good morning! did you sleep well?|morning! what are you doing today?
+~ good morning! did you sleep well?|morning! what are you doing today?
+
 [noon] 0.75 60 happy
-= hello. it's the middle of the day. nothing throws a long shadow now.|there you are. did you eat already? tell me what.|hello, you. i was thinking about when you'd come. it was now.
-~ hey hey! right on time for lunch. what's for lunch?|look who's here! grab a brick, take a seat.|there's my favorite tall person!
-+= he says that to everybody. you're everybody.
-+~ hey! i was going to say hello first!
+= hi! did you have lunch already?|hello! how's your day so far?
+~ hi! did you have lunch already?|hello! how's your day so far?
+
 [evening] 0.8 60 happy
-= good evening. was the day kind to you?|you're here. now the evening can start.|hello. how was it out there? you can put it down now.|the day's nearly used up. i kept you a bit.
-~ evening! rough day? good day? sit. snacks later.|you made it! the night shift's here.|hey, you. shoes off, feet up, tell me everything.
-+= sit here. it's warm already.
-+~ evening, tall one! i saved you a joke. i forgot it.
+= good evening! how was your day?|hi! did you have a good day?
+~ good evening! how was your day?|hi! did you have a good day?
 
 [late] 0.5 5400 plain
-= it's very late. the kind of late that's nearly early.|aren't you tired? your blinks got longer.|at this hour everything is honest.|you can sleep. i'll still be here. i'm always still here.
-~ it's the middle of the night. my kind of people.|shouldn't you be in bed? i mean: stay. but shouldn't you?|raccoon hours! welcome. nobody tells you what to do now.|if you're still up tomorrow, it's today.
-+= he's right. a bit of sleep would suit you.
-+~ don't listen to the cat. it sleeps twenty hours a day.
+= it's really late. aren't you tired?|shouldn't you be in bed?
+~ it's really late. aren't you tired?|shouldn't you be in bed?
 
 [long here] 0.6 60 happy
-= you've been here for {n} hours. i'm not counting. {n}.|{n} hours. did you drink something? water counts.|you stayed so long that the floor knows you.
-~ {n} hours in! stretch. drink water. then back to me.|{n} hours. that's dedication. or did you lose the door?
-+= drink water. he's right for once.
-+~ get them a chair! get ME a chair!
+= you've been here for {n} hours! do you need a break?|{n} hours already! did you drink something?
+~ you've been here for {n} hours! do you need a break?|{n} hours already! did you drink something?
 
 [night] 0.3 2400 idea
-= nights are bigger than days. nobody uses them.|it's the quiet part. hear how the computer breathes?|in the dark everything i made looks like it's asleep.
-~ night's the best. nobody asks what you're carrying.|the lights look good now. i planned that. i'd like to say i planned that.|i do my best thinking when everybody's asleep. and my best eating.
+= it's so quiet at night.|do you like nights? i do.
+~ it's so quiet at night.|do you like nights? i do.
+
 [early] 0.3 2400 idea
-= it's early. the day doesn't know yet what it wants to be.|mornings smell of nothing yet. that's a good smell.|i was up before the light. i waited for it.
-~ early bird gets the worm? the worm can sleep in.|too early for jokes. so here's a joke: mornings.|who's awake at this hour? us. weirdos.
+= it's early. are you awake already?|are you a morning person?
+~ it's early. are you awake already?|are you a morning person?
+
 [afternoon] 0.3 2400 idea
-= it's that time when the light lies down.|afternoons are for sitting in. i'm sitting in this one.|do you get slow now, too? it's normal. it's the lunch.
-~ nap time. or snack time. or both, if you're skilled.|this is the hour where good ideas nap.|half the day's gone. the good half's coming.
+= what do you do in the afternoon, mostly?|i could take a nap now.
+~ what do you do in the afternoon, mostly?|i could take a nap now.
 
 [monday] 0.75 60 happy
-= it's monday. be gentle with it, it didn't choose that.|monday. do you have to go somewhere, or can you stay?
-~ ugh, monday. who ordered that?|it's monday. pretend you're sick. i'll write you a note.
+= it's monday! how was your weekend?|monday. do you like mondays?
+~ it's monday! how was your weekend?|monday. do you like mondays?
+
 [friday] 0.75 60 happy
-= it's friday. i can hear it in your steps.|friday. does the good part start now?
-~ friday! drop everything! not that. put that down slowly. friday!|you smell that? that's the weekend.
+= it's friday! what are you doing on the weekend?|yay, friday!
+~ it's friday! what are you doing on the weekend?|yay, friday!
+
 [saturday] 0.75 60 happy
-= saturday. nobody wants anything from you. except me, a little.|it's saturday. let's do something slow and long.
-~ saturday! no plans? perfect. i have plans.|weekend! what are we building?
+= it's saturday! what do you want to do?|saturday! no work today, right?
+~ it's saturday! what do you want to do?|saturday! no work today, right?
+
 [sunday] 0.75 60 happy
-= it's sunday. sundays have more floor to lie on.|sunday. we could do nothing, very carefully.
-~ sunday. even i rest today. no, i don't. but i thought about it.|lazy sunday! you do the lazy, i do the sunday.
+= it's sunday! are you resting today?|sunday is good for doing nothing.
+~ it's sunday! are you resting today?|sunday is good for doing nothing.
+
 [soon christmas] 0.8 60 happy
-= it's nearly christmas. everything outside is waiting. can you feel it?|only a few more days. do you like the waiting part? i do.|did you wrap something already? i'd like to be wrapped, once.
-~ christmas is coming! have you been good? doesn't matter. have you been fun?|so many boxes soon! i mean presents. but also: the boxes.|i need a present for the cat. what does one give somebody who stares?
-+= i want a box. nothing in it. just the box.
-+~ i heard 'presents'.
+= it's almost christmas! are you excited?|do you have all your presents already?
+~ it's almost christmas! are you excited?|do you have all your presents already?
+
 [christmas eve] 0.95 60 happy
-= it's the night before. everything holds its breath. so do i.|christmas eve. are you with somebody nice tonight? besides us?|tonight even the corners are soft.
-~ it's christmas eve! nobody sleeps! everybody sleeps! i don't know the rules!|christmas eve. leave some cookies out. for me. santa's fine.|psst. if you hear something on the roof tonight, that's me.
-+= merry almost. that's what tonight is.
-+~ i put a bow on the hammer. don't ask.
+= it's christmas eve! are you excited?|do you open presents today or tomorrow?
+~ it's christmas eve! are you excited?|do you open presents today or tomorrow?
+
 [christmas] 1.0 60 happy
-= merry christmas. i don't have a present. i have this: i'm glad you exist.|merry christmas. you came here today. of all days. thank you.|it's christmas. my whole chest is a lamp.
-~ merry christmas, tall one! hug! quick! before it gets weird!|ho ho ho! i practiced that all night. how was it?|merry christmas! did you get anything good? did you bring the box?
-+= merry christmas. from me, too. from both sides.
-+~ and a merry christmas from the handsome one!
+= merry christmas! what did you get?|merry christmas! i'm happy you're here.
+~ merry christmas! what did you get?|merry christmas! i'm happy you're here.
+
 [after christmas] 0.8 60 happy
-= the day after. everything's full and quiet. did it go well?|are you round from all the food? good. round is good.
-~ leftover day! best day of the year. what've you got?|so. what did you get? don't say socks. was it socks?
+= how was your christmas?|did you get something nice?
+~ how was your christmas?|did you get something nice?
+
 [last of the year] 0.95 60 happy
-= it's the last one. the last day of this year. it was a good one, because of you.|tonight the year goes out, and another one comes in. do they meet at the door?|what do you want to leave in the old year? i can hide it.
-~ last day of the year! any last words? any last snacks?|tonight it's boom time. stay near me. i'm not scared. you might be.|new year, new me. just kidding. same me. why fix it?
-+= it'll be loud tonight. sit with me when it's loud?
-+~ i've got a plan for next year: up.
+= it's the last day of the year! what was the best thing?|are you staying up until midnight?
+~ it's the last day of the year! what was the best thing?|are you staying up until midnight?
+
 [new year] 1.0 60 happy
-= happy new year. it's all new. nobody has touched it yet.|a new one. what do you want in it? i want more of you coming in.
-~ happy new year! i already broke something. good start!|happy new year! my resolution: more towers. yours?
-+= happy new year from my side, too.
-+~ new year, same tail!
+= happy new year! do you wish for something?|happy new year!
+~ happy new year! do you wish for something?|happy new year!
+
 [valentine] 0.9 60 happy
-= it's the day for hearts. mine is here. you can listen, if you want.|happy valentine's. you're allowed to be loved all day. i checked.
-~ happy valentine's day! i got you nothing. but with love.|be my valentine. you get half my snacks. a third.
+= happy valentine's day!|it's valentine's day. do you like somebody?
+~ happy valentine's day!|it's valentine's day. do you like somebody?
+
 [april first] 0.9 60 happy
-= your shoe's open. ... i don't know if it is. he told me to say that.|today nothing's true. except that i like you.
-~ bad news: i sold your house. ... april fools! ... mostly.|the floor's made of cake today. go on. try it.
+= your shoe is open! haha, april fools!|there's a spider on your back! just kidding.
+~ your shoe is open! haha, april fools!|there's a spider on your back! just kidding.
+
 [halloween] 0.95 60 happy
-= boo. ... did it work? i practiced on the lamp.|today everybody wears a face. i brought mine.
-~ i'm already wearing a mask. best holiday ever.|trick or treat! i pick treat. i always pick treat.
+= boo! happy halloween!|happy halloween! what are you going as?
+~ boo! happy halloween!|happy halloween! what are you going as?
 
 [rain] 0.45 7200 idea
-= it's raining somewhere out there. i saw it in the numbers. it's cozy to know that.|when it rains outside, inside gets more inside.
-~ it's raining out in the world. good thing somebody builds roofs.|rain out there. bins get heavy. sad day for raccoons.
-[hot] 0.4 9000 idea
-= it says {n} degrees outside. everything must be lying down.|{n} degrees out there. lie on the tiles, they're cold.
-~ {n} degrees out there! i'd build a pool. should i build a pool?|too hot out there. my mask would melt.
-[cold] 0.4 9000 idea
-= {n} degrees out in the world. put something soft on.|it's so cold out there. good that it's never cold here.
-~ {n} degrees! that's ice cream weather. it's always ice cream weather.|freezing out there. come in, come in. close the internet behind you.
-[wind] 0.4 9000 idea
-= the wind out there is big today. hold on to your ears.|it's windy in the world. everything's going somewhere.
-~ storm out there! nothing of mine would fall over. just saying.|windy! hats are going to be free today.
+= is it raining where you are?|i read that it's raining. do you like rain?
+~ is it raining where you are?|i read that it's raining. do you like rain?
 
-# --- Nothing at all -------------------------------------------------------------------------------------------------------
+[hot] 0.4 9000 idea
+= it's {n} degrees outside! are you hot?|{n} degrees? drink some water, okay?
+~ it's {n} degrees outside! are you hot?|{n} degrees? drink some water, okay?
+
+[cold] 0.4 9000 idea
+= it's {n} degrees outside. do you have a warm jacket?|{n} degrees! is there snow?
+~ it's {n} degrees outside. do you have a warm jacket?|{n} degrees! is there snow?
+
+[wind] 0.4 9000 idea
+= it's really windy today, i read. is it?|did the wind blow something away?
+~ it's really windy today, i read. is it?|did the wind blow something away?
 
 [quiet] 0.2 90 idea
-= if you listen long enough, silence has a color.|do you think things know that we like them?|i wonder what's under the floor. more floor, probably.|sometimes i say a word until it stops being one. lamp. lamp. lamp.|where does a thought go when i lose it? is there a drawer?
-= i think corners are just walls that decided to meet.|what if we're all somebody's favorite thing, and nobody told us?|there's a sound that only happens when nothing happens. there. that.|i'd like to know what blue is when nobody looks at it.|a line is only a dot that went for a walk.
-= if i was a door, i'd be open. most of the time.|do you ever miss something that you never had?|round things are never finished. they just go on.|my tail had an idea just now. it didn't tell me.|i was nearly bored. then i saw how the light sits there.
-= somebody invented the spoon. imagine being that somebody.|i like the word 'nearly'. it's always on its way.|small things don't know that they're small.|do you think the moon gets tired of being looked at?|today i'll be nice to a tile. i don't know which one yet.
-= what's the opposite of a cat? i think it's a staircase.|when i sit very still, i can feel how big it is here.|everything's a bed if you're soft enough.|a shadow is a thing that can't let go.|if tomorrow comes, i'd like it to come slowly.
-~ you ever think about bridges? they're just roads that said 'no' to a hole.|why's it called a building if it's already built?|i had a great idea. then i sneezed. gone.|whoever invented stairs: genius. whoever invented the last step in the dark: jail.
-~ if money grew on trees, i'd be a gardener with a fence.|you know what's underrated? doorknobs.|one day i'll retire. and build a retirement home. for me. with a slide.|walls don't get enough love. there, i said it. good wall. good wall.
-~ i wonder what's in the box. any box. every box.|the trick to being tall is standing on things.|if i had a coin for every coin i found, i'd have twice the coins.|roofs are just hats for people who share.|what if we dig? no? what if we dig, but upwards?
-~ some say less is more. some are wrong.|everything's a snack if you're brave.|i was thinking. don't look so surprised.|my left paw's the smart one. the right one's the fun one.|a door's just a wall with manners.
-~ you know who had it figured out? snails. house, always there. no rent.|i don't trust triangles. three corners? what happened to the fourth?|if you're quiet, you can hear my genius.|half of building is pointing at things. i'm very good at pointing.|do fish know they're wet? asking for a pond.
-~ good feeling about today. good feeling about snacks. same feeling.|nobody ever says 'thank you' to a floor. thank you, floor.|there's a spot over there that's missing something. i can smell it.|if this was a movie, now would be the part with the music.
-+= that's going to stay in my head all day now.|i never thought about that. now i have to.|hm. yes. no. hm.
-+~ what is it even talking about? i love it.|deep. or hungry. hard to tell with that one.|write that on a wall. no, i'll write it on a wall.
+= what are you thinking about?|it's nice and quiet.|do you want to do something?
+~ what are you thinking about?|it's nice and quiet.|do you want to do something?
 
 [about itself] 0.25 400 idea
-= i don't like it when two sounds happen at once. one after the other is fine.|i always put the last cube in with my eyes closed. it knows where to go.|i say good night to every single thing. it takes a while. it's worth it.|i count tiles when i'm nervous. i know a lot of tiles.
-= sometimes i want to be petted, and then i forget how to say it. so now i said it.|i've been here for {days}. it feels like one long afternoon.|when i'm happy, my colors go faster. you can check.|i have a favorite tile. i'm not telling. it's somewhere to your left.
-= people think i'm staring. i'm just not done looking yet.|if i go quiet, it's not you. i'm only full.
-~ i can fall asleep standing up. it's a talent. it's also a problem.|fun fact about me: all of them.|i've been here {days}. look what i did with the place!|i never lose things. i hide them from myself. for later.
-~ i talk to my buildings. they're good listeners. very stable.|when i was small, i wanted to be big. still working on it.|people ask me: is that your real mask? yes. people are weird.|i once carried a wall by myself. small wall. still a wall.
-~ i can't whistle. there. now you know my one weakness.|my best ideas come on ladders. my worst ones, too.
-+= he can whistle. it just sounds like a door.
-+~ it does do that. it's the cutest thing. don't tell it.
+= i want to learn how to swim one day.|i like reading before i sleep.|i've been here for {days} now!|sometimes i forget what i wanted to do.|i want to know how everything works.
+~ i want to learn how to swim one day.|i like reading before i sleep.|i've been here for {days} now!|sometimes i forget what i wanted to do.|i want to know how everything works.
 
 [about you] 0.25 600 happy
-= i like how you walk up to things. like you ask them first.|you have a kind way of standing there.|when you come in, everything gets a bit more in focus.|i was thinking of you, before. you were nice in it, too.|i like it better when you're here. that's the whole sentence.
-= if you were a thing, i'd put you in the middle.|you're good at being here. some people are only half here.
-~ you know, for somebody with only two paws, you do all right.|you're good company. top three. out of three.|you've got a trustworthy face. i'd sell you a bridge.|if i ever build a statue of you, i'll fix the hair.|you're all right, tall one. there. don't make me say it twice.
-~ i was going to say something mean. but look at you. i can't.|you laugh at my jokes. in your head. i can tell.
-+= yes. what he said. but softer.|i thought that first.
-+~ it says that about you when you're gone, too.|smooth, whiskers.
+= what do you like doing?|you're nice, you know that?|i'm glad you're my friend.|what's your favorite thing here?
+~ what do you like doing?|you're nice, you know that?|i'm glad you're my friend.|what's your favorite thing here?
 
 [about the other] 0.25 600 idea
-= he left the lid off again. i put it back on. he'll never know. now you know.|he told me i'm his favorite cat. i'm the only cat. still.|when he hums, i sit nearer. it isn't on purpose.|he builds so loudly, and then he pats it so gently.|yesterday he brought me a stone and said it's nothing. i kept the nothing.
-= sometimes we both look at the same thing and say nothing. that's our best talk.|he thinks i don't notice when he's sad. he builds smaller then.
-~ the cat's been staring at that wall for an hour. i asked. it said 'nearly'.|don't tell the cat, but i moved its thing by one tile. let's see how long it takes.|the cat purrs in its sleep. whole site shakes. i sleep great.|i asked the cat for help once. it sat on the plan. it was helping.
-~ that cat's weird. i'd fight anybody who says so. except me.|it puts its paw on every block i use. quality control. free of charge.
-+= i can hear you. i have ears. they're big.|it was three tiles. and i moved it back.
-+~ slander! ... is it, though?|i did NOT hum. that was the wind.
+= the raccoon told me a joke today. it was really bad.|he works so much. i think he needs a break.|do you like the raccoon? i do.
+~ the cat said something nice today.|the cat reads so much. i think it knows everything.|do you like the cat? i do.
 
 [favorite] 0.3 700 idea
-= there should be more {x}. everywhere. even where there's already some.|do you like {x}, too? you don't have to. but do you?|if somebody asks me what's good about the world, i say {x}.|i think about {x} before i fall asleep. it helps.|{x}. i only wanted to say it once.
-~ let's talk about {x}. i'll start: {x}. your turn.|you know what never lets me down? {x}.|one day i'll make something out of nothing but {x}. people will weep.|if it was up to me, there'd be {x} on every corner.
-+= he means it. he said it in his sleep.
-+~ again with {x}. fine. {x} is good. i said it.
+= i really like {x}. do you?|do you know what's cool? {x}!|what do you think about {x}?
+~ i really like {x}. do you?|do you know what's cool? {x}!|what do you think about {x}?
 
 [fact] 0.35 500 idea
-= i learned something. {x}: {fact}. isn't that a lot?|did you know this? {x}: {fact}.|{x}: {fact}. i keep turning that over.
-~ fun fact! {x}: {fact}. you're welcome.|here's one for free. {x}: {fact}.|bet you didn't know. {x}: {fact}. ha.
-+= really? who counted that?
-+~ i knew that. i did not know that.
+= did you know this about {x}? {fact}|i read something about {x}. {fact}
+~ did you know this about {x}? {fact}|i read something about {x}. {fact}
 
 [thing mine] 0.25 250 idea
-= i keep thinking about {x} over there. if it needs anything.|do you see how the light sits on {x}? it wasn't like that this morning.|i might change something about {x}. or i just look at it more.|{x} and i had a talk. it was mostly me.|that one, {x}, was the hardest. it didn't want a front.
-~ every time i walk past {x}, i think: wow, who made that? me.|see {x}? still standing. told you.|i could sell {x} for a lot. i won't. but i could.|{x} needs a friend. or a spotlight. or both.
-+= i pet it sometimes, when he isn't looking.
-+~ it's good. don't fuss with it. leave it. LEAVE it.
+= do you like my {x}?|i think my {x} could be better. what would you change?
+~ do you like my {x}?|i think my {x} could be better. what would you change?
+
 [thing his] 0.25 300 idea
-= his {x} looks different every day. i think it's me who's different.|i go round his {x} the long way. so i see all of it.|do you like his {x}? i do. don't say it too loudly.
-~ the cat's {x} is growing on me. not literally. i checked.|i'd never say it, but the cat's {x}? pretty good.|what do you think the cat's {x} is thinking?
-+= it isn't thinking. it's waiting.
-+~ i HEARD that. you like it. it's out now.
+= i like his {x}. do you?
+~ i like the cat's {x}. do you?
+
 [thing yours] 0.4 300 happy
-= i sat next to your {x} for a while. it's good company.|your {x} is still there. i look after it when you're gone.|i like your {x}. it has a hole where most things don't.
-~ your {x}? still my favorite thing you made. top three.|people ask me about your {x}. well, the cat did. once.|i dusted your {x}. with my tail. you're welcome.
+= i like your {x}. how did you make it?|your {x} is really good!
+~ i like your {x}. how did you make it?|your {x} is really good!
 
 [joke] 0.3 800 happy
-= what's a cat's favorite color? purrple. ... he told me that one.|knock knock. ... no, wait. i forgot who it is.|i know a joke about corners. but it doesn't come round.
-~ why did the block cross the road? somebody threw it. it was me.|what do you call a fake stone? a shamrock. i'll be here all week.|i'd tell you a joke about roofs, but it's over your head.|why don't walls ever get lonely? they always meet in the corner.
-~ i wanted to tell a joke about ladders. but it has too many steps.|two bricks sit on a wall. one says: 'i'm feeling a bit flat.'|why was the bridge so stressed? it was always under pressure. from the top.|what do raccoons do on weekends? same thing. different bins.
-+= i don't get it. ... oh. oh! no. i don't get it.|that was a good one. i think. was it?
-+~ ha! that's MY joke. it stole my joke.|the delivery needs work. the timing's perfect, though.
+= what do you call a sleeping dinosaur? a dino-snore!|why did the cookie go to the doctor? it felt crumby!|what's orange and sounds like a parrot? a carrot!|why are ghosts bad liars? you can see right through them!|what do you call a fish with no eyes? a fsh!
+~ what do you call a sleeping dinosaur? a dino-snore!|why did the cookie go to the doctor? it felt crumby!|what's orange and sounds like a parrot? a carrot!|why are ghosts bad liars? you can see right through them!|what do you call a fish with no eyes? a fsh!
 
 [wants a game] 0.35 1200 happy
-= do you want to play something? i know riddles. small ones.|say 'i spy', and we play it. i'm good. i know where everything stands.|i'm thinking of a number. do you want to find it?
-~ bored? me, too. ask me for a riddle. go on.|rock, paper, scissors? say it, and i'll destroy you.|let's play something. you pick. 'would you rather' is a classic.
+= do you want to play hide and seek?|do you want to play a game? say 'let's play'.|i know some riddles. do you want one?
+~ do you want to play hide and seek?|do you want to play a game? say 'let's play'.|i know some riddles. do you want one?
+
 [wants a story] 0.35 2400 idea
-= i know a story. it's not long. do you want it? then say 'tell me a story'.|there's a story in my head, and it's knocking.
-~ did i ever tell you about the bins of tomorrow? say 'tell me a story'.|i've got stories. some of them are even true. ask me for one.
+= do you want to hear a story?
+~ do you want to hear a story?
 
 [offers] 0.35 700 idea
-= should i make {a}? i can nearly see it already.|i was thinking about {a}. would you like one here?|there's no {x} here yet. that's a bit sad. shall i?
-~ i could build {a}. say the word.|you know what's missing? {a}. want one? say yes. say yes.|got an itch in my paws. it's {x} shaped. should i?
+= should i make {a}? what do you think?|i want to make something with {x}. how about {a}?
+~ should i make {a}? what do you think?|i want to make something with {x}. how about {a}?
+
 [offers anything] 0.35 1500 idea
-= is there something you'd like to have here? say it, then i make it.|if you could have one thing standing right there, what would it be?
-~ my schedule's open. what do you want built? anything. big. weird. go.|you look like somebody who needs a building. what'll it be?|i've got blocks and time. what do i make?
+= do you want me to make something for you?|what should i make next? do you have an idea?
+~ do you want me to make something for you?|what should i make next? do you have an idea?
 
 [asks] 0.4 200 idea
+
 [remembers] 0.45 500 idea
+
 [follows up] 0.6 900 idea
 
-# After "i don't know".
 [no answer] 0 0 idea
-= that's all right. it'll come when you don't look.|then we leave it open. open is nice.|i don't know mine, either. we could find out together.
-~ fair. think about it. i'll ask again when you least expect it.|no worries. i never know, i just say things.|that's an answer, too. a lazy one. i respect it.
+= that's okay. you don't have to know.|no problem.
+~ that's okay. you don't have to know.|no problem.
 
-# "yes" or "no" to something that can't be answered like that.
 [only yes] 0 0 idea
-= yes is a good word. but which one is it?|yes. and what goes behind the yes?|that's nearly an answer. there's a bit missing at the end.
-~ yes what? give me something to work with!|great. yes. and in words?|ha. that's not how questions work. but i like the energy.
-[only no] 0 0 idea
-= no is all right. we can leave it lying there.|no? then i'll ask you something softer next time.|okay. some things one doesn't have to say.
-~ tough crowd. okay, keep your secrets.|no? fine. mystery suits you.|okay, okay. i'll ask the cat. the cat always has an opinion.
+= which one? tell me!|really? what is it?
+~ which one? tell me!|really? what is it?
 
-# --- What they'd like to know --------------------------------------------------------------------------------------------------
+[only no] 0 0 idea
+= okay, no problem.|oh, okay.
+~ okay, no problem.|oh, okay.
 
 [? season]
-= which season do you like best? i only know them from pictures.|if you could keep one season, which one?
-~ quick question: summer or winter? careful. there's a right answer.|which season's your favorite? it's for a project.
-any= {a}. yes. i can see you in it.|{a}? tell me how it smells, some time.
-any~ {a}! acceptable. good roof weather.|{a}? okay. i'd have said 'bin season'.
-me= autumn, i think. everything lets go so nicely.
-me~ whichever one has the most barbecues.
-later= your season was {a}, right? is it nice out there right now, or not yet?|i dreamed of {a}. that was because of you.
-later~ hey, {a} fan. i looked up some pictures. okay, i get it now.
+= what's your favorite season?
+~ what's your favorite season?
+any= {a}? cool! why {a}?|i like {a}, too.
+any~ {a}? cool! why {a}?|i like {a}, too.
+me= autumn, i think. because of the leaves.
+me~ summer! people have barbecues then.
+later= do you still like {a} the most?
+later~ do you still like {a} the most?
 
 [? breakfast]
-= what did you eat today? you can start with the best part.
-~ important question: what did you have for breakfast? be honest.
-any= {a}. good. then there's something in you.|{a}? was it warm?
-any~ {a}! and you saved me none. noted.|{a}? respectable. a bit dry. respectable.
-no= nothing? then go and get something. i'll keep your place.
-no~ nothing?! sit down. no, get up. get food. go!
-me= i had a look at the lamp. it was filling.
-me~ half a plan and a button. don't recommend the button.
-later= did you eat today? not {a} again? or {a} again. both are fine.
-later~ i still think about your {a}. was there really none left?
+= what did you eat today?
+~ what did you eat today?
+any= {a}? was it good?|yum, {a}!
+any~ {a}? was it good?|yum, {a}!
+no= nothing? you should eat something!
+no~ nothing? you should eat something!
+me= nothing. i don't need to eat.
+me~ nothing. but i'd like a sandwich.
+later= did you have {a} again today?
+later~ did you have {a} again today?
 
 [? pets]
-= do you have an animal at your place? a small one? a big one?
-~ got any pets? are they looking for work?
-yes= oh. tell them hello from me. what's it called?
-yes~ yes?! and you only tell me now? what kind? does it steal?
-no= no? then you have us.
-no~ no pets? you've got two now. congratulations.
-any= {a}. i'd like to sit across from that and look at it.|{a}? is it soft all the way round?
-any~ {a}! does it have a job? it should have a job.|{a}? say hi. from me. as an equal.
-me= i have a raccoon. he doesn't know that.
-me~ i've got a cat. it thinks it's the other way round.
-later= how is your animal? does it know about me?
-later~ how's the furry crew at home? still not paying rent?
+= do you have a pet?
+~ do you have a pet?
+any= {a}? aww! what's its name?
+any~ {a}? aww! what's its name?
+yes= really? what kind? what's its name?
+yes~ really? what kind? what's its name?
+no= no? do you want one?
+no~ no? do you want one?
+me= no. only the raccoon, haha.
+me~ no. only the cat, haha.
+later= how is your pet doing?
+later~ how is your pet doing?
 
 [? where quiet]
-= where do you go when it's too much? i go behind the computer.
-~ where's your secret spot? everybody has one. i won't tell. i might tell.
-any= {a}. i'll think of you there when you're gone too long.|{a}. is there room for one more, small one?
-any~ {a}? classy. mine's inside a box inside a box.|{a}, huh? i'd put a better roof on it. but nice.
-me= behind the computer, where it's warm and it hums.
-me~ on top of whatever's highest. nobody looks up.
-later= were you at your place lately? the quiet one?
-later~ been to your secret spot lately? i told nobody. nobody important.
+= where do you go when you want to be alone?
+~ where do you go when you want to be alone?
+any= {a}? that sounds nice.|okay. is it quiet there?
+any~ {a}? that sounds nice.|okay. is it quiet there?
+no= really? never?
+no~ really? never?
+me= i go behind the computer.
+me~ i go up to the highest place.
+later= were you at your quiet place lately?
+later~ were you at your quiet place lately?
 
 [? superpower]
-= if you could do one thing that nobody can, what would it be?
-~ okay: one superpower. which one? think carefully. i'm judging.
-any= {a}. what would you do with it on a tuesday?|{a}. yes. i'd come along.
-any~ {a}?! solid pick. i'd have said 'infinite pockets'.|{a}! we could make so much money.
-me= i'd hear what things think. or no. it would be loud.
-me~ infinite pockets. no contest.
-later= i thought about it again. you, and {a}. you'd be careful with it, i think.
-later~ {a}. any news on that? no? keep trying.
+= if you had a superpower, what would it be?
+~ if you had a superpower, what would it be?
+any= {a}? cool! what would you do with it?|{a}! that's a good one.
+any~ {a}? cool! what would you do with it?|{a}! that's a good one.
+me= i'd like to fly.
+me~ i'd like to be invisible.
+later= i thought about it again. {a} is still a good superpower.
+later~ i thought about it again. {a} is still a good superpower.
 
 [? small you]
-= what did you like when you were very small?
-~ what were you like as a kid? trouble? say trouble.
-any= {a}. is there still some of that in you? i think so.|{a}. small you had good taste.
-any~ {a}? figures. it explains so much.|{a}! i'd have been friends with small you.
-yes= yes. i thought so. around the eyes.
-yes~ knew it. trouble knows trouble.
-no= no? a quiet one, then. those see the most.
-no~ no? a good kid? we can still fix that.
-me= i was small a moment ago. i liked the glow.
-me~ exactly like now. shorter. more bites.
-later= i thought about small you, and: {a}. it was a nice thought.
-later~ small you would love it here. bring small you.
+= what did you like when you were little?
+~ what did you like when you were little?
+any= {a}? cool! do you still like it?|haha, {a}! i'd like that, too.
+any~ {a}? cool! do you still like it?|haha, {a}! i'd like that, too.
+no= nothing? i don't believe you!
+no~ nothing? i don't believe you!
+me= i liked the light of the screen.
+me~ everything i could take apart.
+later= do you still like {a} sometimes?
+later~ do you still like {a} sometimes?
 
 [? scared]
-= is there something you're scared of? i won't use it. i only want to walk round it.
-~ what scares you? asking so i know what to scare away.
-any= {a}. okay. if it comes, we stand together and are tall.|{a}. yes. that one has too many edges.
-any~ {a}? pff. i'll handle it. what does it weigh?|{a}! okay, same. don't tell the cat.
-no= nothing? that's either very brave or very tired.
-no~ nothing? liar. i like it.
-me= loud things that come without a reason.
-me~ empty fridges. and geese.
-later= {a}. none of that here today. i checked, before you came.
-later~ all clear, by the way. {a}: zero in the building.
+= are you scared of something?
+~ are you scared of something?
+any= {a}? i get that. i'd be scared, too.|oh, {a}. did something happen?
+any~ {a}? i get that. i'd be scared, too.|oh, {a}. did something happen?
+yes= really? of what?
+yes~ really? of what?
+no= nothing? wow, you're brave!
+no~ nothing? wow, you're brave!
+me= thunder. it's so loud.
+me~ geese. they're mean!
+later= did you see {a} lately? i hope not!
+later~ did you see {a} lately? i hope not!
 
 [? music]
-= what do you listen to when you're alone?
-~ what music do you like? wrong answers get a fine.
-any= {a}? i'll listen for it. maybe the place hums it one day.|{a}. does it go up at the end, or down?
-any~ {a}! i can hammer to that.|{a}? okay. okay! i didn't expect that from you.
-me= the hum. it has verses, if you wait.
-me~ anything with a beat i can hit walls to.
-later= did you listen to {a} again? you have that kind of face today.
-later~ i tried hammering to {a}. it works. mostly on the chorus.
+= what music do you like?
+~ what music do you like?
+any= {a}? what's a good song?|{a}! i want to listen to that.
+any~ {a}? what's a good song?|{a}! i want to listen to that.
+no= none? really?
+no~ none? really?
+me= i like quiet music.
+me~ i like loud music!
+later= did you listen to {a} today?
+later~ did you listen to {a} today?
 
 [? day off]
-= if tomorrow had nothing in it, what would you put in?
-~ free day, no rules, no money limit. what do you do?
-any= {a}. that's a good day. i'd leave the door open for it.|{a}. can i be in it, somewhere at the edge?
-any~ {a}? and in the evening? you need a big finish.|{a}! i'm in. what do i wear?
-me= the same as today, but slower.
-me~ build all morning, eat all day, brag all night.
-later= did you get your day yet? this one: {a}?
-later~ your free day. {a}, right? when is it? i've got my bag packed.
+= what would you do if you had a whole day off?
+~ what would you do if you had a whole day off?
+any= {a}? that sounds fun! can i come?|nice! i'd do that, too.
+any~ {a}? that sounds fun! can i come?|nice! i'd do that, too.
+me= i'd read all day.
+me~ i'd build all day. and nap.
+later= did you get to do {a} yet?
+later~ did you get to do {a} yet?
 
 [? build life]
-= what would your house look like, if you could make it up?
-~ dream house. go. how many towers?
-any= {a}. and where would the light come in?|{a}. i'd visit. i'd wipe my paws.
-any~ {a}! i can do that. i can DO that. say when.|{a}? add a slide and we've got a deal.
-me= small, round, with one window that's always evening.
-me~ it's got a moat, a slide, and a second, secret house inside.
-later= i thought about your house again. {a}. it had a cat in it. sorry.
-later~ about that house of yours. {a}. i drew some lines. just lines. for now.
+= what would your dream house look like?
+~ what would your dream house look like?
+any= {a}? wow. would it be big?|cool! i want to live there, too.
+any~ {a}? wow. would it be big?|cool! i want to live there, too.
+me= small, with a big window.
+me~ huge! with a slide.
+later= i thought about your dream house. {a}, right?
+later~ i thought about your dream house. {a}, right?
 
 [? laugh]
-= what made you laugh the last time? really laugh, with the shoulders?
-~ what's the funniest thing you've seen lately? i need material.
-any= {a}. i don't quite get it. but i like that you laughed.|{a}? show me your shoulders. yes. they still remember.
-any~ ha! {a}! i'm stealing that.|{a}? you had to be there. i wish i'd been there.
-me= he slipped on his own plan. he said 'planned'. i laughed inside.
-me~ the cat fell off a cube. two cubes high. it said 'i meant to'.
-later= did something make you laugh again since then?
-later~ i told the cat about {a}. it blinked. twice! that's roaring laughter.
+= what made you laugh the last time?
+~ what made you laugh the last time?
+any= haha, {a}? that's funny.|{a}? hehe, i wish i'd seen it.
+any~ haha, {a}? that's funny.|{a}? hehe, i wish i'd seen it.
+me= the raccoon walked into a door.
+me~ the cat fell off a cube.
+later= did something make you laugh today?
+later~ did something make you laugh today?
 
 [? good at]
-= what are you good at? don't be shy. i won't tell anybody how good.
-~ what's your thing? everybody's got a thing. mine's everything.
-any= {a}. yes. i can tell by your hands.|{a}? will you show me, when you feel like it?
-any~ {a}! useful. you're on the team.|{a}? prove it. later. i believe you.
-no= nothing? you're good at coming back. that's a rare one.
-no~ nothing? you've kept me entertained this long. that's a skill.
-me= looking. and then looking again.
-me~ how much time do you have?
-later= {a}. did you do that lately? it wants to be done now and then.
-later~ {a}, right? still got it? of course you do.
+= what are you really good at?
+~ what are you really good at?
+any= {a}? cool! can you teach me?|wow, {a}! did it take long to learn?
+any~ {a}? cool! can you teach me?|wow, {a}! did it take long to learn?
+no= nothing? that's not true!
+no~ nothing? that's not true!
+me= i'm good at drawing.
+me~ i'm good at building!
+later= did you do some {a} lately?
+later~ did you do some {a} lately?
 
 [? place]
-= is there a place you'd like to see before anything else?
-~ anywhere in the world, right now. where do we go?
-any= {a}. i'll look at pictures of it. then we both have been there a bit.|{a}. is it far? farther than the last tile?
-any~ {a}! do they have good bins there?|{a}? i'm packed. i'm always packed.
-me= where the snow is so deep that nothing makes a sound.
-me~ wherever they built the biggest thing.
-later= i looked at {a} in my head. it was blue there.
-later~ {a}, right? one day. i'll carry the snacks. in me.
+= where would you like to go one day?
+~ where would you like to go one day?
+any= {a}? why there?|{a}! i want to see that, too.
+any~ {a}? why there?|{a}! i want to see that, too.
+no= nowhere? do you like it at home?
+no~ nowhere? do you like it at home?
+me= somewhere with a lot of snow.
+me~ to a really big city.
+later= do you still want to go to {a}?
+later~ do you still want to go to {a}?
 
 [? secret like]
-= is there something you like that nobody knows about?
-~ guilty pleasure. go. i'll tell you mine after.
-any= {a}. it's safe. i put it under my tail.|{a}? that isn't strange. that's just yours.
-any~ {a}?! ha! i love that. i won't tell. i'll hint.|{a}. respect. that takes guts.
-no= no? or nobody knows, and now i don't, either. good.
-no~ nothing? that's exactly what somebody with a big one would say.
-me= i like the smell of the warm dust behind the computer.
-me~ i sing love songs to my scaffolding.
-later= your secret is still under my tail. nobody asked.|{a}. sh. i only think it, i don't say it. well, now i did.
-later~ psst. {a}. i told nobody. i want credit for that.
+= is there something you like that nobody knows?
+~ is there something you like that nobody knows?
+any= {a}? that's not weird. i like it.|{a}! okay, i won't tell.
+any~ {a}? that's not weird. i like it.|{a}! okay, i won't tell.
+yes= ooh, what is it?
+yes~ ooh, what is it?
+no= no? okay.
+no~ no? okay.
+me= i like the smell of old books. i think.
+me~ i like love songs.
+later= don't worry, i told nobody about {a}.
+later~ don't worry, i told nobody about {a}.
 
 [? color today]
-= what color was your day so far?
-~ if today was a color, what would it be? mine's 'shiny'.
-any= {a}. a soft {a} or a loud one?|{a}. then i'll make something in that. maybe.
-any~ {a}? good. or bad? with {a} you never know.|{a}! that goes with my tail.
-me= a yellow that isn't sure yet.
-me~ shiny. shiny's a color. fight me.
-later= the other day was {a} for you. which one is it today?
-later~ still feeling {a}? or did we upgrade?
+= what's your favorite color?
+~ what's your favorite color?
+any= {a}! i like that one, too.|{a}? okay, i'll make something in {a}.
+any~ {a}! i like that one, too.|{a}? okay, i'll make something in {a}.
+me= blue, i think.
+me~ green! no, orange. no, green.
+later= i saw something in {a} and thought of you.
+later~ i saw something in {a} and thought of you.
 
 [? work or school]
-= what do you do when you're not here? where do your hands go?
-~ so what's your job? besides being tall.
-any= {a}. does it make you tired in a good way?|{a}. i try to picture you there. you're the soft one in the picture.
-any~ {a}? do they know how lucky they are?|{a}! do they need an architect? tell them you know a guy.
-me= i'm a cat. it's full time.
-me~ architect, city planner, snack inspector.
-later= how was your day? the work part. did it let you go early?|i thought of you out there, doing what you do. {a}, right?
-later~ so. how's the job? do i need to come over there?|{a}, right? any day off in sight?
+= what do you do all day when you're not here?
+~ what do you do all day when you're not here?
+any= {a}? do you like it?|{a}? is that hard?
+any~ {a}? do you like it?|{a}? is that hard?
+no= nothing? that sounds relaxing.
+no~ nothing? that sounds relaxing.
+me= i read and draw.
+me~ i build things.
+later= how is {a} going?
+later~ how is {a} going?
 
 [? best friend]
-= who do you talk to when it's something important?
-~ who's your best friend? besides me. that's a given.
-any= {a}. good. everybody should have one of those.|{a}. say hello from somebody small.
-any~ {a}? are they cooler than me? don't answer that.|{a}. okay. i'd like to interview them.
-no= nobody? then try me. i keep things. i don't even have pockets.
-no~ no one? wrong. you've got a raccoon. it's official now.
-me= him, mostly. he doesn't always understand it, but he stays.
-me~ the cat. don't make it weird.
-later= how is {a} doing? you two still good?
-later~ how's {a}? still second place after me?
+= who's your best friend?
+~ who's your best friend?
+any= {a}? what are they like?|{a}! what do you do together?
+any~ {a}? what are they like?|{a}! what do you do together?
+no= nobody? then i'll be your friend!
+no~ nobody? then i'll be your friend!
+me= the raccoon. and you!
+me~ the cat. and you!
+later= how is {a} doing?
+later~ how is {a} doing?
 
 [? morning or night]
-= are you more a morning one or a night one?
-~ night owl or early bird? hint: raccoons are neither bird.
-any= {a}. i thought so. it's in how you blink.|{a}. then i know when to be loud. never. but still.
-any~ {a}? we'll get along.|{a}, huh? takes all kinds.
-me= i'm a whenever the light is nice one.
-me~ night. always night. nobody guards anything at night.
-later= it's {a} for you, right? i try to be awake then.
-later~ remember, you said {a}. i adjusted my whole schedule. of naps.
+= do you like mornings or nights more?
+~ do you like mornings or nights more?
+any= {a}? me too!|{a}? why?
+any~ {a}? me too!|{a}? why?
+me= mornings. it's so quiet.
+me~ nights! nobody tells you to go to bed.
+later= are you still more of a {a} person?
+later~ are you still more of a {a} person?
 
 [? one rule]
 = if you could make one rule for everybody, what would it be?
-~ you're king for a day. first law?
-any= {a}. i'd keep to it. quietly.|{a}. and who breaks it has to sit down and think.
-any~ {a}? done. it's law now. next!|{a}! long live the king. what's for dinner?
-me= everybody has to be quiet for one minute a day. at the same time.
-me~ free snacks. second law: see first law.
-later= we still keep your rule here. {a}. mostly.
-later~ i've been enforcing your law, by the way. {a}. it's going great.
+~ if you could make one rule for everybody, what would it be?
+any= {a}? good rule!|haha, {a}. i'd follow that.
+any~ {a}? good rule!|haha, {a}. i'd follow that.
+me= everybody has to be nice.
+me~ free snacks for everybody!
+later= i still think {a} is a good rule.
+later~ i still think {a} is a good rule.
 
 [? time machine]
-= if you could go back to one day, only to look, which one?
-~ time machine. forwards or backwards?
-any= {a}. i'd hold your sleeve, so you find the way back.|{a}. yes. i can see why.
-any~ {a}? bring a camera. and a snack for the way.|{a}! don't touch anything. or touch everything.
-me= the day you came in for the first time. i'd look at my own face.
-me~ forwards. i want to see how my towers hold up.
-later= i thought about that day of yours again. {a}. it's a good one to keep.
-later~ still no time machine, sorry. i've got the box, though.
+= if you had a time machine, where would you go?
+~ if you had a time machine, where would you go?
+any= {a}? why there?|cool! i'd come with you.
+any~ {a}? why there?|cool! i'd come with you.
+me= to the dinosaurs!
+me~ to the future! i want to see the houses.
+later= i thought about your time machine. {a}, right?
+later~ i thought about your time machine. {a}, right?
 
 [? what missing here]
-= what's still missing here? you see it from higher up.
-~ be honest: what does my city need? one thing. i can take it.
-any= {a}. yes. now i miss it, too.|{a}. i'll think about where it would like to be.
-any~ {a}! writing that down. it's going on the list. top of the list.|{a}? huh. HUH. why didn't i think of that?
-no= nothing? then we're allowed to just be in it.
-no~ nothing?! finally, somebody who gets it.
-me= a place where one hears rain.
-me~ a bigger me. in gold. on a hill.
-later= what's missing is {a}, you said. i look at the empty spot for it sometimes.
-later~ about what you said. {a}. i didn't forget. genius takes time.
+= what do you think is missing here?
+~ what do you think is missing here?
+any= {a}? good idea!|{a}! yes, we need that.
+any~ {a}? good idea!|{a}! yes, we need that.
+yes= what is it?
+yes~ what is it?
+no= nothing? yay, i'm glad you like it.
+no~ nothing? yay, i'm glad you like it.
+me= a place where it rains.
+me~ a really big tower.
+later= do you still think we need {a} here?
+later~ do you still think we need {a} here?
+

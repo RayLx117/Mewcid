@@ -101,7 +101,7 @@ static func on(about: String, who: String) -> String:
 	var it := bare if many or some or sort_of(about) in BARE else Cards.plural(one)
 	var out := PackedStringArray()
 	var fresh := PackedStringArray() # the same thing twice about two different things sounds learned by heart
-	for text in str(row[who]).split("|"):
+	for text in str(row.get(who, row.cat)).split("|"):
 		var known := _told.has(who + text)
 		text = text.replace("{it}", it).replace("{a}", "some " + one if some else Cards.a(one)).replace("{thing}", one)
 		if text.length() <= 84:

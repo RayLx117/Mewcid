@@ -5,7 +5,7 @@ extends RefCounted
 ## "who made you" than to "who built this". So nobody has to write down a pattern for everything, only another example.
 
 const FILE := "res://data/sayings.txt"
-const MORE := "res://data/more_ways.txt" # more ways to answer the common ones, so nobody hears the same words twice in a week
+const PLAIN := "res://data/plain.txt" # what they say to it
 const SURE := 0.8               # it's that
 const LIKELY := 0.56            # it's that, if nothing else fits
 const FULL := {"i'm": "i am", "you're": "you are", "he's": "he is", "she's": "she is", "it's": "it is", "that's": "that is", "what's": "what is", "who's": "who is", "where's": "where is", "how's": "how is", "when's": "when is", "why's": "why is", "there's": "there is", "here's": "here is",
@@ -58,19 +58,21 @@ static func sayings() -> Array:
 				one.asked.append(line)
 		var by_kind := {}
 		for each: Dictionary in _all:
-			if not by_kind.has(each.kind):
-				by_kind[each.kind] = each
-		var to := {}
-		for line in FileAccess.get_file_as_string(MORE).split("\n", false):
+			by_kind.get_or_add(each.kind, []).append(each)
+		var to: Array = []
+		for line in FileAccess.get_file_as_string(PLAIN).split("\n", false):
 			line = line.strip_edges()
 			if line.begins_with("["):
-				to = by_kind.get(line.trim_prefix("[").get_slice("]", 0), {})
-				if to.is_empty():
-					push_warning("more ways for nothing: " + line)
-			elif not to.is_empty() and line.begins_with("= "):
-				to.cat += "|" + line.substr(2)
-			elif not to.is_empty() and line.begins_with("~ "):
-				to.raccoon += "|" + line.substr(2)
+				to = []
+				for k in line.trim_prefix("[").get_slice("]", 0).split(";"):
+					to.append_array(by_kind.get(k, []))
+			elif line.begins_with("= "):
+				for each: Dictionary in to:
+					each.cat = line.substr(2)
+					each.raccoon = line.substr(2)
+			elif line.begins_with("~ "):
+				for each: Dictionary in to:
+					each.raccoon = line.substr(2)
 	return _all
 
 

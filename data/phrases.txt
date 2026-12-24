@@ -1,666 +1,146 @@
-# More ways to say what they already say. A block begins with the first way as it stands in the code ("||" between several of
-# them), {x} and {y} for words in it. "=" the cat, "~" the raccoon, "*" both. scripts/phrases.gd puts them next to the others.
-
-# --- when you talk with them ---------------------------------------------------------------------
-
-[hello. i was hoping you'd come. || hey hey.]
-= hi. sit, if you like. the floor's warm there.|hello. today was missing something. it was tall.|hi, you. i heard your steps first.|oh, hello. i was just about to think of you.|hello. i have two new thoughts and nobody to tell.|hi. come closer. no, a bit more.
-~ there you are! i was about to send the cat.|well, well, well. look what the wind brought.|hi! don't trip over the planks.|hey boss. the site's running.|ah, my favorite customer!|yo. got anything shiny on you?
-
-[hello, {x}. || {x}! what did you bring?]
-= {x}. hello. i practiced your name.|oh, {x}. good. now the day has a middle.|{x}. hi. sit with me?|hello, {x}. i kept your spot warm.
-~ {x}! my favorite {x}!|hey, {x}! careful, wet paint. somewhere.|{x}! just in time. for what? we'll see.|if it isn't {x}. hi!
-
-[mm. okay. i'm up. || five more. oh. it's you. okay.]
-= mm. i was somewhere soft. now i'm here. also soft.|is it later already?|i'm awake. my left paw isn't, yet.
-~ i wasn't sleeping. i was testing the floor.|huh? who? where's my hammer? oh. hi.|okay, okay. i'm up. one eye at a time.
-
-[already? okay. i'll be here. || leaving? fine. bring something back.]
-= bye. the door knows you.|okay. i'll look after the quiet until then.|go softly. and come back loud, if you want.|bye. i'll tell you what happened. or i'll make it happen.|see you. i'll keep a thought for you.
-~ off you go. don't talk to other raccoons.|bye! i'll touch nothing of yours. mostly.|see you! i'll have built something by then.|okay. but the next visit's longer. i'm writing it down.|later! mind the step. there's no step. mind it anyway.
-
-[i missed you, too. i didn't know the word for it. || me? miss you? yes. a lot.]
-= i did. it was like a chair with nobody in it.|yes. i looked at the door eleven times. it's a nice door, but still.|a lot. come here, then it's over.
-~ i talked to a wall. it's not a good listener.|terribly. the cat only says 'mhm'.|yep. don't make me say it twice. okay: yep.
-
-[come here. or i come to you. || hey. who was it? i have teeth.]
-= oh. sit. you don't have to explain it yet.|i'm here. take some of my warm.|that sounds heavy. put it between us, then it's half.|do you want quiet, or do you want talking? i can do both, softly.
-~ oh no. come here. shoulder. it's furry, but it's a shoulder.|who do i have to bite? no? okay, then sit with me.|rough one, huh? tell me. or don't. i'm staying either way.|come on, sit. bad days are shorter with company.
-
-[good. i like it when you are. || ha. it's catching. now me, too.]
-= oh, nice. it even reaches over here.|good. let's stand in it for a bit.|then today is one of the round ones.|i'm glad. my ears went up by themselves.
-~ that's what i like to hear! more of that!|look at that face! somebody frame it.|good! i take partial credit.|yes! keep it, it suits you.
-
-[then sit. i'll be quiet next to you. || sleep is free. take some.]
-= tired is only a full day that wants to lie down.|lean on something. i'm something.|close them for a bit. nothing runs away here.
-~ sit before you fall. that's rule one on any site.|yawn all you want. i won't. ... okay, now i did.|go to bed. the walls will still be there. i checked them.
-
-[then come. i know a game. || bored? here? come with me.]
-= bored is only waiting without knowing for what. come.|we could look at one thing until it gets strange.|give me a word. i'll make something out of it.
-~ bored?! say 'build something' and watch me.|let's do something slightly forbidden.|pick a wall, any wall. we'll make it worse. or better.
-
-[i make things. i paint. i look things up. ask me. || build houses. find things. know things. try me.]
-= mostly i make things you can walk around. and i listen.|i sculpt, i draw, i read the web, i sit with you. in any order.
-~ towers, bridges, houses, rumors. what do you need?|name it. if it stands up, i can build it. if not, also.
-
-[there's nobody. only you and me.]
-* only us two. it's a good number.
-
-[that stays with me. || my lips are sealed. both of them.]
-= i keep that where nobody looks. not even me.|okay. it's between us and this tile.
-~ heard nothing. saw nothing. good talk.|vault. closed. key eaten.
-
-[{x}, i think. || {x}. you?]
-= {x}, mostly. with a bit of something else at the edge.|{x} today. it started somewhere around the ears.|a small {x}, not a loud one.
-~ {x}, thanks for asking. nobody asks the raccoon.|{x}! and yourself? don't say 'fine'.|honestly? {x}.
-
-[i'm the cat. || raccoon. finder of things.]
-= the one with the changing fur. i make things and wonder about them.|a cat. a bit square around the edges. and yours, a little.
-~ architect, builder, part-time genius.|the raccoon! you know. mask, tail, vision.
-
-[i don't know yet. || i don't know yet.]
-* hard to say. it moves.
-
-[i don't know. i'll look it up. || no idea. but the computer has one.]
-= i only know the feeling of it, not the answer. i'll go and look.|hm. that one isn't in me yet. i'll fetch it.|i'd be guessing, and it deserves better. i'll read about it.|oh, now i want to know, too. i'll look.
-~ beats me. let me ask the glowing box.|i could make something up. or i look. ... fine, i look.|above my pay grade. so, computer.|that's a real question. i need a real answer. one moment.
-
-[{x}? we never met. what are they like? || {x}? should i know them?]
-= {x}. i'll remember the name. is it somebody kind?|who's {x}? say it with their face.
-~ {x}, huh? do they like snacks?|new name! {x}. friend, enemy, or cousin?
-
-[{x}? tell me about it. what's it like? || {x}? go on, i'm curious. what's it like?]
-= {x}. i don't have a picture for it yet. give me the first corner.|what does {x} do when nobody looks?|oh. {x}. is it something one can sit next to?
-~ {x}? never had one in my paws. is it heavy?|{x}. good, bad, or edible?|tell me about {x}. start with the weird part.
-
-[{x}. yes. || {x}. yes.]
-* {x}. always a good topic.|oh, {x}. sit down, this takes a while.|{x}! ask me anything. ask me two things.
-
-[{x} are fine. || {x}? i've seen better.]
-= {x}. they're all right. they never did anything to me.|i like {x} from a few steps away.|{x}. i haven't decided. i look at them now and then.
-~ {x}. sure. why not. somebody has to.|{x} are okay. i wouldn't fight for them.|{x}? depends on the {x}.
-
-[not {x}. || not {x}.]
-* {x}. no. we tried, it didn't work out.|please, anything but {x}.
+# More ways to say what they say on their own. A block begins with the first way as it stands in the code ("||" between several of
+# them, {x} is any word), then * for both of them, = for the cat, ~ for the raccoon, "|" between the ways.
 
 [not right now. i'm still upset. || ask me again when i'm not mad.]
-= my paws don't want to yet. later.|first i have to stop being cross. it takes a moment.
-~ nope. sulking hours. come back at soft o'clock.|i would. but i'm busy being offended.
-
-[yes. i'll look at a real one first, so it gets its own face. || on it. let me look at how the others do it. then i do it better.]
-= yes. i don't know its back yet. i'll look, then i make it.|okay. i'll go and see how it stands, and then i start.|oh, yes. give me a moment with it first.|good. i want to know what it's like from below. then i build it.|yes. i already feel where it bends. i'll check, though.
-~ consider it started. sketch first, brag later.|oh, i like that. let me check the proportions.|yes! i've got half of it in my head. the other half's online.|you got it. i'll look at three and make the fourth.|good order! i'll do my homework, then you'll do the clapping.
-
-[{x}. okay. i'll think about how. || {x}? easy.]
-= {x}. yes. it was nearly in my paws already.|{x}. i'd like that one here, too.|yes. {x}. do you want to watch, or be surprised?|{x}. good. i'll start with the part it stands on.
-~ {x}! now we're talking.|one {x}, coming up. well, two, if the first one falls.|{x}? i could do that asleep. i'll do it awake.|{x}. yes. hold my snack.
-
-[what do you have?]
-~ here i come! clear the runway.|you called, i came. where's the food?|yes, boss. what is it?|on my way. keep talking, so i find you.
+* not now. i'm still sad about that.|maybe later, okay?
 
 [coming. || coming, coming.]
-= yes. a few steps still.|i'm there before you finish thinking.|yes. i was going that way anyway.|on my paws. here i come.|there in a moment. i take the soft way.|yes? here i am. nearly.
-~ right behind you. in a sense.|zoom.
-
-[okay. but i pick. || yes. yes. now.]
-= yes. i know one with very few rules.|play? good. my paws were getting stiff.
-~ finally! loser carries bricks.|yes! best of three. best of nine. go!
+* i'm coming!|okay, wait for me!
 
 [later. || i'm not in a playing mood.]
-* not now. ask me when i'm softer.
-
-[good night.]
-* sleep well. dream something odd.|night. the last one turns off the moon.
-
-[i'm not tired. || night is when it gets good.]
-= not yet. i'm still in the middle of a thought.|if i sleep now, i miss how it goes on.
-~ sleep? the best hour's just starting!|i sleep when it's boring. it's never boring.
-
-[oh. i like you, too. || i know. say it again.]
-= that landed right in the middle. thank you.|oh. now my ears are warm.|you, too. a lot. i say it by sitting here.|i don't know what to do with my paws now. thank you.|i'll keep that for a day that needs it.|say it once more, a bit slower. i want to see where it goes in.
-~ stop it. i've got a reputation. okay, one more.|aw, you. come here. no, don't. okay, do.|careful, my head won't fit through my own doors.|right back at you, tall one.|i'll have that put on a plaque.|you're not so bad yourself. for somebody without a tail.
-
-[that wasn't nice. || takes one to know one.]
-= oh. that had a corner in it.|ouch. i'm going to look at the wall for a bit.|did you mean that? it sounded like you meant that.
-~ wow. and i was going to build you something.|noted. in the big book of rude.|says the one without a tail.
-
-[you're welcome. || any time.]
-= it was nice to do. it was nice for me, too.|for you i'd do it twice.|oh, that. that was only a small one.|good. then it was right.
-~ don't mention it. or do. mention it a lot.|my pleasure. my invoice, also.|see? useful and handsome.|you're welcome. tell everybody.
-
-[okay. i know what. don't look. || ha. close your eyes. not really. but later.]
-= a surprise. yes. i'll be very obvious about hiding it.|okay. it starts with nothing, and then it's something.
-~ oh, you'll never guess. i haven't, either.|surprise! soon. i mean: soon, surprise!
-
-[i have to find something first. wait.]
-* a surprise needs a run-up. give me a moment.|okay. it's coming. i don't know what it is, either.
-
-[okay. it's gone. || never minded.]
-= okay. i let it fly off.|it's all right. it'll come back if it wants to.
-~ already forgot. what was it? kidding.|no worries. i wasn't listening. i was. no worries.
-
-[what? tell me. || what? what? say it.]
-= i can't guess. my head goes to teapots right away.|is it soft? is it far? tell me.
-~ you won the lottery. you found my hammer. you're pregnant. what?|don't torture me. what?!
-
-[you laughed. i'll remember how. || i know. i practice.]
-= oh, that was a good laugh. it had two rooms.|i didn't know it was funny. now i do.
-~ thank you, thank you. i'm here every night.|and that was my second best one.
-
-[oh. what's wrong with it? || hm. what would you do with it?]
-= no? which part? then i look at that part.|okay. tell me what it should do instead.
-~ tough crowd. what's missing?|fair. how would you want it?
-
-[{x}. the big screen says so, too. || {x}. why, are you leaving?]
-= {x}. it feels a bit later, though.|it's {x}. what do you need it for?
-~ {x}. time for a snack, i'd say.|{x} on the dot. well, near the dot.
-
-[i'm staying right here. please call someone, too. a person who can hold you.]
-= i'm here, and i'm not going. please tell somebody close to you, too. tonight.
-
-# --- when they do what you want ---------------------------------------------------------------------
-
-[okay. then not. || fine. more paint for me.]
-= no? good. then it can stay an idea.|okay. ideas keep.
-~ your loss. okay, okay. no hard feelings.|noted. i'll ask again in an hour.
-
-[okay. then it stays. || good. less work.]
-= good. i had already said sorry to it.|then i put my paws down again.
-~ phew. i'd already sharpened the pencil.|as you were, then!
-
-[there is no {x} here. should i make one? || no {x} around here. want one?]
-= no {x} here yet. do you want one? i'd like one, too.|i looked. no {x}. shall i?
-~ {x}? not in stock. i could change that. yes?|no {x} yet. say the word and there is.
-
-[{x}. okay. what should be different? || {x}? sure. what do you want instead?]
-= {x}. what does it need? bigger, softer, another color?|yes. show me what bothers you about {x}.
-~ change {x}, okay. into what? talk to me.|{x}, round two. what's the wish?
-
-[all of {x}? really? || take {x} down? are you sure?]
-= {x}? all gone? say yes once more, then i do it.|{x} is still standing so nicely. are you sure?
-~ whoa. {x}? the whole thing? last chance.|{x}. gone for good? yes or no, boss.
-
-[{x}. okay. i can see it. || {x}! yes. let me measure.]
-= {x}. yes. i was hoping for something like that.|good. {x}. i'll start where it touches the ground.|{x}. it's already a bit there, isn't it?|yes. {x}. come and look when it has a face.|{x}, then. i'll be careful with it.
-~ {x}! rolling up sleeves. i've got no sleeves.|one {x}! stand back. further. okay, there.|{x}. i've waited all day for that word.|yes! {x}. you'll see it and say 'wow'. practice now.|{x}? you've got taste. on it.
-
-[{x}. i'll tell him. || {x}. i'll tell him.]
-= {x}. that's one for him. he'll be so happy he'll pretend not to be.|walls are his. i'll say it to him: {x}.
-
-[okay. i'll type it in. || on it.]
-= okay. one letter after the other.|let me see what comes up.
-~ to the big screen!|let's see what they know.
-
-[{x}. i'll look. || on it.]
-= {x}. yes. i'll go and see what they say.|okay. {x}. i'll tell you the nice parts.
-~ let's dig. i love digging.|give me five minutes and a keyboard.
-
-[okay. call me when you want me.]
-* okay. i'll be over there, not far.|sure. i'll give you some room.|then i go. slowly, in case you change your mind.
-
-[yes. i know one. || yes. yes. now.]
-= play! okay. you start, i'm slower.|yes. but softly. i'm still full of thoughts.
-~ game on! i cheat, just so you know.
-
-[yes. show me. || ooh. show me.]
-= i'm looking. with both.|where? here? oh. there.|yes. hold it still for me.
-~ gimme. eyes only. for now.|looking! what am i looking at?
-
-[okay. i'll walk behind you. || lead on.]
-= good. i like seeing where your feet go.|okay. not too fast. i look at things on the way.|yes. you be the front, i'll be the rest.
-~ right behind you. don't stop suddenly.|after you, chief.|adventure! or a walk. both fine.
-
-[okay. i'll be here. || fine. i'll wait. a bit.]
-= yes. i sit, and the place sits with me.|okay. not one paw further.|i'll stay. i'm good at that.
-~ planted. like a lamp.|okay. but if something shiny goes by, i can't promise.|staying. staying. still staying.
-
-[{x}. on paper. okay. || {x}? hand me the good colors.]
-= {x}. flat this time. okay, i'll start with a line.|yes. i'll draw {x}, as it feels.
-~ {x}, on canvas. step back, artist at work.|a picture of {x}! museum prices, though.
-
-[{x}. i know how they move. || watch this. {x}.]
-= {x}? okay. first the shoulders, then the rest.|yes. for a moment i'm {x}.
-~ i was born to be {x}. ready?|{x}! hold your applause.
-
-[{x}. okay. that's where it goes. || {x}. good spot. i'll clear it.]
-= {x}. yes. it'll have company there.|good. {x}. i already see it standing.
-~ {x}? got it. x marks the spot.|okay, {x}. mind your toes while i'm at it.
-
-[{x}. it sounds like it was always there. || {x}! that goes on the sign.]
-= {x}. yes. it turned round a little when you said it.
-~ {x}. carved in stone. well, in cube.
-
-[{x}. okay. i can see it already. || {x}! good thing i use pencil.]
-= {x}. yes. it suits it. give me a moment.|{x}, then. i think it was waiting for that.|okay, {x}. it'll feel new.
-~ {x}! say no more. eraser's out.|{x} it is. you're the boss. today.|ha, {x}. i like how you think.
-
-[okay. {x}, but different. || changed. good thing i use pencil.]
-= yes. i'll go over {x} once more, that way.|okay. {x} won't even notice. it'll feel it, though.
-~ sure. nothing's set in stone. except the stone.|okay, new plan. i like it better, don't tell anyone.
-
-[okay. i'll let go of it. || crossed out.]
-= okay. it goes back to where ideas live.|then i put it down. gently.
-~ scrapped. more snacks for the crew.|never happened. what never happened?
-
-[okay. that one first. || you're the boss. for now. {x} first.]
-= good. i put the others to sleep for now.
-~ {x} to the front of the line. sorry, everyone else.
-
-[okay. i'll keep the good cubes. || down it goes.]
-= okay. i say thank you to it, and then i take it apart.|it was good while it stood.
-~ timber! i love this part.|recycling day!
-
-[{x}. okay. i'll carry it. || on it. mind the paws.]
-= {x}. come, we're going on a small trip.|i've got {x}. show me where you mean, i'm behind you.
-~ {x} on the move! beep, beep.|lifting {x}. with the knees. always the knees.
-
-[okay. so it can look the other way. || half a turn. easy.]
-= yes. now it sees something new.
-~ spin it, baby.
-
-[{x}. okay. it looked up when you said it. || {x}! i'll put it on a sign. maybe.]
-= {x}. hello, {x}.|{x}. yes. it stands a bit straighter now.
-~ {x}! suits it. suits you to pick it.|welcome to the family, {x}.
-
-[{x}. i'll get it. || one {x}, coming up.]
-= {x}. i know where it is. don't move.|okay. i'll bring {x}, slowly, so it doesn't get dizzy.
-~ {x}, express delivery.|fetching {x}. like a dog. don't say it.
-
-[come. it's this way. || follow the tail.]
-= here, along the light. i go first.|come. it's worth the steps.
-~ this way, ladies and gentlemen.|keep up! guided tour, no refunds.
-
-[okay. watch. || ha. watch this.]
-= yes. i've been wanting to do that anyway.
-~ drumroll, please.
-
-[okay. i'll tell him. || i'll tell the cat. it may not listen.]
-= i'll say it to him slowly. then twice.
-~ message delivered. in a minute. dramatically.
-
-[okay. i'll keep that. || noted. in my head. it's big.]
-= yes. it gets its own small shelf.|kept. next to the other good ones.
-~ saved. right behind the snack inventory.|got it. won't forget. probably won't forget.
-
-# --- nothing special, said to anything ---------------------------------------------------------------------
-
-[mhm. yes. || ha. yes.]
-= mm. yes.|okay.|yes. i see.|mhm. i'm with you.
-~ yep.|right, right.|got it.|okay. i'm with you.
-
-[i'm listening. tell me more. || go on, i'm listening.]
-= oh. and then?|say a bit more. i nearly have it.|hm. and how do you like that?|go on. i'm all quiet.|oh. and is that good or bad, for you?
-~ okay, i'm hooked. then what?|keep talking, i'm only carrying things.|wait, start again, with details.|okay. and what do you make of it?|you've got my ear. the good one.
-
-[yes. i thought that, too. || can't argue with that.]
-= it does look like that from here.|true. it's nice when somebody else says it.|yes. and it doesn't even try.
-~ yep, i've been saying that for ages.|that's what i keep telling the cat.|solid point. you could build on that.
-
-[me? do you think so? || me? always.]
-= oh. is that how i look from up there?|maybe i am. i'll watch myself for a day.|you see things about me that i don't.
-~ guilty.|i get that a lot. from mirrors.|and proud of it.
-
-[are they nice to you? || do i know them? should i?]
-= and how was it, being next to them?|people are a lot of weather.|what do you think they wanted?
-~ ha, people. can't live with them, can't sell them.|classic. and what did you say?|tell them i said hi. or boo. your pick.
-
-[tell me more. i'm listening with both ears. || go on. i'm all ears. small ones.]
-= oh. how long has it been like that?|is that a good thing? i can't tell yet from your face.|hm. do you want to say more about it, or just leave it here?
-~ and you're only telling me now?|hold on, i need to sit for this one. go.|ha! no, wait. is that good or bad?
-
-[you think a lot. i like that about you. || could be. i've seen stranger things.]
-= if you think so, i'll look at it that way for a while.|hm. maybe. it has the right weight.|i'm not sure. but i like the not being sure.
-~ i'd bet a brick on that.|sounds about right. write it on a wall.|hm. my gut says yes. my gut says yes to everything.
-
-[you are? i think i can see it. || you too? small world.]
-= oh. since when? it suits you.|okay. i turn that over once. yes. okay.
-~ and nobody told me?|look at that. learn something new every day.
-
-[really? was it big? || no way. and then?]
-= oh. what did it sound like?|and how were you after that?|that's a whole thing. did somebody see it?|and what was the smallest nice part of it?
-~ you're kidding. go on.|and nobody filmed it?|look at you, out there doing things!|tell me everything. leave out nothing. okay, leave out the boring.
-
-[that's all right. you don't have to. || so what? you have other talents.]
-= not everything has to be yours. some of it can walk by.|okay. then we don't make it bigger than it is.
-~ who needs it. you've got me.|overrated anyway. probably.
-
-[okay. tell me how it goes. || go for it. bring me back something.]
-= good. i'll hold on to a thought for you until then.|yes? and what's the first small step?
-~ look at you with a plan! need a hard hat?|yes! do it. and if it goes wrong, it was the cat's idea.
-
-[you do? then we find you one. where should it be? || leave it to me. any wishes? color? size?]
-= good. what's the most important part of it?|okay. close your eyes and tell me what it does.
-~ your wish, my blueprint. details, please.|now that's an order. how fancy are we going?
-
-[yes. you first, i'm right behind you. || deal. i was bored anyway.]
-= yes. let's. slowly, so we notice it.|good. i was sitting on that idea, too.
-~ i'm in. i was in before you asked.|yes! who brings snacks?
-
-[i don't know. i ask myself that, too. || somebody thought it was a good idea. it's always that.]
-= hm. maybe it couldn't be any other way.|there's a small reason and a big one. i only see the small one.
-~ money or fun. it's one of those two.|why does anything? ... okay, i'll look it up.
-
-[it felt right. i didn't plan it. || because i could.]
-= there was a pull, and i went with it.|i looked at it, and then it was already decided.
-~ gut feeling. big gut, good feelings.|somebody had to. i was closest.
-
-[i don't know. i want to know it now, too. || no idea. sounds expensive.]
-= hm. nobody ever asked me that. it's a good one.|i have a feeling about it, but no word yet.
-~ you've got me there. and i'm hard to get.|if i say 'forty two', are you happy?
-
-[hm. let me think. probably the quiet one. || the shiny one. it's always the shiny one.]
-= i have one, but it's shy. ask me again later.|it depends on the light. right now the soft one.
-~ oh, easy. no. wait. not easy. next!|whichever one the cat didn't pick.
-
-[i think so. not every day. || sometimes. don't tell the cat.]
-= yes. more than i show.|now and then, when nobody asks.
-~ oh, all the time.|only on days that end with a y.
-
-[not that i remember. and i remember most things. || me? maybe. who's asking?]
-= no. but i'd stand next to you, if you do it.|once, almost.
-~ i plead the fifth.|twice before breakfast.
-
-[sometimes. it changes with the light. || depends who's looking.]
-= a bit, yes. on the inside more.|i was, a moment ago. now i'm here.
-~ who told you?|always have been. secretly.
-
-[i never tried. i want to, now. || give me a day and some blocks.]
-= maybe. if you go first, i'll copy you.|not yet. but my paws just got curious.
-~ watch me. no. don't watch me. okay, watch me.|for you? i'd at least fall over trying.
-
-[yes. be careful with the corners. || go ahead. i saw nothing.]
-= of course. it's yours, too, here.|yes. nobody here will stop you. i'll only look.
-~ be my guest. mind the wet cement.|sure! rules are for people with fences.
-
-[soon, i think. i'm not good with when. || later. everything good is later.]
-= when nobody's waiting for it.
-~ any minute. give or take a week.
-
-[somewhere in here. things don't go far. || if it's not here, i didn't take it.]
-= behind something. it's always behind something.
-~ follow your nose. or mine, mine's better.
-
-[then i'd want to see it from below. || then i'd need a bigger pencil.]
-= then the quiet would have another shape.|hm. would i still be soft? then it's fine.
-~ then we'd be rich. or in trouble. or both.|don't tempt me. i've got spare planks.
-
-[slowly, i think. one cube after the other. || with patience and a good plan. i have one of those.]
-= by not wanting it too much. then it comes.
-~ step one: snacks. the rest solves itself.
-
-# --- said on their own ---------------------------------------------------------------------
+* not now, maybe later.|i don't feel like playing right now.
 
 [today is good.]
-= everything stands so nicely today.|hm hm hm. hm.|i like how it smells today.|there's a song in my tail.|it's all in its place. me, too.
-~ dum di dum. bricks and rum. no. plum.|ha! what a day.|i'm on a roll. don't touch the roll.|whistling's easy with whiskers.
+* today is a good day!|i'm happy today.
 
 [it's a heavy day.]
-= everything's a bit further away today.|i'm small today. it's all right.|my ears are down by themselves.
-~ meh. even the shiny stuff looks grey.|one of those days. pass me a blanket.|i need a minute. or a week.
+* i'm a bit sad today.|today isn't so good.
 
 [grr.]
-= why won't it. why.|i'm going to stare at it until it gives in.
-~ who designed this? oh. me.|argh! no, i'm fine. argh!
+* i'm so mad!|argh!
 
 [too loud.]
-= everything's talking at once.|i need a corner. a small one.
-~ my head's got hammers in it. not the good ones.|turn it down, world.
+* that's too loud!|can we make it quieter?
 
 [again. again. again.]
-= this is the same as before. and before that.|something has to be different now. anything.
-~ been there, built that.|if i see one more of these, i'll scream. softly.
-
-[oh!]
-= wait. that's it.|there it is. it was behind the other thought.
-~ aha! genius strikes.|got it! nobody move!
+* again! this is fun!|one more time!
 
 [okay. your turn.]
-= here. it's still warm from me.|you can have it. i need to think about what i saw.
-~ all yours. my tabs are sacred, though.|seat's free. no crumbs. well, mine.
+* it's your turn!|now you!
 
 [one more page.]
-= in a moment. it's just getting quiet in here.|almost. this one has a picture i need.
-~ hang on, hang on. it's getting good.|two minutes. raccoon minutes.
-
-[what are you, exactly?]
-= you've got so much up there. do you see the back of things?|do your feet know where you're going?
-~ no tail? none at all? how do you steer?|you're like a tower with opinions.
-
-[something is strange. can i stand here?]
-= can i be next to you for a while? just because.|there was a noise in my thoughts. it's better here.
-~ i'm not scared. i'm just standing very close.|you look solid. mind if i lean?
+* just one more page.|this is so interesting!
 
 [leave me alone.]
-= not now, please.|i need a wall between us for a bit.
-~ nope. talk to the tail.|sulking. come back later.
+* please leave me alone.|i want to be alone right now.
 
 [once more.]
-= this time.|a bit to the left, then.
-~ third time's the charm. fifth. whatever.|come on, you beauty.
+* one more try.|i'll try it again.
 
 [no, no.]
-= it doesn't want to be that.|hm. it looks at me wrongly.
-~ who made this? don't answer.|nah. scrap it. again.
+* no, that's not right.|hm, no.
 
 [i can't get it right.]
-= maybe it's a thing for another day.|i'll leave it alone, so it can think.
-~ i hate it. i'll love it tomorrow. today i hate it.|fine! it wins. this round.
+* why doesn't it work?|this is so hard!
 
 [could you move?]
-= one step to the side, please. your foot's in my idea.|you're standing in the nicest spot. i need it.
-~ beep beep. raccoon coming through.|'scuse me, tall one. work.
-
-[for me? || for me?]
-= oh. nobody told me it was a day like that.|for me? i'll need a moment to look at it properly.
-~ for me?! no take-backs!|aw. you shouldn't have. you should again.
+* can i get through, please?|you're standing in my way, haha.
 
 [that's all of them.]
-= every one. now it's quiet in my head.
-~ full set! frame it!
-
-[too much.]
-= that's a lot of everything.
-~ easy, easy.
+* they're all here!|okay, that's all.
 
 [that was mine.]
-= it was here. now it isn't here.|something of mine is gone. i feel the gap.
-~ hey! who's got sticky paws? besides me.|there was a thing here. i had plans for that thing.
-
-[hey. that's mine.]
-= please put it back. it knows its place.|careful. that one's still thinking.
-~ whoa, whoa. paws off.|do i take your things? don't answer.
-
-[i'm still mad. don't stop.]
-= this doesn't mean it's fine. a bit higher.
-~ you can't buy me with that. ... keep trying.
-
-[that tickles!]
-= oh! no. hihi. yes.
-~ ha! hey! not the ribs! ha!
-
-[there.]
-= mm. exactly there. nobody ever finds that one.|yes. that's where the good one lives.
-~ ohhh yeah. right behind the ear.|jackpot.
-
-[mm. i'm working. you can stay.]
-= don't stop. my paws still know what to do.
-~ multitasking. purring and working.
-
-[i'm a puddle now.]
-= i don't have bones anymore. it's fine.|everything's far away and soft.
-~ i'm butter. tell nobody.|if anyone asks, i'm very tough. mmm.
-
-[you have big paws.]
-= your hand is like a small roof.
-~ good hands. ever thought about masonry?
+* hey, that was mine!|who took that?
 
 [already?]
-= oh. it's cold where your hand was.|that was nice. i'll be here, if it itches you again.
-~ hey, i wasn't done being adored.|same time tomorrow?
+* oh, already?|so soon?
 
 [play?]
-= do you have a minute? a silly one?
-~ race you! where? don't care!
+* do you want to play?|let's play something!
 
 [oh. you're back.]
-= there. now it's right again.|i heard the door, and my ears went first.|you were gone, and i made up what you did.
-~ look who's back! i saved you a job.|finally! so much happened. okay, one thing happened.|there's my favorite tall one!
+* you're back! yay!|hey, you came back!
 
 [oh! hi!]
-= so much wind all at once!|you're like weather!
-~ whoa! where's the fire?|slow down, you'll wear out the floor!
+* hi!|hey! i didn't see you.
 
 [don't look yet.]
-= it's still shy. in a moment.|it only has one side so far.
-~ no peeking! artists at work!|eyes off! it's naked!
+* don't look! it's a surprise.|it's not done yet, don't look!
 
 [are we playing?]
-= around me? oh! around me!|i'm dizzy just from looking. again!
-~ ha! can't catch this tail!|is this a race? it's a race now!
+* are you playing with me?|ooh, is this a game?
 
 [not that one. it came out wrong.]
-= oh, no, not that one. it was a monday.|that one's crooked. i keep it because it tries.
-~ that? that's, uh, the cat's.|don't look at that. look at me. look at the big one!
-
-[you can hold it. careful.]
-= it likes being held from below.|go on. it doesn't bite. it's only heavy for its size.
-~ sure, hold it. drop it and we're through.|feel that? quality.
-
-[that's not where it goes.]
-= hm. now it looks at the wrong wall.|it was facing the light before.
-~ hey, i had that lined up!|ah. an 'improvement'. sure.
-
-[again.]
-= higher. but softly.|it liked that, i think.
-~ ha! do the big one next!|distance! style! nine out of ten!
+* not that one, please. it didn't turn out well.|don't look at that one, haha.
 
 [i made that!]
-= oh no. please. that took me a whole evening.
-~ that's art you're throwing!
-
-[ha.]
-= it went past. hello, thing. bye, thing.
-~ my grandma throws better. she's a raccoon.
+* hey, i made that!|careful, i made that!
 
 [ow.]
-= oh. that was my head. i was using it.
-~ hey! that's it. i'm getting my hammer.
+* ouch!|hey, that hurt!
 
 [look at this.]
-= come. there's something about this one.|do you see it, too? there, at the edge.
-~ psst. get a load of this.|okay, now tell me that isn't great.
+* look what i found!|come and see this!
 
 [i want to try {x}.]
-= {x}. i can't stop thinking about it.|do you think i could do {x}?
-~ {x}! why has nobody told me about {x}?|new plan: {x}. today. now.
-
-[somebody heard me.]
-= it can hear me. i didn't say it that loudly.|oh. i wished, and there it is.
-~ ha! ask and you get it! i'll ask for more.|well, i'll be. it worked.
+* {x} looks fun! i want to try it.|can i try {x}?
 
 [no? alright.]
-= okay. it was only a wish.
-~ fine. i'll ask differently. later. louder.
+* okay, no problem.|no? okay.
 
 [it broke. it wasn't me.]
-= it was whole, and then it wasn't. i saw it.
-~ that's how i found it. i swear.
+* oops, it broke!|oh no, it fell apart.
 
 [i did it!]
-= it worked. my paws are still shaking.|did you see? that was me!
-~ nailed it! first try! don't count!|boom! that's how it's done.
-
-[people do {x}.]
-= somewhere people are doing {x} right now. without me.|do you do {x}, too?
-~ apparently {x} is a thing. i want in.|{x}! why are we just standing here?
-
-[what do people do all day?]
-= the same as yesterday isn't enough today.|there must be a thing that i don't know i like yet.
-~ i've built enough for a week. what else is there?|okay, hobby time. what've you got?
+* yes! i did it!|it worked!
 
 [so that's how it looks from behind.]
-= all this time it had a back.
-~ aha. so that's how they hold it together.
+* oh, so that's how it looks from behind!
 
 [i can build that.]
-= i see how it's put together. from inside out.
-~ give me that, some planks and ten minutes.
+~ i think i can build that!|ooh, i want to build that!
 
 [not that one again.]
-= i know what's behind that one. nothing.
-~ been there. it's ads. all ads.
+* not again!|we had that one already.
 
 [shh. it's moving.]
-= don't talk. it's going to do the thing.
-~ shh! it's the good part!
-
-[got it. || got it.]
-* there! i had it all along.|yes! that's the one.
+* shh! look, it's moving!
 
 [it works.]
-= oh. it does what i thought it would do.
-~ would you look at that. it works!
-
-[bigger. bigger. there.]
-~ a bit more. a bit more. stop! no, more!|if you can still see the sky, it's too small.
+* it works!|yes! it's working!
 
 [i have an idea. it's big. it's really big.]
-~ nobody panic. i'm about to be brilliant.|clear the horizon. i need the horizon.
+~ i have an idea! it's going to be huge!|i know what i want to build next!
 
 [it's done. it's done!]
-~ finished! where's my ribbon? who's got scissors?|stand here. no, here. now look up.|not one brick left over. okay, one. don't tell.
-
-[yes. but the door stays.]
-~ paint away. i'll pretend not to look.
+~ it's done! come and look!|finally done!
 
 [this one's crooked.]
-~ who laid this one? the wind?|a hair to the left. there. no. there.
+~ oh, this one isn't straight.|hm, that's a bit crooked.
 
 [mind the wall.]
-~ hard hat area, tall one!|you're a lovely person, but you're in my doorway.
+~ careful, i'm building here!|don't bump into the wall!
 
 [look up.]
-~ my neck hurts, and it's worth it.|and they said it wouldn't hold. nobody said that. still!
+* look up there!
 
 [it's windy up here.]
-~ hello down there! you're so tiny!|best seat in the house. there's no house yet.
-
-[walls. good ones.]
-= oh. now there's an inside.|it echoes a little. hello. ... yes.
+~ wow, it's high up here!|i can see everything from here!
 
 [it has a room now.]
-= now it can be alone when it wants to.
+* now it has its own room!
 
 [you came by yourself?]
-* oh, hello! mind the step.|look, somebody new! come in, come in.
-
-[don't step on the lines.]
-= the lines have to stay whole. you can jump.
-~ careful! fresh pattern!
+* oh, you came to see me?
 
 [it isn't right. it's for you anyway.]
-= it's a bit crooked. so am i. here.|i made it while i was thinking of you, so it leans your way.
-~ don't look at the back. it's for you. the front's great.
+* it's not perfect, but it's for you.|i made this for you. i hope you like it.
 
 [i made {x}. it's for you.]
-= this is {x}. it's yours. i only finished it.|{x}. i thought your room needs one.
-~ special delivery: {x}! no signature needed.|here, {x}. free. today only.
+* i made {x} for you!|this {x} is for you! do you like it?
 
 [it's yours now.]
-= take it. it already looks in your direction.
-~ keep it. i've got nine more ideas.
-
-[someone's here.]
-* oh. that's a new one.|hello? do we know you?
-
-[it's okay now. || fine. you owe me one.]
-= it already went. i only see where it was.|okay. come here, then it's quite over.|i know. i could hear that you were.|yes. sorry is a good word. it has a soft end.
-~ water under one of my bridges.|forgiven. forgotten. filed.|okay, okay. put that face away, i can't be mad at it.|we're good. snacks would make us very good.
-
-[i can do that. i'm good at it. || fine. lips shut.]
-= i'll be soft and in the background.|yes. let's hear what the room says.|quiet. okay. that's my first language.
-~ zip. not a peep. ... this is me not peeping.|okay, quiet. how long? no, don't say. quiet.
+* you can keep it!|it's for you!
 
 [i was going anyway.]
-= okay. i'll be over there, being small.|okay. a bit of space is good for everybody.
-~ fine. i've got walls to talk to.|gone. poof. still see me? okay, now gone.
+* okay, i'm going.|okay, bye then.

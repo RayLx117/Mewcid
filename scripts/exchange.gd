@@ -169,44 +169,44 @@ func reason() -> String:
 	var name := World.name_of(_m.job) if _m.job.has("recipe") else ""
 	if refused != "":
 		if f.you.hurt > 0.3:
-			return "you hurt me before. i still have that."
+			return "because you hurt me before."
 		if refused == "sleep":
-			return "i'm not tired. that's all."
+			return "i'm just not tired."
 		if f.now.energy < -0.4:
-			return "i'm tired. it isn't you."
-		return "i have %s in my head. there's no room now." % Cards.a(name) if name != "" else ("i didn't feel like it. that's a reason, too." if cat else "you didn't offer anything.")
+			return "because i'm tired. it's not because of you."
+		return "i'm thinking about %s right now." % Cards.a(name) if name != "" else "i just didn't feel like it."
 	if about == "" and kind == "doing":
 		return _of_the_job()
 	if kind != "how" and not _m.smalltalk.before in ["", "remark", "telling"]: # why it thinks so
-		return f.pick("i can't say it better. it sits low in my belly, and it's sure.|because of how it feels when i think of it. round.|i looked at it for a long time. then it was so.|i don't know why. it was in me already when i looked." if cat else "gut feeling. and it's a big gut.|because i'm me. it's a full-time job.|experience. and a bit of making it up.|why? good question. bad timing. i don't know.")
+		return f.pick("i don't know. i just think so.|it's just a feeling.|hm, good question. i just like it that way.")
 	if about == "" or kind == "how":
 		var felt := _of_the_mood()
 		return felt if felt != "" else _of_the_job()
 	if kind == "recall":
-		return "you said it %s. i kept it." % YourWords.day_words(int(_m._with_you.heard.talks.get(about, {}).get("before", Days.day_number() - 1)))
+		return "you told me %s. i remembered it." % YourWords.day_words(int(_m._with_you.heard.talks.get(about, {}).get("before", Days.day_number() - 1)))
 	if asked == "what is":
-		return "because you said it, and i didn't know it." if cat else "a word i don't have is a word i need."
+		return "because i didn't know that word."
 	if kind == "told" or kind == "what is":
 		var more := next_line()
-		return "i don't know why. but it also says: " + more if more != "" and more.length() < 48 else (more if more != "" else "it didn't say why. i looked for that.")
+		return "i don't know why. but i also read this: " + more if more != "" and more.length() < 42 else (more if more != "" else "it didn't say why.")
 	var s: Dictionary = f.subjects.get(about, {})
 	if s.has("from") and s.from != about:
-		return "%s started it. one thing led to another." % Cards.the(s.from)
+		return "it started with %s. then i kept reading." % Cards.the(s.from)
 	if s.get("fondness", 0.0) < -0.3:
-		return "i made one. it came out wrong. now i see that every time." if s.get("made", 0) > 0 else "they feel wrong. i can't say it better."
+		return "i made one, and it didn't turn out well." if s.get("made", 0) > 0 else "i just don't like them."
 	if s.get("made", 0) > 1:
-		return "i made %d by now. none of them is quite it." % int(s.made)
+		return "i already made %d, and i want to make a better one." % int(s.made)
 	var line := next_line()
 	if line != "":
 		return line
 	if deed == "make":
-		return "you asked. and now i want to see it, too." if cat else "why not? i have paws."
-	return "i don't know. i looked inside. it's just there." if cat else "does it need a why? fine. it's fun."
+		return "because you asked. and i want to see it, too."
+	return "i don't know. i just like it.|because it's fun!"
 
 
 func _of_the_job() -> String:
 	var why := first_part(str(_m.job.get("why", ""))) if _m.job.has("recipe") else ""
-	return why if why != "" else ("it was in my head. now it's out here." if _m.whose == "cat" else "my paws started. i only watch.")
+	return why if why != "" else "i had the idea, so i made it."
 
 
 ## The last thing it wrote down while it felt like this.
@@ -293,39 +293,39 @@ func by_instinct(meant: Dictionary, will: String) -> Array:
 				var row := _m.smalltalk.answer(_m.smalltalk.by_kind(_m.smalltalk.before))
 				if row[0] != "" and row[0] != says:
 					return [row[0], row[1]]
-			return ["that's all i have in my head. i'll go and read more.|that was all. i'll look again." if cat else "that's all you get for now. i'll dig deeper.", "plain"]
+			return ["that's all i know. i can read more about it.|that was all. do you want me to look it up?", "plain"]
 		"really":
 			if told > 0:
-				return ["yes. it stood there. i read it twice.|yes. i didn't make that up." if cat else "would i lie? don't answer that.|cross my tail.", "plain"]
-			return ["yes.|i think so.|mhm." if cat else "yes, yes.|sure as pebbles.", "plain"]
-		"too": return ["then we're two.|good. that's good.|i thought so." if cat else "knew it.|good taste. i get the bigger half.", "happy"]
+				return ["yes, really! i read it.|yes! you can look it up.", "plain"]
+			return ["yes, really.|yes! i mean it.", "plain"]
+		"too": return ["yay, me too!|cool, then we both do.", "happy"]
 		"no":
 			if asked == "still":
-				return ["okay. things go away.|then i'll think about it for both of us." if cat else "no? more for me.|your loss. i kept a good one.", "plain"]
+				return ["oh, okay. that's fine.", "plain"]
 			if asked == "what is":
-				return ["okay. i'll look myself." if cat else "fine. keep your secret. i have a computer.", "plain"]
+				return ["okay. then i'll look it up.", "plain"]
 			if not _m.refer.waited_for().is_empty() or says.contains("?"):
-				return ["okay. then not.|no. all right.|then we leave it how it is." if cat else "fine, fine.|suit yourself.|okay, forget i asked.", "plain"]
-			return ["no? okay. i still do.|we don't have to like the same." if about != "" and cat else ("no? hm. think again.|more for me, then." if about != "" else "okay.|no what?"), "plain"]
+				return ["okay, no problem.|okay, then not.", "plain"]
+			return ["oh, okay. why not?|that's okay." if about != "" else "okay.|oh, okay.", "plain"]
 		"yes":
 			if asked == "still":
-				return ["good. me too.|then it's not only in my head." if cat else "ha. i knew it. me too.|good. then we should get one.", "happy"]
-			return ["okay.|good." if cat else "good. good.|deal.", "plain"]
+				return ["cool, me too!", "happy"]
+			return ["okay!|good.|nice.", "plain"]
 		"no idea":
-			return ["then nobody here knows. i'll look." if cat else "you don't know your own word? i'll find out.", "idea"] if will == "look up" else ["okay. it's all right not to know." if cat else "me neither. nice, isn't it?", "plain"]
+			return ["me neither. i'll look it up!", "idea"] if will == "look up" else ["that's okay. i don't know, either.", "plain"]
 		"explains":
 			var like := Cards.a(meant.like)
-			return ["%s is like %s. okay. i can see it now." % [meant.about, like] if cat else "like %s? that i can work with." % like, "idea"] if will == "make" else ["like %s? hm. i'll look, to be sure." % like, "idea"]
+			return ["oh, like %s! okay, i get it." % like, "idea"] if will == "make" else ["like %s? okay, i'll look it up." % like, "idea"]
 		"change":
 			if about == "" and _m.refer.now_it() == "" and _m.refer.waited_for().is_empty():
-				return ["make what %s? say the name, or show me.|which one should be %s? i don't want to do it to the wrong one." % [meant.word, meant.word] if cat else "%s, sure. which one, though?|make what, exactly, %s? i do things, i don't read minds. much." % [meant.word, meant.word], "idea"]
+				return ["which one should be %s?|%s? okay, but which one?" % [meant.word, meant.word], "idea"]
 			if will == "make":
-				return ["%s. okay. i can see it.|%s. that's better, yes." % [meant.word, meant.word] if cat else "%s? deal.|%s. fine. costs extra.|%s! now it's getting good." % [meant.word, meant.word, meant.word], "idea"]
-			return ["%s %s. hm. i'd have to think about that." % [meant.word, Cards.plural(about)] if cat else "%s? do i look like a shop?" % meant.word, "plain"]
-		"please": return ["okay. because you said please." if cat else "say it again. fine. fine.", "happy"] if will != "nothing" else ["not now. it isn't you." if cat else "nice word. still no.", "plain"]
+				return ["%s? okay, i'll do that!|okay, %s it is." % [meant.word, meant.word], "idea"]
+			return ["%s? hm, i don't want to change it right now." % meant.word, "plain"]
+		"please": return ["okay, okay!|okay, because you said please.", "happy"] if will != "nothing" else ["sorry, not now.", "plain"]
 		"listens":
 			var word: String = meant.get("word", "")
-			return ["%s. yes.|%s? i'll think about that." % [word, word] if cat else "%s? go on.|%s, huh. says who?" % [word, word], "plain"] if word != "" else ["mhm.|i'm listening." if cat else "and?|go on.", "plain"]
+			return ["yeah, %s!|really? why?" % word, "plain"] if word != "" else ["okay. and then?|really? tell me more.", "plain"]
 	return []
 
 

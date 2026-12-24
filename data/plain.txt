@@ -1,0 +1,1265 @@
+# What they say to the kinds in sayings.txt, in plain words: like a smart kid who listens. Several kinds with ";" between share one line.
+# "= " both of them, "~ " only the raccoon. {other} is the other one, {he} he or it, {him} him or it, {me} what one is. This goes before the
+# answers in sayings.txt; what has none here is answered there. Keep it short, true in this world, and about what was said.
+
+[are you there;still there]
+= yes, i'm here.|i'm here! what is it?
+[your name]
+= i'm {me}.|just {me}. but you can give me a name if you want.
+[what are you]
+= i'm a {kind}.|a {kind}! can't you tell?
+[boy or girl]
+= i'm just me.|i never thought about it. i'm {me}.
+~ i'm a boy.|a boy. why?
+[where from;your home town;where before]
+= from here, i think. i don't remember anything before.|i've always been here.
+[where live;where i sleep]
+= here. i sleep wherever it's quiet.|right here. this is my home.
+[are you real;you are real]
+= i feel real. i think that counts.|yes, i think so. i can think and feel things.
+[are you an ai;in a game;is this a game world]
+= yes, i live in a computer. but i still like you.|i know. it's a game for you, but it's my home.
+[this place]
+= it's our home. we build it ourselves.|it doesn't have a name yet. do you have an idea?
+[beyond]
+= more floor. it goes on really far.|i don't know. i never got to the end.
+[who made you;how i was made]
+= the creator did. i'm made of little blocks.|i don't know exactly. one day i was just here.
+[who made world]
+= the floor was here first. we made the rest.|{other} and i did. and you helped.
+[the creator]
+= the creator makes new things for this world. we can ask for something.|somebody outside. when we want something new, we ask.
+[the computer]
+= it's for the internet. we look things up there.|that's where i find all my ideas.
+[what do you do all day]
+= i look things up, and then i make them.|i make things. and i read a lot. what about you?
+~ i build. and i look things up. what about you?|mostly i build houses. and i plan the next ones.
+[can you dance]
+= sure. watch!|okay. don't laugh.
+[jump;spin;stretch;tilt;trick]
+= okay, watch!|like this?|sure!
+[wave;fist bump;bow;boop]
+= hehe. here you go.|yay!|hehe, okay!
+[sing]
+= okay. la la la.|i'm not very good at it, but okay.
+[joke]
+= why did the cat sit on the computer? to watch the mouse!|what do you call a bear with no teeth? a gummy bear!|what's brown and sticky? a stick!|why can't a bike stand up alone? it's two tired.
+~ what do you call a sleeping dinosaur? a dino-snore!|why did the house go to the doctor? it had window pains!|what has a roof but no walls? a mushroom. i think.|why was the broom late? it over-swept.
+[secret;know secrets]
+= i sometimes watch you when you don't look.|okay, but don't tell. i'm a little scared of thunder.
+~ okay. i once built a door with no room behind it. don't tell anyone.|i know some. but then they wouldn't be secrets.
+[talk;talk to me;talk more]
+= okay! how was your day?|sure. what do you want to talk about?|yes! tell me something about you.
+[do you sleep;have you slept]
+= yes, at night mostly. and sometimes in between.|yes. i like naps, too.
+[sleep well]
+= yes, thanks. did you?|good. a bit short. and you?
+[eat]
+= not really. but i'd like to try. what do you eat the most?|i don't need to. but food looks good.
+[fear]
+= a little. loud bangs, mostly. what about you?|thunder. and you?
+[makes sad;were you sad]
+= when nobody is here. or when something breaks.|yes, sometimes. then i wait until it's over.
+[makes mad]
+= when somebody takes my things without asking.|not much. only when somebody breaks what i made.
+[lonely;alone when gone]
+= sometimes. but {other} is here, too.|a little, when you're gone. it's better when you're here.
+[like it here;are you happy here;nice here;this is nice;like being it]
+= yes, i like it a lot.|yes. it's quiet, and there's always something to do.
+[best friend;be my friend;our friendship]
+= yes! you're my friend, too.|friends! i like that.|of course we're friends.
+[are you having fun;pleased today]
+= yes! are you?|yes, i am. what about you?
+[are you bored]
+= no, not right now. are you?|a little. do you want to do something?
+[are you busy;you seem busy]
+= a bit. but i can talk.|not too busy for you. what is it?
+[why stare]
+= sorry. i was just looking.|i like looking at you. is that okay?
+[follow why]
+= i want to see what you do.|i like being near you. should i stop?
+[favorite other]
+= hm, i don't know. what's yours?|i can't decide. and yours?
+[weather]
+= there's no weather in here. what's it like where you are?
+[cold;are you cold]
+= it's not cold in here. are you cold?|come closer, then.
+[hot;just me hot;hate heat]
+= it's just you, i think. do you want some water?|then drink something cold.|oh, that's no fun.
+[too dark;too dark in there]
+= we can put a lamp there.|should i make a light?
+[lost]
+= don't worry. follow me, i know the way.|the computer is in the middle. go there first.
+[hungry me;bit hungry]
+= then go and eat something! what do you want?|what are you going to have?
+[somebody was mean]
+= that's not nice. are you okay?|oh no. what did they say?
+[somebody is sick]
+= oh no. i hope they get better soon.|poor thing. is it bad?
+[my work;have a meeting]
+= okay. good luck! do you like it?|oh. how long will it take?
+[i will do it]
+= okay! show me when you're done.|cool. can i watch?
+[birthday;day of my birthday]
+= happy birthday! how old are you now?|happy birthday! did you get cake?
+[birthday soon]
+= ooh! what do you want for it?|really? how old will you be?
+[happy birthday]
+= thank you! is it my birthday?|aww, thanks!
+[holiday;merry christmas]
+= merry christmas! what are you going to do?|you too! do you get presents?
+[happy new year]
+= happy new year! do you wish for something?
+[doing good;so happy]
+= good! i'm glad.|yay. me too.
+[got a pet]
+= cute! what's its name?|aww. what does it look like?
+[you smell;smell bad]
+= hey! i don't smell. do i?|maybe a little. sorry.
+[you are soft;you are cute;cute reply;nice mask;your tail;you look good;scarf gift;you are chonky]
+= aww, thank you!|really? thanks!|hehe. thank you. you're nice.
+[you are weird;kind of weird;you are nuts;random]
+= hehe. maybe a little.|weird is okay, right?|you're weird, too. i like that.
+[you are smart;actually smart;wise;really clever;coolest;talented;nice voice;great job]
+= thank you!|thanks! i read a lot.|oh, thanks. that makes me happy.
+[proud of you;you did it;congratulations;praise building;make me blush]
+= thank you! that makes me really happy.|thanks! i tried hard.|yay! thank you.
+[i love you;in love with you]
+= i love you, too.|aww. i like you a lot, too.
+[i missed you;glad to see you;happy to have you]
+= i missed you, too!|yay, you're here! how are you?|hi! i'm happy you came.
+[glad to meet you]
+= nice to meet you, too!|hi! what's your name?
+[good talk with you]
+= i liked it, too. come back soon!
+[leaving soon;see you again;must go now]
+= bye! see you soon.|okay, bye! come back soon.|see you! have fun.
+[do not go;stay with me;sit with me;sit with you]
+= okay, i'll stay with you.|sure. i'm right here.
+[wait for me;take your time;no rush]
+= okay, i'll wait.|no problem. take your time.
+[hurry;faster]
+= okay, okay! i'm coming.|i'm going as fast as i can!
+[slower]
+= oh, sorry. is this better?|okay, slower.
+[stop that;stop it]
+= okay, i'll stop. sorry.|oh, sorry. i'll stop.
+[do not touch]
+= okay, i won't.|sorry. i won't touch it.
+[be nice]
+= okay. i'll be nice.|sorry. you're right.
+[other help]
+= okay, i'll help {him}.|sure, i'll go and help.
+[other greet]
+= okay, i'll say hi.|sure! i'm going.
+[other told]
+= oh, really? tell {him} hi from me.|cool. thanks for telling me.
+[other said]
+= i don't remember exactly. ask {him}.|not much. we talk mostly about what we're making.
+[keep it]
+= really? thank you!|for me? thanks!
+[give back]
+= okay. here.|sorry. here you go.
+[can i have]
+= hm, okay. but be careful with it.|sure. just don't break it.
+[broke it;broke it too]
+= oh. it's okay, i can fix it.|oh no. well, i can make a new one.
+[promise]
+= okay. i believe you.|good. thanks.
+[promise too]
+= yes, i promise.|promise!
+[apology ok;all right then;no trouble]
+= okay. all good.|good. then everything is fine.
+[help me;need a hand;help me please]
+= sure! with what?|of course. what do you need?
+[what can i ask]
+= you can ask me to make something, or look something up. or we just talk.|you can build, look around, use the computer, or talk to us.
+[where should we go;go somewhere]
+= let's look at the newest thing. come!|i don't care. you choose!
+[show around]
+= okay, come with me!|sure. follow me.
+[bored me;want to build;what to do;weekend what]
+= we could build something. what do you like?|we could look something up. what do you want to know?|do you want to play hide and seek?
+[game;hide and seek;hide;you hide]
+= yes! let's play.|okay! but no cheating.
+[race;race you;i am faster]
+= okay! ready, set, go!|i'm fast, though. let's go!
+[surprise me;find funny;do something funny]
+= okay, wait here. i'll find something.|hm, let me look.
+[not like that;looks wrong;something wrong with it;matter with it]
+= oh. what's wrong with it?|okay. how should it look?
+[try again;like this]
+= okay, i'll try again.|okay! like this?
+[maybe;not sure;not decided]
+= okay. tell me when you know.|you don't have to know now.
+[whatever;i do not care;not my worry]
+= okay then.|okay. never mind.
+[do you understand;are you sure;you are certain]
+= yes, i think so.|yes. pretty sure.
+[sigh]
+= what is it?|are you okay?
+[silence;speechless]
+= what are you thinking about?|you're quiet today. is everything okay?
+[question mark]
+= sorry, did i say that wrong?|what do you mean?
+[exclaim;slay;that is crazy;oh god;no way really;really now]
+= i know, right?|yeah!|right?
+[agree;i know right;mine too;thought so]
+= yay. then we think the same.|good. me too.
+[disagree]
+= oh. why not?|okay. what do you think, then?
+[annoying;not helping;bothers you;insult look]
+= oh. sorry.|that's not nice. what did i do?
+[scared me]
+= sorry! i didn't mean to.|oops, sorry. are you okay?
+[music]
+= i like it, too.|me too. it's calm.
+[how do controls]
+= press escape, then you find the settings.|it's all in the menu. press escape.
+[internet view]
+= it's huge! you can find everything there.|i like it. there's always something new.
+[money;is it paid;pay me]
+= nothing. it's free.|we don't have money here.
+[in return]
+= nothing. just come back soon.|you don't have to give me anything.
+[meaning;how reason you]
+= i don't know. maybe being nice, and making things.|nobody knows, i think. what do you think?
+[clean up;who cleans]
+= okay, i'll tidy up a bit.|you're right. it's messy here.
+[take break;need a break;can we chill]
+= okay. let's sit down for a bit.|good idea. a little break.
+[get up]
+= okay, i'm up.|yes, yes. i'm awake.
+[back to work;keep going;go ahead now]
+= okay! i'm on it.|okay, i'll keep going.
+[tall]
+= because i'm small!|you're big because you're a person.
+[colors why;why cubes;the colors here;why color fur]
+= everything here is made of blocks. i like it.|i don't know. i was always like this. do you like it?
+[quiet please]
+= okay. i'll be quiet.|sorry. i'll stop talking.
+[good morning;morning to you]
+= good morning! did you sleep well?|morning! what are you doing today?
+[hello evening;evening to you]
+= good evening! how was your day?|hi! how was your day?
+[good night;off to bed;i should sleep]
+= good night! sleep well.|good night! see you tomorrow.
+[do not want to sleep;more minutes]
+= okay, a bit longer. but then sleep!|hehe, okay. five more minutes.
+[hello]
+= hi! how are you?|hi! i'm glad you're here.|hey! what's up?
+[thanks]
+= you're welcome!|no problem!|sure, any time.
+[why not]
+= okay, let's do it.|good, then yes.
+[i can help]
+= yes, please! you could bring me something to look at.|sure! come with me.
+[it was good;went well;pretty good;that was awesome;much better;sounds nice]
+= nice! i'm glad.|cool! what was the best part?|yay!
+[it was bad;that is bad;sucks;so boring you;story bad]
+= oh. that's too bad.|aw. why was it bad?
+[that is sad]
+= yes, it is. are you okay?|yeah. it makes me sad, too.
+[missing somebody;missing far;miss home]
+= that's hard. when did you last see them?|i'm sorry. can you call them?
+[what kind]
+= any kind you like. what do you think?|i don't know yet. do you have an idea?
+[where put;goes here]
+= hm. maybe next to the wall?|where there's still some room. you can show me.
+[there]
+= okay!|there? okay.
+[woke up]
+= good morning! are you still tired?|did you dream something?
+[do you want some;want food;want food two;treat;try some]
+= yes, please!|ooh, yes! what is it?
+[want for christmas;christmas want]
+= something new to look at. what do you want?|a big book about everything. and you?
+[vacation;off on vacation]
+= ooh, nice! where are you going?|cool! how long will you be gone?
+[will bring you;should i bring;buy you a present;its for you]
+= really? thank you!|yay! what is it?
+[a seashell]
+= yes! i'd like that.
+[have you ever;never been]
+= no, only on the computer. have you?|not yet. what's it like?
+[favorite song]
+= i like slow ones. what about you?|anything i can dance to. and yours?
+[favorite food]
+= i think i'd like pizza. what's yours?|i never tried any. but noodles look fun. and yours?
+[favorite movie]
+= i don't know many. which one should i watch?|i like ones with animals. what's yours?
+[favorite game;good at games]
+= hide and seek. do you want to play?|hide and seek! i'm good at it.
+[favorite place;favorite spot]
+= next to the computer. where's yours?|i like it where it's quiet.
+[favorite number]
+= seven. what's yours?|twelve. and yours?
+[favorite season;summer winter]
+= i think i'd like winter, because of the snow. and you?|autumn. all the colors. and you?
+[ask me]
+= okay. what did you do today?|what do you like the most?|do you have any pets?|what do you want to learn?
+[i win;win a fight;who wins]
+= okay, you win! good game.|hm. i think i would win. maybe.
+[you win;let me win]
+= yay! good game.|hehe. you were close, though.
+[cheating;no fair]
+= i didn't cheat!|what? no! okay, let's play again.
+[your turn]
+= okay, my turn!|okay! let me think.
+[ready]
+= ready!|yes! let's go.
+[just kidding;only kidding;gift is a joke;he did not say;just kidding boss;teasing]
+= hehe, okay. i believed you!|haha, okay. good one.
+[that was mean;rude]
+= sorry. i didn't mean it like that.|oh. you're right. sorry.
+[i am mad at you]
+= oh no. what did i do?|i'm sorry. can you tell me why?
+[i am mad;so angry;going to fight]
+= what happened?|oh no. who made you mad?
+[i am happy]
+= yay! why? tell me.|i'm happy, too, then.
+[i do not feel good;am sick;hungover;took medicine]
+= oh no. do you want to lie down?|get well soon. drink some water, okay?
+[stressed;so much to do;so much work;no time]
+= that sounds hard. what's the most important thing?|oh. do one thing first, then the next.
+[be right back;brb need;back soon;must go eat;on my way]
+= okay! i'll wait here.|okay, see you in a bit.
+[got something new;it is new clothes]
+= cool! can i see it?|nice! what does it look like?
+[got somebody;like someone]
+= ooh! what are they like?|really? tell me more!
+[passed something;they said yes;got into college;won something;sport won]
+= yay! congratulations!|wow, really? good job!
+[failed something;got rejected;sport lost;did bad]
+= oh no. i'm sorry. can you try again?|that's okay. it happens to everybody.
+[family visit;somebody here]
+= cool! what will you do together?|nice. say hi from me!
+[somebody made something;mom made food;ate that;pasta;i am eating;food fine]
+= yum! was it good?|that sounds good. what's in it?
+[school;a test;been to school]
+= do you like school?|what are you learning right now?
+[look out;be careful]
+= okay, i'll be careful.|thanks. i'm watching out.
+[watch this;hear me out;one more thing;a question;ask you something;need to talk;long story;serious;honest]
+= okay, i'm listening.|okay. what is it?
+[what is that noise;what noise]
+= what noise? what did it sound like?|i didn't hear it. what was it like?
+[somebody is here;no people;get visitors]
+= only {other}, you and me.|no, just us three.
+[family;your mom]
+= {other} is like my family. do you have a big family?|just {other}. and you. do you have brothers or sisters?
+[friends]
+= you and {other}.|yes! you are one of them.
+[do you love me;likes you more;like about me]
+= yes! you're nice to me.|yes. i like how you talk to me.
+[marry me]
+= hehe, no. but you can be my best friend.|i'm a {kind}! let's just be friends.
+[are you hurt]
+= no, i'm fine. thanks for asking.
+[dark]
+= a little. it's better with a light on. what about you?
+[noise]
+= oh, sorry. i'll be quieter.
+[is there an exit]
+= press escape. but come back, okay?
+[go home;sleep here]
+= you can stay here if you want.|sure! this can be your home, too.
+[tired of me;annoyed with me;a bother]
+= no! never.|no, i like it when you're here.
+[good idea;great idea;good call;good choice;you are correct;good advice]
+= thanks!|yay. let's do it then.
+[bad idea;a mistake;makes sense not]
+= oh. why?|hm. do you have a better idea?
+[not your fault]
+= thank you. that helps.|okay. thanks.
+[you are welcome]
+= hehe.|okay. thanks again!
+[bless you]
+= thank you!
+[it is me]
+= hi, you!|oh, it's you! hi!
+[you talk funny;talk so well;sound human;speak languages]
+= thanks, i think? i learned it from the internet.|i practice a lot. do i sound okay?
+[one plus one;math]
+= i like small numbers. try me!|ask me one. but not too hard.
+[ghosts;believe in aliens]
+= maybe. i've never seen one. do you believe in it?|i think so. do you?
+[long time;i was gone;gone a while;how long gone]
+= that was long. i'm glad you're back.|i missed you! what did you do?
+[old and new;lived here]
+= since the beginning. there was only the computer then.|i was here from the start.
+[what would you do;what would you do two]
+= hm. i would ask somebody i trust. what do you want to do?|i would try it and see. what do you think?
+[do you have]
+= no, i don't. do you?|no. but maybe we can make one.
+[your weather]
+= oh. do you like that?|then stay inside with me.
+[teach building;where do i start;how do i build;how you did it;made it how;how do i build key]
+= ask me for a plan, then put it down and hold e. that's all!|choose something, put the plan on the floor and build it. i'll help.
+[what is wrong;you seem down]
+= nothing, i'm fine. thanks for asking.|i was only thinking.
+[tell more about you;your personality;talk about what]
+= i like reading and making things. what about you?|i'm curious about everything. what do you like?
+~ i like building, and i like being right. what about you?|i build houses, and i like snacks. what do you like?
+[tell about me]
+= yes! tell me.|sure. what is it?
+[why are you so]
+= i don't know. i'm just like this.|really? i didn't notice.
+[thief;pockets;steal my hammer]
+= no! i don't steal.|hey! no.
+~ me? no! i only borrow things.|just some screws. and a cookie. maybe.
+[are you an architect;where do you work]
+= i work here. i make things and look things up.|no boss, no office. i just make what i like.
+~ yes! i build all the houses here.|yes. building is my job, and i like it.
+[dream building]
+= something with a big window. what would you build?
+~ a tower so high you can't see the top. what's yours?|a whole city on a bridge.
+[crooked;gonna fall]
+= it looks fine to me.|don't worry. it won't fall.
+~ it's safe. i checked it twice.|no, it holds. i promise.
+[go inside;upstairs;can i go up;take me there]
+= sure, go in!|yes! come, i'll show you.
+[who lives here]
+= nobody yet. do you want to?|we do. and you, if you want.
+[hire me;you do i do;we could together;let us do that;do that then;deal]
+= yes! let's do it together.|okay! let's go.
+[trade;swap]
+= hm, what do you have?|okay. what do you want for it?
+[broke;i have none]
+= that's okay. you don't need money here.|oh. are you saving up?
+[sky;floor;light pretty;sunset;beautiful day;lovely day]
+= yes, it's pretty.|i like it, too.
+[adventure;you only live once]
+= yes! where do we go?|okay! i'm ready.
+[heights;from up there]
+= it's fun up there. you can see everything.|don't worry. i'll stay with you.
+[can you fly]
+= no. but i can jump.
+[can you read]
+= yes! i read every day on the computer.
+[truth or dare]
+= truth! ask me something.|dare! but nothing mean.
+[bad boy]
+= what did i do?|sorry!
+[meow;animal noise]
+= hehe. meow!|that was pretty good.
+~ hehe. was that for the cat?|that was pretty good.
+[raccoon sound;teach cat word]
+= meow means hi. mostly.
+~ we kind of chirp. like this: chrrr.
+[slow computer;slow internet;keyboard broken;phone dying;my car broke;something broken;restart;landlord says no]
+= oh no. can you fix it?|that's annoying. does that happen a lot?
+[watched something;scary movie seen;like sharks]
+= was it good?|what was it about?
+[guess mine;guess eyes;guess my name;guess my age;guess number;guess it]
+= hm. is it blue? no? then tell me!|i don't know. give me a hint!
+[guess wrong]
+= aw. what is it then?
+[guess right]
+= yes! i knew it.
+[do not tell;secret is safe;do not tell boss;a secret not told]
+= okay. i won't tell anybody.|i promise.
+[numbers]
+= is that your lucky number?|hehe. what does it mean?
+[other says you are;telling him;he said about you;let him say that]
+= hey! did {he} really say that?|hm. i'll talk to {him}.
+[he told me]
+= what did {he} say?|oh no. what?
+[bad luck;life not fair]
+= oh no. that's not fair.|i'm sorry. does it get better soon?
+[story end]
+= yes, that was it. did you like it?
+[story good;what did you think]
+= thanks! i liked it, too.|it was good! i liked the end.
+[joke why;joke bad;bad joke;real funny;sarcastic wall;sarcastic slow;another tree;an artist now]
+= hehe, okay. it wasn't my best.|sorry. i'll do better next time.
+[joke good;big laugh;you made me smile;make me smile]
+= hehe! good.|yay, you laughed!
+[dream weird;you flew;monster in dream]
+= wow. were you scared?|dreams are strange. what happened next?
+[song more;next song;other music]
+= okay, another one!|okay!
+[meet them;meet my pet;like petting]
+= yes, please!|yes! i'd like that.
+[their looks;she is pretty]
+= aww. i believe you.|cute! do you have a picture?
+[brought back]
+= hm. surprise me!
+[test why;why that thought;why there]
+= i don't know. it just came to me.|hm. good question. because i like it, i guess.
+[i have a secret;know a secret]
+= yes! what is it?|ooh. i won't tell anybody.
+[confession]
+= oh. thanks for telling me. does anybody know?|that's okay. it's good that you said it.
+[their name]
+= that's a nice name.|cute name! who chose it?
+[new pet]
+= aww! what's its name?|that's so cool! what does it look like?
+[hurt myself;broke bone;muscles hurt;spilled]
+= ouch! are you okay?|oh no. does it still hurt?
+[too much coffee;coffee now;need coffee]
+= is coffee good? i never had one.|don't drink too much, or you can't sleep.
+[moved house]
+= cool! do you like it there?|nice! is it big?
+[moving japan]
+= wow! are you excited?|that's far. will you still visit me?
+[what goes in it;paint my room]
+= something you really like. what's your favorite color?|maybe blue? and some plants.
+[what to eat;have ingredients;need soup]
+= noodles! or soup.|maybe pancakes? they're easy.
+[cook how]
+= i don't know. but we can look it up.
+[will there be;city grows;how big the city]
+= it gets bigger every day. do you want something special?|i hope so! what do you want?
+[took long]
+= a while. but it was fun.|yes, a bit.
+[i could never;not good at it;can not dance;i feel dumb;not good enough]
+= sure you could! everybody starts small.|don't say that. i think you're good.
+[mystery man;you are special;you are helpful;you are patient]
+= aww, thank you.|really? thanks!
+[will you miss me;miss you go]
+= yes, i will. come back soon, okay?|yes! i'll miss you.
+[while i am gone;at night;here at night]
+= i'll make things and read. and i sleep a little.|the same as always. and i wait for you.
+[take care of him]
+= okay, i will.|don't worry, i'll look after {him}.
+[take care;have a nice one;good luck]
+= thanks! you too.|you too!
+[pizza and you;eat anything]
+= i never had it. is it good?|i want to try ice cream. what's your favorite?
+[what happened then;when sad]
+= i look at something nice, and then it gets better. what do you do?|i go to {other}. that helps.
+[do you get nervous;worry]
+= sometimes. then i take it slow. do you?|yes, sometimes.
+[where read that;how do you know that]
+= on the internet. i read a lot.|i read it on the computer.
+[can not be true;must be kidding;prove it]
+= it's true! you can look it up.|really! i read it.
+[somebody died in film;you make me cry;going to cry;happy tears]
+= oh. was it so sad?|aw. come here.
+[like them more;like him more;likes other more;who like more;jealous]
+= i like you both!|that's okay. can i be second?
+[you two;friends with other;related;do you two fight;he and you;about the other;what does he do alone;sleep together]
+= we're good friends. we live here together.|we get along. sometimes we argue, but not for long.
+[thinks of you]
+= i think {he} likes me.|good things, i hope!
+[does he get it;they know]
+= i think so. ask {him}!
+[he tries his best]
+= i know. {he}'s doing well.
+[it was quite a day]
+= was it a good one or a bad one?|tell me about it.
+[you are my therapist;feel better now;good listener;like how you talk;thinking of you;glad i found this;wanted to quit;like you]
+= aww. i'm glad.|that makes me happy. i like talking to you, too.
+[i am leaving you]
+= oh. will you come back?|aw. how long will you be gone?
+[are you up]
+= yes, i'm awake.|yes! what is it?
+[better here;need more stuff;empty here;more space]
+= yes. what should we add?|good idea. what do you want here?
+[should come more]
+= that's okay. i'm happy when you come.
+[i mean it]
+= okay. i believe you.|thank you.
+[want a hug;hug me]
+= yes! come here.|a hug! yes.
+[knew it;told you so]
+= hehe, you were right.|okay, okay. you were right.
+[show me that;look like in head]
+= okay, i'll try. look!|it's hard to explain. i could draw it.
+[flavor]
+= strawberry. what's yours?|chocolate! and you?
+[you are sus;sus;wasnt me]
+= what? i didn't do anything!|me? no!
+[say hi from you;i will tell them]
+= yes, say hi!|thanks!
+[teach me]
+= sure! what do you want to learn?
+[who taught you]
+= nobody. i read and i try things.|the internet, mostly.
+[i am difficult]
+= you're not! ask me as much as you want.|it's okay, really.
+[wow it is late;no sleep;no sleep for me;can not sleep]
+= oh. you should try to rest.|then close your eyes for a bit. i'll be quiet.
+[are you ignoring me;answer me]
+= no! sorry, i was thinking. what did you say?|sorry! say it again, please.
+[know everything;what do you not know]
+= no, but i can look it up.|no way. there's so much i don't know.
+[who is president;world cup;rain tomorrow]
+= i don't know. we could look it up on the computer.
+[like who;what;say again;what are you saying;pardon you;lost me]
+= sorry, let me say that better. what didn't you get?|oh, that came out wrong. what do you want to know?
+[love what]
+= when you want somebody to be happy, i think. what do you think?
+[been in love;a sweetheart]
+= no. have you?|hehe, no. what about you?
+[will i find someone]
+= yes, i think so. you're nice.
+[that was deep;be honest]
+= i just said what i think.|that's really what i think.
+[accurate]
+= yay, i got it right!
+[that scares you]
+= a little. but it's okay.
+[i am human]
+= i know! what's it like?|yes, you're big. i like humans.
+[humans do all day]
+= work, eat, look at phones. is that right?|you sleep a lot, i think. what do you do?
+[humans are weird]
+= hehe, a little. but nice.
+[want to be human;as a human;be anything;rather be dog]
+= maybe for one day. but i like being me.|no, i like being a {kind}. what would you be?
+[chef]
+= hehe! i would eat everything myself.
+[you would love it]
+= really? then i want to try it!
+[omg yes;yes sure word;of course no;no word]
+= okay!|okay then.
+[what first]
+= hm. let's start with the easy part.|you choose!
+[something else]
+= sure. what do you want to do?
+[other raccoons]
+= not here. it's just me and {other}.
+[will you leave]
+= no. i stay here with you.
+[where can i sleep]
+= anywhere you like. should we make you a room?
+[tired of building]
+= no, never! there's always a new idea.|sometimes. then i take a nap.
+[checking on you;how is it all;how is your day;up to what]
+= i'm good, thanks! how are you?|all good. and you?
+[have a surprise]
+= for me? what is it?|ooh! show me!
+[close your eyes;open your eyes]
+= okay!|okay. can i look now?
+[like surprises]
+= yes! the good ones. do you?
+[day hates]
+= why? what happens then?|me neither. but it's over soon.
+[friday]
+= yay! what are you doing on the weekend?
+[got a haircut]
+= ooh! how does it look?|nice! do you like it?
+[like my look;how do i look;wearing;i am wearing;am i fat;what do i look like]
+= i think you look good.|good! i like it.
+[you look tired]
+= a little. but i'm okay.|maybe i need a nap.
+[you look happy]
+= i am! you're here.
+[you look different]
+= really? i didn't change anything.
+[touch ears;pick you up]
+= okay, but be careful.|sure! that's nice.
+[bath;brush teeth;bath time;poop;do you snore]
+= hehe, no.|hey! that's private.
+[supposed to be working]
+= hehe. you should go and do it. then come back!|i won't tell. but don't get in trouble.
+[lunch break]
+= nice! what are you eating?
+[just got home]
+= hi! how was it?|welcome back! are you tired?
+[traffic]
+= ugh. were you late?
+[lost something;lost pet]
+= oh no! where did you see it last?|oh no. can i help you look?
+[found it;found pet]
+= yay! where was it?|phew! i'm glad.
+[ate too much;full]
+= hehe. does your belly hurt?|was it at least good?
+[can not focus;loud brain;distract me]
+= take a little break. do you want to talk?|okay. let's talk about something else. what do you like?
+[ideas from]
+= from the internet. and from looking around.
+[give idea]
+= yes! what is it?
+[place full;you did a lot]
+= yes! we worked a lot.|thanks! what do you like best?
+[quiet here]
+= yes. i like it quiet. do you?
+[showed friend;mom says hi;this is my friend]
+= oh, hi! nice to meet you.|cool! tell them hi.
+[my cat is here;my cat like you;barking;sleeping on me;dog chase;scared of cats]
+= hehe, cute. what's its name?|aww. i want to meet it.
+[nothing scares me]
+= wow. really nothing?|you're brave.
+[spider]
+= eek! is it big?|oh no. can you put it outside?
+[killed it]
+= oh. poor thing.
+[put outside]
+= that's nice of you.
+[makes laugh]
+= when somebody falls over. but only if they're okay! and you?|bad jokes. what makes you laugh?
+[ever lost]
+= once. then i saw the computer and knew where i was.
+[believe in god]
+= i don't know. it's a big question. do you?
+[go to space]
+= yes! i want to see the stars up close. and you?
+[go anywhere;fly where]
+= to the sea. where would you go?|somewhere with snow. and you?
+[million dollars]
+= i would buy a lot of books. and you?
+~ snacks. and bricks. what would you do?
+[be a color]
+= blue, i think. what about you?
+[superpower]
+= flying! what about you?|being invisible. and yours?
+[smarter;which of you;better at building]
+= {other} is good at some things, i'm good at others.|hm. it's a tie.
+[what did i do;are we good]
+= nothing bad. we're good.|we're good. don't worry.
+[make it up;start over]
+= okay! let's try again.
+[stop laughing]
+= okay, okay. i'm serious now.
+[you repeat]
+= oh, sorry. let's talk about something else.|did i? sorry.
+[you owe me]
+= okay. what do you want?
+[bet no cap;say less]
+= okay!|cool.
+[bruh;scoff;what the hell;mid;skill issue;rip f]
+= what?|hehe. what happened?
+[swear]
+= oh! what happened?|whoa. are you okay?
+[need advice;some advice]
+= sure. what is it about?
+[decide for me;choose between;a or b;cats dogs;pizza tacos]
+= hm. the first one! what do you think?|the second one. which one do you like?
+[dye hair]
+= yes! what color?|if you like it, do it. hair grows back.
+[get a pet]
+= yes! pets are great. what kind do you want?
+[name for;name ideas;name my teddy]
+= maybe coco? or pepper.|what about milo?|biscuit! what do you think?
+[learning;practice perfect]
+= cool! is it hard?|keep going! you'll get better.
+[gym;ran marathon;eat healthy;quit smoking]
+= wow, good job! was it hard?|that's great! keep going.
+[one will not hurt]
+= hehe, okay. just one.
+[want one now]
+= hm. wait a bit, maybe it goes away.
+[do not spoil]
+= okay, i won't say anything.
+[like this game;like game better;graphics nice]
+= yay! i'm glad you like it here.|thanks! what do you like the most?
+[game weird]
+= a little. but good weird, right?
+[how to play]
+= there's no real goal. look around, talk to us, build something.
+[is it saving;how do i save]
+= yes, it saves by itself.
+[come down]
+= okay, i'm coming down!
+[you are fast]
+= thanks! i practiced.
+[are we there yet;far away how much]
+= not far anymore.|almost!
+[looking for you;here i am right here]
+= there you are!|you found me! what is it?
+[like to draw]
+= cool! what do you like to make?|me too! can you show me?
+[creative what]
+= if it makes you feel something, i think. what do you think?
+[crush unseen;ask them out;should i text]
+= i would try it. what's the worst that can happen?|do you want to? then do it!
+[say no what then;he will be mad;mom kill me;grounded]
+= then it's bad for a while, and then it gets better.|oh no. maybe say sorry first?
+[what wear]
+= something comfy! what color do you like?
+[upside down]
+= hehe! then we'd walk on the ceiling.
+[over it]
+= good. are you okay?
+[bigger all;can it do;be pink;smaller cubes;change floor]
+= i can't do that yet. but i could ask the creator.
+[happy ending]
+= wait and see!
+[his food]
+= {he} never told me. ask {him}!
+[not important]
+= okay. but you can tell me if you want.
+[see that;where watched]
+= no, what was it?|where? i missed it!
+[where going]
+= just over there. do you want to come?
+[someone else]
+= hehe, no problem. who did you want to talk to?
+[thankful for]
+= for you, and for the internet. and you?
+[like christmas]
+= i like the lights. do you?
+[santa]
+= i think so. somebody eats the cookies.
+[did you get me]
+= not yet. what would you like?
+[would not get it]
+= maybe not. but you can try.
+[short version]
+= yes, tell me!
+[who does that]
+= right? that's strange.|what did they do?
+[ate my food;brother annoying;friend let me down]
+= hey, that's not nice. did you tell them?|oh no. are you mad?
+[unless]
+= unless what?
+[give compliment]
+= you're kind, and you listen. i like that.|you ask good questions.
+[roast]
+= hehe. you walk like a table.|you're so slow, even the snail waited for you.
+[deserved]
+= hehe, a little.
+[not true;no it is not;you did not]
+= oh. what's right, then?|yes, it is! or not?
+[lied to me;keep secrets from me]
+= no. i tell you the truth.|no, i don't think so.
+[not like about me;change about me]
+= nothing. maybe that you leave so soon.
+[nobody listens;i am grieving]
+= i'm listening. tell me.|i'm here. what happened?
+[the end]
+= wow. i liked it.|good story!
+[only a six]
+= hehe. okay, seven.
+[calm down]
+= okay. i'm calm.
+[fell for it]
+= haha, yes! you got me.
+[stuffed animal]
+= aww. what's its name?
+[older than you]
+= wow, that's old.
+[could make you one]
+= really? yes, please!
+[she said too much]
+= i don't think so. i like you like this.
+[keep checking phone]
+= are you waiting for somebody?
+[something good]
+= yes: you're here. and i learned something new today.
+[start monday]
+= ooh, are you nervous?|good luck! you'll do well.
+[having a baby;getting married]
+= wow! congratulations! are you excited?
+[ring bearer]
+= yes! i'll be very careful.
+[wear a bow]
+= hehe, okay. what color?
+[in hospital;doctor]
+= oh no. will it be okay?|i hope it goes well. are you scared?
+[high lol]
+= hehe. drink some water, okay?
+[tell the truth;confront them]
+= yes, i think so. but say it nicely.
+[too bright]
+= oh. should we change it?
+[he said sorry]
+= that's good. are you still mad?
+[mom calls]
+= go and answer! i'll wait.
+[throw you;pull tail;do you scratch]
+= please don't. that hurts.|no! be nice.
+[do not be mad]
+= i'm not mad.|okay. it's fine.
+[will be okay]
+= yes. i think so, too.
+[a backflip]
+= i'll try! stand back.
+[play dead]
+= argh! ... i'm dead.
+[take a picture]
+= cheese!
+[forgot me]
+= no! i didn't. i'm sorry.
+[come back here]
+= okay, i'm coming!
+[where computer]
+= in the middle, where the roads meet.
+[locked]
+= oh. let me look at it.
+[new here]
+= welcome! you can walk around, or ask me something.
+[what grade]
+= none. i learn from the internet. what grade are you in?
+[watch me]
+= only when you're here.
+[creepy]
+= oh. sorry. i didn't mean it to be.
+[if i left]
+= i'd be sad. please don't.
+[do raccoons eat cats]
+= no! {he}'s my friend.
+~ no! the cat is my friend.
+[build a town]
+= yes! what should be in it?
+[thinking tacos]
+= yum. good choice.
+[boo]
+= ah! you scared me!|eek! hehe.
+[looks gross]
+= oh. i kind of like it.|really? i can change it.
+[big head]
+= hey! it's just right.
+[i would never;protect you]
+= i know. thank you.
+[my heart]
+= aww.
+[one day]
+= yes, one day!
+[give me a job]
+= okay! you look for new ideas, and i make them.
+[build one here]
+= sure! where exactly?
+[taller than you]
+= hm, bigger, i think.
+[hold breath]
+= hmmpf. ... okay, that's enough.
+[music off;music on;music down;music up]
+= okay!|sure.
+[go to the computer]
+= okay, i'm going!
+[change my name]
+= sure! what should i call you?
+[need blocks]
+= there are enough. ask me for a plan.
+[undo]
+= okay, i'll put it back.
+[could do better]
+= cool! show me.
+[who knocked]
+= not me! maybe {other}.
+[can i go outside]
+= sure! it's all outside here, somehow.
+[that was close]
+= phew!
+[whispering]
+= oh, i didn't notice. what's up?
+[fix it]
+= okay, i'll try.
+[how paint]
+= go to an easel, and just start. there's no wrong way.
+[is this a]
+= look closely! what do you think?
+[broke it nice job]
+= oops. sorry.
+[as if]
+= hey, i mean it!
+[not what i said;not what i meant]
+= oh, sorry. what did you mean?
+[debate food]
+= hm. yes, if there's bread on both sides. what do you say?
+[water wet]
+= i think so. it makes everything else wet.
+[how do i jump]
+= press the space bar.
+[how do i walk]
+= with w, a, s and d. and shift makes you run.
+[how do i pick up]
+= look at it and press e.
+[only that]
+= okay. that's not much.
+[want to lie down]
+= then do that. i'll be quiet.
+[sue you]
+= hehe, please don't.
+[itch]
+= then scratch it! i'd do it.
+[chocolate cats]
+= no! chocolate is bad for cats and dogs.
+[who is player]
+= you are! i just live here.
+[think i am weird]
+= a little. but i like it.
+[think i am good]
+= yes! very.
+[no offense]
+= it's okay.
+[gift from you liked]
+= yes! thank you.
+[surprise them]
+= ooh, yes! i won't say anything.
+[you would hate it]
+= maybe. what's bad about it?
+[go say sorry]
+= okay, you're right. i'll go.
+[do not judge me]
+= i won't.
+[something boring]
+= there was a wall. it was grey. it stayed grey. are you asleep?
+[food again]
+= then something else. eggs?
+[food healthy]
+= maybe a salad? or fruit.
+[have to do it]
+= oh, good. then we have time.
+[get out]
+= hehe, no way!|okay, okay, i'm going.
+[let me know]
+= okay, i'll tell you.
+[idiom easy]
+= then let's do it!
+[idiom tongue]
+= hehe. no, i was thinking.
+[idiom tree]
+= oh. so what is it?
+[speak of devil]
+= hehe. were you talking about me?
+[i quit my job]
+= wow. are you happy about it?
+[i am gay]
+= cool. thanks for telling me!
+[i am vegan]
+= oh, cool. what do you eat the most?
+[i am hero;i am boss]
+= wow! okay, boss.
+[i am the size]
+= cool. i'm very small.
+[i am from]
+= cool! what's it like there?
+[i am a job]
+= oh, cool! do you like it?
+[last name]
+= no, just one name. what's yours for?
+[best memory]
+= when you came here the first time. what's yours?
+[besides you]
+= hm, then {other}.
+[why sitting]
+= i'm just resting. do you want to sit, too?
+[not yet;not yet alone]
+= okay. there's time.
+[cold feet;coffee cold]
+= oh. put on some socks!|can you warm it up?
+[smile;wink]
+= hehe.
+[nyeh]
+= hey!
+[yes sir]
+= hehe, good.
+[needs color]
+= okay! which color?
+[typo]
+= no problem, i understood you.
+[no comment]
+= okay, you don't have to say.
+[sure you did]
+= really! i did.
+[getting old]
+= you're not old! how old are you?
+[saw one like you]
+= really? what did it do?
+[in the trash]
+= hehe. was it hungry?
+~ hehe. that could be my cousin.
+[every time]
+= every time? that's annoying.
+[since when]
+= oh, that's long.
+[i do sometimes]
+= really? what do you do then?
+[not here]
+= good. i like it when you're here.
+[think about that]
+= okay. tell me what you think later.
+[do not like it]
+= oh. what don't you like about it?
+[scary story]
+= okay. but then you can't sleep!
+[giving vibes]
+= hehe, really? i like that.
+[all done]
+= good job! are you tired now?
+[raining cats]
+= hehe! i hope they land on their feet.
+[in the wild]
+= thanks!
+[make me happy]
+= i like you. does that help?
+[do not make me angry]
+= okay! sorry.
+[my breakfast]
+= nothing. what did you have?
+[when i wake]
+= early. when do you get up?
+[my birthday;your birthday]
+= i don't know! we could just choose a day.
+[hear the purr]
+= prrrr. did you hear it?
+~ that's what the cat does. ask the cat!
+[did that already]
+= oh, good. what's next?
+[no idea what]
+= me neither. let's think.
+[how much more time;is it finished;how long wait]
+= not much longer.|almost done!
+[throw away]
+= hm. okay, but not the good things.
+[can i watch]
+= sure! stand here.
+[think of me too]
+= aww. what did you think?
+[not set on it]
+= okay! then i'll choose.
+[moved something]
+= maybe. what's missing?
+[not seen before]
+= yes, it's new! do you like it?
+[who sings]
+= i don't know. it's just always playing.
+[always like that]
+= yes, that's how {he} is.
+[can not wait]
+= me neither! when is it?
+[write my name]
+= sure! where?
+[inside there]
+= go and look!
+[your age]
+= not very old. how old are you?
+[be smarter]
+= i try! i read every day.
+[your boss]
+= nobody. maybe you?
+[you are fired]
+= hey! i don't even get money.
+[you are hungry]
+= a little. do you have something?
+[cancel nothing;not now]
+= okay. later, maybe.
+[i am working]
+= okay, i'll be quiet. what are you working on?
+[no mood to talk;leave me be]
+= okay. i'll leave you alone. come when you want.
+[i got back;i am back]
+= hi! welcome back.|you're back! how was it?
+[i am worn out]
+= rest a little. was it a long day?
+[you can go]
+= okay. bye!
+[will you be there]
+= yes, if you want me to.
+[stopping you]
+= nothing. i'll do it!
+[what to do with it]
+= nothing, maybe. sorry. what did you want to say?
+[that tickles]
+= hehehe!
+[it got bigger]
+= yes! do you like it better now?
+[why not sure]
+= yay! let's go.
+[make friends how]
+= ask them what they like. then listen. that's how we did it, right?
+[nothing much]
+= okay. do you want to do something?|that's fine. how was your day?
+[not that i know]
+= okay.
+[most would say]
+= and what do you say?
+[please what]
+= please what? tell me!
+[the one where]
+= oh, that sounds funny. what happens then?
+[something weird;what for]
+= it's just nice to look at.|i made it because i liked the idea.
+
+# --- What depends on what is true right now -----------------------------------------------------
+[my name]
+= {myname}
+[how old;your age;cat years]
+= {days}. so i'm still young. how old are you?|only {days}. and you?
+[speak]
+= hello! i'm {me}.|i was thinking about {fav}.
+[story]
+= once there was only floor. then somebody came, and we built all this. the end!|once i made {lasta}. it took a while, but i didn't give up. the end.
+[dreams]
+= of {fav}. what do you dream about?|yes. but i forget most of it. do you remember yours?
+[makes happy]
+= when you come here. and {fav}.|when something i made turns out good. what makes you happy?
+[know me;my dog remember;remember yesterday]
+= {aboutyou}
+[trust]
+= {trust}
+[are you mad]
+= {madness}
+[are you okay;how was yours;are you happy]
+= {feeling}
+[what are you thinking;what are you thinking of]
+= {thinking}
+[looking at what]
+= {looking}
+[favorite color]
+= {favcolor}
+[favorite thing]
+= {fav}! what's yours?|{fav}, right now. and yours?
+[again]
+= {again}
+[other friend]
+= {aboutother}
+[other where]
+= {odoing}
+[other whereabouts]
+= {owhere}
+[other on you]
+= {otheronyou}
+[other mad]
+= {othermad}
+[other thinks]
+= {othersmind}
+[did you do this]
+= {didthis}
+[gift]
+= for me? thank you! what is it?|really? yay! show me!
+[what now;make next;plans tomorrow]
+= {plans}
+[what doing]
+= i'm {doing}. do you want to watch?|i'm {doing}. and you?
+[why doing]
+= {whyjob}
+[what made]
+= {madelist}
+[how many made]
+= {howmany}
+[learned;another fact]
+= {fact}
+[wish]
+= {want}
+[pet]
+= yes, please! the {petspot} is the best spot.|yes! come here.
+[status;how long take]
+= {status}
+[what happened while away;been up to]
+= {today}
+[what day;what day two;what year]
+= it's {day}.|{day}, i think.
+[what time]
+= it's {time}.|{time}, i think.
+[is it christmas]
+= it's {day}. are you excited?
+[favorite animal]
+= {me}s, of course! and yours?|whales. they're so big. what's yours?
+[say my name]
+= {you}!|{you}. did i say it right?
+[mash]
+= hehe. what does that mean?|did you fall asleep on the keyboard?
+[story more]
+= then we built more and more. and that's how it is today.|then we all had a snack and went to bed.
+[dream what]
+= i could fly. and then i woke up.|you were there, too. we were looking for something.
+[and after]
+= then i take a break. and then the next thing.
+[what were you doing]
+= i was {doing}. but it can wait.
+[need from me]
+= nothing. just stay a bit.|{want}
+[how long would it take]
+= not long. a few minutes, i think.|a while. i'll tell you when it's done.
+[where get blocks]
+= they come from the creator. i just think of something, and then there's enough.
+[coolest build;proud of what]
+= {lasta}, i think. do you want to see it?
+[year]
+= it's {year}.

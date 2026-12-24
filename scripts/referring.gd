@@ -422,8 +422,8 @@ func _asks_of_the_order(said: String) -> Dictionary:
 	if looks and not waited_for().is_empty():
 		var one := waited_for()
 		var its := "the " + str(one.about).trim_prefix("the ")
-		var cat_says := "big enough to walk around it. or do you want it bigger?|i only know when i see it stand. do you want it big or small?" if looks.get_string(1) != "" else "i have a picture of it, but the edges are still soft. what do you see?|like %s that lives here. do you want it a special way?" % Cards.a(str(one.about).trim_prefix("the "))
-		var he_says := "how big do you want it? say a word and i add a floor.|big. unless you stop me." if looks.get_string(1) != "" else "like nobody's seen one before. any wishes? now's the time.|%s, but with style. want something special on it?" % its
+		var cat_says := "do you want it big or small?|how big should it be?" if looks.get_string(1) != "" else "i'm not sure yet. how should it look?|like %s, haha! do you want it a special way?" % Cards.a(str(one.about).trim_prefix("the "))
+		var he_says := "how big do you want it?|pretty big! or do you want it small?" if looks.get_string(1) != "" else "i'm not sure yet. do you have an idea?|%s, but a really cool one! do you want something special on it?" % its
 		return {"what": "order", "about": one.about, "says": cat_says if _m.whose == "cat" else he_says, "tone": "idea", "item": {}, "ask": []}
 	var hit := YourWords._has("^(?:so |and |cool |nice |great |ok |hey |well )*(?:(is it|are you|is that|is he) (?:already |all )?(?:done|ready|finished|there|coming|almost done|nearly done|done yet|ready yet|finished yet|there yet)|(?:when|how long|how much longer|how soon) .*(?:it|that|you|he|finish|ready|done|take)\\b.*|did you (?:make|build|finish|start|draw) it(?: yet| already)?|have you (?:made|built|finished|started) (?:it|yet).*|(?:can|could|may) (?:i|we) (?:already |now )?(?:see|visit|look at) (?:it|that)(?: now| yet)?|(where) (?:is it|will it be|(?:will|does|is|would) it (?:go|going|stand|be standing)|it (?:will|goes|is going)|will you (?:put|build|make) it|are you (?:putting|building) it|does it go)|how(?:'s| is) (?:it|that) (?:going|coming(?: along)?)|did you forget(?: it| about it)?)$", said)
 	if hit == null:
@@ -438,14 +438,14 @@ func _asks_of_the_order(said: String) -> Dictionary:
 	var here := YourWords._has("\\bcomputer\\b|\\bnext to\\b|\\bnear\\b|\\bbeside\\b", str(p.words)) != null
 	if hit.get_string(2) == "where":
 		if p.kind == "site":
-			return out.call("follow the stakes and the rope. that's where." if by_me else "where the ropes are. he measured it twice.")
-		return out.call(("where you said. i kept that." if here else "where it has room. do you have a place in mind?") if cat else ("where you said. i wrote it down." if here else "i know a lot that's empty. or do you have a spot in mind?"))
+			return out.call("where the ropes are. do you see them?" if by_me else "where the ropes are. do you see them?")
+		return out.call("right where you said." if here else "where there's room. do you have a place in mind?")
 	match p.kind:
 		"site":
-			return out.call({"survey": "i'm still measuring. measure twice, brag once.", "drawing": "it's on paper. next come the stakes.", "work": "you can see it already. mind the wet parts.", "inspect": "nearly. i'm knocking on the walls.", "open": "done! go in. tell me everything."}.get(p.ref.phase, "nearly.") if by_me else {"survey": "he's measuring. he walks up and down a lot.", "drawing": "he draws it now. he has his tongue out.", "work": "it's growing. you can go and look.", "inspect": "nearly. he's knocking on it.", "open": "yes. he waits for somebody to say something nice."}.get(p.ref.phase, "nearly."))
+			return out.call({"survey": "i'm still measuring.", "drawing": "i'm still drawing the plan.", "work": "i'm building it right now! you can go and look.", "inspect": "almost done! i'm just checking it.", "open": "it's done! go in and look."}.get(p.ref.phase, "nearly.") if by_me else {"survey": "he's still measuring.", "drawing": "he's still drawing the plan.", "work": "he's building it right now. you can go and look.", "inspect": "almost! he's just checking it.", "open": "yes, it's done! go and look."}.get(p.ref.phase, "nearly."))
 		"job":
-			return out.call(("i'm right in the middle of it. look, that's %s." if cat else "that's %s right there. no peeking. okay, peek.") % it if by_me else ("he's at it right now." if cat else "it's at it right now. don't rush it, it gets fluffy."))
-	return out.call(("not yet. i have %s in my head already, though.|soon. %s comes next. i'm still thinking about the middle." if cat else "not yet. %s is on the list, right at the top.|soon. you can't rush %s.") % [it, it] if by_me else ("not yet. he has %s on his list. i'll nudge him." % it if cat else "not yet. it stares at the empty spot first. that's part of it."))
+			return out.call(("i'm making it right now! it's %s." % it) if by_me else ("he's working on it right now." if cat else "the cat's working on it right now."))
+	return out.call("not yet. %s is next!|soon! i still have to start with %s.".replace("%s", it) if by_me else ("not yet. %s is on his list." % it if cat else "not yet. the cat still has to start."))
 
 
 func _middle(all: Array) -> Dictionary:
@@ -717,11 +717,11 @@ func _asks_for_the_most(said: String) -> Dictionary:
 	var it := called(item)
 	var cat := _m.whose == "cat"
 	var says: String = {
-		"weird": "%s. i looked at it for a day and still don't know who had the idea.|%s. it was normal when i started." if cat else "%s. don't ask. okay, ask.|%s. i was tired and very sure of myself.",
-		"loved": "%s. it looks back when i look at it.|%s. i say good night to it. only to it." if cat else "%s. look at it. now look at me. see it?|%s! i'd sign it twice.",
-		"hard": "%s. i took it apart two times in my head first.|%s. the small parts didn't want to stay." if cat else "%s. sweat, tears, glue. mostly glue.|%s. i nearly bit it.",
-		"cute": "%s. i have to look away sometimes.|%s. it's the shape. or the size. or all of it." if cat else "%s. i have a soft side. it's %s.|%s. don't tell the bricks.".replace("it's %s", "it's that one"),
-		"unloved": "%s. i put it where it can't see me.|%s. it isn't its fault. it's mine." if cat else "%s. we don't talk about it.|%s. it was a monday.",
+		"weird": "%s. it looks pretty weird, right?|%s! i don't know what i was thinking.",
+		"loved": "%s! i really like that one.|%s. it's my favorite.",
+		"hard": "%s. that took me so long!|%s. there were so many small parts.",
+		"cute": "%s! it's so cute.|%s. look how cute it is!",
+		"unloved": "%s. it didn't turn out so well.|%s, i think. i could do it better now.",
 	}.get(most, "%s. " + _where_short(item) + ".")
 	return {"what": "which", "says": "|".join(PackedStringArray(Array(says.split("|")).map(func(w: String) -> String: return w.replace("%s", it)))), "tone": "idea", "item": item, "about": World.name_of(item), "ask": []}
 
@@ -761,15 +761,15 @@ func _asks_by_name(said: String) -> Dictionary:
 		if not item.is_empty():
 			wants_name = int(item.id)
 			_name_until = _m.feelings.age + 60.0 * maxf(_m.pace, 1.0)
-			return out.call(item, "yes. i'd like that. what's it called, then?|please. say it slowly, so it hears it, too." if cat else "sure. what'll it be? something with weight.|go. name it. make it good.")
+			return out.call(item, "sure! what should it be called?|yes! what name do you want?")
 	var hit := YourWords._has("^(?:so |and |ok |hey |wait )*(?:what(?:'s| is| was)|tell me|say|do you (?:still )?(?:know|remember)|i forgot|remind me(?: of)?|what about) (its|(?:the |your |my |that )?[a-z' -]{3,30}?(?:'s|s')) name(?: again| called)?$|^(?:so |and |ok |hey |wait )*(?:(?:do|can) you (?:still )?(?:remember|know|tell me) |remind me |i forgot |tell me |what )?(?:what|how|did) (?:did )?(?:we|you|i|is|was) ?(?:call|called|name|named|did (?:we|you|i) (?:call|name)) (.{2,30}?)(?: again)?$|^(?:do|can) you (?:still )?(?:remember|know) (?:what )?(.{2,30}?) (?:is|was) (?:called|named)(?: again)?$", said)
 	if hit:
 		var x := (hit.get_string(1).trim_suffix("'s") + hit.get_string(2) + hit.get_string(3)).strip_edges()
 		var item: Dictionary = find.call(x)
 		if not item.is_empty():
 			if item.has("own"):
-				return out.call(item, "%s. it's called %s.|%s. i say it to it sometimes." % [item.own, item.own, item.own] if cat else "%s. you can read it on the sign. there's no sign. it's %s." % [item.own, item.own])
-			return out.call(item, "it has no name yet. what would you call it?" if cat else "nameless. want to fix that?", "idea")
+				return out.call(item, "it's called %s." % item.own)
+			return out.call(item, "it doesn't have a name yet. what would you call it?", "idea")
 	hit = YourWords._has("^(?:so |and |ok |hey |wait )*(?:which (?:one |thing )?(?:is|was)|who(?:'s| is| was|s)|what(?:'s| is| was)) ([a-z0-9][a-z0-9' -]{1,28}?)(?: again)?$", said)
 	if hit and not hit.get_string(1).begins_with("the "):
 		var x := hit.get_string(1)
@@ -783,7 +783,7 @@ func _asks_by_name(said: String) -> Dictionary:
 	hit = YourWords._has("^(?:so |and |ok |hey |but |wait )*(?:why (?:did you (?:choose|pick|give it|call it|name it) )?(?:that|this|the) name|why (?:is it |did you )?(?:called|call|named|name) (?:it )?(?:that|like that|so)|where (?:does|did) (?:that|the|its) name come from|what does (?:it|that|that name|the name|its name) mean|how did you (?:come up with|think of|find) (?:that|the|its) name)$", said)
 	if hit and not _spoken_of().is_empty() and _spoken_of().has("own"):
 		var item := _spoken_of()
-		return out.call(item, str(item.get("named_for", "")) if str(item.get("named_for", "")) != "" else ("i looked at it, and the name was already there." if cat else "it just had the face for it."), "idea")
+		return out.call(item, str(item.get("named_for", "")) if str(item.get("named_for", "")) != "" else "i just thought it looked like one.", "idea")
 	hit = YourWords._has("^(?:please |can you |now |ok |and |go )*(?:say (?:hi|hello|hey|goodnight|good night|bye|sorry|something) to|greet|hug|kiss|pet|talk to|visit|give (?:a hug|a kiss) to) (.{2,30})$|^(?:hi|hello|hey|good night|goodnight|good morning|bye) ([a-z][a-z' -]{1,24})$", said)
 	if hit:
 		var x := (hit.get_string(1) + hit.get_string(2)).strip_edges()
@@ -793,21 +793,21 @@ func _asks_by_name(said: String) -> Dictionary:
 		if not item.is_empty() and item.has("id"):
 			var its := called(item)
 			if hit.get_string(2) != "":
-				return out.call(item, "%s can't wave. i do it for both of us." % its if cat else "%s says hi back. trust me, i speak it." % its)
-			return out.call(item, "i did. %s stood very still. that means it's glad." % its if cat else "done. %s played it cool. like always." % its)
+				return out.call(item, "hehe, %s says hi, too!" % its)
+			return out.call(item, "okay, i did! i think %s is happy." % its)
 	hit = YourWords._has("^(?:does|do|did|would|will) (?:it|(.{2,30}?)) (?:like|love|hate|know|miss|remember|trust) (?:me|us|you|him|her|it|the cat|the raccoon|here)(?: here| too| back)?$|^(?:do you think )(?:it|(.{2,30}?)) (?:likes|loves|knows|misses|remembers) (?:me|us|you|it here|here)(?: too| back)?$", said)
 	if hit:
 		var x := (hit.get_string(1) + hit.get_string(2)).strip_edges()
 		var item: Dictionary = _spoken_of() if x == "" else ({} if x in ["you", "i", "he", "she", "they", "we", "everybody", "the cat", "the raccoon", "raccoon", "cat"] else find.call(x))
 		if not item.is_empty():
 			var its := called(item)
-			return out.call(item, "yes. %s looks your way the whole time.|i think so. %s is quieter when you're gone." % [its, its] if cat else "%s? totally. look at that face.|sure. %s never once walked away from you." % [its, its])
+			return out.call(item, "yes, i think %s likes you!|sure! %s is always happy when you're here." % [its, its])
 	hit = YourWords._has("^(.{2,30}?) and (.{2,30}?) (?:should be|could be|are|look like|would be|must be) (?:good |best |great )?(?:friends|buddies|together|a couple|a pair|married|in love|brothers|sisters|siblings|a family|roommates|neighbors)$", said)
 	if hit:
 		var one: Dictionary = find.call(hit.get_string(1))
 		var two: Dictionary = find.call(hit.get_string(2))
 		if not one.is_empty() and not two.is_empty() and not is_same(one, two):
-			var done: Dictionary = out.call(one, "%s and %s. yes. they don't need to talk for that. should they stand together?" % [called(one), called(two)] if cat else "%s and %s? i can see it. want them side by side?" % [called(one), called(two)])
+			var done: Dictionary = out.call(one, "%s and %s? haha, okay! should they stand together?" % [called(one), called(two)])
 			last = int(two.id)
 			last = int(one.id)
 			return done
@@ -1034,7 +1034,7 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 			var mine := named.filter(func(i: Dictionary) -> bool: return World.maker_of(i) == _m.whose)
 			var some: Array = (mine if not mine.is_empty() else named).slice(-3).map(func(i: Dictionary) -> String: return "%s the %s" % [i.own, World.name_of(i)])
 			if some.is_empty():
-				return out.call("they don't have any yet. do you want to give one a name?" if cat else "names? they're %d things. give me a hint which." % things().size(), "idea")
+				return out.call("they don't have names yet. do you want to give one a name?", "idea")
 			return out.call("%s.%s" % [", ".join(PackedStringArray(some)), " and more." if named.size() > some.size() else ""], "happy")
 		"which":
 			var all := things()
@@ -1057,7 +1057,7 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 				return {}
 			var there := things().filter(func(i: Dictionary) -> bool: return _named(i, word) >= 0.55)
 			if there.is_empty():
-				return out.call("no. there is no %s here. should i make one?|not yet. do you want %s?" % [word, Cards.a(word)] if cat else "no %s yet. want one?|a %s? no. should i order one?" % [word, word], "idea").merged({"offers": word})
+				return out.call("no, there's no %s here yet. should i make one?|not yet. do you want a %s?" % [word, word], "idea").merged({"offers": word})
 			var item: Dictionary = there[0]
 			return out.call(("yes. %s. %s." if there.size() == 1 else "%d. %s is one. %s." % [there.size(), "%s", "%s"]) % [called(item), _where_short(item)], "happy", item)
 	if what in ["points", "what", "name"] and not pick(x, [], false).named and Kinds.is_a_thing(x.get_slice(" ", x.get_slice_count(" ") - 1)) and YourWords._has(A_THING + "|" + A_PICTURE + "|\\b(?:next to|beside|near|by|on|in|with|from|you)\\b", x) == null: # "that noise", "the quick brown fox"
@@ -1070,7 +1070,7 @@ func _tell(what: String, x: String, said: String, hit: RegExMatch) -> Dictionary
 			return {}
 		if what in ["what", "like it", "praise", "unkind", "done"] and not YourWords._has("^(?:that|this) ", x):
 			return {}
-		return out.call("there is no %s here. should i make one?|a %s? i can't see one. do you want one?" % [w.missing, w.missing] if cat else "no %s around here. want one?|a %s? must have missed it. should i order one?" % [w.missing, w.missing], "idea").merged({"offers": w.missing})
+		return out.call("there's no %s here. should i make one?|i can't find a %s. do you want one?" % [w.missing, w.missing], "idea").merged({"offers": w.missing})
 	if what == "points" and pick(x, [], false).missing != "":
 		return {}
 	if w.has("ask"):
@@ -1121,9 +1121,9 @@ func _count(x: String, said: String, out: Callable) -> Dictionary:
 	var word := Kinds.one(x.get_slice(" ", x.get_slice_count(" ") - 1))
 	if YourWords._has("^(?:houses|buildings|rooms|towers)$", x) and Buildings.kind_in(x.trim_suffix("s")) != "":
 		var n := _world().buildings.done().size()
-		return out.call("%d so far." % n if cat else "%d. and i'm not done." % n, "idea")
+		return out.call("%d so far!" % n, "idea")
 	if YourWords._has(A_THING, x):
-		return out.call("%d. i know every one of them." % some.size() if cat else "%d. i counted this morning." % some.size(), "idea")
+		return out.call("%d. i counted them!" % some.size(), "idea")
 	if YourWords._has(A_PICTURE, x):
 		var n := some.filter(func(i: Dictionary) -> bool: return i.type == "drawing").size()
 		return out.call("%d on canvas." % n, "idea")
@@ -1135,9 +1135,9 @@ func _count(x: String, said: String, out: Callable) -> Dictionary:
 	if same.is_empty():
 		if not Kinds.is_a_thing(word):
 			return {}
-		return out.call("none. not yet." if cat else "zero %s. want me to change that?" % Cards.plural(word), "idea").merged({"offers": word})
+		return out.call("none yet. should i make a %s?" % word, "idea").merged({"offers": word})
 	last = int(same[0].get("id", -1))
-	return out.call("%s. %s." % ["one" if same.size() == 1 else str(same.size()), " and ".join(PackedStringArray(apart(same.slice(0, 3)))) if same.size() > 1 and same.size() < 4 else (called(same[0]) if same.size() == 1 else "i know them all apart")], "idea")
+	return out.call("%s. %s." % ["one" if same.size() == 1 else str(same.size()), " and ".join(PackedStringArray(apart(same.slice(0, 3)))) if same.size() > 1 and same.size() < 4 else (called(same[0]) if same.size() == 1 else "quite a few")], "idea")
 
 
 func _where_short(item: Dictionary) -> String:
@@ -1158,53 +1158,53 @@ func _tell_building(what: String, b: Dictionary, out: Callable, hit: RegExMatch)
 	var inside := things().filter(func(i: Dictionary) -> bool: return area.has_point(World.spot_of(i)))
 	match what:
 		"maker", "is yours", "is theirs":
-			return out.call("he did. every wall of it." if cat else "me. every wall. by paw.", "happy")
+			return out.call("the raccoon did! all by himself." if cat else "i did! all of it.", "happy")
 		"size":
 			return out.call("%d steps one way and %d the other." % [roundi(area.size.x), roundi(area.size.y)], "idea")
 		"color", "is color":
 			var paint: Variant = plan.get("manner", {}).get("paint", "")
-			return out.call("%s, on the walls." % paint if paint is String and paint != "" else ("a bit of everything. go and look at it slowly." if cat else "i call it building color."), "idea")
+			return out.call("%s, on the walls." % paint if paint is String and paint != "" else "it has a few different colors.", "idea")
 		"inside", "beside":
 			if inside.is_empty():
-				return out.call("nothing yet. it's waiting." if cat else "air. good air, though.", "plain")
+				return out.call("nothing yet. it's still empty.", "plain")
 			var names: Array = inside.slice(0, 4).map(func(i: Dictionary) -> String: return World.name_of(i))
 			return out.call("%s.%s" % [", ".join(PackedStringArray(names)), " and %d more." % (inside.size() - names.size()) if inside.size() > names.size() else ""], "idea")
 		"lives":
-			return out.call(("%s live there. and i visit." if cat else "%s. they don't pay rent.") % Cards.plural(World.name_of(inside[0])) if not inside.is_empty() else "nobody yet.", "idea")
+			return out.call("the %s live there." % Cards.plural(World.name_of(inside[0])) if not inside.is_empty() else "nobody yet.", "idea")
 		"why":
 			var why := Exchange.first_part(str(b.get("why", "")))
-			return out.call(why if why != "" else ("it's for %s. they needed a roof." % b.get("for", name) if str(b.get("for", "")) != "" else "every place needs one."), "idea")
+			return out.call(why if why != "" else ("it's for %s, so they have a place." % b.get("for", name) if str(b.get("for", "")) != "" else "i just thought we need one."), "idea")
 		"like it", "praise":
-			return out.call("i like it in there. it's quiet, with corners.|he did that well. don't tell him." if cat else "it's one of my best. look at the corners.|thank you. the door was hard.", "happy")
+			return out.call("yes, i like it! it's nice inside.|yeah, he did a good job." if cat else "yes! it's one of my best.|thank you! it was a lot of work.", "happy")
 		"unkind":
-			return out.call("i'll tell him, but softly." if cat else "hm. what would you change? say it, i have my pencil.", "plain")
+			return out.call("oh. what should be different? i can tell him." if cat else "oh. what would you change?", "plain")
 		"name":
 			return out.call("%s. it says so on the sign." % b.name, "plain")
 		"is so":
 			var how := hit.get_string(hit.get_group_count())
-			return out.call("yes. i counted the steps once." if cat else "%s? thank you. it was that or boring." % how, "happy")
+			return out.call("yeah, it's really %s!" % how if cat else "thank you! i wanted it to be %s." % how, "happy")
 		"how made":
-			return out.call("he puts sticks around it first. then it grows." if cat else "stakes, floor, walls, roof. in that order. i tried the other one once.", "idea")
+			return out.call("first he makes a plan. then the floor, the walls and the roof." if cat else "first a plan, then the floor, the walls and the roof.", "idea")
 		"material":
 			var m := Manner.told(plan.get("manner", {}))
-			return out.call(m if m != "" and m.length() < 78 else ("cubes, and a lot of him." if cat else "blocks, beams and very little sleep."), "idea")
+			return out.call(m if m != "" and m.length() < 78 else "lots of blocks!", "idea")
 		"done":
-			return out.call("yes. you can go in." if b.phase == "done" else ("not yet. he's still at it." if cat else "nearly. mind the wet parts."), "plain")
+			return out.call("yes, it's done. you can go in!" if b.phase == "done" else ("not yet. he's still working on it." if cat else "not yet. i'm still working on it."), "plain")
 		"what", "looks like":
-			return out.call(("that's %s. there's %s in it." if cat else "%s. my work. with %s inside.") % [name, "%d things" % inside.size() if inside.size() != 1 else "one thing"], "idea")
+			return out.call(("that's %s. there's %s in it." if cat else "that's %s. i built it! there's %s in it.") % [name, "%d things" % inside.size() if inside.size() != 1 else "one thing"], "idea")
 		"lost in":
-			return out.call("oh. then you've seen the parts nobody sees. was it nice there?|follow the light next time. or call. i hear you through walls." if cat else "that's a compliment! only big places can lose people.|i'll put up signs. 'out: this way.' no promises.", "happy")
+			return out.call("oh no! did you find the way out again?|haha, really? it's pretty big, i know.", "happy")
 		"new":
 			var last_one: bool = _world().buildings.list.all(func(o: Dictionary) -> bool: return int(o.get("id", 0)) <= int(b.get("id", 0)))
-			return out.call(("yes. he just finished it. go in, it's still quiet." if cat else "newest one we've got! you can still smell the plans.") if last_one else ("no. it was here before. it only looks different when the light turns." if cat else "that? a classic. it's been here for ages."), "happy")
+			return out.call(("yes, he just finished it!" if cat else "yes! i just finished it.") if last_one else "no, it was already there. did you never see it?", "happy")
 		"does":
-			return out.call("it keeps the inside in. and it's nice when it rains somewhere." if cat else "it stands. all by itself. do you know how hard that is?", "idea")
+			return out.call("you can go inside and look around.|we can keep things in there.", "idea")
 		"better":
-			return out.call("i'll tell him. he'll walk on his toes all day." if cat else "say that again. slowly. i want to remember every word.", "happy")
+			return out.call("i'll tell him! he'll be so happy." if cat else "really? thank you!", "happy")
 		"moved":
-			return out.call("houses don't move. i watched one for a whole night." if cat else "a building? moved? i'm good, but not that good. yet.", "idea")
+			return out.call("no, houses can't move, haha.", "idea")
 		"where":
-			return out.call("come. it's this way." if cat else "follow the tail. it's a good one.", "happy").merged({"lead": {"name": b.name, "at": _world().ground.nearest_free(area.get_center()), "b": b}})
+			return out.call("come with me, it's this way!", "happy").merged({"lead": {"name": b.name, "at": _world().ground.nearest_free(area.get_center()), "b": b}})
 	return {}
 
 
@@ -1220,13 +1220,13 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 	match what:
 		"name":
 			if item.has("own"):
-				return out.call("%s. it looks like one, no?|that's %s." % [item.own, item.own] if cat else "%s. it picked it itself. nearly.|%s. good name, no?" % [item.own, item.own], "happy", item)
+				return out.call("its name is %s.|that's %s!" % [item.own, item.own], "happy", item)
 			if maker == "you" and not item.has("called"):
 				return {}
 			var own := Naming.name_it(item, _m)
-			return out.call("it doesn't have one. hm. %s. from now on it's %s." % [own, own] if cat else "none yet. let me look at it. %s. done." % own, "idea", item)
+			return out.call("it doesn't have a name yet. hm... let's call it %s!" % own, "idea", item)
 		"why name":
-			return out.call(str(item.get("named_for", "")) if item.has("named_for") else ("it felt like one." if cat else "look at it. what else?"), "idea", item)
+			return out.call(str(item.get("named_for", "")) if item.has("named_for") else "i just thought it fits.", "idea", item)
 		"color":
 			var first := " and ".join(PackedStringArray(colors.slice(0, 2)))
 			return out.call(("%s. mostly the first." if colors.size() > 1 and cat else "%s.") % first if not colors.is_empty() else "all of them, i think.", "idea", item)
@@ -1236,17 +1236,17 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 			for i in colors.size():
 				if at < 0 and SAME_COLOR.get(colors[i], [colors[i]]).slice(0, 3).has(c):
 					at = i
-			return out.call(("yes. %s." % c if at == 0 else ("a bit. mostly %s." % colors[0] if at > 0 else "no. it's %s. in my eyes." % (colors[0] if not colors.is_empty() else "something else"))), "plain", item)
+			return out.call(("yes. %s." % c if at == 0 else ("a bit. mostly %s." % colors[0] if at > 0 else "no, it's %s." % (colors[0] if not colors.is_empty() else "something else"))), "plain", item)
 		"maker":
 			if maker == "you":
-				return out.call("you did. don't you remember?|you. with those big hands.", "happy", item)
+				return out.call("you did! don't you remember?", "happy", item)
 			if YourWords._has("\\bwhose\\b", said):
-				return out.call(("mine. i made it, so it knows me.|mine. you can use it, too." if cat else "mine! says so on the inside.|mine. but i share. a bit.") if mine else ("his. but everybody's allowed in.|his. i sit in it when he isn't looking." if cat else "the cat's. it pretends it doesn't care."), "happy" if mine else "plain", item)
-			return out.call(("me. i %s it." % verb if cat else "me. who else has paws like that?") if mine else ("he did. he's proud of it." if cat else "the cat. it took its time."), "happy" if mine else "plain", item)
+				return out.call("it's mine! but you can use it, too.|mine. i made it." if mine else ("it's his. but you can use it." if cat else "it's the cat's."), "happy" if mine else "plain", item)
+			return out.call("i did! do you like it?|me! i %s it myself." % verb if mine else ("the raccoon did." if cat else "the cat did."), "happy" if mine else "plain", item)
 		"is yours":
 			if maker == "you":
-				return out.call("no, that's yours.|you made that one." if cat else "i wish. that's your work.", "plain", item)
-			return out.call(("yes. all of it, from the bottom up.|yes. do you like it?" if cat else "of course. look how good it is.|yes. every cube.") if mine else ("no. that's his." if cat else "no, that's the cat's. i'd have made it bigger."), "happy" if mine else "plain", item)
+				return out.call("no, you made that one!", "plain", item)
+			return out.call("yes, i did! do you like it?" if mine else ("no, the raccoon did." if cat else "no, the cat did."), "happy" if mine else "plain", item)
 		"is theirs":
 			var asked: String = "you" if YourWords._has("\\b(?:i|mine)\\b", said) else ("raccoon" if YourWords._has("\\braccoon", said) else ("cat" if YourWords._has("\\bcat", said) else ("raccoon" if cat else "cat")))
 			return out.call("yes." if asked == maker else ("no, that was %s." % {"you": "you", _m.whose: "me"}.get(maker, "him" if cat else "the cat")), "plain", item)
@@ -1265,42 +1265,42 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 				return out.call("%d. i counted while i did it." % blocks if mine else "%d or so." % blocks, "idea", item)
 			var tall := "%.1f" % maxf(size.y, 0.1)
 			var words := "taller than you" if size.y > 1.75 else ("up to your belly" if size.y > 0.95 else ("up to your knee" if size.y > 0.45 else "it fits under a chair"))
-			return out.call("%s. %s meters." % [words, tall] if cat else "%s meters. %s. i measured twice." % [tall, words], "idea", item)
+			return out.call("%s. it's %s meters high." % [words, tall], "idea", item)
 		"old":
 			var born: float = item.get("born", -1.0)
 			var days := int((_m._world.feelings.age - born) / 86400.0) if born >= 0.0 else -1
 			if YourWords._has("\\bhow long did\\b", said):
-				return out.call("until it was right.|a while. some cubes didn't want to." if cat else "one afternoon and three snacks.|long enough. look at it.", "idea", item)
+				return out.call("pretty long! it wasn't easy.|a while. but it was fun.", "idea", item)
 			var newer := things().filter(func(i: Dictionary) -> bool: return _when(i) > _when(item)).size()
 			var ago := "just now. it's the newest." if newer == 0 else ("a little while ago. there are %d newer things." % newer if days < 1 else ("yesterday." if days == 1 else "%d days ago." % days))
 			return out.call(ago, "idea", item)
 		"why":
 			var why := Exchange.first_part(str(item.get("why", "")))
 			if maker == "you":
-				return out.call("you made it. you tell me.|i was going to ask you that." if cat else "your work, your reasons. i'm curious, though.", "idea", item)
+				return out.call("you made it! so why did you?", "idea", item)
 			if not mine:
-				return out.call(("ask him. i think he just wanted to see it." if cat else "ask the cat. it won't tell you, but ask.") if why == "" else why, "idea", item)
-			return out.call(why if why != "" else ("i wanted to see it from the back, too.|it was in my head. now it isn't alone." if cat else "somebody had to. and i do it best.|why not? it's a good %s." % name), "idea", item)
+				return out.call(("i don't know. ask him!" if cat else "i don't know. ask the cat!") if why == "" else why, "idea", item)
+			return out.call(why if why != "" else "i just wanted to see how it looks.|i had the idea, and then i made it.", "idea", item)
 		"moved":
 			var by := str(item.get("moved", ""))
 			if by == "":
-				return out.call("nobody. it stands where it always stood. maybe you're the one who moved.|not me. it looks at me like before." if cat else "nobody touched it. i'd know, i've got chalk marks.|not guilty. for once.", "plain", item)
+				return out.call("nobody, i think. it was always there.|not me!", "plain", item)
 			if by == "you":
-				return out.call("you did. i saw it. it was all right.|you. with your big hands. it held on." if cat else "you! caught you! ... it's fine there, though.|you did. nice try, detective.", "happy", item)
-			return out.call(("me. it wanted to see something else.|i did. carefully. do you miss it there?" if cat else "me. it was in the way of an idea.|guilty. it looks better there, admit it.") if by == _m.whose else ("he did. he measured first, i heard it.|him. he can't leave a thing standing." if cat else "the cat. it carries things around like kittens.|ask the cat. look at that innocent face."), "idea", item)
+				return out.call("you did! don't you remember?|haha, that was you!", "happy", item)
+			return out.call("that was me. should i put it back?|me! i think it looks better there." if by == _m.whose else ("the raccoon did." if cat else "the cat did."), "idea", item)
 		"new":
 			var newer_ones := things().filter(func(i: Dictionary) -> bool: return _when(i) > _when(item)).size()
 			if maker == "you":
-				return out.call("you made it. you must know how new it is." if cat else "you tell me! that's your work.", "happy", item)
+				return out.call("you made it! so you know, haha.", "happy", item)
 			if newer_ones <= 1:
-				return out.call(("yes. it's still a bit surprised to be here.|yes! you saw it. %s only just started standing." if mine else "yes. he only just put it down. walk around it.|new, yes. it still smells of him.").replace("%s", it) if cat else ("fresh from the bench! what do you think?|brand new. careful, it still has that new-block smell." if mine else "new, yes. the cat's been grinning all day about it.|just in. the cat did that one."), "happy", item)
-			return out.call("no. it stood here the whole time, very quietly.|not so new. but if you see it now, it's new for you." if cat else "that? old news. where were you looking?|nope. been here a while. it's good at hiding in plain sight.", "idea", item)
+				return out.call("yes! i just made it. do you like it?" if mine else ("yes, the raccoon just made it." if cat else "yes, the cat just made it."), "happy", item)
+			return out.call("no, it was already here. you just didn't see it!", "idea", item)
 		"does":
 			var way := YourWords._has("\\b(work|move|open|sound|noise|light up)\\b", said)
 			var asks_how: String = way.get_string(1) if way else ""
 			if asks_how in ["move", "open"]:
-				return out.call("%s? not by itself. i can carry it, if you say where.|no. it only looks like it could. that's enough for me." % it if cat else "%s? only if i push. say where to.|no hinges, no wheels. i could make one that does, though." % it, "idea", item)
-			return out.call("it stands there, and then one feels better. that's what it does.|it holds the corner together. go away from it, and you'll feel it.|you can pick it up, and turn it, and give it to somebody." if cat else "it looks good and asks for nothing. i wish everybody was like that.|you can carry it, throw it, or look at it. please look at it.|it fills a hole you didn't know was there.", "idea", item)
+				return out.call("no, %s can't move by itself. should i carry it somewhere?" % it, "idea", item)
+			return out.call("it doesn't do anything. it just looks nice.|nothing, really. but you can carry it around!", "idea", item)
 		"better":
 			var than := hit.get_string(3) + hit.get_string(6)
 			var how := YourWords._has("\\b(bigger|taller|smaller|shorter|older|newer|larger|wider|nicer|better|prettier|cooler|cuter|uglier|worse|funnier|scarier|more|over)\\b", said).get_string(1)
@@ -1311,38 +1311,38 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 			var that := called(other_one)
 			var most: String = {"bigger": "big", "larger": "big", "wider": "big", "taller": "tall", "smaller": "small", "shorter": "low", "older": "old", "newer": "new"}.get(how, "loved")
 			if most != "loved":
-				return out.call(("yes. you've got good eyes. %s only pretends." % that if cat else "yep. measured it myself. %s is still growing. in its head." % that) if _measure(item, most) > _measure(other_one, most) else ("it looks like that from here. but %s is the %s one. i measured with my tail." % [that, how] if cat else "nope! %s is %s. want to see the tape?" % [that, how]), "idea", item)
+				return out.call(("yes, that's right!|yeah, i think so, too.") if _measure(item, most) > _measure(other_one, most) else "no, i think %s is %s." % [that, how], "idea", item)
 			var that_mine := World.maker_of(other_one) == _m.whose
 			if how in ["uglier", "worse"]:
-				return out.call("don't say it so loud. it stands right there.|hm. then i'll look at it again tomorrow. with your eyes." if cat else "ouch. okay. fair. which part?|worse? it's 'different'. that's the word we use.", "idea", item)
+				return out.call("oh. what don't you like about it?|really? how should it look?", "idea", item)
 			if mine and that_mine:
-				return out.call(("%s? yes? i like both, but i'll tell it. quietly.|then %s must not hear that. come over here." % [it, that]) if cat else ("%s wins! sorry, %s. better luck next life.|both mine, so i win either way." % [it, that]), "happy", item)
+				return out.call("%s? cool! i like both.|yeah, %s is a bit better, i think." % [it, it], "happy", item)
 			if mine:
-				return out.call("really? but don't tell him. ... you can tell him a little.|oh. i'll look at it with your eyes for a while." if cat else "ha! did the cat hear that? say it again, louder.|you've got taste. i'm framing that sentence.", "happy", item)
-			return out.call("he'd like to hear that. tell him, he grows a bit when you do.|yes. i think so, too. his has more roof." if cat else "than mine? ... i'm not hurt. i'm just looking over there for a while.|fine. the cat's good. i taught it nothing.", "idea", item)
+				return out.call("really? thank you!|aww, thanks! but don't tell %s." % ("him" if cat else "the cat"), "happy", item)
+			return out.call("yeah, he's really good at that." if cat else "yeah, the cat's really good at that.", "idea", item)
 		"lost in":
 			return {}
 		"where":
 			var at := _where_short(item)
 			if at == "right next to you":
-				return out.call("%s? right next to you. look.|behind you. no. in front. there." % it if cat else "%s? you're nearly standing on it.|look down. there." % it, "happy", item)
-			return out.call(("%s. come, i'll show you." if cat else "%s. follow the tail.") % at, "happy", item).merged({"lead": {"name": it, "at": _m._in_front_of(item), "item": item}})
+				return out.call("%s? it's right next to you!" % it, "happy", item)
+			return out.call("%s. come, i'll show you!" % at, "happy", item).merged({"lead": {"name": it, "at": _m._in_front_of(item), "item": item}})
 		"beside":
 			var next := neighbor(item)
-			return out.call("%s." % called(next) if not next.is_empty() else ("nothing. it likes room." if cat else "nobody. good spot, still free."), "plain", item)
+			return out.call("%s." % called(next) if not next.is_empty() else "nothing. there's still room.", "plain", item)
 		"inside", "lives":
-			return out.call("i never looked inside. now i want to.|cubes. all the way down." if cat else "more blocks. i checked.|a secret. fine, blocks.", "idea", item)
+			return out.call("just more blocks, i think.", "idea", item)
 		"like it":
 			var love: float = item.get("fondness", 0.5)
 			if mine:
-				return out.call(("%s? yes. very much. i look at it before i sleep." % it if love > 0.6 else ("yes. it's quiet, but it's good." if love > 0.25 else "i'm not sure about it. it came out a bit wrong.")) if cat else (("%s? one of my best." % it) if love > 0.6 else ("it holds. i like things that hold." if love > 0.25 else "i'd do it over. don't look too close.")), "happy" if love > 0.4 else "plain", item)
-			return out.call(("you made it, so yes.|yes. it has your corners." if cat else "it's yours? then it's good. a bit crooked. good.") if maker == "you" else ("he did that well. i walk around it sometimes." if cat else "the cat's? it's soft. i wouldn't trade it."), "happy", item)
+				return out.call(("yes, i love %s!" % it if love > 0.6 else ("yes, it's nice.|yeah, i like it." if love > 0.25 else "not really. it didn't turn out so well.")), "happy" if love > 0.4 else "plain", item)
+			return out.call(("yes! you made it really well." if maker == "you" else ("yes, he did a good job." if cat else "yes, the cat did a good job.")), "happy", item)
 		"done":
 			if YourWords._has("\\b(?:broken|okay)\\b", said):
-				return out.call("no, it only stands like that." if cat else "broken? that's style.", "plain", item)
+				return out.call("no, it's not broken. it just looks like that.", "plain", item)
 			if YourWords._has("\\b(?:real|alive|heavy|soft|hard)\\b", said):
-				return out.call("touch it. then you know. softly." if cat else "knock on it. see?", "idea", item)
-			return out.call("not yet. there's a piece missing." if item.has("unfinished") or item.has("making") else ("yes. nothing's missing. i looked." if cat else "done, dusted, admired."), "plain", item)
+				return out.call("touch it and find out!", "idea", item)
+			return out.call("not yet. something's still missing." if item.has("unfinished") or item.has("making") else "yes, it's done!", "plain", item)
 		"what":
 			if maker == "you" and not item.has("called"): # it wants to find out by itself, see showing.gd
 				return {}
@@ -1350,16 +1350,16 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 			var by := "i %s it" % verb if mine else ("you %s it" % verb if maker == "you" else ("he %s it" % verb if cat else "the cat %s it" % verb))
 			if item.has("own"):
 				return out.call("that's %s. %s. %s.|%s! %s. %s." % [item.own, Cards.a(name), by, item.own, Cards.a(name), by], "happy", item)
-			return out.call("%s. %s.|%s. don't you see it? %s." % [looks, by, Cards.a(name), by] if cat else "%s. %s.|that? %s. %s." % [looks, by, Cards.a(name), by], "idea", item)
+			return out.call("it's %s. %s." % [looks, by], "idea", item)
 		"how made":
 			if not mine:
-				return out.call("i don't know. you made it. how did you?" if maker == "you" else ("he measures, he hums, and then it's there. ask him." if cat else "the cat? it stares at the air, and then cube after cube."), "idea", item)
+				return out.call("i don't know. you made it!" if maker == "you" else ("i don't know. ask him, he made it." if cat else "i don't know. ask the cat!"), "idea", item)
 			return out.call("i saw it in my head first. then cube after cube, from the bottom up.|slowly. i walked around it a lot." if cat and item.type != "drawing" else ("i looked for a long time, and then the paint went by itself." if item.type == "drawing" else "a plan, two snacks and no fear.|from the bottom up. that's the whole trick."), "idea", item)
 		"named how":
-			return out.call("%s? fine, i think. it stands very straight today.|good. i said hello to %s before." % [it, it] if cat else "%s? never complains.|better than me. it gets to stand around." % it, "happy", item)
+			return out.call("%s? good, i think, haha." % it, "happy", item)
 		"material":
 			var n := int(item.get("placed", 0))
-			return out.call(("%s, on canvas." % ("paint" if cat else "paint and nerve")) if item.type == "drawing" else ("little cubes. %d of them. i touched every one." % n if mine and cat else "cubes. %d of them. all legal." % n if not cat else "little cubes. %d of them." % n), "idea", item)
+			return out.call("it's a painting, so it's paint." if item.type == "drawing" else "little cubes. %d of them!" % n, "idea", item)
 		"is a":
 			var said_one := hit.get_string(hit.get_group_count())
 			var word := Kinds.one(said_one.get_slice(" ", said_one.get_slice_count(" ") - 1))
@@ -1368,40 +1368,40 @@ func _tell_thing(what: String, item: Dictionary, said: String, hit: RegExMatch, 
 			if YourWords._has(A_THING, word) or word in ["sculpture", "statue", "model"]:
 				return out.call("no, it's painted. %s, on canvas." % Cards.a(name) if item.type == "drawing" else "yes. %s. all of it cubes." % Cards.a(name), "idea", item)
 			if maxf(Kinds.fits(name.to_lower(), word), Kinds.fits(word, name.to_lower())) >= 0.55:
-				return out.call("yes. %s. you saw it right away." % Cards.a(name) if cat else "%s, yes. obviously. look at it." % Cards.a(name), "happy", item)
-			return out.call("no, it's %s. but i see what you mean." % Cards.a(name) if cat else "%s? no. that's %s. tilt your head." % [Cards.a(word), Cards.a(name)], "idea", item)
+				return out.call("yes, it's %s!" % Cards.a(name), "happy", item)
+			return out.call("no, it's %s. but i see what you mean." % Cards.a(name), "idea", item)
 		"is so":
 			var how := hit.get_string(hit.get_group_count())
 			if how in COLOR_WORDS.split("|"):
-				return out.call("%s, yes. mostly.|it is. it wanted to be." % how if cat else "%s. good eyes.|yes. it was that or beige." % how, "idea", item)
+				return out.call("yes, it is!", "idea", item)
 			if YourWords._has("\\btoo (?:much |little )?" + how, said) and SMALLER.has(how):
 				if maker == other_name():
-					return out.call("too %s? i'll tell him. maybe he makes another one." % how if cat else "too %s? tell the cat. softly." % how, "idea", item)
-				return out.call("too %s? i could make it %s. should i?" % [how, SMALLER[how]] if cat else "too %s? i can fix that. %s?" % [how, SMALLER[how]], "idea", item).merged({"betters": SMALLER[how]})
+					return out.call("too %s? okay, i'll tell %s." % [how, "him" if cat else "the cat"], "idea", item)
+				return out.call("too %s? i could make it %s. should i?" % [how, SMALLER[how]], "idea", item).merged({"betters": SMALLER[how]})
 			if how in ["lonely", "sad", "sleepy", "happy", "alive", "friendly", "serious"]:
-				return out.call(("%s? then i'll sit with %s for a while.|i thought that, too. it's in how it stands." % [how, it] if cat else "%s? it's the light. or the neighbors.|a bit %s, yes. it has character." % [how, how]), "idea", item)
-			return out.call(("it is. i looked up at it for a long time.|yes. it had to be. otherwise it would be another one." if mine else "it is. he does that." if maker != "you" else "yes. you made it like that. i like it.") if cat else ("it is. i don't do halves.|yes. on purpose, too." if mine else "it is. not my doing, but i respect it."), "idea", item)
+				return out.call("%s? yeah, a bit, you're right.|you think it looks %s? why?" % [how, how], "idea", item)
+			return out.call("yes, it is!|yes, i made it like that on purpose." if mine else "yes, it is!", "idea", item)
 		"not one":
 			var what_it_is := hit.get_string(1) + hit.get_string(2)
 			if Kinds.fits(name.to_lower(), Kinds.one(what_it_is.get_slice(" ", what_it_is.get_slice_count(" ") - 1))) < 0.6:
-				return out.call("no. it's %s. can you see it now?" % Cards.a(name) if cat else "good. because it's %s." % Cards.a(name), "idea", item)
-			return out.call("it's how it looks from inside my head.|no? hm. what's missing?" if cat else "it's art. you have to stand further back.|it's one of the rare kind.", "idea", item)
+				return out.call("no, it's %s. can you see it now?" % Cards.a(name) if cat else "right, it's %s!" % Cards.a(name), "idea", item)
+			return out.call("no? hm. what's missing?|really? how should it look?", "idea", item)
 		"feels":
-			return out.call(("i think so. it doesn't talk much.|ask %s softly. it answers late.|sometimes. when nobody looks." % it if cat else "%s? probably. i never asked.|in its own way, yes.|depends. on a good day." % it), "idea", item)
+			return out.call("i don't think so, haha. it's made of blocks.|maybe! what do you think?", "idea", item)
 		"points":
-			return out.call("%s? yes. what about it?|i see it. %s. what do you want to know?" % [it, it] if cat else "%s, yes. what about it?|that one? %s. want something done with it?" % [it, it], "idea", item)
+			return out.call("%s? yes, what about it?" % it, "idea", item)
 		"looks like":
 			return out.call(Showing.looks(item).get_slice(",", 0) + ", and %s." % (" and ".join(PackedStringArray(colors.slice(0, 2))) if not colors.is_empty() else "soft"), "idea", item)
 		"praise":
 			if mine:
 				item.care = minf(float(item.get("care", 0.5)) + 0.15, 1.0)
 				item.fondness = minf(float(item.get("fondness", 0.5)) + 0.1, 1.0)
-				return out.call(("really? %s will be glad. i am, too.|thank you. i turned it eleven times until it was right.|you saw it. good. i made it to be seen." if cat else "i know. but say it again, %s is listening.|see? good taste. both of us.|thank you. i was hoping somebody looks up.").replace("%s", it), "happy", item).merged({"nice": true})
-			return out.call(("you made it. of course it's good.|i like it, too. it has you in it." if cat else "fishing for praise? fine. it's good.") if maker == "you" else ("i'll tell him. he'll walk taller all day." if cat else "that's the cat's. yes. it's good at small things."), "happy", item)
+				return out.call("thank you! i'm glad you like it.|really? thanks! it was a lot of work.", "happy", item).merged({"nice": true})
+			return out.call("you made it! i like it, too." if maker == "you" else ("yeah! i'll tell him you like it." if cat else "yeah! the cat did a good job."), "happy", item)
 		"unkind":
 			if mine:
-				return out.call(("oh. what's wrong with it? i could change it.|hm. it looked different in my head, too. how should it be?" if cat else "hm. say how, and i'll fix it.|not good? then tell me what it needs."), "sad", item).merged({"improve": item})
-			return out.call("it's yours. you could make it again, with me." if maker == "you" else ("don't say it so loud. he's near." if cat else "careful, the cat has ears. big ones."), "plain", item)
+				return out.call("oh. what's wrong with it? i can change it.|oh, okay. how should it look?", "sad", item).merged({"improve": item})
+			return out.call("you made it! do you want to make it again?" if maker == "you" else ("hey, be nice. he worked hard on it." if cat else "hey, be nice. the cat worked hard on it."), "plain", item)
 	return {}
 
 

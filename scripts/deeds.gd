@@ -617,8 +617,8 @@ func says(one: Dictionary) -> Array:
 	var name: String = one.get("name", one.about)
 	if one.get("took_back", false):
 		if one.get("offered", false):
-			return ["okay. then not.|all right. i keep it in my head, for later." if cat else "fine. more paint for me.|suit yourself. offer stands.", "plain"]
-		return ["okay. then it stays.|good. i liked it the way it is." if cat else "good. less work.|okay. forget i asked.", "happy"]
+			return ["okay, no problem.|okay, maybe later.", "plain"]
+		return ["okay, it stays like this.|okay, i'll leave it.", "happy"]
 	if not one.ok:
 		return [one.why + ".", "plain"]
 	match one.ask:
@@ -626,72 +626,72 @@ func says(one: Dictionary) -> Array:
 			var names: Array = one.many.map(func(p: Dictionary) -> String: return p.get("label", p.name))
 			return ["which one? %s?" % Talking.sayable(" or ".join(PackedStringArray(Referring._few(names)))), "idea"]
 		"offer":
-			return ["there is no %s here. should i make one?|a %s? i can't see one. do you want one?" % [one.about, one.about] if cat else "no %s around here. want one?|a %s? we're out. should i make you one?" % [one.about, one.about], "idea"]
+			return ["there's no %s here. should i make one?|i can't find a %s. do you want one?" % [one.about, one.about], "idea"]
 		"how": return ["%s. okay. what should be different?|change %s? how?" % [name, name] if cat else "%s? sure. what do you want instead?|and how do you want %s?" % [name, name], "idea"]
 		"sure":
 			if one.what == "apart":
-				return ["all of %s? really?" % name if cat else "take %s down? are you sure?" % name, "surprise"]
+				return ["all of %s? are you sure?" % name, "surprise"]
 			return ["you want me to %s %s?" % [{"first": "start with", "cancel": "drop", "tell": "pass on"}.get(one.what, one.what), name], "idea"]
 	match one.what:
 		"make", "build":
 			if one.why != "":
-				return [("okay. but %s." if cat else "sure. %s, though.") % one.why, "idea"]
+				return ["okay. but %s." % one.why, "idea"]
 			var it := Cards.a(one.about if one.what == "make" else _order_name(one.about, one.building))
 			if one.what == "build" and cat:
-				return ["%s. i'll tell him.|he does the walls. i'll tell him: %s." % [it, it], "idea"]
-			return ["%s. okay. i can see it.|yes. %s." % [it, it] if cat else "%s! yes. let me measure.|%s. finally. a real order." % [it, it], "idea"]
+				return ["%s? okay, i'll tell the raccoon.|the raccoon can build that. i'll tell him: %s." % [it, it], "idea"]
+			return ["%s? okay, i'll do it!|sure! i'll make %s." % [it, it], "idea"]
 		"look up" when not Gate.kind_words(one.about) or YourWords.is_rude(one.about) or one.has("typed"): return ["okay. i'll type it in.|okay. i'll look." if cat else "on it.|typing.", "idea"]
-		"look up": return ["%s. i'll look.|okay. i'll read about it." % one.about if cat else "on it.|%s. let's see what they hide." % one.about, "idea"]
-		"come": return ["coming.|i'm on my way." if cat else "coming, coming.|make room.", "happy"]
-		"leave": return ["okay. call me when you want me.", "plain"]
-		"play": return ["yes. i know one.|okay. come." if cat else "yes. yes. now.", "happy"]
-		"sleep": return ["good night.|okay. my eyes are heavy anyway.", "sleepy"]
+		"look up": return ["okay, i'll look up %s!|sure, let me look that up." % one.about, "idea"]
+		"come": return ["coming!|okay, i'm on my way.", "happy"]
+		"leave": return ["okay. call me if you need me.", "plain"]
+		"play": return ["yes! let's play.|okay, i know a game!", "happy"]
+		"sleep": return ["good night!|okay, i'm a bit tired anyway.", "sleepy"]
 		"look":
-			return ["yes. show me.|what is it?|okay. i'm looking." if cat else "ooh. show me.|what do you have? give.|yes. yes. what is it?", "idea"]
-		"follow": return ["okay. i'll walk behind you.|where do we go?" if cat else "lead on.|where to? is it shiny there?", "happy"]
-		"stay": return ["okay. i'll be here.|i'm staying." if cat else "fine. i'll wait. a bit.", "plain"]
-		"draw": return ["%s. on paper. okay." % Cards.a(one.about) if cat else "%s? hand me the good colors." % Cards.a(one.about), "idea"]
-		"act": return ["%s. i know how they move.|i can be %s." % [Cards.a(one.about), Cards.a(one.about)] if cat else "watch this. %s." % Cards.a(one.about), "happy"]
+			return ["sure, show me!|ooh, what is it?", "idea"]
+		"follow": return ["okay, i'm coming with you!|sure! where are we going?", "happy"]
+		"stay": return ["okay, i'll wait here.|okay, i'll stay.", "plain"]
+		"draw": return ["%s? okay, i'll draw one!" % Cards.a(one.about), "idea"]
+		"act": return ["okay, i'm %s now! watch." % Cards.a(one.about), "happy"]
 		"change" when _hit("^(?:next to|beside|near|by|behind|in front of|between|in the|inside|on the|under|at the|over the|over here|over there|here|there|close to)\\b", one.get("how", "")):
 			var spot: String = Gate.cut(Talking.sayable(one.how), 34)
-			return ["%s. okay. that's where it goes.|%s. i'll remember the spot." % [spot, spot] if cat else "%s. good spot. i'll clear it.|%s? noted. with a little arrow." % [spot, spot], "idea"]
+			return ["%s? okay, i'll put it there.|okay, %s." % [spot, spot], "idea"]
 		"change":
 			var title := _hit("^called (.+)$", one.get("how", ""))
 			if title:
 				var it := title.get_string(1)
-				return ["%s. it sounds like it was always there.|%s. okay. i'll say it a few times, so it learns it." % [it, it] if cat else "%s! that goes on the sign.|%s. has a ring to it. done." % [it, it], "happy"]
+				return ["%s! that's a good name.|okay, it's called %s now." % [it, it], "happy"]
 			var short := _hit("^(?:make (?:it|that|this|them) |in |be |more |much |a (?:bit|little|lot) |way |so |very )*((?:" + Talking.LOOKS + "|" + Referring.COLOR_WORDS + "|rainbow|bigger|smaller|taller|shorter|wider|rounder)(?: and [a-z]+)?)$", one.get("how", ""))
 			if short:
 				var way := short.get_string(1)
-				return ["%s. okay. i can see it already.|%s? hm. yes. %s, but %s." % [way, way, name, way] if cat else "%s! good thing i use pencil.|%s. bold. new plan for %s." % [way, way, name], "idea"]
+				return ["%s? okay!|okay, i'll make %s %s." % [way, name, way], "idea"]
 			var bit := _hit("\\b(with|without) (.{2,40})$", one.get("how", ""))
 			if bit:
 				var what := Talking.sayable(RegEx.create_from_string(" (?:please|instead|too|though|then|maybe)$").sub(bit.get_string(2), ""))
 				var none := bit.get_string(1) == "without"
 				if none:
 					what = what.trim_prefix("the ").trim_prefix("any ")
-					return ["%s without %s. okay. then it can breathe there.|no %s. okay. i take it out, softly." % [name, what, what] if cat else "%s, minus %s. easy.|no %s. got it. crossed out twice." % [name, what, what], "idea"]
+					return ["okay, %s without %s.|okay, no %s." % [name, what, what], "idea"]
 				if _hit("^(?:an? |the |some |lots of |many |two |three |four |five |big |small |tiny |huge |long |red |blue |green |pink |golden |its |his |her )|s$", what) and not _hit("^(?:it|he|she|they) ", what):
-					return ["with %s. yes. now it has something to say.|%s? oh. that's the part it was missing.|okay. %s with %s." % [what, what, name, what] if cat else "with %s! now we're talking.|%s. sold. that's going in.|ooh, %s. my pencil's already moving." % [what, what, what], "happy"]
+					return ["with %s? good idea!|okay, i'll add %s." % [what, what], "happy"]
 				if what.split(" ").size() <= 2 and not _hit("\\b(?:stand|sit|look|hold|fly|run|dance|jump|sing|move|do|go|sleep|smile|wave|lie|float|walk|spin|glow|talk)s?\\b", what):
-					return ["%s, but %s. okay. i know which corner that starts in.|%s. yes. it wants to be that, i think.|then a %s one. i'll listen to it while i do it." % [name, what, what, what] if cat else "%s? i do %s all day. watch.|a %s one! that's a much better plan.|%s, but %s. bold. i'm in." % [what, what, what, name, what], "idea"]
-				return ["okay. i'll try it like that, and then you say if it's right.|yes. i can see how it does that." if cat else "tricky. i like tricky. give me a minute.|ha! okay. i've got just the trick for that.", "idea"]
-			return ["okay. %s, but different.|then i'll do %s that way." % [name, name] if cat else "changed. good thing i use pencil.|fine. new plan for %s." % name, "idea"]
-		"cancel": return ["okay. i'll let go of it.|then not." if cat else "crossed out.|gone. more time for me.", "plain"]
-		"first": return ["okay. that one first." if cat else "you're the boss. for now. %s first." % name, "idea"]
-		"apart": return ["okay. i'll keep the good cubes." if cat else "down it goes.|more blocks for me.", "plain"]
-		"move": return ["%s. okay. i'll carry it.|careful. i have it. nearly." % name if cat else "on it. mind the paws.|%s, coming through." % name, "happy"]
-		"turn": return ["okay. so it can look the other way.|i'll turn it. softly." if cat else "half a turn. easy.|around it goes.", "happy"]
+					return ["okay, but %s this time.|%s? sure, i can do that." % [what, what], "idea"]
+				return ["okay, i'll try it like that!|okay! tell me if it's right when i'm done.", "idea"]
+			return ["okay, i'll change %s.|okay, i'll do %s that way." % [name, name], "idea"]
+		"cancel": return ["okay, i'll stop with that.|okay, i won't do it.", "plain"]
+		"first": return ["okay, i'll do that one first.", "idea"]
+		"apart": return ["okay, i'll take it apart.", "plain"]
+		"move": return ["okay, i'll move %s.|sure, i'll carry it over." % name, "happy"]
+		"turn": return ["okay, i'll turn it around.", "happy"]
 		"name":
 			if one.get("found", false):
-				return ["%s. it looks like one.|hm. %s. yes. that's its name now." % [one.how, one.how] if cat else "%s. it's official.|let me see. %s. done." % [one.how, one.how], "happy"]
-			return ["%s. okay. it looked up when you said it.|%s. that fits." % [one.how, one.how] if cat else "%s! i'll put it on a sign. maybe.|%s. good name. wish i had it." % [one.how, one.how], "happy"]
-		"bring": return ["%s. i'll get it.|wait here." % name if cat else "one %s, coming up.|on my way. tip me later." % name, "happy"]
-		"lead": return ["come. it's this way.|i'll show you." if cat else "follow the tail.|this way, this way.", "happy"]
-		"try": return ["okay. watch.|i know how that goes." if cat else "ha. watch this.", "happy"]
-		"wish": return [("i can't do that yet. %s" if cat else "can't. yet. %s") % Calling.in_words(one.about, one.get("on", "")), "idea"]
-		"tell": return ["okay. i'll tell him." if cat else "i'll tell the cat. it may not listen.", "plain"]
-		"remember": return ["okay. i'll keep that." if cat else "noted. in my head. it's big.", "plain"]
+				return ["%s! that fits.|okay, it's called %s now." % [one.how, one.how], "happy"]
+			return ["%s! that's a good name.|okay, it's called %s now." % [one.how, one.how], "happy"]
+		"bring": return ["okay, i'll get %s.|wait here, i'll bring it." % name, "happy"]
+		"lead": return ["come with me!|okay, follow me.", "happy"]
+		"try": return ["okay, watch!|okay, i'll try.", "happy"]
+		"wish": return ["i can't do that yet. %s" % Calling.in_words(one.about, one.get("on", "")), "idea"]
+		"tell": return ["okay, i'll tell %s." % ("him" if cat else "the cat"), "plain"]
+		"remember": return ["okay, i'll remember that.", "plain"]
 	return ["", "plain"]
 
 

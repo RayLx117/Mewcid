@@ -215,7 +215,9 @@
       for (let i = 0; i < 6 && up && long(up).length < 160; i++) up = up.parentElement;
       if (up && up !== document.body && up.innerText.length < 6000) said.push(long(up));
     }
-    answer = [...named, ...said].filter(s => s.length > 80).sort((a, b) => b.length - a.length)[0] || '';
+    const asks = /^\/ask\b/.test(location.pathname); // there the answer is the page, and may be one short sentence
+    if (asks && !named.length) named.push(long(document.querySelector('main article,main [class*="answer" i],main [class*="message" i],[role="main"],main')));
+    answer = [...named, ...said].filter(s => s.length > (asks ? 3 : 80)).sort((a, b) => b.length - a.length)[0] || '';
   }
   const code = [...document.querySelectorAll('pre,textarea[readonly],.rle code')].filter(el => onScreen(box(el))).slice(0, 3).map(el => (el.value || el.innerText || '').slice(0, 5000));
   window.sendIpcMessage(JSON.stringify({

@@ -141,6 +141,7 @@ var deeds := Deeds.new(self)      # what it can do about something you say
 var games := WordGames.new(self)     # riddles, i spy and such
 var tales := Tales.new(self)         # stories, a sentence at a time
 var given := ""                      # the name you gave it
+var plain := PlainTalk.new(self)      # how one simply talks
 var telling := Telling.new(self)     # what you tell it, over more than one sentence
 var smalltalk := Smalltalk.new(self) # everyday talk
 var refer := Referring.new(self)  # which thing you mean, and what there is to say about it

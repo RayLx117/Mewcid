@@ -1077,7 +1077,7 @@ func _on_arrived(page: Page) -> void:
 		_forget_door(page.address)
 		_go_back_or_on("the page wasn't nice")
 		return
-	if _word_in(ARE_YOU_A_ROBOT, page.title + " " + page.all_text().left(600)):
+	if asks_for_a_human(page.title + " " + page.all_text().left(600)):
 		# It doesn't pretend to be somebody. It just goes somewhere else.
 		if _mind.senses.ready_for("robot", 3000.0):
 			_f.feel("it was asked if it's a robot", {"interest": 0.05, "calm": -0.05}, "A page asked me if I'm a robot. I'm not a robot. I didn't answer. I left.")
@@ -1187,6 +1187,10 @@ func _is_bare() -> bool:
 	if Web.is_search(_page.host()) or _page.things.any(func(t: Dictionary) -> bool: return t.kind == "canvas") or not _waiting_game(options()).is_empty():
 		return false
 	return _page.text.size() < 3 and _page.pictures.is_empty() and _page.tiles.is_empty() and _page.fours.is_empty() and _page.grid.is_empty() and _page.numbers.is_empty()
+
+
+static func asks_for_a_human(words: String) -> bool:
+	return Pastime._match(ARE_YOU_A_ROBOT).search(words) != null
 
 
 static func is_kind(page: Page) -> bool:
