@@ -5351,6 +5351,18 @@ func _check_sizes(number: int) -> void:
 		var d := World.design_of(pots.call()[0].recipe)
 		_check(d.cube < Design.CUBE and maxf(d.metres().y, maxf(d.metres().x, d.metres().z)) < 1.1 and d.cells.size() > 300, "small, and with everything on it: %s cubes of %.1f cm" % [d.size, d.cube * 100.0])
 		_check(World.is_sound(JSON.parse_string(JSON.stringify(pots.call()[0]))), "it can be saved, too", true)
+	# On a computer where no browser runs. What you asked for is still done, and new things still come up.
+	var browser := Web.stand_in
+	Web.stand_in = Callable()
+	mind.talking.hear("make me a trumpet")
+	var horns := func() -> bool: return world.items.any(func(i: Dictionary) -> bool: return i.type == "piece" and World.name_of(i).to_lower() == "trumpet" and not i.has("making"))
+	took = _live(world, mind, horns, 5400.0)
+	_check(horns.call(), "without a browser it still makes the trumpet you asked for, after %.0f minutes" % (took / 60.0))
+	mind.online.found.clear()
+	var rolled := func() -> bool: return not mind.online.found.is_empty()
+	_live(world, mind, rolled, 5400.0)
+	_check(rolled.call() or mind.feelings.subjects.keys().filter(func(n: String) -> bool: return mind.feelings.subjects[n].made == 0 and Cards.can_make(n)).size() >= 3, "and it has something new in mind: %s" % [mind.online.found])
+	Web.stand_in = browser
 	Services.pretended = {}
 	StandInBrowser.more = {}
 	await _close_world(main)

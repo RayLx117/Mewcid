@@ -650,6 +650,11 @@ world turns out different and none gets stuck.
 9. *3D first (built, `sculptor.gd`):* what they like and have no shape for, they try to build all the same: from its picture, or from the shape it's most like,
    bent and added to. Painting it is for when that fails, or for a change.
    **Paintings of any size** (built): from a small one to a canvas more than three times as big, painted where it stands, or on a wall the cat asked for.
+   **How big things really are** (built, your message of December 24; `size_sense.gd`, `real_thing.gd`). Before something is built they find out how big a real one is: from what they read, the
+   encyclopedia, a search of their own ("how big is a real ..."), the small model, and only then a guess. A mug gets small cubes, so it stays a mug with all of its cubes. What's bigger than two
+   paws can make (a lighthouse, a whale, a car) goes to the raccoon: its 3D model is read a second time, up to 88 cubes long instead of 25, and he builds it as high as it is, out of up to
+   5000 blocks. He looks for a model where nothing hangs in the air, and leaves out the sea around it. "A tiny lighthouse" stays tiny, "10 meters tall" is 10 meters, "a blue one" is blue.
+   What you ask for is never crossed out because the computer is taken or has no browser: the shape comes without a page then, and with no browser at all they still roll for new things to like.
 10. **Building faster** (twice as fast since your message), and faster still the more often someone has built that kind of thing (their expertise is kept).
 11. **The camera** (built, `watching.gd`). What it opens around the cat is narrower and never cuts into the computer's screen. At the computer: from behind, with the cat at the keyboard and
     the whole big screen above it.

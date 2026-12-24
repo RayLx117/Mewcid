@@ -7,6 +7,7 @@ extends RefCounted
 const DOES := ["make", "draw", "act", "look up", "build"]
 const MOST := 12
 const GIVES_UP := 4
+const TRIES_AGAIN := 45.0       # when it can't find out what something is
 const WAITS := 700.0            # so long something may take before it wonders where that is
 
 ## What a thing has by itself, so it isn't something else to put on it.
@@ -124,6 +125,26 @@ func _looks_first(p: Dictionary, name: String) -> bool:
 	_looking[name] = _m.feelings.age
 	ModelHunt.know(_m._world, name, "", "", func(got: String) -> void: _looking[name] = got)
 	return _looking[name] is String
+
+
+## It doesn't know what that is, and can't get to the computer: then it finds a shape of it without a page. When that comes to nothing, it waits a
+## while before it tries again. false: not now.
+func _asks_around(p: Dictionary) -> bool:
+	var age := _m.feelings.age
+	if p.by == "you" and p.do in ["make", "draw"] and _m._world.web.on and not p.has("sought"):
+		if not _looking.has(p.about):
+			_looking[p.about] = age
+			ModelHunt.know(_m._world, p.about, "", "", func(got: String) -> void: _looking[p.about] = got)
+		if not _looking[p.about] is String and age - _looking[p.about] < 60.0:
+			return false
+		_looking.erase(p.about)
+		p.sought = true
+		p.seen = true
+		return false # now it knows it, or it goes on waiting
+	if age < p.get("later", 0.0):
+		return false
+	p.later = age + TRIES_AGAIN
+	return true
 
 
 ## How big is a real one? What nobody has read yet it finds out now, that takes a few seconds.
@@ -257,6 +278,8 @@ func now() -> String:
 				begun.append({"plan": p, "name": _m._about, "at": _m.feelings.age, "had": _how_many(_m._about)})
 				begun = begun.slice(-MOST)
 			return {"make": "piece", "draw": "drawing", "act": "act"}[p.do]
+		if not _m._can_surf() and not _asks_around(p): # nobody gives up on a thing while the computer is taken
+			continue
 		p.tries = int(p.tries) + 1
 		if p.tries > GIVES_UP:
 			list.erase(p)

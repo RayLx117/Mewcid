@@ -1025,7 +1025,8 @@ func go_surfing(errand := "") -> void:
 
 
 func _get_up_on_it() -> void:
-	if _world.web.at_side(_seat): # you sat down there first
+	var o := _world.other_of(whose)
+	if _world.web.at_side(_seat) or o and not o._walking and o._here().distance_to(_flat(_world.computer.seat(_seat).origin)) < 0.95: # somebody was there first
 		if not _can_surf():
 			_rest()
 			return

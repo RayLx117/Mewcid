@@ -1860,6 +1860,7 @@ func _raise(delta: float) -> void:
 	if s == null or not _b.has("next"):
 		_m._rest()
 		return
+	_m._squeeze_past(delta) # somebody who comes too close
 	_wait -= delta * _m._look.walk
 	_tapped -= delta
 	if _tapped <= 0.0:

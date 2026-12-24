@@ -38,6 +38,10 @@ In `log.txt` look for GO with `sketchfab.com/search`, then MODEL (which one it t
 Does it click on a result? Does `thing_*.jpg` look like the thing? How long from GO to GOT?
 Then in the game: ask the cat "make me a gramophone", and the raccoon "build me a statue of a samurai". Both should come from a real model.
 
+**3b. How big things are.** In `log.txt`: do they type "how big is a real ..." when the first page didn't say it, and does the answer make sense? Then in the game: "make me a
+lighthouse", "make me a coffee mug", "make me a tiny lighthouse", "make me a blue whale". The mug should be small and still look like a mug. The big lighthouse should go to the raccoon and be
+about as high as a real one, the tiny one shouldn't. How long does each take, and does the game stay smooth next to the big one?
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 

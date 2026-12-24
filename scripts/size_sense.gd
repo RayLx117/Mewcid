@@ -22,7 +22,7 @@ const LONG := "long|length|wide|width|across|diameter|wingspan|wing span|lengths
 const OTHER := "deep|depth|thick\\w*|above|altitude|elevation|away|apart|distance|per|speed|range|visible|seen|focal|dive\\w*|jump\\w*|leap\\w*|fl(?:y|ies|ew)|run\\w*|swim\\w*|depths?|from the|radius|sea level|deck|draft|beam|resolution|wavelength|caliber|calibre|gauge|walls?|every|tail|tongue|eggs?|legs?|horns?|trunk|teeth|tusks?|ears?|blades?|base"
 ## The last way, when nobody knows: what such things mostly are. [words for the kind, metres, which way]. The first that fits.
 const KINDS := [
-	["skyscraper", 150.0, "high"], ["lighthouse|tower|cathedral|monument|obelisk|minaret|windmill|chimney|crane|rocket|launch vehicle|wind turbine", 28.0, "high"],
+	["toy|miniature|figurine|doll|action figure|rubber duck", 0.2, "high"], ["skyscraper", 150.0, "high"], ["lighthouse|tower|cathedral|monument|obelisk|minaret|windmill|chimney|crane|rocket|launch vehicle|wind turbine", 28.0, "high"],
 	["castle|palace|temple|church|mosque|stadium|fortress|building|bridge|house|mill|barn|pyramid|structure", 12.0, "high"],
 	["ship|ocean liner|submarine|ferry|warship", 60.0, "long"], ["airliner|airplane|aeroplane|aircraft|airship|locomotive|train", 18.0, "long"], ["boat|yacht|bus|truck|lorry|tank|helicopter|tractor|tram", 8.0, "long"],
 	["motorcycle|motorbike|bicycle|scooter", 2.0, "long"], ["car|automobile|van|vehicle|carriage|wagon", 4.4, "long"],
@@ -31,7 +31,8 @@ const KINDS := [
 	["bird|parrot|owl|duck|penguin|rabbit|cat|lizard|frog|turtle|fish|rodent|reptile|amphibian", 0.5, "long"], ["dog|fox|wolf|goat|sheep|pig|monkey|big cat|lion|tiger", 1.2, "long"],
 	["piano|bed|sofa|couch|wardrobe|cupboard", 1.7, "long"], ["chair|table|desk|armchair|stool|bench|stove|refrigerator|washing machine|drum kit", 1.0, "high"],
 	["knight|samurai|warrior|wizard|robot|person|human|soldier|statue|skeleton|astronaut", 1.8, "high"], ["guitar|cello|violin|harp|instrument|accordion|trumpet|saxophone", 0.95, "long"],
-	["fruit|vegetable|bread|cake|dish|food|dessert|cup|mug|bottle|teapot|bowl|toy|tool|lamp|clock|telephone|camera|radio|helmet|hat|shoe|boot|book|device|gadget", 0.28, "high"], ["animal|mammal|creature", 1.2, "long"],
+	["ring|coin|button|thimble|acorn|marble|dice", 0.03, "long"], ["cup|mug|glass|egg|cupcake|cookie|taco|sandwich|mouse|chess piece|candle", 0.1, "high"], ["phone booth|telephone booth|telephone box|vending machine|grandfather clock|door", 2.3, "high"],
+	["fruit|vegetable|bread|cake|dish|food|dessert|bottle|gramophone|phonograph|typewriter|sewing machine|lantern|vase|basket|teapot|bowl|toy|tool|lamp|clock|telephone|camera|radio|helmet|hat|shoe|boot|book|device|gadget", 0.28, "high"], ["animal|mammal|creature", 1.2, "long"],
 ]
 
 static var _asking := {}           # name -> those who wait for the same answer

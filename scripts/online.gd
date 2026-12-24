@@ -14,6 +14,7 @@ extends RefCounted
 
 const WAYS := ["mine", "wander", "places", "watch"]
 const KEPT := 12
+const PAUSE := 240.0            # so often it rolls when there is no browser
 # Everybody's questions begin like that. How they go on, the internet knows.
 const BEGINNINGS := ["why do", "how do", "what if", "why is", "is it true that", "who invented", "why are there", "is there a"]
 const OPEN := ["can you", "how to", "what happens when", "things that", "people who"] # behind these a single word makes no sense
@@ -26,6 +27,7 @@ var came_back := 0
 
 var _m: CatMind
 var _now := ""
+var _next_roll := 90.0
 
 
 func _init(mind: CatMind) -> void:
@@ -74,6 +76,30 @@ func is_over() -> void:
 
 func tick(delta: float) -> void:
 	belly.tick(delta)
+	_next_roll -= delta
+	if _next_roll <= 0.0:
+		_next_roll = PAUSE
+		_rolls_without_a_page()
+
+
+## No browser runs on this computer? Then it isn't cut off yet: it rolls all the same, and the shape of what comes out is found without
+## a page, too. Otherwise it would make the one thing it knows, again and again.
+func _rolls_without_a_page() -> void:
+	var world := _m._world
+	var f := _m.feelings
+	if not world.web.on or Web.exists() or f.asleep or world.services.asleep:
+		return
+	if f.subjects.keys().filter(func(n: String) -> bool: return f.subjects[n].made == 0 and Cards.can_make(n)).size() >= 3: # enough to do
+		return
+	world.roller.roll(_m.whose, func(one: Dictionary) -> void:
+		if one.is_empty() or not Sculptor.could_try(one.name, one.get("is", "")):
+			return
+		ModelHunt.know(world, one.name, one.get("is", ""), "", func(name: String) -> void:
+			if name == "" or f.subjects.has(name):
+				return
+			f._meet(name, 0.75)
+			came_across(name, "")
+			f.feel("something came out of the dice", {"interest": 0.2, "joy": 0.08}, "I rolled a number, and it was %s. I didn't know I wanted that." % Feelings.a(name))))
 
 
 func _strongest() -> float:
