@@ -16,6 +16,8 @@ const REMEMBERS := 300            # of those it gave up on
 static var gave_up := {}          # what couldn't be made round, so it isn't tried over and over
 
 
+static var made_after := {}       # name -> the picture it was made after, only in practice mode
+
 ## Is there any sense in trying?
 static func could_try(title: String, what: String) -> bool:
 	var name := title.to_lower()
@@ -44,6 +46,7 @@ static func _by_itself(world: World, who: String, title: String, what: String, c
 	var then := func(solid: Dictionary) -> void:
 		var name := _as_card(title, what, clean, solid)
 		if name != "":
+			_remember_picture(name, picture)
 			done.call(name)
 			return
 		world.brain.ask(who, asked(title, what, clean), form(), func(answer: Dictionary) -> void:
@@ -56,6 +59,11 @@ static func _by_itself(world: World, who: String, title: String, what: String, c
 			_aside(func() -> Dictionary: return ShapeReader.relief_of(picture, title), func(flat: Dictionary) -> void:
 				_finish(title, _as_card(title, what, clean, flat), done)))
 	_aside(work, then)
+
+
+static func _remember_picture(name: String, picture: Image) -> void:
+	if SurfTest.is_wanted():
+		made_after[name] = picture
 
 
 static func _finish(title: String, name: String, done: Callable) -> void:

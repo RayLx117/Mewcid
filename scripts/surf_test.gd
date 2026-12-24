@@ -216,6 +216,33 @@ func _show_building(name: String) -> void:
 	shown.queue_free()
 
 
+## What would be built of it now, seen from its side, and beside it the picture it was made after, if there was one.
+func _show_thing(name: String, photo: Image) -> void:
+	var recipe := Cards.recipe(name)
+	var d := Design.from_recipe(recipe)
+	var tints := Design.colors_of(recipe)
+	if d.problem != "" or tints.is_empty():
+		return
+	var dot := maxi(360 / maxi(d.size.y, 1), 2)
+	var out := Image.create(maxi(d.size.x * dot + 40, 200) + 420, 400, false, Image.FORMAT_RGB8)
+	out.fill(Color("f4f0ff"))
+	var front := {}
+	for c: Vector3i in d.cells:
+		var p := Vector2i(d.size.x - 1 - (c.x - d.low.x), c.y - d.low.y)
+		if not front.has(p) or c.z < front[p].z:
+			front[p] = c
+	for p: Vector2i in front:
+		var behind := clampf((front[p].z - d.low.z) / float(maxi(d.size.z, 1)), 0.0, 1.0)
+		out.fill_rect(Rect2i(20 + p.x * dot, 380 - (p.y + 1) * dot, dot, dot), tints[d.cells[front[p]]].darkened(behind * 0.35))
+	if photo:
+		var small := photo.duplicate() as Image
+		small.convert(Image.FORMAT_RGB8)
+		var by := minf(380.0 / small.get_width(), 360.0 / small.get_height())
+		small.resize(maxi(int(small.get_width() * by), 1), maxi(int(small.get_height() * by), 1))
+		out.blit_rect(small, Rect2i(Vector2i.ZERO, small.get_size()), Vector2i(out.get_width() - 400, 20))
+	out.save_jpg(PLACE.path_join("thing_%s.jpg" % Gate.plain(name).to_lower().replace(" ", "_").left(30)), 0.9)
+
+
 func _came_back(m: CatMind, one: Dictionary) -> void:
 	var s: Surfing = one.desk
 	var e := m.errand
@@ -241,6 +268,8 @@ func _came_back(m: CatMind, one: Dictionary) -> void:
 			came, got, s.best.get("title", "nothing") if s else "", m.curious.asks_for], true)
 	if one.get("build", "") != "":
 		_show_building(one.build)
+	elif got != "" and Cards.can_make(got):
+		_show_thing(got, Sculptor.made_after.get(got))
 
 
 func _sum_up() -> void:

@@ -20,6 +20,7 @@ read what it wrote.
 | `log.txt` | every page, click and reason |
 | `001_cat.jpg` ... | every page as they saw it |
 | `built_colosseum.jpg` | what the raccoon would build after reading about it |
+| `thing_kite.jpg` | what would be built of a thing now, and beside it the picture it was made after (none: a model, or only words) |
 
 ## Rounds
 
@@ -27,7 +28,9 @@ read what it wrote.
 something, look up what they like, or begin a question and take one that others ask. Something new should come out of it now and then.
 
 **2. Subjects.** `todo.txt`: a mix of things (kite, teapot, axolotl), things people do (skipping stones, origami, juggling), and ideas
-(cottagecore, déjà vu). For each: did it find out what it is, and how it's done or what it looks like?
+(cottagecore, déjà vu). For each: did it find out what it is, and how it's done or what it looks like? Then some that have clear colors:
+blue jay, flamingo, poison dart frog, clownfish, fly agaric. Look at `thing_*.jpg`: does it have the colors and the shape of the picture beside it?
+Nothing is built in any more, not even an owl: all of it has to come from the web.
 
 **3. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?

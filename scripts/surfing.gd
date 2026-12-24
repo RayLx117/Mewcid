@@ -2259,7 +2259,10 @@ func _see_how_it_looks(name: String) -> void:
 		return
 	var picture := _piece
 	Sculptor._aside(func() -> Dictionary: return ShapeReader.from_picture(picture, name), func(solid: Dictionary) -> void:
-		if is_instance_valid(_mind) and Sculptor.after_picture(name, solid) and _mind.senses.ready_for("saw its colors", 400.0):
+		if not is_instance_valid(_mind) or not Sculptor.after_picture(name, solid):
+			return
+		Sculptor._remember_picture(name, picture)
+		if _mind.senses.ready_for("saw its colors", 400.0):
 			_f.feel("it saw how one really looks", {"interest": 0.12, "joy": 0.05}, "I thought %s looked different. Now I know which part has which color." % Feelings.a(name)))
 
 
