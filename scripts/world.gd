@@ -1102,6 +1102,18 @@ func _read(path: String) -> Dictionary:
 	return json.data if json.data.get("version") == VERSION and json.data.get("items") is Array else {}
 
 
+## Everything somebody here likes or has made.
+static func _names_in(data: Dictionary) -> Array:
+	var out := []
+	for whose: Variant in [data, data.get("raccoon")]:
+		if whose is Dictionary and whose.get("feelings") is Dictionary and whose.feelings.get("subjects") is Dictionary:
+			out.append_array(whose.feelings.subjects.keys())
+	for item: Variant in data.get("items", []):
+		if item is Dictionary and item.get("recipe") is Dictionary and item.recipe.get("name") is String:
+			out.append(item.recipe.name)
+	return out
+
+
 ## Nothing stands here yet but the computer.
 func _clear_the_corner() -> void:
 	bare = true
@@ -1149,6 +1161,7 @@ func _load() -> bool:
 			mind.with_pictures = false
 			VoxelPiece.skip_meshes = true
 		Cards.from_data(data.get("cards"))
+		Cards.still_knows(_names_in(data))
 		Pastime.from_data(data.get("pastimes"))
 		Feast.from_data(data.get("special_days"))
 		Game.from_data(data.get("games"))

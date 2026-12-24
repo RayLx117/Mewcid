@@ -92,9 +92,82 @@ static func as_model(title: String, what: String, clean: String, solid: Dictiona
 	return known
 
 
+## It knew only roughly what such a thing looks like, and has seen this one in a picture now. Every part takes the color that is at that
+## place in the picture, and all of it gets as long or as tall as it is there. solid: the picture in cubes, see ShapeReader.from_picture.
+static func after_picture(name: String, solid: Dictionary) -> bool:
+	var card: Dictionary = Cards.of(name).duplicate(true)
+	if solid.is_empty() or not card.has("colors") or card.has("vision") or card.plan in NOT_A_SHAPE:
+		return false
+	var there := Design.from_recipe(Design.mended(solid))
+	var mine := Design.from_recipe(Design.mended(Cards.rough(name, card.plan, card.colors)))
+	if there.problem != "" or mine.problem != "":
+		return false
+	var its := from_the_side(there)
+	var own := from_the_side(mine)
+	var turned := {}
+	for p: Vector2i in its:
+		turned[Vector2i(SIDE - 1 - p.x, p.y)] = its[p]
+	if alike(own, turned) > alike(own, its): # it looks the other way
+		its = turned
+	var tints: Array = solid.colors.map(func(c: Variant) -> Color: return Color(str(c)))
+	var same := alike(own, its)
+	if same >= 0.45:
+		var sums := {}
+		for p: Vector2i in own:
+			if its.has(p):
+				var sum: Array = sums.get_or_add(own[p], [Color(0, 0, 0), 0])
+				sum[0] += tints[its[p]]
+				sum[1] += 1
+		for slot: int in sums:
+			if sums[slot][1] >= (4 if slot == 5 else 2): # an eye is too small to be sure
+				var c: Color = sums[slot][0] / sums[slot][1]
+				card.colors[slot] = Color(c.r, c.g, c.b).to_html(false)
+		var longer: float = (float(there.size.x) / there.size.y) / maxf(float(mine.size.x) / mine.size.y, 0.05)
+		var by := clampf(sqrt(longer), 0.72, 1.38)
+		card.stretch = [snappedf(by, 0.01), snappedf(1.0 / by, 0.01), card.stretch[2]]
+	else: # from the front, or from above: then it only knows what colors there are, and of which the most
+		var most := func(of: Dictionary) -> Array:
+			var many := {}
+			for p: Vector2i in of:
+				many[of[p]] = many.get(of[p], 0) + 1
+			var all := many.keys()
+			all.sort_custom(func(a: int, b: int) -> bool: return many[a] > many[b])
+			return all
+		var from: Array = most.call(its)
+		var to: Array = most.call(own)
+		for i in mini(mini(from.size(), to.size()), 3):
+			card.colors[to[i]] = tints[from[i]].to_html(false)
+	if not Cards.is_sound(card) or Design.from_recipe(Design.mended(Cards.rough(name, card.plan, card.colors, Vector3(card.stretch[0], card.stretch[1], card.stretch[2])))).problem != "":
+		return false
+	Cards.learn(card)
+	return true
+
+
+const SIDE := 14
+
+## What one sees of it from the side it shows, in a field of 14 by 14: spot -> number of the color in front.
+static func from_the_side(d: Design) -> Dictionary:
+	var front := {}
+	var out := {}
+	for c: Vector3i in d.cells:
+		var p := Vector2i(clampi(int((c.x - d.low.x) * SIDE / maxi(d.size.x, 1)), 0, SIDE - 1), clampi(int((c.y - d.low.y) * SIDE / maxi(d.size.y, 1)), 0, SIDE - 1))
+		if not front.has(p) or c.z < front[p]:
+			front[p] = c.z
+			out[p] = d.cells[c]
+	return out
+
+
+## How much of both outlines is the same, 0 to 1.
+static func alike(a: Dictionary, b: Dictionary) -> float:
+	var both := 0
+	for p: Vector2i in a:
+		both += int(b.has(p))
+	return float(both) / maxi(a.size() + b.size() - both, 1)
+
+
 ## It only knows roughly what kind of shape that has.
 static func wants_model(name: String) -> bool:
-	return not StarterDesigns.TAGS.has(name) and not Cards.of(name).has("vision")
+	return not Cards.is_born(name) and not Cards.of(name).has("vision")
 
 
 ## In cubes, as it can be remembered. "" if there's nothing in it.

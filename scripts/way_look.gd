@@ -778,7 +778,7 @@ static func _figure(out: Array, look: Dictionary, f: Dictionary, p: Vector2, sid
 
 ## What a thing looks like as one of these, or {} if nobody knows yet.
 static func figure_of(name: String) -> Dictionary:
-	if not Cards.can_make(name) or StarterDesigns.TAGS.has(name): # what he was born with is no idea
+	if not Cards.can_make(name) or Cards.is_born(name): # what he was born with is no idea
 		return {}
 	return figure_from(Cards.recipe(name), name)
 

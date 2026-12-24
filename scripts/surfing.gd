@@ -855,6 +855,7 @@ func _make_it_after_a_picture() -> void:
 	_keep_picture(e.got if Cards.can_make(e.got) else "", e.of)
 	var name := e.of
 	if Cards.can_make(e.got): # its picture helps that one, too
+		_see_how_it_looks(e.got)
 		e.done("look", e.got)
 		_after_a_step()
 		return
@@ -2208,6 +2209,8 @@ func _take_in() -> void:
 				s.interest = minf(maxf(s.interest, much) + 0.1, 1.0)) # something can be done with this
 	_piece = null
 	var find := _keep_picture(name, title) if _liking > 0.5 else ""
+	if name != "" and Cards.can_make(name):
+		_see_how_it_looks(name)
 	if name == "" and _liking > 0.5 and not (_its_errand() and title.containsn(_mind.errand.longest_word())):
 		_try_to_shape(title, _page.about if _page.about.length() in range(1, 90) else meaning(Gate.plain(Gate.opening(title, said)), title), said, _liking, find)
 	if name != "":
@@ -2248,6 +2251,16 @@ func _if_it_counts(title: String, said: String, then: Callable) -> void:
 		_world.services.ask("roll_known", title, func(known: Dictionary) -> void:
 			if known.get("found", []).any(func(o: Dictionary) -> bool: return Roller.is_something(o) and Roller.is_known(o, Roller.NAMED)):
 				then.call())
+
+
+## It could build one already, only not this one: a picture says what color which part of it has, and how long or tall it is.
+func _see_how_it_looks(name: String) -> void:
+	if _piece == null or not Sculptor.wants_model(name):
+		return
+	var picture := _piece
+	Sculptor._aside(func() -> Dictionary: return ShapeReader.from_picture(picture, name), func(solid: Dictionary) -> void:
+		if is_instance_valid(_mind) and Sculptor.after_picture(name, solid) and _mind.senses.ready_for("saw its colors", 400.0):
+			_f.feel("it saw how one really looks", {"interest": 0.12, "joy": 0.05}, "I thought %s looked different. Now I know which part has which color." % Feelings.a(name)))
 
 
 ## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.

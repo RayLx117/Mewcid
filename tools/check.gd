@@ -2552,6 +2552,31 @@ func _check_sculptor(world: World) -> void:
 	got[0] = "?"
 	Sculptor.attempt(world, "", "Quorfle", "", "Xyzzy.", null, done)
 	_check(got[0] == "" and not Sculptor.could_try("Quorfle", ""), "what can't be seen anywhere stays a painting", true)
+	# It knows roughly what a bird is. Then it sees a blue one that looks the other way.
+	Cards.learn({"name": "Test bird", "grammar": "c", "title": "Test bird", "plan": "bird", "tags": [], "doing": [], "colors": BodyPlans.COLORS.fur.duplicate(), "stretch": [1.0, 1.0, 1.0], "fact": "", "leads": []})
+	var blue := Design.from_recipe(BodyPlans.recipe("x", "bird", ["2060d0", "103070", "e04030", "f0b020", "f0b020", "101010"], Vector3(0.9, 1.1, 1.0)))
+	var photo := Image.create(blue.size.x * 8 + 60, blue.size.y * 8 + 60, false, Image.FORMAT_RGBA8)
+	photo.fill(Color("cfe0f0"))
+	var side := {}
+	for c: Vector3i in blue.cells:
+		var p := Vector2i(c.x - blue.low.x, c.y - blue.low.y)
+		if not side.has(p) or c.z < side[p].z:
+			side[p] = c
+	for p: Vector2i in side:
+		photo.fill_rect(Rect2i(30 + p.x * 8, photo.get_height() - 38 - p.y * 8, 8, 8), Color(["2060d0", "103070", "e04030", "f0b020", "f0b020", "101010"][blue.cells[side[p]]]))
+	var after := Sculptor.after_picture("Test bird", ShapeReader.from_picture(photo, "Test bird"))
+	var bird := Cards.of("Test bird")
+	_check(after and Color(bird.colors[0]).b > Color(bird.colors[0]).r + 0.3 and Color(bird.colors[4]).r > Color(bird.colors[4]).b + 0.3 and bird.stretch[1] > bird.stretch[0], "a picture says which part of it has which color: %s, and how tall it is: %s" % [bird.colors, bird.stretch])
+	Cards.mine.erase("Test bird")
+	# Out there it is born with nothing, but a world from before keeps what it has.
+	var kept := Cards.mine
+	Cards.mine = {}
+	Cards.born_with = false
+	var nothing := not Cards.can_make("owl") and Cards.named("Owl") == "" and Sculptor.could_try("Owl", "nocturnal bird of prey")
+	Cards.still_knows(["owl", "something else"])
+	_check(nothing and Cards.mine.keys() == ["owl"] and Cards.is_sound(Cards.of("owl")) and Design.from_recipe(Cards.recipe("owl")).problem == "", "it is born with no shapes at all, and an older world keeps its owl")
+	Cards.mine = kept
+	Cards.born_with = true
 	# Any plan, bent in any way, with any parts, comes out as something that stands.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5

@@ -64,6 +64,7 @@ var _fringe := 1.0
 
 func _enter_tree() -> void:
 	Ahead.begin()
+	Cards.born_with = Services.pretend # out there it finds everything itself
 	if SurfTest.is_wanted():
 		SurfTest.prepare()
 	if OS.has_feature("template") and DisplayServer.get_name() != "headless":

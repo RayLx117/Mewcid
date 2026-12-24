@@ -2,10 +2,16 @@ class_name Cards
 extends RefCounted
 ## What the cat knows about every subject, one understanding card for each, all in the same format:
 ## {name, grammar, title, plan, tags, doing, colors, stretch, fact, leads}. See reader.gd for how
-## they're made. It is born knowing 14 things. Everything else it found on the web itself, and that
-## is kept with the world.
+## they're made. It found all of them on the web itself, and they are kept with the world.
 
 const KEPT := 1200
+
+## Only for checks, and for worlds from before: then it knows a few things without having found them.
+static var born_with := true:
+	set(yes):
+		born_with = yes
+		_cache.clear()
+		_by_title.clear()
 
 ## What it found itself in this world: name -> card.
 static var mine := {}
@@ -25,7 +31,7 @@ static func of(name: String) -> Dictionary:
 	if _cache.has(name):
 		return _cache[name]
 	var card := {}
-	if StarterDesigns.TAGS.has(name):
+	if born_with and StarterDesigns.TAGS.has(name):
 		card = {"name": name, "grammar": "s" if name.begins_with("stairs") else ("t" if name == "moon" else "c"), "title": StarterDesigns.TITLES.get(name, name.capitalize()),
 			"plan": StarterDesigns.PLAN.get(name, name), "tags": StarterDesigns.TAGS[name], "doing": [], "fact": "", "leads": []} # a shape is all there is. The rest it has to find out
 	if card.is_empty():
@@ -37,8 +43,9 @@ static func of(name: String) -> Dictionary:
 ## The card's name for a title, or "".
 static func named(title: String) -> String:
 	if _by_title.is_empty():
-		for r in StarterDesigns.LIST:
-			_by_title[r.name] = r.name
+		if born_with:
+			for r in StarterDesigns.LIST:
+				_by_title[r.name] = r.name
 		for name: String in mine:
 			_by_title[name.to_lower()] = name
 			_by_title[mine[name].title.to_lower()] = name
@@ -73,7 +80,7 @@ static func act_of(name: String) -> Dictionary:
 
 ## A recipe for it that stands up and fits. It never comes out quite the same twice.
 static func recipe(name: String, rng: RandomNumberGenerator = null) -> Dictionary:
-	if StarterDesigns.TAGS.has(name):
+	if is_born(name):
 		return StarterDesigns.varied(rng, [], name) if rng else StarterDesigns.named(name)
 	var c := of(name)
 	if c.is_empty():
@@ -87,18 +94,37 @@ static func recipe(name: String, rng: RandomNumberGenerator = null) -> Dictionar
 	var by := Vector3(c.stretch[0], c.stretch[1], c.stretch[2])
 	if rng:
 		by *= Vector3(rng.randf_range(0.93, 1.07), rng.randf_range(0.93, 1.07), rng.randf_range(0.93, 1.07))
-	var out := {}
-	if StarterDesigns.TAGS.has(c.plan): # it's shaped like one of the first things it knew
-		out = StarterDesigns.bent(c.plan, by)
-		out.name = name
-		out.colors = c.colors
-	else:
-		out = BodyPlans.recipe(name, c.plan, c.colors, by)
+	var out := rough(name, c.plan, c.colors, by)
 	if rng:
 		for part: Dictionary in out.parts:
 			if rng.randf() < 0.06:
 				part.color = rng.randi_range(0, 5)
 	return Design.mended(out)
+
+
+## What such things look like, roughly.
+static func rough(name: String, plan: String, colors: Array, by := Vector3.ONE) -> Dictionary:
+	if not StarterDesigns.TAGS.has(plan):
+		return BodyPlans.recipe(name, plan, colors, by)
+	var out := StarterDesigns.bent(plan, by)
+	out.name = name
+	out.colors = colors
+	return out
+
+
+static func is_born(name: String) -> bool:
+	return born_with and StarterDesigns.TAGS.has(name) and not mine.has(name)
+
+
+## A world from before still has some of the things it was born with then. Those it goes on knowing.
+static func still_knows(names: Array) -> void:
+	for name: String in names:
+		if not born_with and StarterDesigns.TAGS.has(name) and not mine.has(name):
+			born_with = true
+			var card := of(name).duplicate(true)
+			born_with = false
+			card.plan = name
+			learn(card.merged({"colors": StarterDesigns.named(name).colors.duplicate(), "stretch": [1.0, 1.0, 1.0]}))
 
 
 ## How much two things have to do with each other, 0 to 1.
