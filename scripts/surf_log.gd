@@ -12,6 +12,7 @@ static var to := FILE
 static var pictures := ""
 static var on := DisplayServer.get_name() != "headless"
 static var lines := PackedStringArray()   # the last few, for checks
+static var counts := {}                   # how often each of them happened
 
 static var _file: FileAccess
 static var _shot := 0
@@ -21,6 +22,9 @@ static var _shot := 0
 static func say(who: String, what: String, words: String) -> void:
 	var line := "%s %-7s %-5s %s" % [Time.get_time_string_from_system(), who, what, words.replace("\n", " / ").left(1400)]
 	lines.append(line)
+	counts[what] = counts.get(what, 0) + 1
+	if what == "WEIGH" and words.to_float() > 0.3:
+		counts.worth = counts.get("worth", 0) + 1
 	if lines.size() > 400:
 		lines = lines.slice(200)
 	if not on:
@@ -47,7 +51,7 @@ static func shoot(who: String, web: Web) -> String:
 	var image := web.picture().get_image()
 	if image == null or image.is_empty():
 		return ""
-	_shot += 1
+	_shot = _shot % 400 + 1 # the oldest ones make room
 	var name := "%03d_%s.jpg" % [_shot, who]
 	image.convert(Image.FORMAT_RGB8)
 	image.resize(960, 960 * image.get_height() / image.get_width())

@@ -164,7 +164,7 @@ func tick(delta: float) -> bool:
 	_left -= delta
 	_same = _same + delta if _state == _was else 0.0
 	_was = _state
-	if _same > 30.0 and not _state in ["over", "puzzling"]:
+	if _same > (150.0 if _state == "watching" else 30.0) and not _state in ["over", "puzzling"]:
 		_log("STUCK", "for 30 s in \"%s\" at %s" % [_state, _web.address()])
 		_same = 0.0
 	if _left < 0.0 and _last_guess == "" and not (_puzzling and _puzzling.is_busy()): # there is a world outside, too. A puzzle gets finished first.

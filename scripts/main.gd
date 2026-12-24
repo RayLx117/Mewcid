@@ -109,7 +109,6 @@ func _ready() -> void:
 	updates.setup(self)
 	add_child(updates)
 	if SurfTest.is_wanted():
-		settings.updates = 0.0
 		add_child(SurfTest.new(self))
 	updates.come_back()
 	if world.away:

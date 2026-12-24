@@ -307,7 +307,7 @@ static func _curtain(says: String) -> Control:
 ## What waits until the game is gone (one that doesn't get to an end is stopped, its world is saved by then), puts the new file in place, starts it, and undoes that if it doesn't get going.
 static func swap_words(pid: int, exe: String, where: String) -> PackedStringArray:
 	var pack := exe.get_basename() + ".pck"
-	var again := PackedStringArray(["--headless"] if DisplayServer.get_name() == "headless" else []) + PackedStringArray(["--"]) + PackedStringArray(Array(OS.get_cmdline_user_args()).filter(func(w: String) -> bool: return w == "--updates")) + PackedStringArray(["--fresh"])
+	var again := PackedStringArray(["--headless"] if DisplayServer.get_name() == "headless" else []) + PackedStringArray(["--"]) + PackedStringArray(Array(OS.get_cmdline_user_args()).filter(func(w: String) -> bool: return w == "--updates" or w.begins_with("--minutes="))) + PackedStringArray(["--surf-test"] if SurfTest.is_wanted() else []) + PackedStringArray(["--fresh"]) # what it was to look up has blanks in it, that is in a file
 	if OS.get_name() == "Windows":
 		var q := func(s: String) -> String: return "'" + s.replace("/", "\\").replace("'", "''") + "'"
 		var line := """
