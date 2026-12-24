@@ -95,6 +95,11 @@ static func is_number(v: Variant) -> bool:
 	return v is float and is_finite(v) and absf(v) < 100.0
 
 
+## How often something happened, or when. That can be a lot.
+static func is_count(v: Variant) -> bool:
+	return (v is float or v is int) and is_finite(v) and v >= 0.0 and v < 1e9
+
+
 ## false if that isn't one of this kind. It stays as it was born, then.
 func from_data(d: Variant) -> bool:
 	if not d is Dictionary or not d.get("in") is Array or d["in"].size() != middle or not d.get("out") is Array or d.out.size() != middle + 1:

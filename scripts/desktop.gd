@@ -500,7 +500,7 @@ static func rows_of(m: CatMind, tab: String) -> Array:
 						s.base = minf(s.base, s.interest),
 					"drop": func() -> void: m.forgets(name)})
 		"Mind":
-			for row: Array in m.nerves.told():
+			for row: Array in m.nerves.told() + m.online.told():
 				out.append({"head": row[0], "text": row[1]})
 		"Curious": # what it understood that people do, and how far it got with it
 			var all: Array = m.curious.cards.values().filter(func(c: Dictionary) -> bool: return c.state != "gone")

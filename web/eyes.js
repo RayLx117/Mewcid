@@ -27,7 +27,7 @@
     const tag = el.tagName, role = el.getAttribute('role') || '';
     let kind = '';
     if (tag === 'A' && el.href) kind = 'link';
-    else if (tag === 'BUTTON' || role === 'button' || role === 'tab' || role === 'menuitem' || tag === 'SUMMARY' || (tag === 'INPUT' && ['button', 'submit', 'checkbox', 'radio'].includes(el.type))) kind = 'button';
+    else if (tag === 'BUTTON' || role === 'button' || role === 'tab' || role === 'menuitem' || role === 'option' || tag === 'SUMMARY' || (tag === 'INPUT' && ['button', 'submit', 'checkbox', 'radio'].includes(el.type))) kind = 'button';
     else if (tag === 'TEXTAREA' || el.isContentEditable && !el.parentElement?.isContentEditable || tag === 'INPUT' && FIELDS.includes(el.type)) kind = 'field';
     else if (tag === 'CANVAS') kind = 'canvas';
     if (!kind || el.disabled) continue;

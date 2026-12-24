@@ -109,7 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func sit_down(side: int, app := "") -> void:
 	var player: Player = main.player
 	if not Web.exists() or not main.world.web.on:
-		main.carrying.tell("this copy has no browser in it" if not Web.exists() else "the internet is off, see the menu")
+		main.carrying.tell(Web.why_not() if not Web.exists() else "the internet is off, see the menu")
 		return
 	var there: CatMind = main.world.whoever_is_at(side)
 	if there:

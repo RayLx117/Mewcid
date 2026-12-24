@@ -439,7 +439,7 @@ func _animals_page(box: VBoxContainer) -> void:
 		else:
 			main.world.brain.sleep(), " ")
 	_wakes.append(func() -> void:
-		web.text = "Internet" if Web.exists() else "Internet (this copy has no browser in it)"
+		web.text = "Internet" if Web.exists() else "Internet (%s)" % Web.why_not()
 		how.get_meta("more").text = "A small AI on this computer: " + main.world.brain.how_it_is())
 
 

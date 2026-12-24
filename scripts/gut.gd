@@ -123,7 +123,7 @@ func from_data(d: Variant) -> bool:
 	for pair: Array in [["done", done], ["seen", seen], ["told", told]]:
 		var from: Variant = d.get(pair[0])
 		for key: Variant in from if from is Dictionary else {}:
-			if key is String and is_number(from[key]):
+			if key is String and (is_number(from[key]) if pair[0] == "told" else is_count(from[key])):
 				pair[1][key] = from[key] if pair[0] == "told" else float(int(from[key]))
 	off = clampf(d.off, 0.0, 2.0) if is_number(d.get("off")) else off
 	_usual = clampf(d.usual, -1.0, 1.0) if is_number(d.get("usual")) else 0.0

@@ -114,6 +114,27 @@ jobs:
           & $godot --headless --path . --import 2>&1 | Out-Null
           & $godot --headless --path . --script tools/check_session.gd 2>&1 | ForEach-Object { "$_" }
           exit $LASTEXITCODE
+      # The browser and the thinking model need these from Microsoft. A new computer often hasn't got them, and then neither starts.
+      - name: Files a new computer hasn't got
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $from = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*" -Directory | Where-Object { $_.Name -match "\.(CRT|OpenMP)$" }
+          New-Item -ItemType Directory runtime | Out-Null
+          foreach ($name in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "vcomp140.dll") {
+            $file = $from | Get-ChildItem -Filter $name | Sort-Object { [version]$_.VersionInfo.FileVersionRaw } | Select-Object -Last 1
+            if (-not $file) { throw "$name isn't there" }
+            $by = Get-AuthenticodeSignature $file.FullName
+            if ($by.Status -ne "Valid" -or $by.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") { throw "$name isn't from Microsoft" }
+            Copy-Item $file.FullName runtime
+            "$name $($file.VersionInfo.FileVersion)"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime
+          path: runtime
+          retention-days: 14
       - name: A new version takes the place of the old one
         shell: bash
         env:
@@ -141,11 +162,16 @@ jobs:
           path: Mewcid
       - uses: actions/download-artifact@v4
         with:
+          name: runtime
+          path: Mewcid
+      - uses: actions/download-artifact@v4
+        with:
           name: version
       - name: Put it up
         run: |
           gh release view newest > /dev/null 2>&1 || gh release create newest --prerelease --target "$GITHUB_SHA" --title "Newest test version for Windows" \
             --notes "Mewcid-Windows.zip is the whole game: unpack it and start Mewcid.exe. The other files are for games that are already running, they fetch new versions by themselves."
+          for file in vcruntime140 vcruntime140_1 msvcp140 msvcp140_1 vcomp140; do [ -s "Mewcid/$file.dll" ] || { echo "$file.dll is missing"; exit 1; }; done
           cp Mewcid/Mewcid.pck "Mewcid-$NUMBER.pck"
           jq -c --arg sha "$(sha256sum < Mewcid/Mewcid.pck | cut -c1-64)" --argjson size "$(stat -c %s Mewcid/Mewcid.pck)" '. + {sha256: $sha, size: $size}' version.json > newest.json
           cat newest.json

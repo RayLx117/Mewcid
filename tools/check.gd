@@ -51,6 +51,7 @@ func _run() -> void:
 	if part in ["", "nose"]:
 		await _check_your_search(number)
 		await _check_learning_the_web(number)
+		await _check_online(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
 		_check_shapes()
@@ -2665,6 +2666,45 @@ func _check_your_search(number: int) -> void:
 				took += CatMind.STEP
 			_check(mind.doing != "tap" and StandInBrowser.visits.size() == before, "and that's all it does with it", true)
 			_check(not JSON.stringify(mind.feelings.notes).contains("nude") and not JSON.stringify(world.trodden.to_data()).contains("nude"), "it keeps nothing of that", true)
+	main.queue_free()
+	await process_frame
+
+
+## When nothing has to be looked up: does it have habits, does it stray, and does it come home with something nobody planned?
+func _check_online(number: int) -> void:
+	seed(number)
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	mind.use_rng_seed(number)
+	StandInBrowser.visits.clear()
+	var before: Array = mind.feelings.subjects.keys()
+	for i in 60:
+		mind.feelings.now.energy = 0.4 if i % 3 > 0 else -0.6
+		mind.errand = Errand.new()
+		mind.curious.finding = ""
+		var s := Surfing.new(mind, "")
+		_surf(world, s)
+		s.leave()
+		world.feelings.live(400.0, 0.0)
+	var o := mind.online
+	var others := StandInBrowser.visits.filter(func(to: String) -> bool: return to.uri_decode().ends_with("dream") or to.uri_decode().ends_with("sing")).size()
+	var new := o.found.filter(func(f: Dictionary) -> bool: return not before.has(f.name))
+	_check(o.times.size() >= 3, "it has more than one reason to be there: %s" % [o.times])
+	_check(others >= 3, "and %d times it asked what others ask" % others)
+	_check(o.strayed >= 4 and o.came_back >= 1 and not new.is_empty(), "something caught its eye %d times, %d times it still knew what it had come for, and it found %s" % [o.strayed, o.came_back, ", ".join(PackedStringArray(new.map(func(f: Dictionary) -> String: return f.name)))])
+	_check(not o.told().is_empty(), "its app says it: %s" % ", ".join(PackedStringArray(o.told().map(func(r: Array) -> String: return "%s %s" % r))))
+	var twin := Online.new(mind)
+	twin.from_data(JSON.parse_string(JSON.stringify(o.to_data())))
+	_check(twin.times == o.times and twin.found.size() == o.found.size() and twin.came_back == o.came_back, "and it's kept: %s %s, %d %d, %d %d" % [twin.times, o.times, twin.found.size(), o.found.size(), twin.came_back, o.came_back], true)
+	twin.from_data({"belly": 3, "times": [1], "found": [{"name": 4}], "back": "x"})
+	var same := 0
+	var rival := Online.new(world.friend if world.friend else mind)
+	for w: String in ["spoon", "harbor", "lantern", "goose", "velvet", "thunder"]:
+		same += int(rival.taste(w) == o.taste(w))
+	_check(world.friend == null or same < 2, "the two of them don't stop at the same words", true)
 	main.queue_free()
 	await process_frame
 

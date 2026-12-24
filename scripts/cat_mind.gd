@@ -135,6 +135,7 @@ var balance := Balance.new(self)  # is there more to its days than making things
 var quirks := Quirks.new(self)    # what it believes, does every time, and goes to when it is too much
 var counting := Counting.new(self)    # whether what it made has as many legs as it read
 var architect := Architect.new(self)  # the raccoon's trade, and what the cat wants from him
+var online: Online                # what kind of internet user it is
 var other_door := OtherDoor.new(self)  # the link it nearly took
 var deeds := Deeds.new(self)      # what it can do about something you say
 var games := WordGames.new(self)     # riddles, i spy and such
@@ -197,6 +198,8 @@ func begin(saved_job: Dictionary) -> void:
 	_wanting.begin()
 	if nerves == null:
 		nerves = Nerves.new(self)
+	if online == null:
+		online = Online.new(self)
 	feelings.felt.connect(_felt)
 	if _feasting == null:
 		_feasting = Feasting.new(self)
@@ -394,6 +397,7 @@ func tick(delta: float) -> void:
 	balance.tick(delta)
 	idea_web.tick(delta)
 	nerves.tick(delta)
+	online.tick(delta)
 	curious.tick(delta)
 	_feasting.tick(delta)
 	if _world.playing.host == self:

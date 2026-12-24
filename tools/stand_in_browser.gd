@@ -58,6 +58,7 @@ static var said: Array = []       # what was done to a page
 var muted := true
 var _runs := false                # the film on this page
 static var wild := false           # what a search finds is as mixed as it is out there
+static var helps := true          # while somebody types, it shows what others ask
 static var boxless := false       # and here there is none
 var _at := ""
 var _back: Array = []
@@ -249,6 +250,17 @@ func _found(asked: String, name: String) -> Array:
 	return rows
 
 
+## What others ask that begins like what stands in the box. Only while somebody is typing.
+func _others() -> Array:
+	if not helps or not _in_field or _typed.length() < 3 or not Web.is_search(Page.host_of(url)):
+		return []
+	var out := []
+	for i in 5:
+		var name: String = _all().keys()[(_typed.hash() + i * 7) % _all().size()]
+		out.append(_typed + (" " if _typed.contains(" ") else " and ") + ("a %s dream" % name if i % 2 == 0 else "the %s sing" % name))
+	return out
+
+
 func _box(i: int) -> Array:
 	var kind: String = _page.rows[i][0]
 	return [60, roundi(20.0 + i * ROW * 1.6 - _down), 400 if kind != "text" else 700, 180 if kind in ["picture", "film"] else 40]
@@ -276,6 +288,9 @@ func eval(script: String) -> void:
 			"film": out.film = {"at": at, "runs": _runs, "left": 95.0, "quiet": false}
 			"picture": out.pictures.append({"words": row[1], "at": at, "to": ""})
 			_: out.things.append({"kind": row[0], "words": row[1], "at": at, "to": row[2] if row[0] == "link" else "", "ad": false})
+	var others := _others()
+	for i in others.size():
+		out.things.push_back({"kind": "button", "words": others[i], "at": [60, 70 + i * 26, 400, 24], "to": "", "ad": false})
 	if _page.has("game") and _closed.has("Play"):
 		for y in 6:
 			var word: String = _guesses[y] if y < _guesses.size() else (_typed if y == _guesses.size() else "")
@@ -309,6 +324,12 @@ func _gui_input(event: InputEvent) -> void:
 	if event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	clicks += 1
+	var others := _others()
+	for i in others.size():
+		if Rect2(60, 70 + i * 26, 400, 24).has_point(event.position):
+			_in_field = false
+			url = Web.ask_address(others[i], "cat")
+			return
 	_in_field = false
 	if _page.has("square"):
 		var n := int(sqrt(_cells.length()))

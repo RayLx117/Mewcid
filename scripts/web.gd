@@ -91,6 +91,17 @@ static func exists() -> bool:
 	return stand_in.is_valid() or ClassDB.class_exists("CefTexture") and DisplayServer.get_name() != "headless"
 
 
+## Why there is no browser, for whoever looks into the menu. A new Windows often hasn't got the files from Microsoft that it needs.
+static func why_not() -> String:
+	if OS.has_feature("windows"):
+		for name: String in ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "vcomp140.dll"]:
+			if not FileAccess.file_exists(OS.get_environment("SystemRoot").path_join("System32").path_join(name)) and not FileAccess.file_exists(OS.get_executable_path().get_base_dir().path_join(name)):
+				return "Windows is missing %s, please download the whole game once more" % name
+		if FileAccess.file_exists(OS.get_executable_path().get_base_dir().path_join("gdcef.dll")):
+			return "Windows didn't let the browser start"
+	return "this copy has no browser in it"
+
+
 func is_there() -> bool:
 	return on and exists()
 
