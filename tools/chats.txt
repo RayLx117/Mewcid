@@ -91,3 +91,10 @@ r: whats your favorite building	-
 r: thank you	-
 r: youre annoying	-
 r: im bored	-
+make me a windmill	!make
+r: i like that	-
+i like this one	-
+what do you think of owls	-
+r: what do you think of the cat	-
+im so bored	-
+r: why	-

@@ -204,7 +204,7 @@ func flavored(says: String, tone: String, about: String) -> String:
 	if yours.is_empty() or says == "" or says.contains("?") or says.length() > 52 or tone in ["sad", "angry", "scared"] or _f().age - _used_at < 150.0 or _m._rng.randf() > 0.3:
 		return says
 	var word := one(HOWS, about)
-	if word == "" or Spelling.is_common(word, 1) or word.contains("'") or yours[word].how == "thing" and not Kinds.is_a_thing(word):
+	if word == "" or Spelling.is_common(word, 1) or word.contains("'") or yours[word].how == "thing":
 		return says
 	_use(word)
 	return says + " " + in_a_line(word)
@@ -215,11 +215,11 @@ func in_a_line(word: String) -> String:
 	var cat := _m.whose == "cat"
 	var ways: Array = []
 	match yours.get(word, {"how": "call"}).how:
-		"call": ways = ["%s.", "%s. as you say."] if cat else ["%s!", "%s, %s!" % [word, word]]
-		"how": ways = ["it's %s.", "a bit %s."] if cat else ["very %s.", "%s, i'd say."]
-		_: ways = ["a little like %s." % Cards.a(word), "i thought of %s just now." % Cards.a(word)] if cat else ["i'd swap it for %s." % Cards.a(word), "smells like %s." % Cards.a(word)]
+		"call": ways = ["%s!"]
+		"how": ways = ["it's %s.", "very %s!"] if cat else ["very %s!", "it's %s, i think."]
+		_: return ""
 	var way: String = ways[_m._rng.randi() % ways.size()]
-	return way % word if way.contains("%s") else way
+	return way.replace("%s", word)
 
 
 # --- Words become things and places ----------------------------------------------------------
@@ -598,16 +598,15 @@ func telling(n: Dictionary) -> PackedStringArray:
 	var cat := _m.whose == "cat"
 	var word: String = n.word
 	if not n.found:
-		return PackedStringArray(["%s. i looked.|you said %s." % [word, word] if cat else "hey. %s.|about your %s." % [word, word],
-				"nobody in the tower knows it. only you.|there's no page for it. so i'll decide what it is." if cat else "not one page. so it belongs to us.|nobody has it. i checked everywhere. it's ours now."])
-	var open := "you said %s. i read about it.|%s. i know something now." % [word, word] if cat else "hey. guess what i found.|psst. %s." % word
+		return PackedStringArray(["hey, you said \"%s\" before. i looked it up." % word, "i couldn't find anything about it! what is it?|but i found nothing. what does it mean?"])
+	var open := "hey, you said \"%s\" before. i looked it up!|remember when you said \"%s\"? i read about it." % [word, word]
 	if n.own != "":
 		return PackedStringArray([open, n.own])
 	if n.lines.is_empty():
-		return PackedStringArray([open, "it was mostly pictures. i liked looking." if cat else "too many words, not one good one. but it exists."])
+		return PackedStringArray([open, "there were a lot of pictures. now i know how it looks!"])
 	var line := in_its_words(n.lines[0], word)
 	if line.length() < 60:
-		var after := [" i read that part twice.", " i didn't know that.", "", " it's still in my head."] if cat else [" that's worth a button.", " and nobody told us.", "", " i want one."]
+		var after := [" i didn't know that!", " did you know that?", "", " cool, right?"]
 		line += after[_m._rng.randi() % after.size()]
 	return PackedStringArray([open, line])
 
@@ -630,6 +629,28 @@ static func in_its_words(line: String, word: String) -> String:
 				break
 	s = Gate.cut(s.strip_edges(), 92)
 	return Talking.sayable(s) if s.length() <= 84 else s
+
+
+## "It hunts at night and flies without a sound" about owls -> "they hunt at night and fly without a sound."
+static func of_many(line: String) -> String:
+	var hit := _has("^it(?:'s|( [a-z]+))\\b", line)
+	if hit == null or _has("^it(?:'s| is| was) (?:an?|the|one|any)\\b", line):
+		return line
+	if hit.get_string(1) == "":
+		return "they're" + line.substr(hit.get_end())
+	var first := hit.get_string(1).strip_edges()
+	var rest := line.substr(hit.get_end())
+	if {"was": "were", "has": "have", "is": "are", "doesn't": "don't", "isn't": "aren't"}.has(first):
+		first = {"was": "were", "has": "have", "is": "are", "doesn't": "don't", "isn't": "aren't"}[first]
+	elif not first.ends_with("s"):
+		return "they " + first + rest
+	else:
+		first = Reading.plain_verb(first, "s")
+	var more := RegEx.create_from_string("( and | or )([a-z]{2,}s)\\b(?= (?:the|a|an|in|on|at|by|with|without|for|every|up|down|out|very|its|their|like|over|under|to|from|into)\\b)")
+	var also := more.search(rest)
+	if also:
+		rest = rest.left(also.get_start()) + also.get_string(1) + Reading.plain_verb(also.get_string(2), "s") + rest.substr(also.get_end())
+	return "they " + first + rest
 
 
 ## It told you. The other things it read stay in its head, in case you ask.

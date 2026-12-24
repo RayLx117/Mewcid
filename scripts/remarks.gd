@@ -316,6 +316,8 @@ func _house(b: Dictionary) -> String:
 	var name := str(b.get("name", "it"))
 	if name == "home":
 		return "my home" if _m.whose == "cat" else "the cat's home"
+	if YourWords._has("^(?:under|all|far|out|away|mostly|so|elsewhere|quiet|try|drawings|moss|roots)\\b", name.to_lower()): # names of places
+		return name
 	return name if name.begins_with("the ") or name.begins_with("a ") or name == "it" or name.contains("'s ") or name.contains(" of ") else "the " + name
 
 
@@ -446,7 +448,11 @@ func _with_a_fact(facts: Dictionary) -> Dictionary:
 		could.append(_m._with_you.heard.line_about(facts.about, i))
 	could = could.filter(func(l: String) -> bool: return l.length() in range(12, 62))
 	if not could.is_empty():
-		facts.fact = Talking.sayable(YourWords.in_its_words(could[_m._rng.randi() % could.size()], facts.about)).trim_suffix(".") + "."
+		var line := Talking.sayable(YourWords.in_its_words(could[_m._rng.randi() % could.size()], facts.about)).trim_suffix(".") + "."
+		var many: bool = facts.x.to_lower() != facts.about.to_lower()
+		facts.fact = YourWords.of_many(line) if many else line
+		# On its own it has to say what it's about: "tawny owls hunt at night"
+		facts.whole = RegEx.create_from_string("^they're ").sub(RegEx.create_from_string("^their ").sub(RegEx.create_from_string("^they ").sub(facts.fact, facts.x + " "), facts.x + "' " if facts.x.ends_with("s") else "their "), facts.x + " are ") if many else RegEx.create_from_string("^it ").sub(RegEx.create_from_string("^it's ").sub(line, facts.x + " is "), facts.x + " ")
 	return facts
 
 
@@ -643,7 +649,7 @@ func _answers(said: String) -> bool:
 		return true
 	var key := asking
 	asking = ""
-	if said.ends_with("?") or bare.split(" ", false).size() > 16 or not _m.talking.orders_in(said).is_empty() or YourWords.is_private(said):
+	if said.ends_with("?") or YourWords._has("^(?:do|does|did|are|is|can|could|would|will|have|has|what|why|how|where|when|who|which|let's|lets|tell me|show me|come|make me|build me|look at)\\b(?! one\\b)", bare) or bare.split(" ", false).size() > 16 or not _m.talking.orders_in(said).is_empty() or YourWords.is_private(said):
 		return false
 	var how: String = "idk" if YourWords._has(IDK, bare) else ("yes" if YourWords._has(YES, bare) else ("no" if YourWords._has(NO, bare) else {1: "yes", -1: "no", 0: "any"}[Talking.agrees(bare)]))
 	var a := short_of(bare)

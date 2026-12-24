@@ -789,7 +789,7 @@
 [see that;where watched]
 = no, what was it?|where? i missed it!
 [where going]
-= just over there. do you want to come?
+= {goes}
 [someone else]
 = hehe, no problem. who did you want to talk to?
 [thankful for]

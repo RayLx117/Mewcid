@@ -2233,6 +2233,35 @@ func _check_games(number: int) -> void:
 	_check(g.record.cat.size() >= 6 and world.mind.hurry == 1.0 and world.mind._days.things.has("game:tag"), "they remember how it went", true)
 	g.from_data(JSON.parse_string(JSON.stringify(g.to_data())))
 	_check(g.record.raccoon.tag.played >= 1, "also tomorrow", true)
+	# You ask for it in the chat, or explain one of your own.
+	Game.from_data(null)
+	World.alone = false
+	var it := world.mind
+	for talk: Array in [[["let's play tag"], "chase"], [["wanna play a game?", "you run away and i catch you"], "chase"], [["let's play hopscotch", "you hop on one leg and race to the end"], "race"], [["can we play hide and seek?"], "hide"], [["i bet you can't catch me"], "chase"]]:
+		it._be("rest", 30.0)
+		g.wanted = {}
+		main.player.position = it.cat.position + Vector3(2.5, 0, 0)
+		for line: String in talk[0]:
+			it.talking.hear(line)
+			for i in 60:
+				it.tick(CatMind.STEP)
+		var waited := 0
+		while not g.is_on() and waited < 1200:
+			world.friend.tick(CatMind.STEP)
+			it.tick(CatMind.STEP)
+			waited += 1
+		_check(g.is_on() and g.card.play == talk[1] and g.players.has("you"), "\"%s\" starts one after %d s" % [talk[0][-1], waited / 20])
+		it.talking.hear("stop")
+		for i in 60:
+			it.tick(CatMind.STEP)
+		_check(not g.is_on(), "and \"stop\" ends it", true)
+	it.talking.hear("wanna play chess?")
+	it.talking.hear("you move pieces on a board and take the king")
+	var wishes := world.creator.asks.size()
+	it.talking.hear("yes")
+	_check(world.creator.asks.size() > wishes or world.creator.asks.any(func(w: Dictionary) -> bool: return str(w.doing).contains("chess")), "a game nobody can play here becomes a wish", true)
+	World.alone = true
+	Game.from_data(kept)
 	# And it wants to by itself.
 	main.player.position = Vector3(40, 0, 40)
 	var had := g.played

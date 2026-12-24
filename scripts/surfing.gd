@@ -2429,12 +2429,21 @@ static func picture_name(words: String, title: String) -> String:
 
 
 ## If the page is about a thing with a shape, it now knows that thing. Returns its name, or "".
+## What a search was about, without how it was asked: "how to do gardening for beginners" -> "gardening".
+static func core_of(asked: String) -> String:
+	asked = RegEx.create_from_string("(?i)^(?:how to (?:do|go|play) (?:an? |the )?|what (?:is|are) (?:an? |the )?)(?=\\w)").sub(asked, "")
+	return RegEx.create_from_string("(?i) (?:shape|sound|tune|today|building|mountains map|where they live|for beginners|step by step|3d model)$").sub(asked, "").strip_edges()
+
+
 static func learn_from(page: Page, text: String) -> String:
-	var title := page.title.get_slice(" - ", 0).get_slice(" | ", 0).get_slice(" – ", 0).get_slice(" — ", 0).strip_edges()
+	var called := core_of(page.title.get_slice(" - ", 0)) if page.address != "" and Web.is_search(Page.host_of(page.address)) else page.title
+	var title := called.get_slice(" - ", 0).get_slice(" | ", 0).get_slice(" – ", 0).get_slice(" — ", 0).strip_edges()
 	var known := Cards.named(title)
 	if known != "":
 		return known
 	if title.length() < 3 or title.length() > 40 or not Gate.kind_words(title):
+		return ""
+	if RegEx.create_from_string("^\\S+\\.[a-z]{2,5}$").search(title.to_lower()) or page.address != "" and title.to_lower().replace(" ", "") == Page.host_of(page.address).trim_prefix("www.").get_slice(".", 0): # that's only how the place is called
 		return ""
 	var clean := Gate.plain(Gate.opening(title, text))
 	if clean.contains(title.to_lower()): # Written Like This On The Page, but not a name

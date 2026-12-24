@@ -407,7 +407,7 @@ func _a_fact() -> Dictionary:
 	if known.is_empty():
 		return _row("i don't know much yet. ask me again when i've read more.|hm. nothing new today. do you know something?", "plain", "how")
 	var one: String = known[_m._rng.randi() % known.size()]
-	return _row(Talking.sayable("i read something about %s. %s" % [Cards.plural(one), YourWords.in_its_words(Cards.fact_of(one), one)]), "idea")
+	return _row(Talking.sayable("i read something about %s. %s" % [Cards.plural(one), YourWords.of_many(YourWords.in_its_words(Cards.fact_of(one), one)) if Cards.plural(one) != one else YourWords.in_its_words(Cards.fact_of(one), one)]), "idea")
 
 
 # --- You tell it something ------------------------------------------------------------------------------------

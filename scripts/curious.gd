@@ -581,7 +581,8 @@ func says_about(r: Dictionary) -> String:
 	var u: Dictionary = r.says[0]
 	var c: Dictionary = cards.get(u.doing, {})
 	var core: String = c.tell if c.get("tell", "") != "" else u.says
-	return "\"%s\". %s%s" % [r.title, core.left(1).to_lower() + core.substr(1), " i can't stop thinking about that." if c.get("pull", 0.0) > WANTS_AT else ""]
+	var of := Surfing.core_of(r.title.to_lower())
+	return "about %s. %s" % [of, YourWords.in_its_words(core, of)]
 
 
 ## One or two lines for the thinking model, so it can talk about it.

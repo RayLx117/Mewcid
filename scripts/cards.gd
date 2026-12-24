@@ -323,6 +323,10 @@ static func _spoken(name: String) -> String:
 
 static func _way(name: String) -> String:
 	var c := of(name)
+	if c.is_empty():
+		for word: String in [" on ", " with ", " in ", " full of ", " made of ", " under ", " dressed as "]: # "dogs on a skateboard" are many
+			if name.find(word) > 0:
+				return _way(name.left(name.find(word)))
 	if c.is_empty() and name.left(1) != name.left(1).to_lower(): # somewhere or someone with a name
 		return "p"
 	if c.is_empty() and (name.ends_with("ing") or RegEx.create_from_string("\\b(?:architecture|music|art|furniture|weather|food|photography|pottery|jewell?ery|history|lightning|machinery)$").search(name.to_lower())): # baking, sailing
@@ -365,7 +369,7 @@ static func many(name: String) -> bool:
 static func plural(name: String) -> String:
 	for word: String in ["a ", "an "]:
 		name = name.trim_prefix(word)
-	for word: String in [" on ", " with ", " in ", " of ", " under ", " at ", " made ", " from ", " for "]: # "dog on a skateboard"
+	for word: String in [" on ", " with ", " in ", " full of ", " dressed as ", " of ", " under ", " at ", " made ", " from ", " for "]: # "dog on a skateboard"
 		if name.find(word) > 0:
 			return plural(name.get_slice(word, 0)) + name.substr(name.find(word))
 	if _way(name) != "c":

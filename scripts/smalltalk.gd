@@ -301,6 +301,21 @@ func _now(what: String) -> String:
 		"other": return other
 		"he": return "he" if cat else "it"
 		"him": return "him" if cat else "it"
+		"goes":
+			var name := World.name_of(_m.job) if _m.job.has("recipe") else ""
+			match _m.doing:
+				"tap_go", "tap_up", "tap": return "to the computer! i want to look something up."
+				"visit_go", "visit", "follow", "follow_go": return "to you!"
+				"bed_go", "bed", "sleep": return "to bed. i'm a bit tired."
+				"tea_go", "tea": return "i'm having some tea. do you want some?"
+				"raise_go", "raise", "measure_go", "measure", "sketch_go", "knock_go", "ribbon_go", "runner_go": return "to the building site. do you want to come?"
+				"meet_go", "meet": return "to %s!" % other
+				"game", "play_go", "play": return "nowhere, i'm playing!"
+				"look_go", "look", "admire", "admire_go", "look_in_go", "revisit": return "i want to look at something over there. do you want to come?"
+				"work", "go", "move", "carry", "lift_go", "imagine":
+					if name != "":
+						return "to my %s. i'm still working on it. do you want to come?" % name.to_lower()
+			return "nowhere special. just walking around!|just over there. do you want to come?"
 		"myname": return "you're %s!" % heard.called if heard.called != "" else "you never told me. what's your name?"
 		"days":
 			var hours := int(f.age / 3600.0)

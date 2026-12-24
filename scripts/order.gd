@@ -674,7 +674,8 @@ func start_room(what: String, rng: RandomNumberGenerator, tiles := Vector2i.ZERO
 	if spot.size.x <= 0.0:
 		return {}
 	var p := _add_part(spot, "things", Color.from_ok_hsl(rng.randf(), 0.5, 0.62), "This room is for %s." % what)
-	p.name = Gate.cut(["%s room", "%s house", "%s hall", "all the %s"][rng.randi() % 4] % what, 22)
+	var bare := what.trim_prefix("a ").trim_prefix("an ").trim_prefix("the ")
+	p.name = [Gate.cut(bare, 17) + " room", Gate.cut(bare, 16) + " house", Gate.cut(bare, 17) + " hall", Gate.cut("all the " + Cards.plural(bare), 24)][rng.randi() % 4]
 	p.word = what
 	p.for = what
 	return p

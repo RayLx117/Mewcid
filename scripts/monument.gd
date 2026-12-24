@@ -460,7 +460,7 @@ static func called(work: Dictionary, f: Feelings) -> String:
 				if absf(f.now[key]) > absf(f.now[most]):
 					most = key
 			return "%s, standing" % {"joy": ["sadness", "joy"], "calm": ["trouble", "quiet"], "interest": ["boredom", "wonder"], "energy": ["tired", "awake"], "pride": ["shy", "proud"], "company": ["alone", "together"]}[most][int(f.now[most] > 0.0)]
-	return "the big %s" % of
+	return "the big %s" % of.trim_prefix("a ").trim_prefix("an ").trim_prefix("the ")
 
 
 static func is_sound(w: Variant) -> bool:

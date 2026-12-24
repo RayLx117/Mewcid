@@ -43,6 +43,7 @@ static func is_a_thing(word: String) -> bool:
 
 
 static func one(word: String) -> String:
+	_open()
 	for end: Array in [["ies", "y"], ["ves", "f"], ["es", ""], ["s", ""]]:
 		if word.ends_with(end[0]) and word.length() > 3 and _of.has(word.trim_suffix(end[0]) + end[1]):
 			return word.trim_suffix(end[0]) + end[1]
