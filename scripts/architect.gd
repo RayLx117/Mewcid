@@ -939,6 +939,10 @@ func _new_mega(request: Dictionary) -> bool:
 		likes.shape = start.from[0] if start.from.size() < 2 else ShapeOf.together(start.from[0], start.from[1])
 	likes.soft = 0.0 if said.not else (1.0 if said["is"] or likes.has("shape") and about != "" else (0.75 if likes.has("shape") else 0.4))
 	var all := Mega.think(rng, line, line_of, likes)
+	var eye := _m.nerves.eye
+	if eye.sure() > 0.2: # all of them are good. Which one is beautiful is another question
+		var worth := func(row: Array) -> float: return row[0].all + 0.9 * eye.sure() * eye.finds({"kind": "mega", "idea": row[1]})
+		all.sort_custom(func(a: Array, b: Array) -> bool: return worth.call(a) > worth.call(b))
 	var idea := {}
 	var form: Mega.Form
 	var at := Vector2.INF
@@ -1038,7 +1042,15 @@ func _from_sheet(sheet: Dictionary) -> bool:
 func _new_house(p: Dictionary, about: String, by: String) -> Dictionary:
 	var all := _all()
 	var rng := _m._rng
-	var plan := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")) or _ordered.has("grand"))
+	var eye := _m.nerves.eye
+	var drawn: Array = []
+	for i in 1 if eye.sure() < 0.2 else 3: # once his eye knows something, he draws a few and lets it choose
+		var one := _draw_house(p, about, (by != "" and rng.randf() < 0.55) or GRAND.has(_ordered.get("building", "")) or _ordered.has("grand"))
+		if not one.is_empty():
+			drawn.append(one)
+	var plan := _m.nerves.most_beautiful(drawn)
+	if drawn.size() > 1 and _m.senses.ready_for("drew three", 5400.0) and not eye.knows()[0].is_empty():
+		_f().write("I drew \"%s\" %s and pinned the drawings up. Then I waited for my eye to go to one. It went to this one. It likes %s." % [p.name, "twice" if drawn.size() == 2 else "three times", eye.knows()[0][0]])
 	if plan.is_empty():
 		p.no_house = _f().age
 		return {}
@@ -2037,6 +2049,9 @@ func _head_up() -> bool:
 	_high = {}
 	if _b.plan.kind == "mega":
 		return _head_high(_all().ways.view(_b, _m._rng))
+	var o := _m._world.other_of(_m.whose)
+	if o and o.doing in ["up", "up_go"] and is_same(o.architect._b, _b): # those stairs are for one at a time
+		return false
 	_path = Blueprint.way_up(_b.plan)
 	var foot := Vector2(_path[0].x, _path[0].z)
 	var free := _m._world.ground.nearest_free(foot)
@@ -2083,6 +2098,20 @@ func _on_the_stairs(delta: float) -> void:
 			_m.cat.hop = 1.0
 	elif _climb <= 0.0 and _top == 1.0:
 		_down_again()
+
+
+## Two of them on the same way, high up: each goes a little to its own right, and they are past each other.
+func _make_way(delta: float) -> void:
+	var o := _m._world.other_of(_m.whose)
+	if o == null or _high.is_empty() or _m.doing != "up" or not _high.get("lift", {}).is_empty() or absf(o.cat.level - _m.cat.level) > 0.9:
+		return
+	var off := _m._here() - o._here()
+	if off.length() > 0.9:
+		return
+	var away := off.normalized() if off.length() > 0.05 else Vector2(1 if _his() else -1, 0)
+	away = (away + away.orthogonal() * 0.7).normalized() * delta * 2.4
+	_m.cat.position.x += away.x
+	_m.cat.position.z += away.y
 
 
 ## Up one of the very big ones: the road, or the lift if it's in a hurry. to: a spot up there, in the world.
@@ -2400,7 +2429,11 @@ func _seen_enough() -> void:
 	if plan.is_empty():
 		_m._rest()
 		return
-	var likes: float = 0.4 + 0.3 * f.now.joy + 0.3 * f.them.liking + _m._rng.randfn(0.0, 0.2)
+	var eye := _m.nerves.eye
+	var likes: float = 0.4 + 0.3 * f.now.joy + 0.3 * f.them.liking + 0.4 * eye.finds(plan) + _m._rng.randfn(0.0, 0.12)
+	eye.hears(plan, clampf((likes - 0.45) * 0.8 + _m.nerves.heart.good(_m._here()) * 0.5, -0.6, 0.6), _m._rng)
+	if _m._world.friend: # he sees its face when it comes out
+		_m._world.friend.nerves.eye.hears(plan, clampf((likes - 0.4) * 1.1, -0.6, 0.6), _m._rng)
 	var what: String = "It has %s." % Garden.told(plan) if plan.kind == "garden" else "The window has %s in it. In glass." % Feelings.a(plan.thing) if plan.has("thing") and plan.manner.pane == "thing" else "It has %s." % Manner.told(plan.manner)
 	if likes > 0.4:
 		f.feel("it looked at what the raccoon built", {"interest": 0.15, "safety": 0.12, "them.liking": 0.06}, "I went into \"%s\". %s I counted the corners. All there." % [_b.name, what])
@@ -2432,7 +2465,9 @@ func tick(delta: float) -> void:
 		"ride", "ride_look", "ride_against": riding.tick(delta)
 		"mech_look", "mech_on", "mech", "mech_off": operating.tick(delta)
 		"raise": _raise(delta)
-		"up": _on_the_stairs(delta)
+		"up":
+			_on_the_stairs(delta)
+			_make_way(delta)
 		"sketch":
 			var s := _all().shown(_b)
 			_batch += 1

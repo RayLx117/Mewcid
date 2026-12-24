@@ -5,6 +5,7 @@ extends RefCounted
 ## Besides that, feelings only fade, each at its own speed.
 
 signal spoke(text: String, tone: String)
+signal felt(cause: String, changes: Dictionary)
 
 ## Right now, -1 to 1. The number is how many minutes until it has faded halfway.
 const NOW := {
@@ -62,6 +63,7 @@ var reasons: Array = []
 var notes: Array = []
 var age := 0.0 # seconds lived
 var said: Array = [] # its latest words, not saved
+var tongue: Tongue   # knows how to talk to you
 var spoken := {}     # everything it said -> when, so that it doesn't tell you the same again soon
 var _spoke_at := -99.0
 var asleep := false
@@ -125,6 +127,7 @@ func feel(cause: String, changes: Dictionary, note := "") -> void:
 	reasons.append({"age": age, "cause": cause, "changes": real})
 	if reasons.size() > REASONS_KEPT:
 		reasons.pop_front()
+	felt.emit(cause, real)
 	if note != "":
 		write(note)
 
@@ -533,6 +536,8 @@ func pick(text: String, not_this := "") -> String:
 	var begins := said.slice(-6).map(func(w: String) -> String: return " ".join(w.split(" ", false).slice(0, 2)))
 	var other := new.filter(func(w: String) -> bool: return not begins.has(" ".join(w.split(" ", false).slice(0, 2)))) # not again "yes. i ..."
 	new = other if not other.is_empty() else new
+	if tongue:
+		return tongue.one_of(new, float(absi(hash("%s %.1f %d" % [text, age, said.size()])) % 10000) / 10000.0)
 	return new[absi(hash("%s %.1f %d" % [text, age, said.size()])) % new.size()]
 
 

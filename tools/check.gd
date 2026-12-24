@@ -115,6 +115,8 @@ func _run() -> void:
 		await _check_wishes(number)
 	if part in ["", "reads"]:
 		await _check_reads(number)
+	if part in ["", "nerves"]:
+		await _check_nerves(number)
 	if part in ["", "saving"]:
 		await _check_saving()
 	_clear_folder()
@@ -4543,7 +4545,7 @@ func _check_two(goal: int, number: int) -> void:
 			world.friend.set_process(false)
 			world.friend.tick(CatMind.STEP)
 			if not mind.in_bed and not world.friend.in_bed:
-				var apart := mind._here().distance_to(world.friend._here())
+				var apart := Vector3(mind._here().x, mind.cat.level, mind._here().y).distance_to(Vector3(world.friend._here().x, world.friend.cat.level, world.friend._here().y)) # one above the other is fine
 				if apart < closest:
 					closest = apart
 					how = "%s and %s" % [mind.doing + (" walking" if mind._walking else ""), world.friend.doing + (" walking" if world.friend._walking else "")]
@@ -6420,6 +6422,149 @@ func _check_building(number: int) -> void:
 				you.position += ((way[k] - you.position) * Vector3(1, 0, 1)).limit_length(0.08)
 				you.position.y = maxf(you.position.y, world.buildings.floor_at(you.position))
 		_check(absf(you.position.y - Blueprint.LOFT) < 0.3, "you can walk upstairs (%.2f m up)" % you.position.y)
+	await _close_world(main)
+
+
+## The small nets in their heads learn from what happens, each for itself.
+func _check_nerves(number: int) -> void:
+	seed(number)
+	_clear_folder()
+	# The belly. In this life drawing is lovely in the rain and dull in the sun, and walking the other way round.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var belly := Gut.new(number)
+	var calm := {"joy": 0.2, "calm": 0.1, "energy": 0.2, "interest": 0.1, "company": 0.0, "safety": 0.3, "pride": 0.0}
+	var early := 0.0
+	var late := 0.0
+	for i in 600:
+		var now := {}
+		for key: String in calm:
+			now[key] = clampf(calm[key] + rng.randf_range(-0.3, 0.3), -1.0, 1.0)
+		var what: String = ["drawing", "wander", "browse"][i % 3]
+		var rain := float(rng.randf() < 0.5)
+		var good: float = {"drawing": 0.4 if rain > 0.0 else -0.3, "wander": -0.4 if rain > 0.0 else 0.3, "browse": 0.05}[what] + rng.randf_range(-0.1, 0.1)
+		var wrong := absf(belly.lives(Gut.senses(now, {"rain": rain}, what), good, rng))
+		if i < 150:
+			early += wrong / 150.0
+		elif i >= 450:
+			late += wrong / 150.0
+	_check(late < early * 0.6 and late < 0.15, "its belly learns: %.2f off at first, %.2f later" % [early, late])
+	_check(belly.expects(calm, {"rain": 1.0}, "drawing") > 0.2 and belly.expects(calm, {}, "drawing") < 0.0 and belly.expects(calm, {}, "wander") > 0.1, "in the rain it says yes to drawing (%.2f), in the sun no (%.2f)" % [belly.expects(calm, {"rain": 1.0}, "drawing"), belly.expects(calm, {}, "drawing")])
+	belly.done = {"drawing": 50, "wander": 50, "browse": 50}
+	var wishes := {"drawing": 5.0, "wander": 5.0, "browse": 5.0}
+	belly.weigh(wishes, calm, {"rain": 1.0})
+	_check(wishes.drawing > wishes.browse and wishes.browse > wishes.wander and wishes.wander > 2.0, "and that's what it feels like doing: %s" % [wishes])
+	belly.begins("drawing", calm, {"rain": 1.0})
+	belly.tick(60.0)
+	var sad := calm.duplicate()
+	sad.joy = -0.3
+	_check(belly.ends(sad).get("off", 0.0) < -0.3, "when it's all different this time, that is a surprise")
+	var other := Gut.new()
+	other.from_data(JSON.parse_string(JSON.stringify(belly.to_data())))
+	_check(absf(other.expects(calm, {"rain": 1.0}, "drawing") - belly.expects(calm, {"rain": 1.0}, "drawing")) < 0.02, "the belly is saved with it", true)
+	# The chain.
+	var chain := Chain.new()
+	for i in 14:
+		for what: String in ["drawing", "wander", "browse" if i % 3 else "play", "piece"]:
+			chain.then(what, 0.3)
+	chain.last = "drawing"
+	_check(chain.foresees() == "wander" and chain.sure("wander", "browse") > chain.sure("wander", "play") and chain.sure("wander", "sleep") == 0.0, "after drawing it walks, that's how its days go: %s" % [chain.rows()])
+	for i in 60:
+		chain.then("drawing")
+		chain.then("piece")
+	_check(chain.sure("drawing", "piece") > 0.6 and chain.sure("drawing", "wander") < 0.25, "and it can get used to something else")
+	# The map.
+	var heart := HeartMap.new()
+	for i in 6:
+		heart.felt(Vector2(21, 9), 0.5, "they petted me")
+		heart.felt(Vector2(-15, 4), -0.5, "it fell on me")
+	var there := 0
+	for i in 100:
+		var to := heart.pulls(Vector2.ZERO, rng)
+		there += int(to.is_finite() and to.distance_to(Vector2(21, 9)) < 8.0)
+	_check(there > 94 and heart.good(Vector2(-15, 4)) < -0.4 and heart.good(Vector2(24.5, 9)) > 0.05, "it is drawn to where it was good (%d of 100)" % there)
+	for i in 80:
+		heart.new_day()
+	_check(heart.spots.is_empty(), "and after a long time it lets go of it")
+	# How to talk. You answer questions, and walk off when it's a long story about itself.
+	var tongue := Tongue.new()
+	var told: Array = ["what is that?", "do you like it?", "where do you go?", "is it cold?", "can i see?", "i made a thing and then another thing and then i thought about my things for a very long time", "i was at the river and i saw my own face and it looked at me and i looked back at it", "today is good.", "la la la."]
+	for i in 180:
+		var text: String = told[rng.randi() % told.size()]
+		tongue.says(text, "plain", 4.0)
+		if text.contains("?") and rng.randf() < 0.8:
+			tongue.you_did(0.8)
+		tongue.tick(30.0, 12.0 if text.length() > 60 else 4.0)
+	_check(tongue.expects("is that yours?") > 0.3 and tongue.expects("i sat there and i thought about my paws and my tail and my ears and my nose for hours") < -0.2, "it learns how to talk to you: %s" % [tongue.knows()])
+	var asked := 0
+	for i in 200:
+		asked += int(tongue.one_of(["my things are my things.", "do you see it?"], rng.randf()) == "do you see it?")
+	_check(asked > 130 and asked < 200, "and does so, without only doing that (%d of 200)" % asked)
+	# The mirror. It watched the other one love something it never did.
+	var watcher := Gut.new(3)
+	watcher.done = {"browse": 20}
+	for i in 30:
+		watcher.saw("play", calm, {}, 0.5)
+		watcher.lives(Gut.senses(calm, {}, "browse"), 0.0, rng)
+	var both := {"play": 5.0, "browse": 5.0}
+	watcher.weigh(both, calm, {})
+	_check(both.play > both.browse * 1.1, "it learns from watching: %s" % [both])
+	# The eye. Here everybody loves domes and nobody loves flat roofs.
+	var eye := Eye.new(2)
+	var house := func(roof: String) -> Dictionary: return {"kind": "house", "area": [0.0, 0.0, 9.0, 7.0], "manner": {"roof": roof, "opening": ["square", "arch"][rng.randi() % 2], "columns": ["none", "row"][rng.randi() % 2], "windows": rng.randf(), "green": rng.randf(), "colors": [Color.from_hsv(rng.randf(), 0.4, 0.7).to_html(false)]}}
+	for i in 24:
+		var roof: String = ["dome", "flat", "gable"][i % 3]
+		eye.hears(house.call(roof), {"dome": 0.6, "flat": -0.6, "gable": 0.1}[roof] + rng.randf_range(-0.2, 0.2), rng)
+	var better := 0
+	for i in 50:
+		better += int(eye.finds(house.call("dome")) > eye.finds(house.call("flat")))
+	_check(better > 45 and eye.knows()[0].has("domes") and eye.knows()[1].has("flat roofs"), "his eye learns what is loved here: %s (%d of 50)" % [eye.knows(), better])
+	# And you. You always go from the computer to the same house, and from there to a tree.
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	mind.use_rng_seed(number)
+	_into_shapes(mind.feelings)
+	mind.feelings.you.trust = 0.8
+	mind.feelings.you.warmth = 0.7
+	_live(world, mind, func() -> bool: return world.items.filter(func(i: Dictionary) -> bool: return i.type == "piece" and not i.has("unfinished")).size() > 3, 5400.0)
+	var stops: Array = [Vector2(0.0, 4.0)]
+	var names := {mind.nerves.place_of(stops[0]): true}
+	for item: Dictionary in world.items:
+		var near := world.ground.nearest_free(World.spot_of(item) + Vector2(1.4, 0.0))
+		var name := mind.nerves.place_of(near)
+		if item.type == "piece" and stops.size() < 3 and name != "" and not names.has(name):
+			names[name] = true
+			stops.append(near)
+	_check(stops.size() == 3, "three places to be: %s, %d things" % [names.keys(), world.items.size()], true)
+	var rounds := 0
+	while rounds < 150 and mind.nerves.knew == 0:
+		rounds += 1
+		for to: Vector2 in stops:
+			for i in int(14.0 / CatMind.STEP):
+				main.player.position = Vector3(to.x, 0, to.y)
+				mind.tick(CatMind.STEP)
+			if mind.doing in ["ahead", "ahead_go"]: # it goes first. You take your time
+				for i in int(25.0 / CatMind.STEP):
+					mind.tick(CatMind.STEP)
+	_check(mind.nerves.knew > 0, "it is there before you, after you went that way %d times (%s)" % [rounds, mind.nerves.you.rows()])
+	var stands := {"name": "the test house", "phase": "done", "plan": house.call("dome")}
+	stands.plan.merge({"seed": 5, "quirks": [], "openings": []})
+	world.buildings.list.append(stands)
+	mind.nerves.you_said("i love the test house")
+	_check(mind.nerves.eye.seen == 2, "it hears what you say about a building")
+	mind.nerves.you_said("the test house is ugly")
+	mind.nerves.you_said("can you make a house like the test house")
+	_check(mind.nerves.eye.seen == 4, "good or bad, and an order isn't praise")
+	world.buildings.list.erase(stands)
+	_check(not mind.nerves.told().is_empty(), "one can read it in the app: %s" % [mind.nerves.told()])
+	_check(mind.nerves.heart.spots.size() > 3 and not mind.nerves.belly.done.is_empty() and not mind.nerves.chain.threads.is_empty(), "all of them grow while it lives")
+	var again := Nerves.new(mind)
+	again.from_data(JSON.parse_string(JSON.stringify(mind.nerves.to_data())))
+	_check(again.you.threads.size() == mind.nerves.you.threads.size() and again.you.last == mind.nerves.you.last and again.heart.spots.size() == mind.nerves.heart.spots.size() and again.tongue.said == mind.nerves.tongue.said and again.belly.done.size() == mind.nerves.belly.done.size(), "and nothing of it is lost")
 	await _close_world(main)
 
 

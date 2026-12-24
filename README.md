@@ -25,6 +25,8 @@ decide what it does next:
 - The raccoon is an **architect**: he puts houses with roofs, windows, stairs and second floors around the places here, in a style he learns from pages and pictures. Say "build me a brick house for owls" in the chat and he does.
   He plans the whole city: an open square around the computer, four main roads out of it and side streets to the smaller places, each paved in a manner of
   its own, with gardens, plants that need water, big buildings and a small model of it all. You can watch every step
+- They **really read**: they understand what people do in a text, with what and how, get curious, look it up, and sometimes ask the creator for it
+- Small **nets in their heads learn** from what happens to them: what feels good when, what comes after what, which places are dear, where you go next, how to talk to you. Look at *Mind* in their app on the computer
 - After a while a **raccoon** moves in: a second mind with its own likes, places and moods. They meet, help, show each other
   things, swipe, give presents and make up again
 - **Anything can sprout.** When one of them reads about something people do (gardening, baking, kites, pottery), it takes the

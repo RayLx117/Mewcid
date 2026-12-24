@@ -15,7 +15,7 @@ const NAMES := {"browser": "Browser", "roller": "Roller", "printer": "Printer", 
 const INK := Color("e9f1ff")
 const SOFT := Color("9fb0d8")
 const GOLD := Color("ffd36b")
-const TABS := {"cat": ["Journal", "Interests", "Curious", "Plans", "Made", "About you"], "raccoon": ["Journal", "Interests", "Curious", "Plans", "Buildings", "Made", "About you"]}
+const TABS := {"cat": ["Journal", "Mind", "Interests", "Curious", "Plans", "Made", "About you"], "raccoon": ["Journal", "Mind", "Interests", "Curious", "Plans", "Buildings", "Made", "About you"]}
 const SPIN := 2.4              # the least it rolls
 const DIGITS := 9
 const MOST_ROWS := 60
@@ -399,6 +399,10 @@ func _write() -> void:
 			if text.strip_edges() != "":
 				adds[1].call(text.strip_edges())
 			_write.call_deferred())
+	if _tab == "Mind":
+		_rows.add_child(MindView.new(_mind(), Vector2(size.x - 280, 400)))
+		_note("where it is good to be, for %s" % ("the cat" if _mind().whose == "cat" else "the raccoon"))
+		_rows.add_child(MindView.Heart.new(_mind(), Vector2(size.x - 280, 150)))
 	var all := rows_of(_mind(), _tab)
 	if all.is_empty():
 		_note("nothing here yet")
@@ -495,6 +499,9 @@ static func rows_of(m: CatMind, tab: String) -> Array:
 						s.interest = maxf(s.interest - 0.25, 0.0)
 						s.base = minf(s.base, s.interest),
 					"drop": func() -> void: m.forgets(name)})
+		"Mind":
+			for row: Array in m.nerves.told():
+				out.append({"head": row[0], "text": row[1]})
 		"Curious": # what it understood that people do, and how far it got with it
 			var all: Array = m.curious.cards.values().filter(func(c: Dictionary) -> bool: return c.state != "gone")
 			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Curious._worth(a) > Curious._worth(b))

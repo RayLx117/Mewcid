@@ -922,6 +922,7 @@ var _last_named := ""           # the thing the sentence before was about
 func hear(text: String, the_rest := false) -> void:
 	var f := _f()
 	if not the_rest:
+		_m.nerves.you_said(text)
 		lines.append(["you", text])
 		lines = lines.slice(-14)
 	_also = ""

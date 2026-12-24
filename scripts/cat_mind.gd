@@ -149,6 +149,7 @@ var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
 var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
 var idea_web := IdeaWeb.new()     # what goes with what, for it
+var nerves: Nerves                # what it learned to expect: from things, from days, from places and from you
 var curious := Curious.new(self)  # what people do out there, and what it would like to do, too
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var _wonders_back := 0.0
@@ -194,6 +195,9 @@ func begin(saved_job: Dictionary) -> void:
 	if _wanting == null:
 		_wanting = Wanting.new(self)
 	_wanting.begin()
+	if nerves == null:
+		nerves = Nerves.new(self)
+	feelings.felt.connect(_felt)
 	if _feasting == null:
 		_feasting = Feasting.new(self)
 	if _practice == null:
@@ -310,12 +314,20 @@ func use_rng_seed(value: int) -> void:
 	_rng.seed = value
 
 
+func _felt(cause: String, real: Dictionary) -> void:
+	if nerves:
+		nerves.felt(cause, real)
+
+
 func use_feelings(f: Feelings) -> void:
 	feelings = f
+	if nerves:
+		f.tongue = nerves.tongue
 	if whose == "cat":
 		_world.feelings = f
 	senses = Senses.new(f)
 	f.spoke.connect(_speak)
+	f.felt.connect(_felt)
 
 
 func _process(delta: float) -> void:
@@ -381,6 +393,7 @@ func tick(delta: float) -> void:
 	_wanting.tick(delta)
 	balance.tick(delta)
 	idea_web.tick(delta)
+	nerves.tick(delta)
 	curious.tick(delta)
 	_feasting.tick(delta)
 	if _world.playing.host == self:
@@ -516,6 +529,8 @@ func _next() -> void:
 				architect.next(doing)
 			elif Wanting.STATES.has(doing) or Wanting.GOING.has(doing):
 				_wanting.next(doing)
+			elif Nerves.STATES.has(doing) or Nerves.GOING.has(doing):
+				nerves.next(doing)
 			elif Deeds.STATES.has(doing) or Deeds.GOING.has(doing):
 				deeds.next(doing)
 			elif doing in ["host", "host_go"]:
@@ -538,6 +553,8 @@ func _rest() -> void:
 
 func _speak(text: String, tone: String) -> void:
 	_world.somebody_said.emit(whose, text)
+	if nerves:
+		nerves.it_said(text, tone)
 	if with_pictures and words:
 		words.say(text, tone)
 		if (senses.distance if not _world.watched_from.is_finite() else _world.viewer().distance_to(cat.position)) < Words.HEARD:
@@ -582,6 +599,7 @@ func _decide() -> void:
 	var what := _choose()
 	_last = what
 	balance.began(what)
+	nerves.decided(what)
 	if feelings.habits.get(what, 0.0) > 0.62:
 		feelings.feel("doing the same thing too often", {"interest": -0.2})
 	feelings.did(what)
@@ -607,6 +625,10 @@ func _decide() -> void:
 		return
 	if Wanting.KINDS.has(what):
 		if not _wanting.start(what):
+			_rest()
+		return
+	if Nerves.KINDS.has(what):
+		if not nerves.start(what):
 			_rest()
 		return
 	if what == "host":
@@ -645,6 +667,9 @@ func _decide() -> void:
 			if _rng.randf() < 0.5 and not _world.items.is_empty(): # go and look at something it made
 				var old: Dictionary = _world.items[_rng.randi() % _world.items.size()]
 				near = Vector2(old.at[0], old.at[1])
+			var dear := nerves.drifts_to(_here())
+			if dear.is_finite():
+				near = dear
 			_go(_world.ground.random_place(near, 4.0, _rng))
 			return
 		"sleep": _go_to_bed()
@@ -772,6 +797,7 @@ func _choose() -> String:
 	elif feelings.obsession != "":
 		wishes.try *= 1.8
 	balance.weigh(wishes)
+	nerves.weigh(wishes)
 	var needy := _neediest()
 	if not needy.is_empty():
 		wishes.tend = 9.0 * (1.0 + 0.5 * feelings.who.kind)
@@ -1126,6 +1152,7 @@ func you_tended(item: Dictionary, well: float) -> void:
 
 func _new_day() -> void:
 	idea_web.new_day()
+	nerves.new_day()
 	if _days.today != _days.born:
 		var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()
 		feelings.feel("a new day began", {"interest": 0.12, "calm": 0.05}, "It's %s. There was %s.|%s. The pages in the tower are new again.|It's %s now. I can tell by the tower." % [day, Days.moon_words(), day, day])
@@ -1437,6 +1464,7 @@ func _have_dream() -> void:
 		return
 	var one: String = names[_rng.randi() % names.size()]
 	var two: String = names[_rng.randi() % names.size()]
+	nerves.belly.goes_through(40, _rng)
 	var came_by := idea_web.dream(_rng).filter(func(n: String) -> bool: return Cards.can_make(n)) # from one idea to the next
 	if came_by.size() > 1:
 		one = came_by[0]
@@ -3448,6 +3476,8 @@ func _show(delta: float) -> void:
 		look = _player.position + Vector3(0, 1.5, 0)
 	if _hosting.look_at().is_finite():
 		look = _hosting.look_at()
+	if nerves.look_at().is_finite():
+		look = nerves.look_at()
 	if _wanting.look_at().is_finite():
 		look = _wanting.look_at()
 	if doing == "game":

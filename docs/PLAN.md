@@ -673,6 +673,13 @@ world turns out different and none gets stuck.
     Seeds: reading to each other in the evening; one explains something wrong and both try it that way; a diary page about the best thing read this week; a word it doesn't know and goes after; recipes and maps read the same way.
 18. **More nets of nerves** (same day): "just keep developing other pseudo-neural networks and how they unfold into the game". Small ones that begin nearly empty, learn only from what each of them lives through, get saved, and nudge
     what it does. *Built:* the net of ideas (`idea_web.gd`): what it meets together grows together; one wakes the other up, by the river it thinks of the canoe; dreams run along the threads and tie new ones.
+    The **belly** (`gut.gd`): what it expects a thing to feel like, from its mood, the hour, the weather and who is there; it says so now and then, and is surprised when it was wrong; asleep it goes through the day again.
+    The **chain** (`chain.gd`): what comes after what, until its days have a shape of their own. The **heart map** (`heart_map.gd`): the ground remembers what was felt there, and its paws drift to the warm spots.
+    **Foresight** (`nerves.gd`): where you go after where you were; when it's sure, it is there before you ("i knew you'd come here"). The **tongue** (`tongue.gd`): which words make you answer or stay, and which make you walk off.
+    The **mirror**: what it sees the other one, or you, be happy with teaches its own belly, and makes it want to do that, too. All of it is under *Mind* in their app, the net of ideas live.
+    The **eye** (`eye.gd`): which buildings are beautiful. It learns from where you stand and look, where you walk in, what you say about one, and from the cat's face; the raccoon draws three and builds the one his eye goes to, so his city slowly turns into what is loved here.
+    Seeds: the same eye for sculptures and paintings; one for hands (every throw a bit better); one for sounds and tunes; superstitions (two things that happened together once, and it believes it for a week); the two teaching
+    each other a belly feeling by talking about it; a "what if" that plays a plan through all of them before it starts; you can pull a thread in the app yourself.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 
