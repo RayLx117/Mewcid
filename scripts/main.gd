@@ -62,6 +62,8 @@ var _fringe := 1.0
 
 
 func _enter_tree() -> void:
+	if SurfTest.is_wanted():
+		SurfTest.prepare()
 	if OS.has_feature("template") and DisplayServer.get_name() != "headless":
 		World.live_beside(OS.get_executable_path().get_base_dir())
 	PixelFont.put_everywhere()
@@ -106,6 +108,9 @@ func _ready() -> void:
 	show_menu(false)
 	updates.setup(self)
 	add_child(updates)
+	if SurfTest.is_wanted():
+		settings.updates = 0.0
+		add_child(SurfTest.new(self))
 	updates.come_back()
 	if world.away:
 		var time := Away.new(self, world.gone_for)

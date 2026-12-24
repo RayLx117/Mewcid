@@ -107,6 +107,11 @@ var _led := {}                   # the link that brought it here: {"to", "words"
 var _weighed := {}               # pages it has made up its mind about, was that worth it?
 var _drifted := false            # it came for something, and then there was something else
 var _answered := {}               # what the search engine said itself, once each
+var _began := 0.0                 # for the log: how long it has been here, and how long in this state
+var _same := 0.0
+var _was := ""
+var _came_from := ""              # the page before this one
+var _pressed := {}                # the link it has just clicked, and where it was then: {"to", "at"}
 
 
 func _init(mind: CatMind, goal := "") -> void:
@@ -128,11 +133,16 @@ func _init(mind: CatMind, goal := "") -> void:
 	_left = _rng.randf_range(200.0, 480.0) * (1.6 if late else 1.0)
 	_web.arrived.connect(_on_arrived)
 	_web.lost.connect(_on_lost)
+	_began = _f.age
+	_log("BEGIN", "wants \"%s\". errand: \"%s\" (%s, %s). %d pages, %d s" % [_goal, _mind.errand.of, _mind.errand.kind, _mind.errand.next(), _most, _left])
 
 
 func leave() -> void:
 	if _state == "wavering":
 		_mind.cat.wonder = 0.0
+	if _puzzling or _steps > 0 or pages > 0 or _state != "over":
+		_log("END", "%d pages in %d s, %d steps, while \"%s\": %s. liked most: %s. errand: \"%s\" %s, now %s, can be made: \"%s\"" % [pages, _f.age - _began, _steps, _state, " > ".join(PackedStringArray(path)),
+				best.get("title", "nothing"), _mind.errand.of, _mind.errand.came, _mind.errand.next(), _mind.errand.got])
 	_state = "over"
 	_puzzling = null
 	if _web.arrived.is_connected(_on_arrived):
@@ -152,6 +162,11 @@ func tick(delta: float) -> bool:
 		_state = "over"
 	_timer -= delta
 	_left -= delta
+	_same = _same + delta if _state == _was else 0.0
+	_was = _state
+	if _same > 30.0 and not _state in ["over", "puzzling"]:
+		_log("STUCK", "for 30 s in \"%s\" at %s" % [_state, _web.address()])
+		_same = 0.0
 	if _left < 0.0 and _last_guess == "" and not (_puzzling and _puzzling.is_busy()): # there is a world outside, too. A puzzle gets finished first.
 		_most = 0
 	match _state:
@@ -680,6 +695,8 @@ func _after_a_step() -> void:
 
 
 func _go(address: String) -> void:
+	_pressed = {}
+	_log("GO", address + ("" if _web.may_go(address) else " (it may not)"))
 	if not _web.may_go(address):
 		_state = "over" if _steps > 0 else "start"
 		_goal = ""
@@ -736,6 +753,7 @@ func _weigh(much: float, why := "") -> void:
 	var here: String = _page.address if _page and why != "nobody was there" else _led.get("to", "")
 	if here == "" or _weighed.has(page_key(here)) or Web.is_search(Page.host_of(here)):
 		return
+	_log("WEIGH", "%.1f %s (%s)" % [much, here, why if much < 0.3 else "worth it"])
 	_weighed[page_key(here)] = true
 	var asked := _finding if _finding != "" else _goal
 	var site := Web.site_of(Page.host_of(here))
@@ -802,6 +820,7 @@ func _go_back_or_on(why: String) -> void:
 func _on_lost(why: String) -> void:
 	if _state != "loading" and _state != "settling":
 		return
+	_log("LOST", "%s at %s" % [why, _web.address()])
 	if not _fetching.is_empty():
 		_stand_before_it()
 		return
@@ -839,7 +858,21 @@ func _on_arrived(page: Page) -> void:
 			_decide()
 			return
 	var other := _page == null or _page.address != page.address
+	if other:
+		_came_from = _page.address if _page else ""
 	_page = page
+	if other:
+		var shot := SurfLog.shoot(_name, _web)
+		_log("PAGE", "%s | %s | %s | %d texts, %d things, %d pictures, %d high, waited %.1f s%s%s%s" % [page.address.left(200), page.title.left(90), page.about.left(120), page.text.size(), page.things.size(), page.pictures.size(), page.tall, _wait,
+				", asks for something secret" if page.secret else "", ", it answers: " + page.answer.left(160) if page.answer != "" else "", " | " + shot if shot != "" else ""])
+	if not _pressed.is_empty() and _fetching.is_empty(): # it clicked, and nothing happened. Then the address goes up there, like anyone would do it
+		var to: String = _pressed.to
+		var missed: bool = page_key(page.address) == _pressed.at and page_key(to) != _pressed.at and _web.may_go(to)
+		_pressed = {}
+		if missed:
+			_log("MISS", "the click didn't take it to %s" % to)
+			_go(to)
+			return
 	if not _fetching.is_empty(): # it's here for the model, not to read
 		_stand_before_it()
 		return
@@ -1244,6 +1277,11 @@ func _decide() -> void:
 		_take_in()
 		if _look_at_this():
 			return
+	if _is_the_wrong_page():
+		_take_in()
+		if not _enough() and (not _its_errand() or _mind.errand.next() in ["know", "how"]):
+			_go_back_or_on("it wasn't about that")
+			return
 	if _drifts():
 		return
 	if _on_with_it():
@@ -1251,7 +1289,7 @@ func _decide() -> void:
 	if _enough():
 		_do({"do": "leave"})
 		return
-	if (Web.is_search(_page.host()) and not _page.address.contains("q=")) or _times.get(page_key(_page.address), 0) > 2: # nothing here, or here again. It goes somewhere else
+	if (Web.is_search(_page.host()) and not _page.address.contains("q=")) or _times.get(page_key(_page.address), 0) > (4 if Web.is_search(_page.host()) else 2): # nothing here, or here again. It goes somewhere else
 		_did("looked for something else")
 		_goal = ""
 		_choice = {}
@@ -1274,7 +1312,16 @@ func _decide() -> void:
 	var can := options()
 	_world.brain.ask(who_i_am(), what_i_see(can), form(can.size()), func(answer: Dictionary) -> void:
 		if _state == "thinking" and number == _asked:
+			_log("THINK", "%.1f s: %s" % [_world.brain.last_took, JSON.stringify(answer)])
 			_do(checked(answer, can)))
+
+
+## It came from the search for something, and this page never speaks of it. Back to what else was found, like anyone would.
+func _is_the_wrong_page() -> bool:
+	if not _its_errand() or not _mind.errand.next() in ["know", "how"] or Web.is_search(_page.host()) or not Web.is_search(Page.host_of(_came_from)):
+		return false
+	var word := _mind.errand.longest_word()
+	return word.length() > 2 and not _page.title.containsn(word) and _page.all_text().countn(word) < 2
 
 
 func who_i_am() -> String:
@@ -1392,6 +1439,7 @@ func _hear_the_answer() -> void:
 	if _page.answer == "" or _answered.has(key):
 		return
 	_answered[key] = true
+	_log("HEAR", _page.answer.left(300))
 	var asked: String = _goal if _goal != "" and not _goal.begins_with("https://") else (_looked_up.keys()[-1] if not _looked_up.is_empty() else "")
 	if asked == "" or not Gate.kind_words(asked):
 		return
@@ -1551,6 +1599,8 @@ static func short_title(title: String) -> String:
 
 func _do(choice: Dictionary) -> void:
 	_choice = choice
+	_log("DO", "%s%s%s. liking %.2f, %d to choose from, \"%s\"" % [choice["do"], " \"%s\" -> %s" % [choice.thing.words.left(60), choice.thing.get("to", "")] if choice.has("thing") else "", " \"%s\"" % choice.words if choice.get("words", "") != "" else "",
+			_liking, options().size() if _page else 0, choice.get("why", "by instinct")])
 	match choice["do"]:
 		"click":
 			_did("clicked \"%s\"" % choice.thing.words.left(40))
@@ -1590,7 +1640,13 @@ func what_it_sees() -> Dictionary:
 	return {"title": _page.title.left(60), "things": _page.things.size(), "down": roundi(_page.down), "tall": roundi(_page.tall), "text": _page.text.size(), "could": options().slice(0, 8).map(func(t: Dictionary) -> String: return "%s %s" % [t.kind, t.words.left(30)]), "fields": _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "field").size()} if _page else {}
 
 
+## For whoever looks after the game, see surf_log.gd. What you said yourself stays out of it.
+func _log(what: String, words: String) -> void:
+	SurfLog.say(_name, what, words if _as_said == "" or Gate.kind_words(_as_said) else "(what you asked it to type)")
+
+
 func _did(what: String) -> void:
+	_log("STEP", what)
 	_done.append(what)
 	if _done.size() > 8:
 		_done.pop_front()
@@ -1666,6 +1722,8 @@ func _after_press() -> void:
 		_state = "typing"
 		_timer = 0.2 if _quick else 0.4
 		return
+	if _choice.get("do") == "click" and _choice.get("thing", {}).get("kind", "") == "link" and str(_choice.thing.get("to", "")).begins_with("http") and _page:
+		_pressed = {"to": _choice.thing.to, "at": page_key(_page.address)}
 	_state = "settling"
 	_timer = 0.35 if _quick else 1.3
 	_quick = false
@@ -1877,6 +1935,7 @@ func _take_in() -> void:
 	_mind.architect.read(title, said, _liking)
 	_mind.curious.take_in(_page.title, _page.address, said, _liking, _page.about)
 	_mind.balance.read(title, said, _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "link").map(func(t: Dictionary) -> String: return t.words))
+	_log("READ", "\"%s\", %d lines, liking %.2f, about its errand: %.1f. errand now %s %s. %s" % [title, _lines.size(), _liking, gave, _mind.errand.next(), _mind.errand.came, "wants to know: " + _mind.curious.asks_for if _mind.curious.asks_for != "" else ""])
 	if _liking < 0.42:
 		_mind.craze.read(_page, said, _liking, "")
 		return

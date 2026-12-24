@@ -144,6 +144,7 @@ The **environment** (floor, walls, podiums) has no squares at all.
 | `scripts/side_by_side.gd` | "Look at this", comparing the puzzle of the day, pages all three know |
 | `scripts/web.gd` | The browser: who uses it, where animals may go, eyes and hands |
 | `web/eyes.js`, `scripts/page.gd` | What can be seen on a page |
+| `scripts/surf_log.gd`, `surf_test.gd` | What they did on the web, line by line (`surf_log.txt` next to the settings, it never leaves the computer), and a practice run: `Mewcid.exe -- --surf-test="kite\|skipping stones" --minutes=15` |
 | `scripts/surfing.gd` | One visit to the web: reading, deciding, clicking, and what it takes home |
 | `scripts/brain.gd` | The small thinking model |
 | `scripts/guesser.gd` | How it guesses words |
