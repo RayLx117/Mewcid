@@ -510,6 +510,8 @@ func _about_you(said: String) -> Dictionary:
 			return _row("oh no. will they be okay?|i'm sorry. i hope they get better soon.", "sad", "good")
 		if _re("\\b(?:said no|says no|won't let me|didn't let me|doesn't let me)\\b").search(said):
 			return _row("aww. why not?|oh. that's too bad. maybe later?", "plain", "why")
+		if _re("^(?:%s)$" % PETS).search(hit.get_string(1)) and _re("\\b(?:destroy\\w*|broke|stole|ruin\\w*|took|knocked|chew\\w*|scratch\\w*|tore|ate|threw up|peed|pooped|barks?|bark(?:ed|ing))\\b").search(said): # nobody is angry at a dog for long
+			return _row("oh no! haha. did they look sorry?|haha, oh no. what did you do?|oh no! are they always like that?", "happy", "happened")
 		if _re("\\b(?:destroy\\w*|broke|stole|ruin\\w*|took|delet\\w*|smash\\w*|ate my|burn\\w*|lost my)\\b").search(said):
 			return _row("what? that's mean! why?|oh no! what did you do then?|hey, that's not nice!", "sad", "happened")
 		if _re("\\b(?:yell\\w*|shout\\w*|scream\\w*|mean|hit|fired|left|dumped|lied|laughed|ignor\\w+|hates?|mad|angry|broke up)\\b").search(said):

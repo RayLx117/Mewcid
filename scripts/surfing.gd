@@ -1744,6 +1744,7 @@ func _hear_the_answer() -> void:
 		return
 	_answered[key] = true
 	_log("HEAR", _page.answer.left(300))
+	_mind._with_you.heard.read(_page, _page.answer) # if you wanted to know, that's worth telling
 	var asked: String = _goal if _goal != "" and not _goal.begins_with("https://") else (_looked_up.keys()[-1] if not _looked_up.is_empty() else "")
 	if asked == "" or not Gate.kind_words(asked):
 		return
@@ -1789,17 +1790,28 @@ func _waiting_game(can: Array[Dictionary]) -> Dictionary:
 func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 	if not Web.is_search(_page.host()) or (not _tried.is_empty() and not (_its_errand() and _mind.errand.next() in ["know", "how"])):
 		return {}
-	var found := can.filter(func(t: Dictionary) -> bool: return t.kind == "link").slice(0, 10)
+	var asked: String = _looked_up.keys()[-1] if not _looked_up.is_empty() else _goal
+	var for_you: String = _mind._with_you.heard._on # you want to know that
+	var links := can.filter(func(t: Dictionary) -> bool: return t.kind == "link")
+	var found := links.slice(0, 10)
+	var about := for_you if for_you != "" else core_of(asked)
+	var fits := func(t: Dictionary) -> bool: return about != "" and (Senses.has_word(t.words, about) or Senses.has_word(t.to.replace("_", " ").replace("-", " ").replace("/", " "), about))
+	found += links.slice(10, 40).filter(fits).slice(0, 4) # further down stands what it came for
 	if found.is_empty():
 		return {}
-	var others := _what_others_ask(can)
+	if for_you != "" and not found.any(fits): # none of that is what you asked for. It knows already, or it asks better
+		var better := "what is %s" % Cards.a(for_you).trim_prefix("some ")
+		if _mind._with_you.heard._found:
+			return {"do": "leave", "why": "it knows what you wanted to know"}
+		if not _looked_up.has(better):
+			return {"do": "search", "words": better, "why": "nothing there was about it"}
+	var others := _what_others_ask(can) if for_you == "" else {}
 	if not others.is_empty() and _rng.randf() < (0.3 if _way in ["mine", "wander"] else 0.07):
 		_asked_on += 1
 		return {"do": "click", "thing": others, "why": "others asked that, too"}
 	# What stands further up, what has the words in it, and places it hasn't been to all the time.
-	var asked: String = _looked_up.keys()[-1] if not _looked_up.is_empty() else _goal
 	var films := Web.shows_videos(_page.address)
-	var blind_luck: bool = _rng.randf() < 0.06 + 0.05 * _f.who.open # and sometimes it just wants to know what's behind that
+	var blind_luck: bool = for_you == "" and _rng.randf() < 0.06 + 0.05 * _f.who.open # and sometimes it just wants to know what's behind that
 	var sum := 0.0
 	var pulls := []
 	for i in found.size():
@@ -1810,6 +1822,8 @@ func _one_it_found(can: Array[Dictionary]) -> Dictionary:
 		if not blind_luck: # it can smell some of them
 			var trust := _mind.nose.trusts(t.to, t.words, asked, _world.days.today)
 			pull *= maxf(4.0 * trust * trust, 0.02)
+			if fits.call(t):
+				pull *= 12.0 if for_you != "" else 3.0
 		if films and _word_in("(?i)youtube\\.com/watch|youtu\\.be/|vimeo\\.com/\\d|/videos?/", t.to):
 			pull *= 6.0
 		pulls.append(pull)

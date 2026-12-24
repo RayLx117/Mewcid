@@ -39,10 +39,23 @@ static func _match(pattern: String, text: String) -> RegExMatch:
 static func in_page(page: Page, text: String) -> Dictionary:
 	var name := Surfing.short_title(page.title)
 	var head := page.title + ". " + page.about + ". " + text.left(500)
-	if name.length() < 3 or not _match(IS_ONE, page.title + ". " + page.about) or _match(NOT_OURS, head) or _match("(?i)^(?:list|calendar|public holidays|holidays|festivals?|\\w+ \\d+|\\d+ \\w+)\\b", name) or not Gate.kind_words(head):
+	var listed := _match("(?i)^(?:what|which|when|is|why|how|list|calendar|public holidays|holidays|festivals?|\\w+ \\d+|\\d+ \\w+)\\b|\\b(?:holidays|observances)\\b", name) != null # not called after one day itself
+	var opens := Life.sentences(text).slice(0, 2)
+	if name.length() < 3 or not (_match(IS_ONE, page.title + ". " + page.about) or _match("(?i)\\b(?:is|are) (?:usually |always )?(?:an?|the|celebrated|observed)\\b.{0,60}\\b(?:holiday|festival|celebrat\\w+|observance|day of the year|observed)\\b|\\bis celebrated\\b", " ".join(PackedStringArray(opens)))) or _match(NOT_OURS, head) or not Gate.kind_words(head):
 		return {}
+	if listed: # "Christmas Day is celebrated on December 25" stands in there, and a page of only names doesn't say any
+		name = ""
+		for s in Life.sentences(text).slice(0, 12):
+			var hit := _match("^((?:[A-Z][\\w'’]+ ?){1,5}?) (?:is|are) (?:usually |always |also )?(?:celebrated|observed|held|marked|on)\\b|^\\w+ \\d{1,2}(?:st|nd|rd|th)?,? is ((?:[A-Z][\\w'’]+ ?){1,5})\\b", s)
+			if hit and not when_in(s).is_empty() and Gate.kind_words(s) and not _match(NOT_OURS, s):
+				name = (hit.get_string(1) + hit.get_string(2)).strip_edges()
+				break
+		if name.length() < 4:
+			return {}
 	var out := {}
 	for s in Life.sentences(page.about + ".\n" + text).slice(0, 30):
+		if listed and not s.contains(name):
+			continue
 		if _match(KEEPS, s + (" day" if name.to_lower().ends_with("day") else "")):
 			out = when_in(s)
 			if not out.is_empty():

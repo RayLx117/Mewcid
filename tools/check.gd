@@ -512,6 +512,18 @@ func _check_talking(number: int) -> void:
 		joined += int(other.talking._wait >= 0.0)
 	_check(joined > 3 and joined < 40, "the raccoon joined in %d of 60 times" % joined)
 	other.talking._wait = -1.0
+	# What the search says right away is an answer, too.
+	var results := Page.new()
+	results.title = "tapir - search"
+	results.address = "https://search.brave.com/search?q=tapir"
+	results.answer = "A tapir is a big animal with a short trunk. It likes to sleep in the water."
+	heard.waiting["tapir"] = 0
+	heard.sets_out("tapir")
+	heard.read(results, results.answer)
+	heard.comes_back(0)
+	_check(heard.talks.has("tapir") and heard.talks.tapir.lines.size() == 2, "it tells you what the search answered: %s" % [heard.talks.get("tapir", {}).get("lines")])
+	heard.news.clear()
+	_check(not say.call(cat, "my dog ate my shoe").contains("mean") , "nobody is mad at a dog")
 	# What is private.
 	_check(say.call(cat, "my name is Zelda").contains("zelda") and heard.called == "zelda" and not heard.may_look_up("zelda") and not heard.wants("zelda"), "it knows your name, and the tower doesn't")
 	var words := heard.counted.size()
@@ -2325,7 +2337,11 @@ func _check_feasts(number: int) -> void:
 	_check(owls.get("week") == 1 and Feast.is_on(owls, {"year": 2026, "month": 8, "day": 1, "weekday": 6}) and not Feast.is_on(owls, {"year": 2026, "month": 8, "day": 8, "weekday": 6}), "and days that move: %s" % (Feast.date_of(owls) if not owls.is_empty() else "none"))
 	var last := {"month": 5, "week": -1, "weekday": 1}
 	_check(Feast.is_on(last, {"year": 2026, "month": 5, "day": 25, "weekday": 1}) and not Feast.is_on(last, {"year": 2026, "month": 5, "day": 18, "weekday": 1}), "the last Monday is the last one", true)
-	_check(read.call("Victory Day", "Holiday", "Victory Day is celebrated on May 9 to remember the war.").is_empty() and read.call("Owl", "Bird", "Owls were first seen on May 3 in a park. Every day they sleep.").is_empty() and read.call("December 25", "Day", "December 25 is a day. Christmas is celebrated on December 25.").is_empty(), "not everything with a date is one", true)
+	_check(read.call("Victory Day", "Holiday", "Victory Day is celebrated on May 9 to remember the war.").is_empty() and read.call("Owl", "Bird", "Owls were first seen on May 3 in a park. Every day they sleep.").is_empty() and read.call("December 25", "Day", "December 25 is a day. Many people were born on December 25.").is_empty() and read.call("December 25", "Day", "December 25 is a day. Christmas is celebrated on December 25.").get("name") == "Christmas", "not everything with a date is one", true)
+	var xmas: Dictionary = read.call("Christmas - Wikipedia", "", "Christmas is an annual festival observed primarily on December 25 around the world. Popular customs include gift giving, carols and Christmas trees with lights.")
+	_check(xmas.get("name") == "Christmas" and xmas.get("day") == 25 and xmas.does.has("give"), "a plain page is enough: %s" % xmas)
+	var asked: Dictionary = read.call("What holiday is December 25? - Search", "", "Christmas Day is celebrated on December 25. People decorate a tree and exchange presents.")
+	_check(asked.get("name") == "Christmas Day", "so is what a search says: %s" % asked.get("name"))
 	_check(Feast.subject({"name": "World Turtle Day"}) == "turtle" and Feast.subject({"name": "Owl Day"}) == "owl", "and knows what it is a day of", true)
 	# Living through one.
 	seed(number)

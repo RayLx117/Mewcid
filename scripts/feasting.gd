@@ -33,16 +33,18 @@ func look_at_the_calendar() -> void:
 	if _m.whose == "cat":
 		take_down(_m._world)
 		# Nothing it knows of is coming up: what do they do out there today?
-		if card.is_empty() and _told.get("asked", 0) != day and _m._world.wonder_about == "" and f.age > 900.0 and Feast.in_days(1).is_empty() and Feast.in_days(2).is_empty():
-			_told.asked = day
-			var soon := Time.get_datetime_dict_from_unix_time((day + 1) * 86400 + 43200)
+		# First today, and when it has been there and there was nothing, tomorrow.
+		var asked_today: bool = _told.get("asked today", 0) == day
+		if card.is_empty() and (not asked_today or _told.get("asked", 0) != day) and _m._world.wonder_about == "" and f.age > (300.0 if not asked_today else 900.0) * maxf(_m.pace, 1.0) and Feast.in_days(1).is_empty() and Feast.in_days(2).is_empty():
+			_told["asked today" if not asked_today else "asked"] = day
+			var soon := Time.get_datetime_dict_from_unix_time((day + int(asked_today)) * 86400 + 43200)
 			_m._world.wonder_about = "%s %d holiday" % [Feast.MONTHS[soon.month - 1], soon.day]
 	if not card.is_empty() and _told.get("today", 0) != day:
 		_told.today = day
 		counts = {}
 		kept[card.name] = int(kept.get(card.name, 0)) + 1
 		f.feel("it's a special day", {"joy": 0.3, "interest": 0.25}, "Today is \"%s\". I read about it. They %s. So we do that too." % [card.name, Feast.told(card)] if kept[card.name] == 1 else "It's \"%s\" again. I know how that goes." % card.name)
-		f.say("it's today! yay!|today is the day!", "happy", 0.9)
+		f.say("it's %s today! yay!|happy %s!|today is %s! let's celebrate!".replace("%s", card.name.to_lower()), "happy", 0.9)
 	var next := Feast.in_days(1)
 	if not next.is_empty() and _told.get("tomorrow", 0) != day:
 		_told.tomorrow = day
@@ -84,6 +86,10 @@ func _begin(what: String) -> bool:
 				return false
 			_go(_m._in_front_of(_item))
 		"give":
+			if not World.alone and int(kept.get("for you " + _card.name, 0)) != Days.day_number() and _m._with_you.for_you == "" and not w.strain.is_full and _m._with_you.comfort() > 0.0 and _m._with_you.gift_idea() != "" and _m.job.is_empty():
+				kept["for you " + _card.name] = Days.day_number() # everybody gets one, you too
+				if _m._with_you.start("bring"):
+					return true
 			return _m._company.other() != null and _m._company.start("gift")
 		"make":
 			var things: Array = (_card.things + [Cards.named(Feast.subject(_card))]).filter(func(n: String) -> bool: return Cards.can_make(n))

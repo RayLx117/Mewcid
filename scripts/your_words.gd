@@ -529,7 +529,7 @@ func comes_back(pages: int) -> void:
 		return
 	var word := _on
 	_on = ""
-	if pages < 1 and waiting.get(word, 9) < 2: # nobody answered. It'll go again
+	if pages < 1 and not _found and waiting.get(word, 9) < 2: # nobody answered. It'll go again
 		waiting[word] = waiting.get(word, 0) + 1
 		next_errand()
 		return
