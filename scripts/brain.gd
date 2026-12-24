@@ -14,6 +14,7 @@ const MODELS := {
 const PATIENCE := 40.0
 ## Nothing it wasn't asked, and no blanks in between: it can fall into writing only those, until there is no room left.
 const TIGHT := {"additionalProperties": false, "x-guidance": {"whitespace_flexible": false}}
+const HEAT := 0.6        # 0 says the same every time, 1 says anything
 const ROOM := 4096       # how much it can keep in mind for one question
 
 ## Automatic checks answer for it: func(who, asked) -> Dictionary.
@@ -117,6 +118,17 @@ func _process(_delta: float) -> void:
 	_think(row)
 
 
+## How it picks its words: near what it finds most likely, with a little luck, and only what fits the form. The add-on's own
+## way for forms draws so wildly that a small model ends in commas and blanks.
+func _calm(form: Dictionary) -> Object:
+	var schema := JSON.stringify(form.merged(TIGHT))
+	var how: Object = ClassDB.instantiate("NobodyWhoSamplerBuilder")
+	var fits: Variant = how.call("json_schema", schema) if how else null
+	if not fits is Object:
+		return ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", schema)
+	return fits.call("top_k", 40).call("top_p", 0.9, 1).call("temperature", HEAT).call("seed", randi() & 0x7fffffff).call("dist")
+
+
 func _think(row: Array) -> void:
 	_turn += 1
 	var turn := _turn
@@ -126,7 +138,7 @@ func _think(row: Array) -> void:
 			_chat.call("stop_generation"))
 	# Everything the add-on does takes a moment, this too. Whoever doesn't wait for it gets nothing.
 	var stream: Object = await _chat.call("complete", [{"role": "system", "content": row[0]}, {"role": "user", "content": row[1]}],
-		{"sampler": ClassDB.class_call_static("NobodyWhoSamplerPresets", "constrain_with_json_schema", JSON.stringify(row[2].merged(TIGHT)))})
+		{"sampler": _calm(row[2])})
 	var said: Variant = await stream.call("completed") if stream else null
 	asked += 1
 	answered += int(said is String and JSON.parse_string(said) is Dictionary)

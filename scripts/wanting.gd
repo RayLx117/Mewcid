@@ -9,6 +9,14 @@ const STATES := ["want", "want_up", "skill"]
 const GOING := ["want_go", "skill_go"]
 const APART := 1500.0           # seconds between two wishes of the same animal
 const KNOWN := 80
+const STEP := 2.6               # seconds for each thing it read one has to do
+## What a small body can do about a step it read.
+const MOVES := {
+	"down": ["kneel", "sit", "crouch", "lie", "duck", "bend", "squat", "hide", "dive", "sink", "lay", "put", "bury"],
+	"up": ["jump", "hop", "leap", "climb", "lift", "raise", "throw", "toss", "launch", "fly", "bounce", "stand", "kick"],
+	"around": ["spin", "turn", "roll", "twist", "swing", "dance", "whirl", "stir", "shake", "rock", "wave"],
+	"on": ["run", "walk", "push", "step", "skate", "slide", "paddle", "row", "ride", "sled", "chase", "race", "go", "ski", "surf", "sail", "march", "follow"],
+}
 
 var skills := {}                # ability -> {"done", "liking", "last"}
 var fresh := ""                 # new, and not tried yet
@@ -16,6 +24,9 @@ var asked := 0
 
 var _m: CatMind
 var _want := {}
+var _steps_from := []            # what it read one has to do, while it does that
+var _acting := -1
+var _long := 9.0
 var _with := {}                 # the thing it's about
 var _first := {}                # what it has to build before it can go on: {"want" or "skill", "on"}
 var _run: Abilities.Run
@@ -95,6 +106,9 @@ func _candidate() -> Dictionary:
 	var other := _m.balance.next() # it went and looked for something to do
 	if not other.is_empty():
 		return other
+	other = _m.curious.wants() # it read about it, found out more, and still wants to
+	if not other.is_empty():
+		return other
 	var best := {}
 	var most := 0.55
 	for name: String in Cards.scraps:
@@ -136,10 +150,13 @@ func start(what: String) -> bool:
 	if _want.is_empty():
 		return false
 	var there := _all().find(_want.doing, _want.on)
+	if there == "":
+		there = _all().like(_want.doing, _want.on)
 	if there != "" and _usable(there): # somebody asked for that before, maybe in another world
 		_first = {}
 		fresh = there
 		_m.balance.ideas.erase(_want)
+		_m.curious.settled(_want.doing, "asked")
 		_m.feelings.write("I wanted to try %s. And it turns out one can. Somebody must have asked before me." % _want.doing)
 		return _do_it()
 	_with = _nearest([_want.on]) if _want.on != "" else {}
@@ -170,7 +187,10 @@ func _build_first(on: String, what: String, thing: Variant) -> bool:
 func next(doing: String) -> void:
 	match doing:
 		"want_go":
-			_m._be("want", _m._rng.randf_range(7.0, 11.0))
+			_acting = -1
+			_steps_from = _want.get("steps", []).slice(0, 4)
+			_long = maxf(_m._rng.randf_range(7.0, 11.0), STEP * _steps_from.size() + 3.0)
+			_m._be("want", _long)
 			_m.feelings.say("i want to try %s." % _want.doing, "idea", 0.9)
 		"want":
 			_m.cat.pose = Vector4.ZERO
@@ -183,17 +203,59 @@ func next(doing: String) -> void:
 func _ask() -> void:
 	var f := _m.feelings
 	_since = 0.0
+	if _want.get("near", []).is_empty():
+		_want.near = _belongs_to_it()
 	var a := _m._world.creator.wish(_want, _m.whose)
 	if a.is_empty():
 		f.feel("it can't do %s" % _want.doing, {"calm": -0.05}, "I tried %s. It isn't possible here. I have asked for enough things already, so this one waits." % _want.doing)
 		return
 	asked += 1
-	var with: String = "I put my paws on the %s and waited. Nothing. It's only the shape of one." % _want.on if _want.on != "" else "I stood there and waited for it to begin. Nothing."
+	_m.curious.settled(_want.doing, "asked")
+	var with: String = "I did it the way they say: %s. Nothing. I only stood there and moved my paws." % ", then ".join(PackedStringArray(_steps_from)) if not _steps_from.is_empty() else "I put my paws on the %s and waited. Nothing. It's only the shape of one." % _want.on if _want.on != "" else "I stood there and waited for it to begin. Nothing."
 	f.feel("it can't do %s" % _want.doing, {"interest": 0.2, "calm": -0.08, "pride": -0.05},
 			"I read about %s: \"%s\" %s So I looked up and asked for it. Somebody put the ground here. Maybe they're still there." % [_want.doing, _want.how[0] if not _want.how.is_empty() else "people do it.", with])
 	f.say(Calling.in_words(_want.doing, _want.on), "idea", 1.0)
 	_all().light(_m.cat.position + Vector3(0, 2.0, 0), true)
 	_m._world.sounds.note(_m.cat.position, Sounds.CAT, 12.0, 0.0, 0.4)
+
+
+## Things that stand here and go with it, as far as it knows.
+func _belongs_to_it() -> Array:
+	var out := []
+	for name: String in _m.idea_web.neighbours(_want.doing) + ([_want.on] if _want.on != "" else []):
+		if out.size() < 4 and not out.has(name) and Cards.can_make(name) and _is_there(name):
+			out.append(name)
+	return out
+
+
+## It does what it read, step by step, as far as a small body can. Every step is only a movement: down, up, around, on, or with the paws.
+func _act_out() -> void:
+	var now := int((_long - _m._timer) / STEP)
+	if now >= _steps_from.size():
+		_m.cat.pose = Vector4(0, 0, 0, 0.2) if fposmod(_m._timer, 5.0) < 2.0 else Vector4(0, 0.1, 0, 0)
+		return
+	var step: String = _steps_from[now]
+	var way := movement(step)
+	if now != _acting:
+		_acting = now
+		if way == "up":
+			_m.cat.hop = 1.0
+		if now == 0:
+			_m.feelings.say("first: %s.|they say: %s.".replace("%s", step), "idea", 0.97)
+	match way:
+		"down": _m.cat.pose = Vector4(0, 0, 0, 0.2)
+		"around": _m.cat.pose = Vector4(0, 0.35 * sin(_m._timer * 4.0), 0, 0)
+		"on": _m.cat.pose = Vector4(0, 0, 0.14 + 0.1 * sin(_m._timer * 5.0), 0.03)
+		"up": _m.cat.pose = Vector4(0.03, 0, -0.15, 0)
+		_: _m.cat.pose = Vector4(0, 0, 0.1, 0.05)
+
+
+static func movement(step: String) -> String:
+	var verb := step.strip_edges().get_slice(" ", 0)
+	for way: String in MOVES:
+		if verb in MOVES[way]:
+			return way
+	return "paws"
 
 
 # --- When somebody heard it ----------------------------------------------------------------------
@@ -210,7 +272,7 @@ func _hear(news: Dictionary) -> void:
 				f.feel("you asked for something, too", {"interest": 0.4, "company": 0.15}, "You looked up and asked, the way I do. And something came down: %s. So it isn't only me. I'd like to know what it's like." % a.doing)
 				f.say("what did you ask for?|is that yours? can i?", "idea", 0.8)
 			elif news.how == "made":
-				f.feel("somebody heard it", {"joy": 0.35, "interest": 0.45, "company": 0.2}, "Something came down, very small and bright. I think that was the answer. %s should work now. Somebody is up there, and they listened." % a.doing.capitalize())
+				f.feel("somebody heard it", {"joy": 0.35, "interest": 0.45, "company": 0.2}, "Something came down, very small and bright. I think that was the answer. %s should work now. Somebody is up there, and they listened." % Curious.first_up(a.doing))
 				f.say("somebody heard me.|oh. it's different now.|you did hear me.", "surprise", 1.0)
 			else:
 				f.feel("they mended it", {"joy": 0.2, "interest": 0.3}, "They mended %s. I didn't even have to say it twice." % a.doing)
@@ -222,10 +284,10 @@ func _hear(news: Dictionary) -> void:
 			f.feel("the answer was no", {"calm": -0.05, "interest": -0.1}, "The answer about %s was no.%s Then I know where the edge is. I'll think about it from this side." % [a.doing, " " + a.problem.strip_edges().trim_suffix(".") + "." if a.problem != "" and Gate.kind_words(a.problem) else ""])
 			f.say("no? alright.|then not.", "plain", 0.6)
 		"not now":
-			f.feel("you said not now", {"calm": -0.03}, "%s has to wait. That's alright. It isn't going anywhere, and neither am I." % a.doing.capitalize())
+			f.feel("you said not now", {"calm": -0.03}, "%s has to wait. That's alright. It isn't going anywhere, and neither am I." % Curious.first_up(a.doing))
 		"failed":
 			fresh = "" if fresh == a.file else fresh
-			f.feel("it doesn't hold together", {"joy": -0.12, "calm": -0.1}, "%s keeps falling apart. Maybe it's hard to make, up there. I know how that is." % a.doing.capitalize())
+			f.feel("it doesn't hold together", {"joy": -0.12, "calm": -0.1}, "%s keeps falling apart. Maybe it's hard to make, up there. I know how that is." % Curious.first_up(a.doing))
 
 
 # --- Doing it ----------------------------------------------------------------------------------
@@ -310,11 +372,14 @@ func _over(run: Abilities.Run, went: String) -> void:
 			_with.care = minf(_with.care + 0.3, 1.0)
 			f._meet(on).fondness = clampf(f._meet(on).get("fondness", 0.0) + 0.08, -1.0, 1.0)
 		if first:
-			f.feel("it could do it", {"joy": 0.4, "pride": 0.35, "interest": 0.2, "energy": -0.05}, "I did it. %s. I wanted it, I asked, and then it was there. I didn't know that worked with everything." % doing.capitalize())
+			f.feel("it could do it", {"joy": 0.4, "pride": 0.35, "interest": 0.2, "energy": -0.05}, "I did it. %s. I wanted it, I asked, and then it was there. I didn't know that worked with everything." % Curious.first_up(doing))
+			var like := _m.curious.compare(doing)
+			if like != "":
+				f.write(like)
 			f.say("i did it!|that was it. that was %s." % doing, "happy", 1.0)
 			_m.cat.hop = 1.0
 		else:
-			f.feel("doing what it likes", {"joy": 0.16 * s.liking, "calm": 0.06, "interest": 0.05, "energy": -0.05}, "%s again, for the %dth time." % [doing.capitalize(), s.done] if s.done % 10 == 0 else "")
+			f.feel("doing what it likes", {"joy": 0.16 * s.liking, "calm": 0.06, "interest": 0.05, "energy": -0.05}, "%s again, for the %dth time." % [Curious.first_up(doing), s.done] if s.done % 10 == 0 else "")
 	if _m.doing in ["skill", "skill_go"]:
 		_m._walking = false
 		_m._rest()
@@ -336,7 +401,7 @@ func tick(delta: float) -> void:
 	if _m.doing == "want":
 		if fposmod(_m._timer, 1.3) < delta:
 			_m.cat.tap()
-		_m.cat.pose = Vector4(0, 0, 0, 0.2) if fposmod(_m._timer, 5.0) < 2.0 else Vector4(0, 0.1, 0, 0)
+		_act_out()
 	if _run:
 		if not _m.doing in ["skill", "skill_go"]: # something else was more important
 			_all().end(_run)

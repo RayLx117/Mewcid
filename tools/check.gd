@@ -113,6 +113,8 @@ func _run() -> void:
 		_check_guard()
 		_check_reading_wants()
 		await _check_wishes(number)
+	if part in ["", "reads"]:
+		await _check_reads(number)
 	if part in ["", "saving"]:
 		await _check_saving()
 	_clear_folder()
@@ -6418,6 +6420,108 @@ func _check_building(number: int) -> void:
 				you.position += ((way[k] - you.position) * Vector3(1, 0, 1)).limit_length(0.08)
 				you.position.y = maxf(you.position.y, world.buildings.floor_at(you.position))
 		_check(absf(you.position.y - Blueprint.LOFT) < 0.3, "you can walk upstairs (%.2f m up)" % you.position.y)
+	await _close_world(main)
+
+
+## They read pages, and something comes of it: from a line somebody wrote to a wish, one step after the other.
+func _check_reads(number: int) -> void:
+	seed(number)
+	_clear_folder()
+	var right := 0
+	var nothing := 0
+	var steps := 0
+	for row: Array in PagesToRead.ALL:
+		var found := Reading.of(row[0], row[1])
+		var ok := false
+		if row[2] == "":
+			ok = found.is_empty()
+			nothing += int(not ok)
+		else:
+			ok = row[2] == "*" or found.slice(0, 2).any(func(u: Dictionary) -> bool: return Array(row[2].split("|")).any(func(way: String) -> bool:
+				return Array(way.split(" ")).all(func(w: String) -> bool: return (u.doing + " " + u.on).contains(w.left(w.length() - 1)))))
+			steps += int(row[3] != "" and found.any(func(u: Dictionary) -> bool: return not u.how.is_empty()))
+		right += int(ok)
+	_check(right >= PagesToRead.ALL.size() - 2, "it understands what people do on %d of %d pages, and how on %d" % [right, PagesToRead.ALL.size(), steps])
+	_check(nothing == 0, "where nobody does anything, it finds nothing")
+	# The net of ideas: what goes together wakes each other up, and what never comes up fades.
+	var web := IdeaWeb.new()
+	for i in 4:
+		web.together({"canoe": "thing", "paddling across": "do", "lake": "place"}, 0.6)
+		web.together({"lake": "place", "duck": "thing"}, 0.4)
+	web.together({"stove": "thing", "cooking soup": "do"}, 0.6)
+	for i in 400:
+		web.beat()
+	_check(web.warmest().is_empty(), "left alone, everything calms down (%.2f)" % web.warmth("lake"))
+	for i in 20:
+		web.wake("lake", 0.4)
+		web.beat()
+	_check(web.warmth("paddling across") > 0.12 and web.warmth("cooking soup") < 0.01 and web.because_of("paddling across") == "lake", "at the lake it thinks of paddling (%.2f), and not of soup (%.2f)" % [web.warmth("paddling across"), web.warmth("cooking soup")])
+	_check(web.way("duck", "canoe") == ["duck", "lake", "canoe"], "from a duck to a canoe: %s" % [web.way("duck", "canoe")])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	for i in 400:
+		web.beat()
+	for i in 60:
+		web.dream(rng)
+	_check(web.tie("duck", "canoe") > 0.0, "two things that never met have met in a dream (%.2f)" % web.tie("duck", "canoe"))
+	for i in 600:
+		web.together({"thing %d" % i: "thing", "thing %d" % (i / 2): "thing"}, 0.3)
+	_check(web.spots.size() <= IdeaWeb.MOST and web.spots.values().all(func(s: Dictionary) -> bool: return s.ties.size() <= IdeaWeb.TIES), "it never gets too big (%d)" % web.spots.size())
+	var before := Time.get_ticks_usec()
+	for i in 100:
+		web.beat()
+	_check(Time.get_ticks_usec() - before < 400000, "a beat takes %.2f ms" % ((Time.get_ticks_usec() - before) / 100000.0), true)
+	# A life with a computer, and pages of all sorts in it.
+	StandInBrowser.more = {}
+	for row: Array in PagesToRead.ALL:
+		StandInBrowser.more[row[0].to_lower()] = ["", row[1]]
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var mind: CatMind = main.mind
+	mind.with_pictures = false
+	VoxelPiece.skip_meshes = true
+	mind.use_rng_seed(number)
+	if world.friend == null:
+		world.arrive()
+	world.friend.with_pictures = false
+	world.friend.use_rng_seed(number + 100)
+	world.creator.settings.auto = false
+	var both: Array[CatMind] = [mind, world.friend]
+	var hours := []
+	var looked := {}
+	var struck := 0
+	for hour in 3:
+		_live(world, mind, func() -> bool:
+			world.web._process(CatMind.STEP)
+			for m in both:
+				var c := m.curious
+				if c.asks_for != "" and not looked.has(c.asks_for): # and somebody out there wrote down how that goes
+					looked[c.asks_for] = c.finding
+					var on: String = c.card_of(c.finding).get("on", "")
+					StandInBrowser.more[c.asks_for.to_lower()] = ["Guide", "First, hold %s with both hands. Then run a few steps and let go. Most people are better at %s after a week." % ["the " + on if on != "" else "your friend", c.finding]]
+			return false, 3600.0)
+		hours.append(world.creator.asks.size())
+	var all := []
+	for m in both:
+		var by := {}
+		for c: Dictionary in m.curious.cards.values():
+			by[c.state] = by.get(c.state, 0) + 1
+		all.append_array(m.curious.cards.values())
+		print("      the %s: %d pages in all, understood %d pages, %d things people do. %s. ideas: %d, warmest: %s" % [m.whose, m.pages_read, m.curious.read, m.curious.understood, by, m.idea_web.spots.size(), m.idea_web.warmest("", 4, 0.05)])
+		for c: Dictionary in m.curious.cards.values():
+			print("        %s %.2f %s | %s | %s | %s" % [c.state, c.pull, c.doing, c.on, c.how, c.from])
+		for n: Dictionary in m.feelings.notes:
+			if ["keep thinking", "So one can", "didn't know one could", "Now I know how", "made me think", "I did it the way", "had to think of", "Nobody could tell"].any(func(w: String) -> bool: return n.text.contains(w)):
+				print("        > ", n.text.left(260))
+	print("      looked up: ", looked, " asks by the hour: ", hours)
+	for a: Dictionary in world.creator.asks:
+		print("      ask: ", world.creator.question(a).replace("\n", " / ").left(900))
+	_check(all.size() >= 6, "they remember %d things people do" % all.size())
+	_check(not looked.is_empty() and all.any(func(c: Dictionary) -> bool: return c.state in ["knows", "asked", "did"] and not c.how.is_empty()), "they went and found out how some of it goes (%d times)" % looked.size())
+	_check(world.creator.asks.any(func(a: Dictionary) -> bool: return a.how.size() > 0), "and some of it became a wish (%d)" % world.creator.asks.size())
+	_check(world.creator.asks.size() <= 12, "without asking all the time")
+	StandInBrowser.more = {}
 	await _close_world(main)
 
 

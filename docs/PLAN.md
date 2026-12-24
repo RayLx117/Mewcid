@@ -664,6 +664,15 @@ world turns out different and none gets stuck.
     Seeds for later: they print something for you and leave it in the tray; the raccoon's own drawings as sheets you can take and build; a
     folder where your plans stay; plans that several build together, floor by floor; changing a plan with a pencil before it's built;
     a plan of a machine that runs when it's done; a drawing of yours on the canvas as a plan.
+17. **They really read** (your message of December 24). Not clicking around as if: they take a sentence apart and know who does what, with what, where, how and why it feels good, on any page,
+    whatever it is about. Out of that grows curiosity, and out of curiosity, now and then, a wish to the creator. Nothing makes them ask more often; every step just works.
+    *Built.* `reading.gd` understands (a letter about a weekend at a lake: "paddling across", with a canoe, one has to kneel). `curious.gd` keeps what it understood and how much it pulls:
+    read about it → can't stop wondering → looks up how it goes → knows → acts the steps out, and nothing happens → asks, with the steps, how it must feel and what already stands here that belongs to it → does it, and
+    compares it with what was written. Most things end somewhere along the way. On the screen their paw follows the lines, and goes back where something struck them. The small model tells it in its own words, checked against the text.
+    You can ask "what did you read?", "how do you skip a stone?", "why do people do that?", "what do you want to try?", and see it all under *Curious* in their app, or put something in there yourself.
+    Seeds: reading to each other in the evening; one explains something wrong and both try it that way; a diary page about the best thing read this week; a word it doesn't know and goes after; recipes and maps read the same way.
+18. **More nets of nerves** (same day): "just keep developing other pseudo-neural networks and how they unfold into the game". Small ones that begin nearly empty, learn only from what each of them lives through, get saved, and nudge
+    what it does. *Built:* the net of ideas (`idea_web.gd`): what it meets together grows together; one wakes the other up, by the river it thinks of the canoe; dreams run along the threads and tie new ones.
 
 Where new ideas wait, in the order the build steps need them. Nothing here is forgotten, and nothing here interrupts a step.
 

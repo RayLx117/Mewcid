@@ -15,7 +15,7 @@ const NAMES := {"browser": "Browser", "roller": "Roller", "printer": "Printer", 
 const INK := Color("e9f1ff")
 const SOFT := Color("9fb0d8")
 const GOLD := Color("ffd36b")
-const TABS := {"cat": ["Journal", "Interests", "Plans", "Made", "About you"], "raccoon": ["Journal", "Interests", "Plans", "Buildings", "Made", "About you"]}
+const TABS := {"cat": ["Journal", "Interests", "Curious", "Plans", "Made", "About you"], "raccoon": ["Journal", "Interests", "Curious", "Plans", "Buildings", "Made", "About you"]}
 const SPIN := 2.4              # the least it rolls
 const DIGITS := 9
 const MOST_ROWS := 60
@@ -464,6 +464,7 @@ static func adding(m: CatMind, tab: String) -> Array:
 		"Interests": return ["something it should be into", func(text: String) -> void:
 			f.takes_up(text, 0.95)
 			m.agenda.add("look up", text, "you")]
+		"Curious": return ["something people do, like flying a kite", func(text: String) -> void: m.curious.you_plant(text)]
 		"Plans": return ["draw a whale, look up volcanoes, build a library...", func(text: String) -> void:
 			var what := Agenda.read(text)
 			m.agenda.add(what[0], what[1], "you", text)]
@@ -494,6 +495,14 @@ static func rows_of(m: CatMind, tab: String) -> Array:
 						s.interest = maxf(s.interest - 0.25, 0.0)
 						s.base = minf(s.base, s.interest),
 					"drop": func() -> void: m.forgets(name)})
+		"Curious": # what it understood that people do, and how far it got with it
+			var all: Array = m.curious.cards.values().filter(func(c: Dictionary) -> bool: return c.state != "gone")
+			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Curious._worth(a) > Curious._worth(b))
+			for c: Dictionary in all:
+				var says: String = c.tell if c.tell != "" else (c.told[0] if not c.told.is_empty() else "")
+				out.append({"head": c.doing, "text": says + ("" if c.how.is_empty() else "  (" + ", then ".join(PackedStringArray(c.how.slice(0, 3))) + ")"),
+					"more": {"heard": "read about it", "wonders": "how does it go?", "knows": "wants to try it" if c.pull >= Curious.WANTS_AT else "knows how it goes", "asked": "asked the creator", "did": "did it"}[c.state],
+					"up": func() -> void: c.pull = minf(c.pull + 0.2, 1.0), "down": func() -> void: c.pull = maxf(c.pull - 0.2, 0.0), "drop": func() -> void: m.curious.cards.erase(c.doing)})
 		"Plans":
 			for p: Dictionary in m.agenda.list:
 				out.append({"text": Agenda.told(p), "more": "from you" if p.by == "you" else "", "set": func(to: String) -> void:

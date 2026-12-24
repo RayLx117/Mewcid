@@ -148,6 +148,8 @@ var showing := Showing.new(self)  # what you hold out to it
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
 var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
+var idea_web := IdeaWeb.new()     # what goes with what, for it
+var curious := Curious.new(self)  # what people do out there, and what it would like to do, too
 var craze := Craze.new(self)      # the one subject it can't stop coming back to
 var _wonders_back := 0.0
 var listens := 0.0         # seconds: you two are talking, and it stays for that
@@ -378,6 +380,8 @@ func tick(delta: float) -> void:
 	_hosting.tick(delta)
 	_wanting.tick(delta)
 	balance.tick(delta)
+	idea_web.tick(delta)
+	curious.tick(delta)
 	_feasting.tick(delta)
 	if _world.playing.host == self:
 		_world.playing.tick(delta)
@@ -689,6 +693,10 @@ func _choose() -> String:
 		_errand = _with_you.heads_out()
 		return "browse"
 	if _can_surf():
+		var more := curious.goes_to_find_out()
+		if more != "":
+			_errand = more
+			return "browse"
 		var other := balance.goes_looking()
 		if other != "":
 			_errand = other
@@ -1030,6 +1038,7 @@ func _leave_desk() -> void:
 		_desk.leave()
 		_with_you.heard.comes_back(_desk.path.size())
 		balance.came_back()
+		curious.came_back()
 	_desk = null
 
 
@@ -1116,6 +1125,7 @@ func you_tended(item: Dictionary, well: float) -> void:
 
 
 func _new_day() -> void:
+	idea_web.new_day()
 	if _days.today != _days.born:
 		var day: String = ComputerScreen.WEEK[Days.date().weekday].capitalize()
 		feelings.feel("a new day began", {"interest": 0.12, "calm": 0.05}, "It's %s. There was %s.|%s. The pages in the tower are new again.|It's %s now. I can tell by the tower." % [day, Days.moon_words(), day, day])
@@ -1427,6 +1437,10 @@ func _have_dream() -> void:
 		return
 	var one: String = names[_rng.randi() % names.size()]
 	var two: String = names[_rng.randi() % names.size()]
+	var came_by := idea_web.dream(_rng).filter(func(n: String) -> bool: return Cards.can_make(n)) # from one idea to the next
+	if came_by.size() > 1:
+		one = came_by[0]
+		two = came_by[-1]
 	if one == two:
 		return
 	_dream = [one, two]

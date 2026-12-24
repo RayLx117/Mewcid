@@ -189,6 +189,19 @@ func find(doing: String, on := "") -> String:
 	return ""
 
 
+## The same in other words: "riding a horse" is "riding", for horses.
+func like(doing: String, on := "") -> String:
+	var words := doing.to_lower().split(" ", false)
+	for name: String in library:
+		var there: PackedStringArray = library[name].about.doing.to_lower().split(" ", false)
+		if words.is_empty() or there.is_empty() or words[0] != there[0]:
+			continue
+		var for_all: Array = library[name].about.get("on", [])
+		if on != "" and fits(name, on) or there.size() > 1 and words.size() > 1 and is_a(words[-1], there[-1]) or there.size() == 1 and words.size() == 1 and (on == "" or for_all.is_empty()):
+			return name
+	return ""
+
+
 func fits(name: String, thing: String) -> bool:
 	return about(name).get("on", []).any(func(n: String) -> bool: return is_a(thing, n))
 

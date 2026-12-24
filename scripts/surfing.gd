@@ -23,6 +23,7 @@ const NOTHING_THERE := ["it couldn't see anything there", "the page didn't come"
 const FURNITURE := "(?i)^((main |navigation |open |close |toggle |site )*(menu|nav|navigation|sidebar)( button| menu)*|close( button)?|on|off|cancel|settings|toggle .*|.*\\blogo\\b.*)$"
 const ARE_YOU_A_ROBOT := "(?i)captcha|verify (that )?you('re| are) (a )?human|unusual traffic|are you a robot|checking your browser|access denied"
 
+var _sweeps := []               # where its paw goes next while it reads: [to, how long, a pause after]
 var pages := 0
 var path: Array = []              # titles, in the order it came by
 var best := {}                    # what it liked most: {"name", "find", "liking", "title", "address"}
@@ -337,6 +338,11 @@ func _it_is_called(name: String, title: String) -> void:
 # --- Going places --------------------------------------------------------------------------
 
 func _begin() -> void:
+	if _goal == "" and not _mind.errand.is_on():
+		_goal = _mind.curious.goes_to_find_out()
+	if _goal != "" and _goal == _mind.curious.asks_for: # a question, not a thing
+		_search(_goal)
+		return
 	if _goal.begins_with("https://"):
 		_go(_goal)
 		return
@@ -777,6 +783,11 @@ func _go_back_or_on(why: String) -> void:
 		_state = "over"
 	elif other != "": # the one it nearly took
 		_go(other)
+	elif not _its_errand() and _mind.curious.wants_to_know_now(): # what it just read won't let it go
+		_goal = _mind.curious.asks_for
+		_choice = {}
+		_state = "start"
+		_timer = 1.2
 	elif _web.back():
 		_new_page = false
 		_state = "loading"
@@ -1046,10 +1057,21 @@ func _read(delta: float) -> void:
 	_web.point(_from.lerp(_to, smoothstep(0.0, 1.0, _glide)))
 	if _timer > 0.0:
 		return
+	if not _sweeps.is_empty():
+		var s: Array = _sweeps.pop_front()
+		_from = _web.pointer
+		_to = s[0]
+		_glide = 0.0
+		_long = s[1]
+		_timer = s[1] + s[2]
+		return
+	_mind.cat.wonder = 0.0
 	var looks := []
+	var words := {}
 	for t in _page.text:
 		if _page.seen_part(t.at).size.y > 10.0 and t.words.length() > 12:
 			looks.append(t.at)
+			words[t.at] = t.words
 	for p in _page.pictures:
 		looks.append(p.at)
 	looks.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
@@ -1058,13 +1080,41 @@ func _read(delta: float) -> void:
 		_decide()
 		return
 	var at := _page.seen_part(looks[_line])
+	var what: String = words.get(looks[_line], "")
 	_line += 1
 	_keep_watching()
+	if what.length() > 40:
+		_read_along(at, what)
+		return
 	_from = _web.pointer
 	_to = at.position + Vector2(minf(at.size.x * _rng.randf_range(0.2, 0.7), 500.0), minf(at.size.y * 0.7, 120.0))
 	_glide = 0.0
 	_long = _rng.randf_range(0.4, 0.9)
 	_timer = _long + _rng.randf_range(0.5, 1.8) * (0.6 + _liking)
+
+
+## Along the lines, one after the other, the way one reads. Where somebody does something it never heard of, it stops, goes back and
+## reads that again.
+func _read_along(at: Rect2, words: String) -> void:
+	var lines := clampi(roundi(at.size.y / 26.0), 1, 12)
+	var high := at.size.y / lines
+	var wide := minf(at.size.x, 760.0)
+	var most := 1 + int(_liking > 0.35) + int(_liking > 0.7)
+	for i in mini(lines, most):
+		var y := at.position.y + (i + 0.62) * high
+		var till := wide if i < lines - 1 else wide * _rng.randf_range(0.4, 0.9)
+		_sweeps.append([Vector2(at.position.x + 6.0, y), 0.16, 0.0])
+		_sweeps.append([Vector2(at.position.x + till, y), 0.25 + 0.5 * till / 760.0, 0.05])
+	var caught := _mind.curious.is_struck_by(short_title(_page.title), words)
+	if caught != "":
+		_liking = minf(_liking + 0.08, 1.0)
+		_mind.cat.wonder = 1.0
+		var back := at.position + Vector2(6.0, 0.62 * high)
+		_sweeps.append([back, 0.3, 0.35])
+		_sweeps.append([back + Vector2(wide * 0.8, 0.0), 1.1, 0.4])
+	elif not _sweeps.is_empty():
+		_sweeps[-1][2] = _rng.randf_range(0.1, 0.7) * (0.6 + _liking)
+	_timer = 0.0
 
 
 ## While it reads, it sees from the corner of its eye whether the biggest picture moves.
@@ -1364,6 +1414,7 @@ func _hear_the_answer() -> void:
 	_mind.craze.hears(asked, _page.answer)
 	_mind._practice.read(p, _page.answer, 0.5)
 	_mind.balance.read(asked, _page.answer, [])
+	_mind.curious.take_in(asked.trim_suffix(" building").trim_suffix(" shape"), _page.address, _page.answer, maxf(_liking, 0.5))
 	var says := ""
 	for line in Life.sentences(_page.answer):
 		if says == "" and line.length() in range(24, 170) and line.right(1) == "." and Gate.kind_words(line) and not Gate.is_notice(line):
@@ -1799,6 +1850,8 @@ static func puzzle_picture(rows: Array, name: String) -> Dictionary:
 ## Before it leaves a page: what was this to me?
 func _take_in() -> void:
 	_scrolls = 0
+	_sweeps = []
+	_mind.cat.wonder = 0.0
 	if _page == null or path.is_empty() or Web.is_search(_page.host()):
 		return
 	var title := short_title(_page.title)
@@ -1822,6 +1875,7 @@ func _take_in() -> void:
 		_mind.errand.turned_a_page(_mind.errand.next())
 	_weigh(gave if gave != 0.0 else (0.7 if _liking > 0.5 else (-0.4 if _liking < 0.22 else 0.0)), "there was nothing in it")
 	_mind.architect.read(title, said, _liking)
+	_mind.curious.take_in(_page.title, _page.address, said, _liking, _page.about)
 	_mind.balance.read(title, said, _page.things.filter(func(t: Dictionary) -> bool: return t.kind == "link").map(func(t: Dictionary) -> String: return t.words))
 	if _liking < 0.42:
 		_mind.craze.read(_page, said, _liking, "")
