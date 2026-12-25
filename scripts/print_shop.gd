@@ -10,7 +10,7 @@ const FINE := ["chunky", "fine", "very fine"]
 const UNDER := ["the floor", "steps", "a pedestal"]
 const ROOFS := {"": "its own", "flat": "flat", "gabled": "gabled", "hipped": "hipped", "pyramidal": "pointed", "mansard": "mansard", "dome": "a dome", "onion": "an onion", "round": "a barrel", "open": "none"}
 const LEFT := 456.0
-const WAITS := "Bring me something: a picture or a 3D file from a page, a word, or a file dropped onto the game."
+const WAITS := "Search for 3D models, or bring me something: a picture or a 3D file from a page, or a file dropped onto the game."
 
 ## {"image", "recipe", "name", "bytes": a 3D file, "word": you only typed it, "fine": see plan_sources.gd, "views": what a building could be
 ## made from, "looking"}: at least one of the first two, or a word
@@ -33,6 +33,8 @@ var _view: SubViewport
 var _turning: Node3D
 var _paper: TextureRect
 var _list: ScrollContainer
+var library: ModelLibrary        # what there is of a word
+var _others: Button             # back to it
 var _again: HBoxContainer
 var _number := 1
 var _asked := 0                 # only the last thing you wanted counts
@@ -78,7 +80,7 @@ func _init(desk: Desktop, world: World) -> void:
 	var wide := size.x - x - 20.0
 	_desk._spots["from a page"] = _desk._button(self, "from a page", Rect2(x, 20, 170, 42), func() -> void: _desk.web.pick_something())
 	_desk._spots["what stands here"] = _desk._button(self, "what stands here", Rect2(x + 180, 20, 210, 42), _show_what_stands_here)
-	_word = _desk._line("", "or type a word", func(text: String) -> void: look_for(text), self)
+	_word = _desk._line("", "search 3D models", func(text: String) -> void: look_for(text), self)
 	_word.position = Vector2(x + 400, 20)
 	_word.size = Vector2(wide - 400, 42)
 	_says = SoftUi.label(self, 20, 0.8)
@@ -87,6 +89,9 @@ func _init(desk: Desktop, world: World) -> void:
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_says.text = WAITS
+	_others = _desk._button(self, "", Rect2(x + wide - 210, 112, 210, 36), func() -> void: _show_the_wall(true))
+	_others.visible = false
+	_desk._spots["the others"] = _others
 	var at := x
 	for kind: String in MADE:
 		var w: float = {"picture": 104, "thing": 90, "statue": 92, "building": 110, "house": 176}[kind]
@@ -157,7 +162,7 @@ static func read_picture(image: Image, name: String) -> Array:
 
 
 ## A 3D file.
-func take_model(bytes: PackedByteArray, name: String) -> void:
+func take_model(bytes: PackedByteArray, name: String, more := {}, how := "A real 3D file. It looks right from every side.") -> void:
 	_asked += 1
 	var mine := _asked
 	name = PlanSheet.called(name.get_basename().replace("_", " ").replace("-", " ") if name.contains(".") or name.contains("_") else name)
@@ -166,7 +171,7 @@ func take_model(bytes: PackedByteArray, name: String) -> void:
 	var plain := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
 	_work(func() -> Array: return [ShapeReader.from_model(bytes, name, plain), ShapeReader.why_not], func(recipe: Dictionary, why: String) -> void:
 		if mine == _asked:
-			take_shape(recipe, name, "A real 3D file. It looks right from every side." if not recipe.is_empty() else ("I can't read that one. " + why).strip_edges(), {"bytes": keep}))
+			take_shape(recipe, name, how if not recipe.is_empty() else ("I can't read that one. " + why).strip_edges(), {"bytes": keep}.merged(more)))
 
 
 ## more: what else is known about it, see from.
@@ -234,34 +239,64 @@ func take_file(bytes: PackedByteArray, file: String, name := "") -> void:
 		take_model(bytes, name)
 
 
-## A word: the shape of it, wherever there is one.
+## A word: everything there is of it, from all the places that share models, to choose from. See model_library.gd
 func look_for(text: String) -> void:
 	var name := text.strip_edges().to_lower().trim_prefix("a ").trim_prefix("an ").trim_prefix("the ")
 	if name.length() < 2:
 		return
-	if made == "building": # that needs no shape first
-		build_that(name)
-		return
 	_asked += 1
-	var mine := _asked
-	var known := func() -> void:
-		if Cards.can_make(name) or Show.get_to_know(name):
-			take_shape(Cards.recipe(name), name, "I know that one.", {"word": true})
-		else:
-			say("I've never seen one. Look for a picture of it, and press the printer in the bar.")
+	if library == null:
+		library = ModelLibrary.new(_desk, _world, size)
+		library.taken.connect(_take_from_the_wall)
+		library.left.connect(func() -> void: _show_the_wall(false))
+		add_child(library)
+	var firsts := []
+	if made == "building" or SizeSense.is_big(name):
+		firsts.append({"special": "real", "name": "the real one", "from": "from the map, plans, descriptions"})
+	if Cards.can_make(name) or Show.get_to_know(name):
+		firsts.append({"special": "known", "name": name, "from": "they know that one here", "recipe": Cards.recipe(name)})
+	if _world.web.on:
+		firsts.append({"special": "picture", "name": "from a picture", "from": "look for one on the web"})
+	library.look_for(name, firsts)
+	_show_the_wall(true)
+
+
+func _show_the_wall(on: bool) -> void:
+	library.visible = on
+	_others.visible = true
+	_others.text = "all of \"%s\"" % Gate.cut(library.word, 14)
+	if on:
+		library.move_to_front()
+
+
+## You took one.
+func _take_from_the_wall(pick: Dictionary) -> void:
+	_show_the_wall(false)
+	var name := library.word
+	match pick.get("special", ""):
+		"real":
+			build_that(name)
+			return
+		"known":
+			_asked += 1
+			take_shape(pick.recipe, name, "I know that one.", {"word": true})
+			return
+		"picture":
+			say("Find a good picture of it, and press the printer in the bar.")
 			_desk.open_app("browser")
 			_desk.web.open(Web.pictures_of(name, "you"))
-	if not _world.web.on:
-		known.call()
-		return
-	say("I'm looking for a 3D model of that on the internet. Wait...")
-	ModelHunt.bring(_world, name, "", func(recipe: Dictionary, pick: Dictionary) -> void:
+			return
+	say("Fetching \"%s\"..." % Gate.cut(pick.name, 40))
+	_asked += 1
+	var mine := _asked
+	_world.services.fetch_picked(pick.file, func(bytes: PackedByteArray) -> void:
 		if not is_instance_valid(self) or mine != _asked:
 			return
-		if recipe.is_empty():
-			known.call()
-		else:
-			take_shape(recipe, name, "\"%s\" by %s." % [pick.name, pick.credit], {"word": true}))
+		if bytes.is_empty():
+			say("They didn't give me that one. Take another.")
+			return
+		var thanks := "\"%s\" by %s" % [Gate.cut(pick.name, 50), pick.credit]
+		take_model(bytes, name, {"thanks": thanks}, thanks + "."))
 
 
 ## Everything you could have twice.

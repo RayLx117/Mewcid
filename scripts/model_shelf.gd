@@ -152,6 +152,21 @@ static func _best(asked: Array, what: String, rng: RandomNumberGenerator) -> Dic
 	return _told(pick[1], maxf(pick[0] + 0.4, 0.0))
 
 
+## Everything there that has those words in its name, the nearest first.
+static func several(name: String, most := 24) -> Array:
+	_open()
+	var asked := words_of(name.get_slice("(", 0))
+	if asked.is_empty():
+		return []
+	var good := []
+	for at: int in _by_word.get(asked[-1], PackedInt32Array()):
+		var its: Array = _all[at][4]
+		if asked.all(func(w: String) -> bool: return its.has(w)):
+			good.append([_off(asked, its), its.size(), at])
+	good.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or a[0] == b[0] and (a[1] < b[1] or a[1] == b[1] and a[2] < b[2]))
+	return good.slice(0, most).map(func(g: Array) -> Dictionary: return _told(g[2], g[0]))
+
+
 static func _told(at: int, off: float) -> Dictionary:
 	var m: Array = _all[at]
 	return {"name": m[0], "file": FILES + Marshalls.base64_to_raw(m[2].replace("-", "+").replace("_", "/") + "=").hex_encode(),

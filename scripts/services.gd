@@ -34,10 +34,12 @@ const LINES := {
 	"edits": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=recentchanges&rcnamespace=0&rctype=edit%7Cnew&rcshow=!bot&rclimit=25&rcprop=title%7Cids", 0.0],
 	"sound": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=filetype%3Aaudio%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"recording": ["https://api.openverse.org/v1/audio/?license=cc0,by,by-sa&page_size=12&q={0}", 30.0],
-	"model": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=filetype%3A3d%20{0}&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
+	"model": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=filetype%3A3d%20{0}&prop=imageinfo&iiurlwidth=320&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
 	"model_too": ["https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch={0}%20stl&prop=imageinfo&iiprop=url%7Cmime%7Csize%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist", 30.0],
-	"sketch": ["https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&q={0}", 14.0],
-	"sketch_liked": ["https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&sort_by=-likeCount&q={0}", 14.0],
+	"sketch": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24", 14.0],
+	"sketch_page": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24&cursor={1}", 14.0],
+	"museum": ["https://3d-api.si.edu/api/v1.0/content/file/search?q={0}&file_type=glb&usage=Download3D&rows=80", 30.0],
+	"sketch_liked": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24&sort_by=-likeCount", 14.0],
 	"there": ["https://huggingface.co/api/datasets/allenai/objaverse/paths-info/main", 30.0],
 	"roll_drawer": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=categorymembers&cmprop=title&cmtype=page%7Csubcat&cmlimit=400&cmtitle=Category:{0}&cmstartsortkeyprefix={1}", 7.0],
 	"roll_known": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&sites=enwiki&props=descriptions%7Csitelinks&languages=en&titles={0}", 7.0],
@@ -57,6 +59,7 @@ const FILES := [
 	ModelShelf.FILES,
 	ModelHunt.STORE,
 	Web.LISTS,
+	"https://3d-api.si.edu/content/document/",
 ]
 const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public domain|pd|cc[ -]by([ -]sa)?([ -][\\d.]+)?|by|by-sa|pdm|no restrictions)"
 
@@ -102,14 +105,20 @@ func _ready() -> void:
 
 ## done gets what came back, always, sooner or later: empty if there was no answer.
 ## about: the parts of the question, with commas in between where there are more.
-func ask(need: String, about: String, done: Callable) -> void:
+## first: somebody sits there and waits for it.
+func ask(need: String, about: String, done: Callable, first := false) -> void:
 	if asleep:
 		done.call({})
 		return
 	if pretend:
 		done.call(pretended[need].call(about) if pretended.has(need) else {})
-	elif _waiting.size() > 40:
+	elif _waiting.size() > (40 if not first else 90):
 		done.call({})
+	elif first: # behind the others of that kind. Which of them can be had comes before anything else
+		var at := 0
+		while need != "there" and at < _waiting.size() and _waiting[at].size() > 3:
+			at += 1
+		_waiting.insert(at, [need, about, done, true])
 	else:
 		_waiting.append([need, about, done])
 
@@ -199,6 +208,9 @@ static func address_of(need: String, about: String) -> String:
 		return about.get_slice("\n", 0)
 	if need == "roll_drawer":
 		return out.replace("{0}", about.get_slice("\n", 0).left(120).uri_encode()).replace("{1}", about.get_slice("\n", 1).left(4).uri_encode())
+	if need == "sketch_page":
+		var to := about.get_slice("\n", 1)
+		return out.replace("{0}", about.get_slice("\n", 0).left(80).uri_encode()).replace("{1}", to.left(80).uri_encode()) if to != "" else ""
 	if out.contains("{1}"):
 		var parts := about.split(",")
 		if parts.size() != 2 or not parts[0].is_valid_float() or not parts[1].is_valid_float():
@@ -467,10 +479,13 @@ static func read(need: String, said: Variant) -> Dictionary:
 			for p in _list(_dict(said, "query"), "pages"):
 				for i in _list(p, "imageinfo"):
 					var more := _dict(i, "extmetadata")
-					all.append(_shared(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size")), ["stl"]))
+					var one := _shared(p.get("title"), i.get("url"), _dict(more, "LicenseShortName").get("value"), _dict(more, "Artist").get("value"), number(i.get("size")), ["stl"])
+					if not one.is_empty() and i.get("thumburl") is String and i.thumburl.begins_with("https://upload.wikimedia.org/wikipedia/commons/"):
+						one.thumb = i.thumburl
+					all.append(one)
 			all = all.filter(func(s: Dictionary) -> bool: return not s.is_empty())
 			return {"models": all} if not all.is_empty() else {}
-		"sketch", "sketch_liked":
+		"sketch", "sketch_liked", "sketch_page":
 			var all := []
 			for m in _list(said, "results"):
 				var whose := words(_dict(m, "user").get("displayName", _dict(m, "user").get("username")), 50)
@@ -480,7 +495,33 @@ static func read(need: String, said: Variant) -> Dictionary:
 					continue
 				all.append({"uid": m.uid, "name": words(m.get("name"), 80), "likes": maxf(number(m.get("likeCount")), 0.0), "faces": maxf(number(m.get("faceCount")), 0.0), "credit": "%s on Sketchfab, %s" % [whose, by],
 					"shelves": _list(m, "categories").map(func(c: Dictionary) -> String: return str(c.get("slug", c.get("name", ""))).to_lower())})
-			return {"models": all} if not all.is_empty() else {}
+				var wide := 0.0
+				for t in _list(_dict(m, "thumbnails"), "images"): # the smallest that is big enough
+					if t.get("url") is String and t.url.begins_with("https://media.sketchfab.com/") and number(t.get("width")) > 199.0 and (wide == 0.0 or number(t.width) < wide):
+						wide = number(t.width)
+						all[-1].thumb = t.url
+			if all.is_empty():
+				return {}
+			var on: Variant = _dict(said, "cursors").get("next")
+			return {"models": all, "next": on.left(80) if on is String else ""}
+		"museum":
+			var best := {} # each of them comes in a few sizes
+			for r in _list(said, "rows"):
+				var c := _dict(r, "content")
+				var file := str(c.get("uri", ""))
+				var box := Pastime._match("^https://3d-api\\.si\\.edu/content/document/3d_package:[0-9a-f-]{36}/").search(file)
+				var heavy := number(c.get("file_size"))
+				if box == null or c.get("draco_compressed") == true or file.contains("draco") or not file.ends_with(".glb") or not r.get("title") is String or is_finite(heavy) and heavy > PICKED:
+					continue
+				var name := words(RegEx.create_from_string("<[^>]*>").sub(r.title, "", true), 80)
+				if name == "" or not Gate.kind_words(name):
+					continue
+				var had: Dictionary = best.get(box.get_string(), {})
+				if had.is_empty() or is_finite(heavy) and heavy < had.get("bytes", INF):
+					best[box.get_string()] = {"name": name, "file": file, "page": "https://3d.si.edu/", "credit": "Smithsonian Institution, CC0", "off": 0.5, "thumb": box.get_string() + "scene-image-low.jpg"}
+					if is_finite(heavy):
+						best[box.get_string()].bytes = heavy
+			return {"models": best.values()} if not best.is_empty() else {}
 		"there":
 			var files := {}
 			for f: Variant in said if said is Array else []:

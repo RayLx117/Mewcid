@@ -533,11 +533,26 @@ func put(way: String, item: Dictionary, got: Dictionary) -> String:
 # --- Shapes somebody shares --------------------------------------------------------------------
 
 ## NASA lets everyone use its models. The list of them came with the game, the shapes stay out there.
-static func shape_named(name: String) -> String:
+static func _know_shapes() -> void:
 	if _shapes.is_empty():
 		for line in FileAccess.get_file_as_string("res://data/shapes.txt").split("\n", false):
 			if line.contains("|"):
 				_shapes[line.get_slice("|", 0)] = Services.FILES[0] + line.get_slice("|", 1).uri_encode().replace("%2F", "/")
+
+
+## [name, address] of all that have one of those words.
+static func shapes_like(name: String, most := 12) -> Array:
+	_know_shapes()
+	var asked := _plain_words(name)
+	var out := []
+	for key: String in _shapes:
+		if out.size() < most and _plain_words(key).any(func(w: String) -> bool: return asked.has(w) and w.length() > 2):
+			out.append([key, _shapes[key]])
+	return out
+
+
+static func shape_named(name: String) -> String:
+	_know_shapes()
 	name = name.to_lower()
 	if name.length() < 3:
 		return ""

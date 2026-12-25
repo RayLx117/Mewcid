@@ -949,8 +949,7 @@ func _check_printer(main: Node, number: int) -> void:
 		return
 	web.open("https://www.citymuseum.org/sea-otter")
 	var shop: PrintShop = web.desk.shop
-	shop.look_for("lighthouse")
-	_check(not shop.item.is_empty() and shop.item.as == "thing", "a word: %s" % shop._says.text)
+	_check_wall(shop)
 	for kind: String in PrintShop.MADE:
 		for how in 3:
 			shop._choose(kind, how)
@@ -1011,6 +1010,49 @@ func _check_printer(main: Node, number: int) -> void:
 	world.pocket.fill({})
 
 
+## Everything there is of a word, from all the places, and one of them taken.
+func _check_wall(shop: PrintShop) -> void:
+	var before: Dictionary = Services.pretended
+	var asked := []
+	Services.pretended = {"sketch": func(_about: String) -> Dictionary: return Services.read("sketch", {"cursors": {"next": "24"}, "results": [
+				{"uid": "a".repeat(32), "name": "Old lighthouse", "faceCount": 900.0, "license": {"label": "CC Attribution"}, "user": {"displayName": "Somebody"}, "thumbnails": {"images": [{"url": "https://media.sketchfab.com/big.jpeg", "width": 1024.0}, {"url": "https://media.sketchfab.com/small.jpeg", "width": 256.0}, {"url": "https://elsewhere.example/tiny.jpeg", "width": 200.0}]}},
+				{"uid": "b".repeat(32), "name": "Gone lighthouse", "faceCount": 900.0, "license": {"label": "CC Attribution"}, "user": {"displayName": "Somebody"}}]}),
+		"there": func(_about: String) -> Dictionary: return {"files": {"a".repeat(32): ["glbs/000-007/%s.glb" % "a".repeat(32), 50000.0]}},
+		"museum": func(_about: String) -> Dictionary: return Services.read("museum", {"rows": [
+				{"title": "<i>Lighthouse</i> lens", "content": {"uri": "https://3d-api.si.edu/content/document/3d_package:6c69a6bb-55e6-4356-8725-120ff7f8d652/resources/lens.glb", "file_size": 900000.0}},
+				{"title": "Lighthouse packed", "content": {"uri": "https://3d-api.si.edu/content/document/3d_package:7c69a6bb-55e6-4356-8725-120ff7f8d652/resources/packed.glb", "draco_compressed": true}},
+				{"title": "Lighthouse elsewhere", "content": {"uri": "https://elsewhere.example/content/document/3d_package:7c69a6bb-55e6-4356-8725-120ff7f8d652/resources/packed.glb"}}]}),
+		"file": func(address: String) -> PackedByteArray:
+			asked.append(address)
+			return tower_at_sea() if not address.contains("lens") else PackedByteArray()}
+	shop.look_for("lighthouse")
+	var wall := shop.library
+	_check(wall.visible and wall.picks.size() == wall._grid.get_child_count(), "a word opens the library: %s" % wall._says.text)
+	var from := {}
+	for p: Dictionary in wall.picks:
+		from[p.from] = from.get(p.from, 0) + 1
+	_check(from.get("Sketchfab") == 1 and from.get("Smithsonian") == 1 and from.get("Mint", 0) > 0, "with something from everywhere, and only what can be had: %s" % from)
+	var one: Dictionary = wall.picks.filter(func(p: Dictionary) -> bool: return p.from == "Sketchfab")[0]
+	_check(one.get("thumb") == "https://media.sketchfab.com/small.jpeg", "its picture is the small one, from them: %s" % one.get("thumb"))
+	wall.show_only("Smithsonian")
+	_check(wall._grid.get_children().filter(func(c: Control) -> bool: return c.visible).size() == 1, "one can look at one place only")
+	wall._grid.get_children().filter(func(c: Control) -> bool: return c.visible)[0].pressed.emit()
+	_check(not wall.visible and shop._says.text.begins_with("They didn't"), "one that doesn't come: %s" % shop._says.text)
+	shop._show_the_wall(true)
+	_check(wall.visible and wall.picks.size() > 2, "back to all of them")
+	shop._take_from_the_wall(one)
+	_check(not wall.visible and asked.has(one.file) and shop.item.get("as") == "thing" and shop._says.text.contains("Somebody"), "you take one, and it's cut into blocks: %s, %s" % [shop._says.text, shop.told()])
+	for kind: String in ["statue", "building"]:
+		shop._choose(kind, 1)
+		_check(not shop.item.is_empty() and World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "it can be a %s, too: %s" % [kind, shop.told()])
+	Services.pretended = {}
+	shop.look_for("lighthouse")
+	shop._take_from_the_wall(shop.library.picks.filter(func(p: Dictionary) -> bool: return p.get("special") == "known")[0])
+	_check(not shop.item.is_empty(), "and what they know here needs no internet: %s" % shop._says.text)
+	shop._choose("thing", 1)
+	Services.pretended = before
+
+
 ## Buildings out of real measures, drawings and words, big statues out of small blocks, and the right button on a page.
 func _check_buildings(web: Web, shop: PrintShop, number: int) -> void:
 	var world := shop._world
@@ -1021,6 +1063,7 @@ func _check_buildings(web: Web, shop: PrintShop, number: int) -> void:
 		"article": func(_about: String) -> Dictionary: return {"text": "Oldtown Church is a church built of sandstone. It is 60 metres long, 16 metres wide and 18 metres high. It has a tower 44 metres high with a copper spire. The nave has twelve bays with pointed arches."}}
 	shop.made = "building"
 	shop.look_for("oldtown church")
+	shop._take_from_the_wall(shop.library.picks[0])
 	_check(shop.view() == "outline" and shop.item.get("as") == "building" and shop.item.next.kind == "measured" and shop._says.text.contains("OpenStreetMap"), "a real building by its name: %s" % shop._says.text)
 	var seen := {}
 	var bad := []
