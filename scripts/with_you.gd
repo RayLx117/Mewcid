@@ -945,6 +945,7 @@ func finished(item: Dictionary) -> void:
 	_since.bring = _f().age
 	_m._about = ""
 	_bring_soon = true
+	_set_out = -1e6
 
 
 ## True if it goes to tell you now.

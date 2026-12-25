@@ -2296,6 +2296,7 @@ func _give_up() -> void:
 		return
 	if doing == "bring_go":
 		_with_you._bring_soon = true
+		_with_you._set_out = -1e6
 	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing) or Deeds.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)

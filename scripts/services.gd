@@ -398,6 +398,10 @@ static func read(need: String, said: Variant) -> Dictionary:
 			var all := []
 			for p: Dictionary in _list(_dict(said, "query"), "pages"):
 				var one := {"title": words(p.get("title"), 80), "rank": number(p.get("index")), "item": words(_dict(p, "pageprops").get("wikibase_item"), 20)}
+				if one.title == "":
+					continue
+				if is_nan(one.rank):
+					one.rank = 99.0
 				for c in _list(p, "coordinates"):
 					if not is_nan(number(c.get("lat"))) and not is_nan(number(c.get("lon"))):
 						one.at = [number(c.lat), number(c.lon)]

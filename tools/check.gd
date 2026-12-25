@@ -1189,6 +1189,7 @@ func _check_carrying(number: int) -> void:
 		m.senses.distance = 2.0
 		m._with_you._thing = gift
 		m._with_you._bring_soon = true
+		m._with_you._set_out = -1e6 # this is another present
 		_check(m._with_you.comes_to_tell() and m.doing in ["fetch_go", "bring_go"], "it fetches the %s: %s" % [World.name_of(gift), m.doing], true)
 		for i in 4000:
 			m.tick(CatMind.STEP)
