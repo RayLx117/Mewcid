@@ -105,6 +105,17 @@ static func questions() -> Dictionary:
 	return _asks
 
 
+## Said since the last evening?
+func _told_you(what: String) -> bool:
+	return _now() - float(said_of.get(what, -1e6)) < 6.0 * 3600.0
+
+
+## Whether it came up in what you said lately.
+func _you_spoke_of(name: String) -> bool:
+	var many := Cards.plural(name).to_lower()
+	return _m.talking.lines.slice(-12).any(func(l: Array) -> bool: return l[0] == "you" and (str(l[1]).containsn(name) or str(l[1]).to_lower().contains(many)))
+
+
 # --- Moments ------------------------------------------------------------------------------------------------
 
 ## Something happened. facts: what the words for it need, {"x": "a lamp"}. It stays worth a word for that many seconds.
@@ -468,7 +479,7 @@ func _watch_the_place(there: Vector2, here: bool) -> void:
 	var reads := _m.doing.begins_with("tap")
 	if _changed("reads", reads) and not reads and _f().subjects.size() > 0:
 		var top: String = _f().subjects.keys()[-1]
-		if not _is_a_tale(top):
+		if not _is_a_tale(top) and not _you_spoke_of(top): # you know about it: you brought it up
 			saw("read something", _with_a_fact({"x": _many(top), "about": top, "many": _are_many(top)}), 40.0)
 	var mad := _m.craze.of()
 	if _changed("craze", mad) and mad != "" and not _is_a_tale(mad) and _now() - float(said_of.get("craze " + mad, -1e6)) > 14400.0 * maxf(_m.pace, 1.0): # it comes back to the same things. That's no news
@@ -510,7 +521,7 @@ func _watch_the_day(delta: float, here: bool) -> void:
 				saw(feast, {}, 120.0)
 			elif not first:
 				saw("morning" if hour >= 4.5 and hour < 11.5 else ("noon" if hour < 17.0 and hour >= 11.5 else "evening"), {}, 60.0)
-	if hour >= 0.0 and hour < 4.0 and _was.here_for > 240.0:
+	if hour >= 0.0 and hour < 4.0 and _was.here_for > 240.0 and not _m._world.minds().any(func(m: CatMind) -> bool: return m.remarks._told_you("late")): # once a night is enough
 		saw("late")
 	for h: int in [2, 4, 6]:
 		if _was.here_for > h * 3600.0 * maxf(_m.pace, 1.0) and int(_was.get("told hours", 0)) < h:
