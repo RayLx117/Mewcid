@@ -22,6 +22,7 @@ const SKIP = '<button style="position:absolute;right:10px;bottom:60px;width:90px
     return page.evaluate(() => window.got);
   };
   let p = await look(film('ad-showing', '<div style="position:absolute;left:10px;bottom:50px">Sponsored · 1 of 2 usbank.com</div>' + SKIP));
+  check(p.film.past === 0, 'it can say how far into a film one is');
   check(p.film.ad && p.film.skip && p.film.skip[2] === 90, 'an ad in front of a film, and the button to skip it');
   check(p.things.filter(t => t.kind === 'link').every(t => t.words === 'How to crochet an owl'), 'a film is called what it is called, not how long it is');
   check(p.text.some(t => t.words.includes('climb all the stairs')), 'what stands under the film can be read');

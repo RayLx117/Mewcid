@@ -7,12 +7,13 @@ extends RefCounted
 ##   wander   for nothing. It types the beginning of a question and lets other people's questions finish it
 ##   places   the pages it always goes to
 ##   watch    films about whatever is on its mind
+##   channels what is new from the people whose films it likes, see channels.gd
 ##
 ## Which of them, and when, it finds out by itself: it has a second belly for that (gut.gd), which learns what it is like to wander
 ## at night or to watch films when it's tired. And whatever way it goes, something else can catch its eye. It follows that, and if
 ## it was good, that's a new interest nobody planned. Then it goes back to what it came for, or it has forgotten what that was.
 
-const WAYS := ["mine", "wander", "places", "watch"]
+const WAYS := ["mine", "wander", "places", "watch", "channels"]
 const KEPT := 12
 const PAUSE := 240.0            # so often it rolls when there is no browser
 # Everybody's questions begin like that. How they go on, the internet knows.
@@ -25,6 +26,7 @@ var found: Array[Dictionary] = [] # what it came across: {"name", "for": what it
 var strayed := 0                # how often something caught its eye, and how often it still knew afterwards what it had come for
 var came_back := 0
 
+var channels := Channels.new()
 var films := 0.0                # how many it has watched lately. After a few, one has seen enough for a while
 
 var _m: CatMind
@@ -39,7 +41,7 @@ func _init(mind: CatMind) -> void:
 
 ## What the belly calls it. It has few places for names, and these don't share one.
 static func _as(way: String) -> String:
-	return {"mine": "web mine", "wander": "web wander", "places": "web places", "watch": "web films"}[way]
+	return {"mine": "web mine", "wander": "web wander", "places": "web places", "watch": "web films", "channels": "web channels"}[way]
 
 
 ## Why it sits down this time, when there is nothing it has to know. places: how many pages it is fond of.
@@ -51,6 +53,7 @@ func why(places: int) -> String:
 		_as("wander"): 0.55 + 0.35 * f.who.open + 0.5 * f.wants_something_new(),
 		_as("places"): 0.16 * mini(places, 4) * (1.0 - 0.3 * f.who.open),
 		_as("watch"): (0.3 + 0.35 * tired) * hunger_for_films() if own_thing() != "" else 0.0,
+		_as("channels"): channels.hunger() * hunger_for_films(),
 	}
 	belly.weigh(wishes, f.now, _m.nerves.around())
 	var sum := 0.0
@@ -181,7 +184,7 @@ func mostly() -> String:
 
 ## For whoever reads its app. [[what, words], ...]
 func told() -> Array:
-	const DOES := {"mine": "looks what's new about its own things", "wander": "goes nowhere in particular", "places": "looks in at its own pages", "watch": "watches films"}
+	const DOES := {"mine": "looks what's new about its own things", "wander": "goes nowhere in particular", "places": "looks in at its own pages", "watch": "watches films", "channels": "sees what is new on its channels"}
 	var out := []
 	var all: Array = times.keys().filter(func(w: String) -> bool: return DOES.has(w))
 	all.sort_custom(func(a: String, b: String) -> bool: return times[a] > times[b])
@@ -193,13 +196,14 @@ func told() -> Array:
 
 
 func to_data() -> Dictionary:
-	return {"belly": belly.to_data(), "times": times.duplicate(), "found": found.duplicate(true), "strayed": strayed, "back": came_back}
+	return {"belly": belly.to_data(), "times": times.duplicate(), "found": found.duplicate(true), "strayed": strayed, "back": came_back, "channels": channels.to_data()}
 
 
 func from_data(d: Variant) -> void:
 	if not d is Dictionary:
 		return
 	belly.from_data(d.get("belly"))
+	channels.from_data(d.get("channels"))
 	var many: Variant = d.get("times")
 	for w: String in WAYS:
 		if many is Dictionary and NerveNet.is_count(many.get(w)):

@@ -60,6 +60,10 @@ No more "how big is a real christmas". One dead link shouldn't end a visit. AD l
 **3g. The printer (new in 97), needs the window.** Right-click a picture: does the menu open at the pointer, and does each kind of printing work? In the printer, building mode: `notre dame`, `white house`,
 `colosseum`. Which source did it find ("The real ..." is the outline from the map)? Does it look like the real one? On openstreetmap.org, zoom in on a house and right-click it.
 
+**3h. Tabs and channels (new in 98).** In `todo.txt`: `videos by mark rober`, `videos by practical engineering`, then the first one again. Do they find the channel, open its videos and take the newest?
+The second time it must be another film. In `log.txt` look for "The tab stays open for later" and "went back to the tab": does the film go on where it stopped? Do they close tabs with the x, and do they hit it?
+In the window: Ctrl+T, Ctrl+W, Ctrl+Tab, the middle mouse button on a link, and right-click, "open it in a new tab". Tell the cat "you should watch videos by ..." and look into its app, Channels.
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 
@@ -75,7 +79,7 @@ click, type, watch a video. Is the picture sharp, does it react at once, does th
 | Word | Means | Worth a report |
 | --- | --- | --- |
 | BEGIN, END | a visit, and what came of it | visits that end with nothing |
-| WAY | why it went online: places, watch, mine, wander | the same one all the time |
+| WAY | why it went online: places, watch, mine, wander, channels | the same one all the time |
 | OFFER | what the search suggested while it typed | always "none for" |
 | HEAR | the search engine's own answer | never there, or cut off, or not the answer |
 | ASK, TOLD | a question for a talk, and what came back | "nothing", or longer than 12 s |

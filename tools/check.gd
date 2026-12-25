@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -45,6 +45,15 @@ func _run() -> void:
 		await _check_threads(number)
 		await _check_visitors(number)
 		await _check_feasts(number)
+	if part in ["", "tabs"]:
+		seed(number)
+		var one := _open_world()
+		await process_frame
+		one.mind.with_pictures = false
+		one.mind.use_rng_seed(number)
+		_check_tabs(one.world, one.mind)
+		one.queue_free()
+		await process_frame
 	if part in ["", "films"]:
 		seed(number)
 		var main := _open_world()
@@ -2024,6 +2033,7 @@ func _check_pages() -> void:
 	web.in_use = "cat"
 	web._wake()
 	web._browser.set("url", "https://en.wikipedia.org/wiki/Owl")
+	web._browser.pass_time(1.0)
 	web._looking = true
 	web._on_message("{\"eyes\":1,\"size\":[1120,632],\"address\":\"https://nice.org/x\"}")
 	_check(web.seen != null and web.seen.address == "https://en.wikipedia.org/wiki/Owl", "a page can't say it's another one", true)
@@ -2565,6 +2575,7 @@ func _check_videos(world: World, mind: CatMind) -> void:
 		StandInBrowser.gives_sound = gives
 		StandInBrowser.said.clear()
 		world.web._drop()
+		mind.online.channels.watched.clear() # it doesn't watch one twice
 		var s := Surfing.new(mind, "https://www.youtube.com/watch?v=abc")
 		s._f.now.energy = 0.5
 		var long := 0.0
@@ -2605,10 +2616,121 @@ func _check_videos(world: World, mind: CatMind) -> void:
 	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")), "from the list of videos it takes one: %s" % [StandInBrowser.visits.slice(0, 3)])
 
 
+## Tabs stay open, films wait in them, and there are people whose films one likes.
+func _check_tabs(world: World, mind: CatMind) -> void:
+	var web := world.web
+	web._drop()
+	web.tabs.from_data({})
+	var go := func(seconds: float, until := Callable()) -> void:
+		for i in int(seconds * 10):
+			web._process(0.1)
+			if until.is_valid() and until.call():
+				return
+	# You.
+	web.take("you")
+	web.desk.open_app("browser")
+	go.call(1.0)
+	web.open("https://en.wikipedia.org/wiki/tawny_owl")
+	go.call(1.0)
+	web.look()
+	web.new_tab("https://en.wikipedia.org/wiki/red_panda")
+	go.call(1.0)
+	web.open("https://en.wikipedia.org/wiki/kalimba")
+	go.call(1.0)
+	_check(web.tabs.of("you").size() == 2 and web.address().contains("kalimba"), "two tabs, each on its own page: %s" % ", ".join(web.tabs.of("you").map(func(t: Dictionary) -> String: return t.address.get_file())))
+	web.go_to_tab(0)
+	go.call(1.0)
+	var first_page := web.address()
+	web.go_to_tab(1)
+	go.call(1.0)
+	web.back()
+	go.call(1.0)
+	_check(first_page.contains("tawny_owl") and web.address().contains("red_panda"), "going back stays inside of the tab: %s, then %s" % [first_page.get_file(), web.address().get_file()])
+	web.strip.write()
+	_press_on(web, web.strip.spot_of(0, "x"))
+	_check(web.tabs.of("you").size() == 1 and web.address().contains("red_panda"), "and the x closes one", true)
+	web.give_back("you")
+	web._drop()
+	var kept: Variant = JSON.parse_string(JSON.stringify(web.tabs.to_data(func(_who: String, _at: String) -> bool: return true)))
+	web.tabs.from_data(kept)
+	web.take("you")
+	go.call(1.0)
+	_check(web.address().contains("red_panda"), "it's still there after a reload")
+	web.give_back("you")
+	web._drop()
+	# The animal stops a film in the middle, and goes on with it the next time.
+	var paused := false
+	for turn in 8:
+		var s := Surfing.new(mind)
+		s._f.now.energy = 0.5
+		s._go("https://www.youtube.com/watch?v=long")
+		for i in 1500:
+			s._liking = 1.0
+			s.tick(0.1)
+			web._process(0.1)
+			if web.tabs.of("cat").any(func(t: Dictionary) -> bool: return t.later and Tabs.is_halfway(t)):
+				paused = true
+				break
+			if s._films.size() > 0 and s._film.is_empty():
+				break
+		s.leave()
+		if paused:
+			break
+		mind.online.channels.watched.clear()
+		web.tabs.from_data({})
+	var waits := web.tabs.of("cat").filter(func(t: Dictionary) -> bool: return t.later)
+	_check(paused and waits.size() == 1, "it stopped a film after %d s and left the tab open" % (waits[0].past if not waits.is_empty() else 0.0))
+	StandInBrowser.visits.clear()
+	for turn in 12:
+		var s := Surfing.new(mind)
+		mind.errand.of = ""
+		for i in 400:
+			s.tick(0.1)
+			web._process(0.1)
+			if StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("v=long&t=")):
+				break
+		s.leave()
+		if StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("v=long&t=")):
+			break
+	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("v=long&t=")), "and came back to it, right where it was")
+	# Somebody whose films you like.
+	for row: Array in [["you should watch videos by dr. zorb", "dr. zorb"], ["my favorite youtuber is Dr Zorb", "dr zorb"], ["check out the veritasium channel", "veritasium"], ["do you know the youtube channel veritasium?", "veritasium"], ["watch markiplier's new video", "markiplier"],
+			["can you watch mark rober on youtube", "mark rober"], ["there is a youtube channel called smarter every day", "smarter every day"], ["watch some videos of cats", ""], ["i watched a video", ""], ["do you watch youtube", ""], ["look at that", ""], ["i like your stuff", ""], ["change the channel", ""], ["watch me", ""], ["what is your favorite youtuber", ""]]:
+		_check(Deeds.hears_a_channel(row[0]).to_lower() == row[1], "\"%s\": a channel called \"%s\"" % [row[0], Deeds.hears_a_channel(row[0])], true)
+	mind.online.channels.from_data({})
+	mind.agenda.list.clear()
+	mind.deeds.do(mind.deeds.weigh("channel", "dr. zorb"))
+	_check(mind.online.channels.list.size() == 1 and mind.agenda.list.any(func(p: Dictionary) -> bool: return p.about == "videos by dr. zorb"), "you told it about a channel", true)
+	mind.agenda.list.clear()
+	web.tabs.from_data({})
+	var order := []
+	for turn in 4:
+		StandInBrowser.visits.clear()
+		var s := Surfing.new(mind, "videos by dr. zorb")
+		s._f.now.energy = 0.5
+		s._film_most = 1
+		for i in 2500:
+			if s.tick(0.1) or s._way == "channels" and s._channel.is_empty() and turn >= 0 and i > 50:
+				break
+			web._process(0.1)
+		s.leave()
+		order.append_array(StandInBrowser.visits.filter(func(u: String) -> bool: return u.contains("v=drzorb")).map(func(u: String) -> String: return u.get_slice("v=", 1).get_slice("&", 0)))
+	_check(order == ["drzorb3", "drzorb2", "drzorb1"], "it watches the newest it hasn't seen, and no film twice: %s" % ", ".join(order))
+	var c: Dictionary = mind.online.channels.list[0] if not mind.online.channels.list.is_empty() else {}
+	_check(c.get("at") == "https://www.youtube.com/@drzorb" and c.seen == 3, "and knows the way there now", true)
+	var again := Channels.new()
+	again.from_data(JSON.parse_string(JSON.stringify(mind.online.channels.to_data())))
+	_check(JSON.stringify(again.to_data()) == JSON.stringify(mind.online.channels.to_data()), "it still knows them after a reload", true)
+	_check(Channels.film_id("https://youtu.be/abc_1-2?si=x") == Channels.film_id("https://www.youtube.com/watch?app=desktop&v=abc_1-2&t=30s") and Tabs.without_time("https://www.youtube.com/watch?t=5s&v=a") == "https://www.youtube.com/watch?v=a", "one film, many addresses", true)
+	web.tabs.from_data({})
+	web._drop()
+
+
 ## Ads in front of a film: it presses the button to skip them as soon as there is one, never the ad itself. And a click may take its time.
 func _check_ads(world: World, mind: CatMind) -> void:
 	for ads: int in [0, 1, 2]:
 		StandInBrowser.ads = ads
+		mind.online.channels.watched.clear()
 		StandInBrowser.said = []
 		StandInBrowser.visits.clear()
 		var it := Surfing.new(mind)
@@ -2617,6 +2739,7 @@ func _check_ads(world: World, mind: CatMind) -> void:
 		var seen := 0.0
 		var said := ""
 		for i in 2400:
+			it._liking = 0.0 # otherwise it may keep the rest for later
 			it.tick(0.1)
 			world.web._process(0.1)
 			if not it._film.is_empty():

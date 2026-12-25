@@ -894,10 +894,13 @@ and hiding things, racing, a drawing half each, being awake at night)
   blueprints other people share as a source; mixing two sources (the outline of one, the look of another)
 - *Built:* what they say shows in front of everything, also through walls
 
-**Tabs and favorite channels** (same day, next)
-- Tabs in the browser. The cat and the raccoon each keep their own open, find them again when they come back, and close what no longer interests them
-- A video can be paused, left open in its tab and watched to the end later. No video twice
-- You recommend channels, in their app on the computer or by talking; they look for that channel and watch what's new there
+**Tabs and favorite channels** (same day)
+- *Built:* tabs in the browser (`tabs.gd`, `tab_strip.gd`). You, the cat and the raccoon each have their own, also after a reload. A tab is only a note (page, how far down, how far
+  into the film), so many open ones cost nothing. The animals open things for later, come back to them, and close what no longer interests them
+- *Built:* a video can be paused, left open in its tab and watched to the end later. No video twice
+- *Built:* channels (`channels.gd`). You recommend some, in their app on the computer or by talking ("you should watch videos by ..."); they look for that channel and watch the newest one they
+  haven't seen. They also find channels by themselves, and drop those they stop liking
+- *Later:* they recommend channels to you and to each other; watching something together in one tab
 
 ## Trying it on your PC
 

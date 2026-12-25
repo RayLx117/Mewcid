@@ -852,6 +852,7 @@ func _load_web(data: Dictionary) -> void:
 		for host: Variant in data.web.get("yours", []) if data.web.get("yours") is Array else []:
 			web.yours[str(host)] = true
 		web.shelf.from_data(data.web.get("shelf"))
+		web.tabs.from_data(data.web.get("tabs"))
 		beside.from_data(data.web.get("beside"))
 	if data.get("brain") is Dictionary:
 		brain.on = data.brain.get("on") != false
@@ -897,7 +898,7 @@ func save(wait := true) -> void:
 		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
 		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "festoons": festoons.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "balance": mind.balance.to_data(), "idea_web": mind.idea_web.to_data(), "curious": mind.curious.to_data(), "nerves": mind.nerves.to_data(), "craze": mind.craze.to_data(), "errand": mind.errand.to_data(), "nose": mind.nose.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "online": mind.online.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
-		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
+		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "tabs": web.tabs.to_data(func(_who: String, address: String) -> bool: return web.may_go(address)), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
 		"pocket": pocket.map(_copy), "you": player.to_data() if player.has_method("to_data") else {}, "job": _copy(mind.job), "presents": presents.to_data(minds()),
 		"home_at": 0.0 if bare else order.parts[0].area[0], "cat": [cat.position.x, cat.position.z, cat.rotation.y],

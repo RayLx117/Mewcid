@@ -125,6 +125,10 @@ var _let_them_finish := false     # it stops before Enter, and looks what other 
 var _listening := false
 var _aside := {}                  # something else caught its eye: {"from": the page where it was, "goal", "finding", "for", "at", "kept"}
 var _strayed := 0
+var _tidied := false              # it has looked through its tabs
+var _closed_some := 0
+var _saved_some := 0              # links it opened for later
+var _channel := {}                # whose films it came for: {"c": see channels.gd, "tries", "seen", "or": any film will do}
 var _nobody := 0                  # so many places didn't answer
 var _asked_on := 0                # questions of others it followed
 var _came_from := ""              # the page before this one
@@ -164,10 +168,26 @@ func leave() -> void:
 	_state = "over"
 	_puzzling = null
 	_mind.online.is_over()
+	_leaves_its_tab()
 	if _web.arrived.is_connected(_on_arrived):
 		_web.arrived.disconnect(_on_arrived)
 		_web.lost.disconnect(_on_lost)
 	_web.give_back(_name)
+
+
+## It gets up. What it was at stays open, if that's worth it.
+func _leaves_its_tab() -> void:
+	var t := _web.tabs.now(_name)
+	if _web.in_use != _name or t.is_empty() or Tabs.is_empty(t):
+		return
+	var halfway: bool = not _film.is_empty() and Tabs.is_halfway(t) and _liking > 0.4
+	if halfway:
+		t.later = true
+		_log("FILM", "\"%s\": it had to go after %d s. The tab stays open" % [str(t.title).left(60), t.past])
+	elif not t.later and (_liking < 0.6 or _mind.online.channels.has_seen(t.address)):
+		_web.tabs.drop(_name, _web.tabs.place_of(_name, t))
+	elif t["for"] == "":
+		t["for"] = _goal
 
 
 ## Someone else would like a turn: this page, and no further.
@@ -289,7 +309,7 @@ func _to_the_app(name: String, then: Callable) -> void:
 	if desk.app == name:
 		then.call()
 	elif desk.app != "": # back to the desktop first. On a page that is the first of the small buttons
-		_press_there(Vector2(25, 20) if _web.is_on_page() else desk.spot_of("home"), func() -> void:
+		_press_there(Vector2(25, Web.TABS + 20) if _web.is_on_page() else desk.spot_of("home"), func() -> void:
 			if desk.app != "":
 				_web.show_desk()
 			_to_the_app(name, then))
@@ -383,6 +403,14 @@ func _it_is_called(name: String, title: String) -> void:
 # --- Going places --------------------------------------------------------------------------
 
 func _begin() -> void:
+	var by := channel_in(_goal)
+	if by != "":
+		_goal = ""
+		var c := _mind.online.channels.find(by)
+		_visit_the_channel(c if not c.is_empty() else {"name": by, "at": "", "by": "you", "liking": 0.6, "last": 0.0, "seen": 0, "missing": 0})
+		return
+	if _looks_at_its_tabs():
+		return
 	if _goal == "" and not _mind.errand.is_on():
 		_goal = _mind.curious.goes_to_find_out()
 	if _goal != "" and _goal == _mind.curious.asks_for: # a question, not a thing
@@ -513,6 +541,12 @@ func _goes_online() -> bool:
 			_door = _rounds.pop_front()
 			_go(_door)
 			return true
+		"channels":
+			var c := _mind.online.channels.next(_rng)
+			if c.is_empty():
+				return false
+			_visit_the_channel(c)
+			return true
 		"watch":
 			if name == "":
 				return false
@@ -535,6 +569,224 @@ func _goes_online() -> bool:
 	_let_them_finish = true
 	_search(_mind.online.begins_a_question(word))
 	return true
+
+
+# --- Its tabs, and its channels ------------------------------------------------------------
+
+## What it left open is still there. What it doesn't care for any more it closes, and then it may go on with one of them.
+func _looks_at_its_tabs() -> bool:
+	if _tidied or _goal != "" or _mind.errand.hurry or _web.strip == null:
+		return false
+	var mine := _web.tabs.of(_name)
+	if mine.size() < 2:
+		_tidied = true
+		return false
+	var done_with := {}
+	var back_to := {}
+	var most := 0.0
+	var front := _web.tabs.now(_name)
+	for t: Dictionary in mine:
+		if is_same(t, front):
+			continue
+		var old: float = (Time.get_unix_time_from_system() - t.at) / 86400.0
+		var s: Dictionary = _f.subjects.get(t["for"], {})
+		if Tabs.is_empty(t) or not _web.may_go(t.address) or _mind.online.channels.has_seen(t.address) or old > 4.0 or not s.is_empty() and s.interest < 0.15 or not t.later and mine.size() > 4:
+			if done_with.is_empty() or t.at < done_with.at:
+				done_with = t
+			continue
+		var pull: float = (1.6 if Tabs.is_halfway(t) else (0.9 if t.later else 0.35)) * (0.6 + 0.6 * s.get("interest", 0.4)) * _rng.randf_range(0.5, 1.2)
+		if pull > most:
+			most = pull
+			back_to = t
+	if not done_with.is_empty() and _closed_some < 3:
+		_closed_some += 1
+		_to_the_app("browser", func() -> void:
+			_press_there(_web.strip.spot_of(_web.tabs.place_of(_name, done_with), "x"), func() -> void:
+				var i := _web.tabs.place_of(_name, done_with)
+				if i >= 0:
+					_web.close_tab(i)
+				_did("closed the tab \"%s\", it doesn't need that any more" % done_with.title.left(50))
+				_state = "start"
+				_timer = _rng.randf_range(0.3, 0.8)))
+		return true
+	_tidied = true
+	if back_to.is_empty() or _rng.randf() > most:
+		return false
+	_to_the_app("browser", func() -> void:
+		_press_there(_web.strip.spot_of(_web.tabs.place_of(_name, back_to)), func() -> void:
+			if not is_same(_web.tabs.now(_name), back_to):
+				_web.go_to_tab(_web.tabs.place_of(_name, back_to))
+			var halfway := Tabs.is_halfway(back_to)
+			_did("went back to the tab \"%s\"%s" % [back_to.title.left(50), ", %d s into the film" % back_to.past if halfway else ""])
+			if halfway and _mind.senses.ready_for("goes on watching", 200.0):
+				_f.say("okay, where was i?|now the rest of it!|i still have to finish this one.", "happy", 0.6)
+			back_to.later = false
+			_new_page = true
+			_tried = _tried_at.get(page_key(back_to.address), {})
+			_state = "loading"
+			_wait = 0.0))
+	return true
+
+
+## Something good, and no time for it now. Like anyone, it opens that in a tab for later.
+func _saves_one_for_later() -> bool:
+	if _saved_some >= 2 or pages < 1 or _goal != "" or _mind.errand.hurry or not _hunting.is_empty() or not _fetching.is_empty() or not _channel.is_empty() or _web.tabs.of(_name).size() >= Tabs.THEIR_MOST - 1 or _rng.randf() > 0.1 + 0.1 * _f.who.open:
+		return false
+	var can := options().filter(func(t: Dictionary) -> bool: return t.kind == "link" and t.words.length() > 5 and _page.seen_part(t.at).size.y > 10.0 and _web.may_go(t.to) and _web.tabs.find(_name, t.to) < 0 and not Web.is_search(Page.host_of(t.to)))
+	var about := _finding
+	var t := _mind.online.catches_its_eye(can, "")
+	if t.is_empty() and Web.is_search(_page.host()) and can.size() > 3:
+		t = can[1 + _rng.randi() % 3]
+	if t.is_empty():
+		return false
+	_saved_some += 1
+	_choice = {"do": "tab", "thing": t, "for": about}
+	_aim(t.at, "tab")
+	return true
+
+
+## It has seen enough for now, but it wants to know how it ends. It stops the film, and leaves the tab open.
+func _leaves_it_for_later() -> void:
+	var t := _web.tabs.now(_name)
+	_log("FILM", "\"%s\": stopped it after %d s, %d s are left. The tab stays open for later | %s" % [_page.title.left(60), _film.get("seen", 0.0), _page.film.get("left", 0.0), SurfLog.shoot(_name, _web)])
+	t.merge({"later": true, "for": _goal if _goal != "" else t["for"]}, true)
+	var title := short_title(_page.title)
+	if title.length() > 2 and Gate.kind_words(title):
+		_f.feel("it keeps a film for later", {"interest": 0.08, "calm": 0.04}, "I stopped \"%s\" in the middle. It waits for me in there. I like that something waits." % title)
+		if _mind.senses.ready_for("keeps it for later", 300.0):
+			_f.say("i'll watch the rest later.|pause! the rest is for later.", "plain", 0.5)
+	var said: String = Gate.plain(_film.get("said", ""))
+	if said.length() > 30 and Gate.kind_words(said):
+		_lines[said if said.right(1) in [".", "!", "?"] else said + "."] = true
+	if not _channel.is_empty():
+		if _channel.c.at != "" and _mind.online.channels.find(_channel.c.name).is_empty():
+			_channel.c = _mind.online.channels.add(_channel.c.name, "you", _channel.c.at)
+		_mind.online.channels.was_there(_channel.c, _liking)
+	_film = {}
+	_channel = {}
+	_goal = ""
+	_choice = {}
+	_take_in()
+	if _enough():
+		_state = "over"
+		return
+	_press_there(_web.strip.spot_of(0, "+"), func() -> void:
+		if is_same(_web.tabs.now(_name), t):
+			_web.new_tab()
+		_page = null
+		_state = "start"
+		_timer = 1.4)
+
+
+## "videos by somebody"
+static func channel_in(goal: String) -> String:
+	return goal.trim_prefix("videos by ").strip_edges() if goal.begins_with("videos by ") else ""
+
+
+func _visit_the_channel(c: Dictionary) -> void:
+	_tidied = true
+	_way = "channels"
+	_channel = {"c": c, "tries": 0, "seen": 0}
+	_did("wanted to see what's new from %s" % c.name)
+	_go(c.at + "/videos" if c.at != "" else "https://www.youtube.com/results?search_query=" + str(c.name).uri_encode())
+
+
+## Looks for the channel, then for its newest film that it hasn't seen. True while that goes on.
+func _on_the_channel() -> bool:
+	if _channel.is_empty():
+		return false
+	var c: Dictionary = _channel.c
+	var all := _mind.online.channels
+	_channel.tries += 1
+	if Web.site_of(_page.host()) != "youtube.com" or _channel.tries > 9:
+		_channel = {}
+		return false
+	if Channels.film_id(_page.address) != "":
+		if not _films.has(page_key(_page.address)): # it doesn't run
+			_go(c.at + "/videos") if c.at != "" and _channel.tries < 6 else _done_with_the_channel("the film didn't run")
+			return true
+		_channel.seen += 1
+		if all.find(c.name).is_empty() and c.at != "":
+			c = all.add(c.name, "you", c.at)
+		all.was_there(c, _liking)
+		_channel.c = c
+		if c.by == "you" and _channel.seen == 1:
+			var good := _liking > 0.45
+			_f.feel("it watched the channel you told it about", {"joy": 0.12 if good else 0.02, "company": 0.08, "interest": 0.08}, "%s told me about %s. %s" % [_f.your_name().capitalize(), c.name, "Now I know why." if good else "I watched all of it, to be polite."])
+			_f.say(("%s is good!|i like %s's videos!" if good else "i watched %s. it's okay.|%s isn't really for me.").replace("%s", c.name), "happy" if good else "plain", 0.9)
+		if c.at != "" and _films.size() < _film_most and _liking > 0.45 and _rng.randf() < 0.6:
+			_did("wanted one more from %s" % c.name)
+			_go(c.at + "/videos")
+			return true
+		_done_with_the_channel("saw what's new")
+		return true
+	var home := Channels.home_of(_page.address)
+	if home == "": # what was found for that name
+		var there := Channels.on_page(_page.things, c.name)
+		if not there.is_empty():
+			c.at = there[0]
+			c.missing = 0
+			_did("found the channel %s" % there[1])
+			for t in _page.things:
+				if t.kind == "link" and Channels.home_of(t.to) == c.at and _page.seen_part(t.at).size.y > 10.0:
+					_do({"do": "click", "thing": t, "why": "that's the channel"})
+					return true
+			_go(c.at)
+			return true
+		if _page.address.contains("search_query") and _channel.tries < 3 and not _page.at_the_end(): # perhaps it only takes its time
+			_do({"do": "scroll"})
+			return true
+		c.missing += 1
+		_log("MISS", "no channel called \"%s\"" % c.name)
+		var any := all.newest(_page.things)
+		if c.by == "you" and c.missing == 1:
+			_f.say("i can't find the channel %s.|hm, no %s there." % [c.name, c.name], "plain", 0.8)
+		if any.is_empty():
+			_done_with_the_channel("there is no such channel")
+		else:
+			_channel = {}
+			_do({"do": "click", "thing": any, "why": "a film about it, then"})
+		return true
+	if not _page.address.get_slice("?", 0).trim_suffix("/").ends_with("/videos"):
+		_go(home + "/videos")
+		return true
+	var new := all.newest(_page.things, _web.tabs.of(_name).filter(func(t: Dictionary) -> bool: return t.later).map(func(t: Dictionary) -> String: return t.address)) # those wait in a tab already
+	if new.is_empty():
+		if _channel.tries < 5 and not _page.things.any(func(t: Dictionary) -> bool: return Channels.film_id(t.get("to", "")) != ""): # nothing is there yet
+			_again = true
+			_state = "looking"
+			_timer = 3.0
+			_web.look()
+			return true
+		c.last = floorf(Time.get_unix_time_from_system())
+		_done_with_the_channel("there was nothing new from %s" % c.name)
+		return true
+	_do({"do": "click", "thing": new, "why": "the newest it hasn't seen"})
+	return true
+
+
+func _done_with_the_channel(why: String) -> void:
+	_did(why)
+	_take_in()
+	_channel = {}
+	_goal = ""
+	_choice = {}
+	_state = "start" if not _enough() else "over"
+	_timer = 0.8
+
+
+## Somebody makes good ones. It will look in there again.
+func _finds_a_channel() -> void:
+	if not _channel.is_empty() or _liking < 0.6 or _rng.randf() > _liking:
+		return
+	for t in _page.things:
+		var home := Channels.home_of(t.get("to", ""))
+		if home != "" and t.words.strip_edges().length() > 1 and not t.get("side", false) and not t.ad:
+			var name := Channels.name_in(t.words, home)
+			if _mind.online.channels.find(name).is_empty() and not _mind.online.channels.add(name, "self", home).is_empty():
+				_did("wants to see more from %s" % name)
+				_f.write("Somebody called %s makes films in the tower. I'll look in there again." % name)
+			return
 
 
 ## What the search offers under the words it has typed: what other people ask that begins like this. One of those, or its own words.
@@ -1324,7 +1576,7 @@ func _note_lines(page: Page) -> void:
 func _watch() -> void:
 	var key := page_key(_page.address)
 	var it := _page.film
-	if it.is_empty() or _films.has(key) or _films.size() >= _film_most + 1 or Web.is_search(_page.host()) or it.at.get_area() < 60000.0 or it.left < 3.0 and not it.ad:
+	if it.is_empty() or _films.has(key) or _films.size() >= _film_most + 1 or Web.is_search(_page.host()) or it.at.get_area() < 60000.0 or it.left < 3.0 and not it.ad or _shown.is_empty() and _mind.online.channels.has_seen(_page.address):
 		return
 	_films[key] = true
 	_film_places[Web.site_of(_page.host())] = true
@@ -1370,6 +1622,18 @@ func _sees_the_film(page: Page) -> void:
 	if _film.ad > 0.0:
 		_film.ad = 0.0
 		_did("saw the ad go away")
+	if _film.has("later"):
+		if it.rests or _film.later > 1:
+			_leaves_it_for_later()
+			return
+		_film.later += 1
+		_press_on_the_film(it.at)
+		return
+	if not it.over and _film.for > 0.0 and _film.seen >= _film.for and it.left > 25.0 and _shown.is_empty() and _rng.randf() < _liking and _web.tabs.of(_name).size() < Tabs.THEIR_MOST:
+		_film.later = 1
+		_did("stopped the film")
+		_press_on_the_film(it.at)
+		return
 	if it.over or _film.for > 0.0 and (_film.seen >= _film.for or it.left < 1.5):
 		_watched_it()
 		return
@@ -1459,6 +1723,10 @@ func _watched_it() -> void:
 		_lines[said if said.right(1) in [".", "!", "?"] else said + "."] = true
 	_log("FILM", "\"%s\": watched %d s, %d ads, skipped %d, %d letters of what was said: %s" % [_page.title.left(60), _film.get("seen", 0.0), _film.get("ads", 0), _film.get("skips", 0), said.length(), said.left(140)])
 	var title := short_title(_page.title)
+	if _film.get("seen", 0.0) > 2.0: # also one it didn't care for
+		_mind.online.channels.saw(_page.address)
+		_web.tabs.now(_name).merge({"past": 0.0, "later": false}, true)
+		_finds_a_channel()
 	if _film.get("seen", 0.0) > 4.0 and title.length() > 2 and Gate.kind_words(title):
 		_did("watched a video")
 		_f.feel("it watched a video", {"interest": 0.12 * _liking, "joy": 0.08 * _liking, "calm": 0.05}, "I watched \"%s\" in the tower. %s" % [title, "I'd watch it again." if _liking > 0.6 else ("It went on for a while." if _liking > 0.35 else "I didn't understand why somebody filmed that.")])
@@ -1693,6 +1961,8 @@ func options() -> Array[Dictionary]:
 			continue
 		if t.kind == "link" and (not _web.may_go(t.to) or (t.to.get_slice("#", 0) == _page.address.get_slice("#", 0) and t.to.contains("#"))):
 			continue
+		if t.kind == "link" and _mind.online.channels.has_seen(t.to): # it knows that film
+			continue
 		if t.kind == "button" and _word_in("(?i)log ?in|sign ?(in|up)|subscribe|buy|order|cart|checkout|donate|pay|share|download|install|accept|agree|account|register|notif|print|delete|post|send|comment|upload", t.words):
 			continue
 		if t.kind == "field" and not _word_in("(?i)search|find|look|explore|type|guess|word", t.words) and not Web.is_search(_page.host()):
@@ -1764,6 +2034,10 @@ func _decide() -> void:
 		if not _enough() and (not _its_errand() or _mind.errand.next() in ["know", "how"]):
 			_go_back_or_on("it wasn't about that")
 			return
+	if _on_the_channel():
+		return
+	if _saves_one_for_later():
+		return
 	if _after_the_aside() or _something_catches_its_eye():
 		return
 	if _drifts():
@@ -2161,7 +2435,7 @@ static func _word_in(pattern: String, words: String) -> bool:
 
 
 static func page_key(address: String) -> String:
-	return address.get_slice("#", 0).trim_suffix("/")
+	return (Tabs.without_time(address) if address.contains("youtu") else address).get_slice("#", 0).trim_suffix("/")
 
 
 static func short_title(title: String) -> String:
@@ -2282,7 +2556,8 @@ func _move(delta: float) -> void:
 	var side := (_to - _from).orthogonal() * 0.08 * sin(_glide * PI)
 	_web.point(_from.lerp(_to, smoothstep(0.0, 1.0, _glide)) + side)
 	if _glide >= 1.0:
-		_web.press(true)
+		if _choice.get("then") != "tab" or _next.is_valid():
+			_web.press(true)
 		_tap("click")
 		_state = "pressing"
 		_timer = 0.09
@@ -2293,6 +2568,18 @@ func _after_press() -> void:
 		var then := _next
 		_next = Callable()
 		then.call()
+		return
+	if _choice.get("then") == "tab":
+		var t: Dictionary = _choice.thing
+		_web.new_tab(t.to, false, Gate.cut(Gate.plain(t.words), 60), _choice["for"])
+		_web.tabs.of(_name)[_web.tabs.find(_name, t.to)].later = true
+		_seen[page_key(t.to)] = true
+		_did("opened \"%s\" in a tab, for later" % t.words.left(50))
+		_choice = {}
+		_state = "looking"
+		_again = true
+		_timer = 3.0
+		_web.look()
 		return
 	if _choice.get("then") == "type":
 		_state = "typing"

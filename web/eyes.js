@@ -103,7 +103,7 @@
     if (el.tagName !== 'VIDEO') continue;
     const b = box(el);
     if (b[2] < 260 || b[3] < 140 || !onScreen(b) || !shown(el) || film && film.at[2] * film.at[3] >= b[2] * b[3]) continue;
-    film = { el, at: b, runs: !el.paused && !el.ended && el.readyState > 2, rests: el.paused && !el.ended, over: el.ended, left: isFinite(el.duration) ? Math.max(el.duration - el.currentTime, 0) : 600, quiet: el.muted || el.volume < 0.01 };
+    film = { el, at: b, runs: !el.paused && !el.ended && el.readyState > 2, rests: el.paused && !el.ended, over: el.ended, left: isFinite(el.duration) ? Math.max(el.duration - el.currentTime, 0) : 600, past: el.currentTime || 0, quiet: el.muted || el.volume < 0.01 };
   }
   // Something somebody paid for can run in front of it. Then there may be a button to skip that, and it often comes only after a while.
   if (film) {

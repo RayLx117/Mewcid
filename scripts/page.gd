@@ -6,10 +6,10 @@ extends RefCounted
 var address := ""
 var title := ""
 var about := ""
-var size := Vector2(1120, 632)
+var size := Vector2(Web.SIZE)
 var own := Vector2.ZERO            # the same in the page's own dots
 var down := 0.0            # how far it has scrolled
-var tall := 632.0
+var tall := float(Web.SIZE.y)
 var secret := false        # there is a password or a card number to fill in here
 var writing := false       # the cursor is in a field
 var things: Array[Dictionary] = []     # {"kind": link|button|field|canvas, "words", "at": Rect2, "to", "ad"}
@@ -92,7 +92,7 @@ static func from_message(message: String) -> Page:
 		p.place = at
 	if d.get("film") is Dictionary and _box(d.film.get("at")).get_area() > 30000.0:
 		p.film = {"at": _box(d.film.at), "runs": d.film.get("runs") == true, "left": clampf(_number(d.film.get("left")), 0.0, 36000.0), "quiet": d.film.get("quiet") == true,
-				"rests": d.film.get("rests") == true, "over": d.film.get("over") == true, "ad": d.film.get("ad") == true, "says": _words(d.film.get("says"), 300),
+				"rests": d.film.get("rests") == true, "over": d.film.get("over") == true, "ad": d.film.get("ad") == true, "past": clampf(_number(d.film.get("past")), 0.0, 86400.0), "says": _words(d.film.get("says"), 300),
 				"skip": _box(d.film.get("skip")), "play": _box(d.film.get("play")), "words": _box(d.film.get("words"))}
 	for t: Dictionary in _list(d, "tables", 3):
 		var rows := []

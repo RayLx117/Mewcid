@@ -12,8 +12,9 @@ signal lost(why: String)             # the page didn't come
 signal you_see(page: Page, is_new: bool)      # a page of yours, never a private one
 
 const VIEW := Vector2i(1120, 672)               # all of it
-const BAR := 40                                  # the address bar on top
-const SIZE := Vector2i(1120, 632)               # the page. Places on it are counted from its own corner
+const TABS := 28                                 # the row of tabs
+const BAR := 40 + TABS                           # and the address bar under it
+const SIZE := Vector2i(1120, 672 - BAR)               # the page. Places on it are counted from its own corner
 ## Search engines: [where they are, how to ask right away]. The first two answer in words as well, above what they found. The last
 ## one doesn't want programs to search there, so only you do.
 const SEARCH := {
@@ -61,7 +62,13 @@ var ready_at := 0.0             # when the page that's there now had loaded, 0 w
 
 var _others: Array[Web] = []
 var _last := ""                 # who had it last
-var _left := {}                 # who -> where they were
+var tabs := Tabs.new()          # what everyone has open. The same for all
+var strip: TabStrip
+var _turning := false           # to another tab, so the next address isn't a step on
+var _going_back := false
+var _restore := 0.0             # so far down it was there
+var _not_yet := false           # the film in front waits until somebody looks at the page
+var _in_a_new_one := false      # what lies under the pointer goes into a tab of its own
 var _browser: Control
 var _view: SubViewport
 var _script := ""
@@ -162,7 +169,7 @@ func sit(who: String, which := -1) -> Web:
 		pick.yours = yours
 		pick.shelf = shelf
 		pick.beside = beside
-		pick._left = _left
+		pick.tabs = tabs
 		pick.set_process(false) # this one does that
 		_others.append(pick)
 		add_child(pick)
@@ -194,13 +201,17 @@ func take(who: String) -> bool:
 		return false
 	in_use = who
 	_last = who
+	_open_a_tab()
 	_wake()
+	strip.write()
 	desk.go_home()
 	return true
 
 
 ## The browser in front, and the keys go to the page.
 func show_page() -> void:
+	if _not_yet:
+		go_to_tab(tabs.place_of(in_use, tabs.now(in_use)), true)
 	if _browser:
 		_browser.grab_focus()
 
@@ -226,7 +237,7 @@ func give_back(who: String) -> void:
 		if _buttons:
 			press(false)
 		if who == "you" and _browser and str(_browser.get("url")).begins_with("http"):
-			_left[who] = str(_browser.get("url")) # you come back to where you were
+			look() # how far down, and how far into the film
 		if _list:
 			show_list()
 		_stop_picking()
@@ -283,7 +294,13 @@ func _wake() -> void:
 		_script = FileAccess.get_file_as_string("res://web/eyes.js")
 		_lay_out_the_rules()
 		_browser = stand_in.call() if stand_in.is_valid() else ClassDB.instantiate("CefTexture")
-		_browser.set("url", _left.get(in_use, home(in_use)))
+		if tabs.of(in_use).is_empty():
+			tabs.add(in_use, home(in_use))
+		var front := tabs.now(in_use)
+		_not_yet = in_use == "you" and Channels.film_id(front.address) != "" # nobody wants to hear that before the browser is open
+		_turning = true
+		_restore = front.down
+		_browser.set("url", "about:blank" if _not_yet else Tabs.address_of(front))
 		_browser.set("background_color", Color("f4f1ea"))
 		_browser.set("popup_policy", 2)          # a new window opens here instead, if someone clicked for it
 		_browser.set("permission_policy", 0)     # no camera, no microphone, no place, nothing
@@ -295,7 +312,10 @@ func _wake() -> void:
 			close_menu()
 			seen = null)
 		_connect("url_changed", func(url: String) -> void:
+			if not url.begins_with("http"):
+				return
 			_title = ""
+			_tab_moves(url)
 			_show_star()
 			var there := Page.host_of(url)
 			if there != _host:
@@ -307,7 +327,9 @@ func _wake() -> void:
 		_connect("load_error", _on_error)
 		_connect("ipc_message", _on_message)
 		_connect("popup_requested", func(url: String, _how: int, clicked: bool) -> void:
-			if clicked:
+			if clicked and in_use == "you" and address_is_fine(url):
+				new_tab(url)
+			elif clicked:
 				open(url)) # and open() only knows the web, no files on this computer
 		# Downloads only happen if someone answers "download_requested". Nobody does. But if you wanted one, its address goes to the
 		# printer, which fetches it by itself, reads the shape in it, and keeps nothing.
@@ -331,8 +353,11 @@ func _connect(what: String, to: Callable) -> void:
 func _build_bar() -> void:
 	_bar = ColorRect.new()
 	_bar.color = Color("18223c")
-	_bar.size = Vector2(VIEW.x, BAR)
+	_bar.position = Vector2(0, TABS)
+	_bar.size = Vector2(VIEW.x, BAR - TABS)
 	_view.add_child(_bar)
+	strip = TabStrip.new(self)
+	_view.add_child(strip)
 	var x := 8.0
 	for b: Array in [["_", show_desk], ["<", func() -> void: back()], [">", func() -> void: _browser.call("go_forward")], ["o", func() -> void: _browser.call("reload")]]:
 		var button := Button.new()
@@ -340,13 +365,13 @@ func _build_bar() -> void:
 		button.flat = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.position = Vector2(x, 4)
-		button.size = Vector2(34, BAR - 8)
+		button.size = Vector2(34, 32)
 		button.pressed.connect(b[1])
 		_bar.add_child(button)
 		x += 38.0
 	_address = LineEdit.new()
 	_address.position = Vector2(x + 4, 5)
-	_address.size = Vector2(VIEW.x - x - 14 - 164, BAR - 10)
+	_address.size = Vector2(VIEW.x - x - 14 - 164, 30)
 	_address.select_all_on_focus = true
 	_address.context_menu_enabled = false
 	_address.placeholder_text = "search, or type an address"
@@ -367,7 +392,7 @@ func _build_bar() -> void:
 		button.flat = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.position = Vector2(right, 4)
-		button.size = Vector2(38, BAR - 8)
+		button.size = Vector2(38, 32)
 		button.pressed.connect(b[1])
 		_bar.add_child(button)
 		right += 40.0
@@ -376,6 +401,110 @@ func _build_bar() -> void:
 			"=": _lines = button
 			"\ue002": _paper = button
 	_show_waiting()
+
+
+# --- Tabs ---------------------------------------------------------------------------------
+
+## You find it as you left it. The animals too, but they begin on a fresh one: the others are still there beside it.
+func _open_a_tab() -> void:
+	var all := tabs.of(in_use)
+	if in_use == "you" and not all.is_empty():
+		return
+	for i in all.size():
+		if Tabs.is_empty(all[i]):
+			tabs.turn_to(in_use, i)
+			if _browser and Page.host_of(address()) != Page.host_of(home(in_use)):
+				go_to_tab(i, true)
+			return
+	var i := tabs.add(in_use, home(in_use))
+	tabs.turn_to(in_use, i)
+	if _browser:
+		go_to_tab(i, true)
+
+
+## Brings one to the front, and its page back to where it was.
+func go_to_tab(i: int, again := false) -> void:
+	var all := tabs.of(in_use)
+	if _browser == null or i < 0 or i >= all.size() or is_same(all[i], tabs.now(in_use)) and not again:
+		return
+	var t: Dictionary = all[i]
+	if in_use != "you" and not may_go(t.address): # it isn't allowed there any more
+		t.merge(Tabs.tab(home(in_use)), true)
+	tabs.turn_to(in_use, i)
+	close_menu()
+	t.here = 0
+	t.at = Time.get_unix_time_from_system()
+	_not_yet = false
+	_turning = true
+	_going_back = false
+	_restore = t.down
+	_title = t.title
+	ready_at = 0.0
+	seen = null
+	_address.text = t.address
+	_browser.set("url", Tabs.address_of(t))
+	_browser.grab_focus()
+
+
+func new_tab(url := "", in_front := true, title := "", about := "") -> void:
+	if in_use == "" or _browser == null:
+		return
+	var i := tabs.add(in_use, url if url != "" else home(in_use), title, about)
+	if in_front:
+		go_to_tab(i, true)
+
+
+## The last one can't be closed. It becomes an empty one.
+func close_tab(i: int) -> void:
+	var all := tabs.of(in_use)
+	if all.size() == 1:
+		all[0].merge(Tabs.tab(home(in_use)), true)
+		go_to_tab(0, true)
+	elif tabs.drop(in_use, i):
+		go_to_tab(tabs.at[in_use], true)
+
+
+## The page in front is another one now.
+func _tab_moves(url: String) -> void:
+	var t := tabs.now(in_use if in_use != "" else _last)
+	if t.is_empty():
+		return
+	var same := Surfing.page_key(t.address) == Surfing.page_key(url)
+	if not _turning and not same:
+		if _going_back:
+			t.before.pop_back()
+		else:
+			t.before.append(t.address)
+			t.here += 1
+			if t.before.size() > 30:
+				t.before.pop_front()
+		t.merge({"title": "", "down": 0.0, "past": 0.0, "left": 0.0, "later": false}, true)
+	_turning = false
+	_going_back = false
+	t.address = url
+	t.at = Time.get_unix_time_from_system()
+	tabs.changed.emit(in_use)
+
+
+## What the page in front looks like right now belongs to its tab.
+func _note(page: Page) -> void:
+	var t := tabs.now(in_use if in_use != "" else _last)
+	if t.is_empty() or Surfing.page_key(t.address) != Surfing.page_key(page.address):
+		return
+	var was := str(t.title) + str(Tabs.is_halfway(t))
+	if page.title != "":
+		t.title = page.title.left(120)
+	if ready_at > 0.0 and _restore <= 0.0:
+		t.down = page.down * page.own.y / maxf(page.size.y, 1.0)
+	if not page.film.is_empty() and not page.film.ad and page.film.past > 0.0:
+		t.past = page.film.past if not page.film.over else 0.0
+		t.left = page.film.left
+	if was != str(t.title) + str(Tabs.is_halfway(t)):
+		tabs.changed.emit(in_use)
+
+
+func address_is_fine(url: String) -> bool:
+	return url.begins_with("https://") or url.begins_with("http://")
 
 
 func address() -> String:
@@ -464,6 +593,7 @@ func pick_something() -> void:
 ## What can be done with what lies there, as soon as the page has said what that is.
 func right_click(at: Vector2) -> void:
 	close_menu()
+	_in_a_new_one = false
 	if _browser == null or _picker or not is_on_page() or in_use != "you":
 		return
 	_asks_under = at
@@ -494,11 +624,11 @@ func _open_menu(what: Dictionary) -> void:
 		rows.append(["print this 3D file", func() -> void: desk.to_print().fetch(what.to, what.link if what.link.length() > 2 else name), gold])
 	if not rows.is_empty():
 		rows.append([])
+	if what.to != "":
+		rows.append(["open it in a new tab", func() -> void: new_tab(what.to)])
 	rows.append(["cut out a piece of the page", pick_something])
 	if what.marked.length() > 1:
 		rows.append(["search for \"%s\"" % what.marked.left(24), func() -> void: open(ask_address(what.marked, "you"))])
-	if what.to != "":
-		rows.append(["go there", func() -> void: open(what.to)])
 	rows.append([])
 	rows.append(["back", func() -> void: back()])
 	rows.append(["keep this page" if shelf.find(address()).is_empty() else "don't keep this page", keep_or_not])
@@ -548,7 +678,11 @@ func _under_is(message: String) -> void:
 		out.picture = Rect2()
 	if d.get("place") is Array and d.place.size() == 2 and d.place.all(func(v: Variant) -> bool: return v is float and is_finite(v)) and absf(d.place[0]) < 85.0 and absf(d.place[1]) <= 180.0:
 		out.place = d.place
-	_open_menu(out)
+	if not _in_a_new_one:
+		_open_menu(out)
+	elif address_is_fine(out.to): # behind this one, to look at later
+		new_tab(out.to, false, out.link)
+	_in_a_new_one = false
 
 
 func _stop_picking() -> void:
@@ -666,6 +800,10 @@ func _drop() -> void:
 		speaker = null
 	_list = null
 	_menu = null
+	strip = null
+	_not_yet = false
+	_turning = false
+	_restore = 0.0
 	desk = null
 	_star = null
 	_lines = null
@@ -687,10 +825,16 @@ func open(url: String) -> void:
 
 
 func back() -> bool:
-	if _browser == null or not _browser.call("can_go_back"):
+	var t := tabs.now(in_use)
+	if _browser == null or t.is_empty() or t.before.is_empty():
 		return false
 	ready_at = 0.0
-	_browser.call("go_back")
+	_going_back = true
+	if t.here > 0 and _browser.call("can_go_back"):
+		t.here -= 1
+		_browser.call("go_back")
+	else: # that was before it turned to another tab
+		_browser.set("url", t.before.back())
 	return true
 
 
@@ -764,6 +908,9 @@ func _on_loaded(url: String, code: int) -> void:
 		return
 	if Page.host_of(url) == "search.brave.com": # it keeps that in a cookie, there is no address for it
 		_browser.call("eval", "document.cookie = 'safesearch=%s; path=/; max-age=31536000; secure; samesite=lax'" % ("strict" if careful else "off"))
+	if _restore > 0.0:
+		_browser.call("eval", "scrollTo(0, %d)" % int(_restore))
+		_restore = 0.0
 	if code >= 400:
 		lost.emit("NOTHING THERE")
 	ready_at = maxf(_clock, 0.001)
@@ -795,6 +942,7 @@ func _on_message(message: String) -> void:
 		if page.host() != Page.host_of(address()): # a page can't say it's another one
 			page.address = address()
 		seen = page
+		_note(page)
 		if in_use == "you":
 			_title = page.title
 			if page.secret and not yours.has(site_of(page.host())): # from now on nobody is told about this place
@@ -829,7 +977,7 @@ func piece(at: Rect2) -> Image:
 
 ## Move the pointer. The same as your mouse, also for the page.
 func point(at: Vector2) -> void:
-	at = at.clamp(Vector2(0, 0 if is_on_page() else -BAR), Vector2(SIZE) - Vector2.ONE)
+	at = at.clamp(Vector2(0, -BAR), Vector2(SIZE) - Vector2.ONE)
 	var e := InputEventMouseMotion.new()
 	e.position = at + Vector2(0, BAR)
 	e.global_position = e.position
@@ -891,6 +1039,14 @@ func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
 		if event.pressed and not event.echo:
 			keep_or_not()
 		return
+	if event is InputEventKey and event.ctrl_pressed and event.keycode in [KEY_T, KEY_W, KEY_TAB] and is_on_page():
+		if event.pressed and not event.echo:
+			var front := tabs.place_of(in_use, tabs.now(in_use))
+			match event.keycode:
+				KEY_T: new_tab()
+				KEY_W: close_tab(front)
+				KEY_TAB: go_to_tab(posmod(front + (-1 if event.shift_pressed else 1), tabs.of(in_use).size()))
+		return
 	if event is InputEventMouse:
 		event = event.duplicate()
 		event.position = at
@@ -898,6 +1054,11 @@ func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and is_on_page() and not _picker:
 			if event.pressed and at.y > BAR and not (_list and at.x > _list.position.x):
 				right_click(at - Vector2(0, BAR))
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and is_on_page() and not _picker and at.y > BAR:
+			if event.pressed:
+				right_click(at - Vector2(0, BAR))
+				_in_a_new_one = true
 			return
 	elif event is InputEventKey and event.pressed and _menu:
 		close_menu()

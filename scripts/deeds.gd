@@ -21,6 +21,7 @@ const ALL := {
 	"act": "pretend to be it (about: the thing)",
 	"build": "a building, room or garden (about: what for and which kind, how: the way it should be)",
 	"look up": "find out about it on the computer (about)",
+	"channel": "watch what somebody on YouTube makes (about: the name of the channel or person)",
 	"change": "do one of the plans or things differently (about: which one, how: what should be different)",
 	"cancel": "drop one of the plans (about: which one)",
 	"first": "do one of the plans before everything else (about: which one)",
@@ -98,6 +99,9 @@ func hears(said: String) -> Dictionary:
 		return {"what": "look", "about": "", "how": ""}
 	if _hit(POLITE + "(?:look(?: here| at (?:this|that|what i).*)?|check (?:this|that|it) out|see this|what do you think(?: (?:of|about) (?:this|that|it)(?: one)?)?|do you (?:like|know) (?:this|that)(?: one| thing)?|what(?:'s| is) (?:this|that)(?: thing)?|do you know what (?:this|that|it) is)$", bare):
 		return {"what": "look", "about": "", "how": "this"}
+	var channel := hears_a_channel(said)
+	if channel != "":
+		return {"what": "channel", "about": channel, "how": "" if _hit("\\bchannels?\\b|youtuber|'s? |\\b(?:by|from) ", said) else "or anything"}
 	var hit := _hit("\\btell (?:the |your )?(?:cat|raccoon|other one|other|friend|buddy|him|her|them) (?:(?:to|that|about) )?(.{3,})$", said)
 	if hit:
 		return {"what": "tell", "about": hit.get_string(1).rstrip("?!., "), "how": ""}
@@ -149,6 +153,24 @@ func hears(said: String) -> Dictionary:
 	if hit:
 		return {"what": "remember", "about": (hit.get_string(1) + hit.get_string(2)).rstrip("?!., "), "how": ""}
 	return _hears_a_change(said)
+
+
+## You tell it about somebody on YouTube: "watch some videos by veritasium", "my favorite youtuber is ...". The name, or "".
+static func hears_a_channel(said: String) -> String:
+	said = said.strip_edges().rstrip("?!., ")
+	const NAME := "([\\p{L}\\p{N}@][\\p{L}\\p{N} ._&'@-]{1,38}?)"
+	for pattern: String in ["\\b(?:youtubers?|(?:youtube |yt )channels?|channel)(?:,)? (?:is |are |called |named |that'?s called |that is called |by the name of |i (?:like|love|watch)(?: the most)? is )+(?:the )?" + NAME + "$",
+			"\\b(?:know|watch|check out|try|like|love|heard of|look up|look at|subscribe to|search for|search|find) (?:about )?(?:the |that |this |a )?(?:youtubers?|(?:youtube |yt )?channel) " + NAME + "(?: on (?:youtube|yt))?$",
+			"\\b(?:watch|check out|look at|see|like|love|try|look up|search for|find|put on) (?:some |the |a few |a |any |more |all )?(?:new |newest |latest |of the )*(?:youtube )?(?:videos?|stuff|films?) (?:made )?(?:by|from) (?:the (?:youtuber|channel) )?" + NAME + "(?: on (?:youtube|yt))?$",
+			"\\b(?:watch|check out|look at|like|love|try|look up|search for|find|subscribe to|put on) (?:the |some of |any of )?" + NAME + "(?:'s|s'|') (?:(?:youtube|yt|new|newest|latest|last|most recent) )*(?:channel|videos?|stuff)(?: on (?:youtube|yt))?$",
+			"\\b(?:watch|check out|look at|try|look up|search for|find|subscribe to) (?:the )?" + NAME + " (?:youtube |yt )?channel(?: on (?:youtube|yt))?$",
+			"^(?:hey |ok |okay |so |please |maybe |cat |raccoon |can you |could you |you should |you could |you have to |you need to |go |and |i think |let'?s )*(?:watch|check out|look up|subscribe to|search for|search) (?:for )?" + NAME + " on (?:youtube|yt)$"]:
+		var hit := _hit(pattern, said)
+		if hit:
+			var name := hit.get_string(1).strip_edges()
+			if _hit("^(?:it|that|this|them|him|her|me|you|something|anything|a|an|my|your|our|good|bad|one|some|videos?|what|who|cool|funny|so|really|very|not|the)\\b(?: |$)", name) == null and Gate.kind_words(name):
+				return Gate.cut(Gate.plain(name), 40)
+	return ""
 
 
 ## "Change the tower", "make it blue instead", "it should have a bigger roof", "turn it into a cat".
@@ -372,6 +394,12 @@ func weigh(what: String, about: String, how := "", sure := true) -> Dictionary:
 			one.about = thing
 			if what == "make" and _world().strain.is_full and _m._made_room <= 0:
 				one.why = "there is no room right now. something has to go first"
+		"channel":
+			one.about = Gate.cut(Gate.plain(about.strip_edges()), 40)
+			if one.about.length() < 2 or not Gate.kind_words(one.about) or Gate.never(one.about):
+				return no.call("i don't know who that is")
+			if not _world().web.on or not Web.exists():
+				one.why = "the internet is off right now"
 		"build":
 			if _world().friend == null:
 				return no.call("nobody here can build walls yet")
@@ -645,6 +673,7 @@ func says(one: Dictionary) -> Array:
 				return ["%s? okay, i'll tell the raccoon.|the raccoon can build that. i'll tell him: %s." % [it, it], "idea"]
 			return ["%s? okay, i'll do it!|sure! i'll make %s." % [it, it], "idea"]
 		"look up" when not Gate.kind_words(one.about) or YourWords.is_rude(one.about) or one.has("typed"): return ["okay. i'll type it in.|okay. i'll look." if cat else "on it.|typing.", "idea"]
+		"channel": return ["okay, i'll look for %s on youtube!|%s? i'll go and watch something of that!" % [one.about, one.about] if one.why == "" else "%s? i'll remember that. but %s." % [one.about, one.why], "happy"]
 		"look up": return ["okay, i'll look up %s!|sure, let me look that up." % one.about, "idea"]
 		"come": return ["coming!|okay, i'm on my way.", "happy"]
 		"leave": return ["okay. call me if you need me.", "plain"]
@@ -805,6 +834,11 @@ func do(one: Dictionary) -> void:
 		"look up":
 			if not _m._with_you.heard.waiting.has(one.about) and _m._with_you.heard.wants(one.about):
 				_f().write("%s said \"%s\". I'm going to find out what's behind that." % [who, one.about])
+		"channel":
+			if one.how == "": # somebody who makes films. Otherwise it's only something to watch
+				_m.online.channels.add(one.about, "you")
+			_m.agenda.add("look up", "videos by " + one.about, "you")
+			_f().write("%s told me about %s. Somebody who makes films in the tower. I want to see that." % [who, one.about])
 		"build":
 			if world.friend and world.friend.architect.request(one.about, "you", one.how if one.how != "" else _order_name(one.about, one.building), one.building) and _m.whose == "raccoon":
 				_f().feel("you ordered a building", {"joy": 0.2, "pride": 0.15, "interest": 0.2, "you.warmth": 0.02}, "%s wants %s. From me! I'm sharpening everything." % [who, Cards.a(_order_name(one.about, one.building))])

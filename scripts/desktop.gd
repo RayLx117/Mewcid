@@ -15,7 +15,7 @@ const NAMES := {"browser": "Browser", "roller": "Roller", "printer": "Printer", 
 const INK := Color("e9f1ff")
 const SOFT := Color("9fb0d8")
 const GOLD := Color("ffd36b")
-const TABS := {"cat": ["Journal", "Mind", "Interests", "Curious", "Plans", "Made", "About you"], "raccoon": ["Journal", "Mind", "Interests", "Curious", "Plans", "Buildings", "Made", "About you"]}
+const TABS := {"cat": ["Journal", "Mind", "Interests", "Channels", "Curious", "Plans", "Made", "About you"], "raccoon": ["Journal", "Mind", "Interests", "Channels", "Curious", "Plans", "Buildings", "Made", "About you"]}
 const SPIN := 2.4              # the least it rolls
 const DIGITS := 9
 const MOST_ROWS := 60
@@ -468,6 +468,10 @@ static func adding(m: CatMind, tab: String) -> Array:
 		"Interests": return ["something it should be into", func(text: String) -> void:
 			f.takes_up(text, 0.95)
 			m.agenda.add("look up", text, "you")]
+		"Channels": return ["a YouTube channel it should watch", func(text: String) -> void:
+			var c := m.online.channels.add(text, "you")
+			if not c.is_empty():
+				m.agenda.add("look up", "videos by " + c.name, "you")]
 		"Curious": return ["something people do, like flying a kite", func(text: String) -> void: m.curious.you_plant(text)]
 		"Plans": return ["draw a whale, look up volcanoes, build a library...", func(text: String) -> void:
 			var what := Agenda.read(text)
@@ -502,6 +506,13 @@ static func rows_of(m: CatMind, tab: String) -> Array:
 		"Mind":
 			for row: Array in m.nerves.told() + m.online.told():
 				out.append({"head": row[0], "text": row[1]})
+		"Channels": # whose films it watches
+			for c: Dictionary in m.online.channels.list:
+				var how := "couldn't find it" if c.missing > 1 else ("wants to look for it" if c.last <= 0.0 else ("loves it" if c.liking > 0.7 else ("likes it" if c.liking > 0.4 else "not so much")))
+				out.append({"head": "from you" if c.by == "you" else "found it by itself", "text": c.name, "more": how + (", %d seen" % c.seen if c.seen > 0 else ""),
+					"up": func() -> void: c.merge({"liking": minf(c.liking + 0.2, 1.0), "missing": 0}, true),
+					"down": func() -> void: c.liking = maxf(c.liking - 0.2, 0.05),
+					"drop": func() -> void: m.online.channels.drop(c)})
 		"Curious": # what it understood that people do, and how far it got with it
 			var all: Array = m.curious.cards.values().filter(func(c: Dictionary) -> bool: return c.state != "gone")
 			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Curious._worth(a) > Curious._worth(b))
