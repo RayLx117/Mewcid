@@ -44,6 +44,8 @@ static func in_text(title: String, text: String) -> Array:
 		for s in sentences:
 			if rules.size() < HOW and s.length() < 300 and Gate.kind_words(s) and Reader._match(RULES, s) and not Reader._match(NOT_PLAYED, s):
 				rules.append(_told(s))
+		if not is_a_doing(name):
+			return []
 		return [{"doing": name, "on": one if name == one and Reader._match("(?i)\\btoy\\b", first) else "", "how": rules, "from": Gate.cut(Gate.plain(title), 60)}] if not rules.is_empty() and Abilities.sayable(name) == name else []
 	for s in sentences:
 		var low := s.to_lower()
@@ -67,9 +69,21 @@ static func in_text(title: String, text: String) -> Array:
 	var order := found.keys()
 	order.sort_custom(func(a: String, b: String) -> bool: return found[a][0] > found[b][0])
 	for doing: String in order.slice(0, MOST):
-		if not found[doing][2].is_empty() and Abilities.sayable(doing) == doing:
+		if not found[doing][2].is_empty() and Abilities.sayable(doing) == doing and is_a_doing(doing, found[doing][1]):
 			out.append({"doing": doing, "on": found[doing][1], "how": found[doing][2], "from": Gate.cut(Gate.plain(title), 60)})
 	return out
+
+
+## Can somebody want to do that? "Skateboarding" and "flying a kite" are something. "Loving" isn't, and with "riding",
+## "throwing" or "making it open" alone nobody knows what, unless it's known on what ("horse").
+static func is_a_doing(doing: String, on := "") -> bool:
+	const OF_SOMETHING := ["riding", "throwing", "catching", "holding", "hitting", "rolling", "folding", "gluing", "lighting", "mixing", "planting", "picking", "pouring", "tying", "wrapping", "feeding", "playing", "performing", "typing", "kicking", "shaking", "tossing"]
+	if on != "" and not Pastime.is_doing(on, ""): # "making it open" is fine for a drawbridge
+		return true
+	if doing.contains(" "):
+		return Reader._match("(?i) (?:it|them|him|her|this|that)\\b", doing) == null
+	var verb := doing.trim_suffix("ing")
+	return not doing in OF_SOMETHING and not Reading.PALE.contains(" %s " % verb) and not Reading.PALE.contains(" %se " % verb)
 
 
 ## Something it does by itself that nobody here knows how to show yet: "geysers gurgle", "the drawbridge opens". One would

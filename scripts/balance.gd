@@ -159,7 +159,7 @@ func read(title: String, said: String, links: Array) -> void:
 	var wants := Wants.in_text(title, said).filter(func(w: Dictionary) -> bool: return is_new(w.doing))
 	if wants.is_empty() and things_in(said, links).filter(is_new).is_empty(): # it isn't about the thing in the title, but somebody does something in it
 		for u: Dictionary in Reading.of(title, said):
-			if u.sure >= 0.6 and is_new(u.doing):
+			if u.sure >= 0.6 and is_new(u.doing) and Wants.is_a_doing(u.doing, u.on):
 				_it_is({"doing": u.doing, "on": u.on, "how": u.told.slice(0, Wants.HOW), "from": Gate.cut(Gate.plain(title), 60), "steps": u.how, "like": u.why, "where": u.where})
 				return
 	if wants.is_empty() and is_one(one) and is_new(one):

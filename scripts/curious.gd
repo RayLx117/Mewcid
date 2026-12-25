@@ -94,8 +94,7 @@ func first_pull(u: Dictionary, liking: float) -> float:
 ## It came across this. Returns the card if it's news, or {}.
 func meet(u: Dictionary, title: String, address := "", liking := 0.5) -> Dictionary:
 	var doing: String = u.doing
-	var verb := doing.trim_suffix("ing")
-	if not doing.contains(" ") and (Reading.PALE.contains(" %s " % verb) or Reading.PALE.contains(" %se " % verb)) or Pastime._match("(?i) (?:it|them|him|her|this|that)\\b").search(doing): # "loving", "making it sit": that's nothing one can take up
+	if not Wants.is_a_doing(doing, u.on):
 		return {}
 	var same := same_as(doing, u.on)
 	if same != "":

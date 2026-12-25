@@ -7160,6 +7160,7 @@ func _check_favorites(it: CatMind) -> void:
 	var said := func(text: String) -> String: return str(it.plain.reply(text).get("says", ""))
 	_check(Cards.a_made("tango") == "something about tango" and Cards.a_made("christmas") == "something for christmas" and Cards.a_made("kite") == "a kite" and Cards.a_made("sushi") == "some sushi" and Cards.a_made("mushroom hunting") == "something about mushroom hunting", "nobody makes \"some tango\"")
 	_check(Pastime._name_of("How does origami work", "", "Origami is the art of folding paper.") == "origami" and Pastime._name_of("Giant sequoia", "species of tree", "Climbing is an activity. The giant sequoia is a practice for some.") == "" and Pastime._name_of("Bouncing into air", "", "A mat is made of cloth.") != "making bouncing into air", "and what one can do has a name one can say")
+	_check(Wants.is_a_doing("skateboarding") and Wants.is_a_doing("flying a kite") and Wants.is_a_doing("juggling") and not Wants.is_a_doing("loving") and not Wants.is_a_doing("riding") and Wants.is_a_doing("riding", "horse") and not Wants.is_a_doing("loving", "skateboarding") and not Wants.is_a_doing("making it sit"), "nobody asks the creator for \"loving\"")
 	_check(YourWords.of_many("people jump on it.") == "people jump on them." and YourWords.of_many("it sleeps.") == "they sleep.", "and many of a thing are \"them\"")
 	var heard: YourWords = it._with_you.heard
 	heard.news.append({"word": "windmill", "lines": [], "found": false, "own": "", "day": Days.day_number()})

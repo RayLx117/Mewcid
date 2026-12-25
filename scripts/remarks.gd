@@ -311,9 +311,17 @@ static func _many(name: String) -> String:
 		return Cards.the(name)
 	if Cards.can_make(low) or Kinds.is_a_thing(low) or Kinds.is_a_thing(low.get_slice(" ", low.get_slice_count(" ") - 1)):
 		return Cards.plural(low)
+	if name == low and Takes.what_is(low) == "" and _match_whole(Cards.plural(low), Cards.fact_of(low)): # "axolotls can grow back a leg": that's how one says it, then
+		return Cards.plural(low)
+	if low.contains(" ") and Takes.sort_of(low.get_slice(" ", low.get_slice_count(" ") - 1)) in ["animal", "bird", "bug", "reptile", "flower", "tree", "dino"]: # "sea otter"
+		return Cards.plural(low)
 	if Takes.what_is(low) != "" or Array(low.split(" ")).all(func(w: String) -> bool: return Spelling.is_common(w, 2)):
 		return Cards.plural(low) if Takes.in_short(low).contains("kind of animal") or Ways.is_alive(low) or Takes.what_is(low) in ["animal", "creature"] else low
 	return name
+
+
+static func _match_whole(word: String, text: String) -> bool:
+	return text != "" and (" " + text.to_lower() + " ").contains(" " + word + " ")
 
 
 ## "sea otters" and "fish" are many, juggling isn't.

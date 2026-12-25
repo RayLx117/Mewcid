@@ -223,7 +223,7 @@ func a_play() -> Dictionary:
 			best = t
 	if best != "" and rng.randf() < 0.75:
 		return Show.known[best]
-	var names := on_its_mind(7)
+	var names := on_its_mind(7).filter(func(n: Variant) -> bool: return not Cards.is_no_thing(str(n))) # nobody can come on as "gardening"
 	if names.size() < 2 or rng.randf() > 0.3 + 0.2 * _f().who.playful:
 		return {}
 	var one: String = names[rng.randi() % names.size()]
