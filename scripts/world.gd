@@ -17,6 +17,7 @@ var items: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var style := {}
 var buildings := Buildings.new() # what the raccoon builds
+var festoons := Festoons.new() # lights for special days
 var sites := YourSites.new() # and where you do
 var printer := Printer.new() # at a corner of the computer
 var halls := Halls.new()   # the ways between places, and what lies on them
@@ -138,6 +139,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(halls)
 	buildings.setup(self)
 	add_child(buildings)
+	festoons.setup(self)
+	add_child(festoons)
 	sites.setup(self)
 	add_child(sites)
 	printer.setup(self)
@@ -892,7 +895,7 @@ func save(wait := true) -> void:
 		stones.append_array([c.x, c.y])
 	var data := {
 		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
-		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "festoons": festoons.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "balance": mind.balance.to_data(), "idea_web": mind.idea_web.to_data(), "curious": mind.curious.to_data(), "nerves": mind.nerves.to_data(), "craze": mind.craze.to_data(), "errand": mind.errand.to_data(), "nose": mind.nose.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "online": mind.online.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
@@ -1246,6 +1249,7 @@ func _load() -> bool:
 			else:
 				push_warning("Left out something from the save that doesn't make sense: %s" % str(item).left(300))
 		buildings.from_data(data.get("buildings"))
+		festoons.from_data(data.get("festoons"))
 		sites.from_data(data.get("sites"))
 		printer.from_data(data.get("printer"))
 		mind.architect.from_data(data.get("builds"))

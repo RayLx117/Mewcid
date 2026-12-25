@@ -16,6 +16,7 @@ var _last := -1e6
 var _what := ""
 var _card := {}
 var _item := {}
+var _place: Variant = null    # where he hangs lights over a whole building, see festoons.gd
 var _time := 0.0
 
 
@@ -69,7 +70,8 @@ func start() -> bool:
 	var could: Array = _card.does.duplicate()
 	if _card.air != "" and not could.has("light"):
 		could.append("light")
-	could.sort_custom(func(a: String, b: String) -> bool: return counts.get(a, 0) < counts.get(b, 0))
+	var often := func(what: String) -> float: return counts.get(what, 0) * (0.4 if what == "light" and _m.whose == "raccoon" else 1.0) # he has the whole place to light up
+	could.sort_custom(func(a: String, b: String) -> bool: return often.call(a) < often.call(b))
 	for what: String in could:
 		if _begin(what):
 			counts[what] = counts.get(what, 0) + 1
@@ -82,6 +84,11 @@ func _begin(what: String) -> bool:
 	var w := _m._world
 	match what:
 		"light":
+			_place = _m._world.festoons.bare_place() if _m.whose == "raccoon" else null
+			if _place != null:
+				_item = {}
+				_go(_m._world.festoons.stand_at(_place))
+				return true
 			_item = _bare_thing()
 			if _item.is_empty():
 				return false
@@ -122,7 +129,11 @@ func next(doing: String) -> void:
 	if doing == "feast_go":
 		_time = 0.0
 		_m._be("feast", {"light": 6.0, "sing": 11.0, "dance": 13.0}.get(_what, 9.0))
-		if _what == "light" and not _item.is_empty() and not _item.has("air"):
+		if _what == "light" and _place != null:
+			if not str(_place) in _m._world.festoons.list.map(func(s: Dictionary) -> String: return str(s.of)):
+				_m._world.festoons.hang(_place, _card.name, Feast.colors_of(_card))
+			_m.cat.hop = 0.6
+		elif _what == "light" and not _item.is_empty() and not _item.has("air"):
 			var stuff: String = _card.air if _card.air != "" else "stars"
 			_item.feast = {"way": Air.STUFF[stuff][5], "stuff": stuff, "colors": Air.STUFF[stuff][1].duplicate(), "when": "always", "because": _card.name}
 			_m._world.life.changed(_item)
@@ -133,9 +144,11 @@ func next(doing: String) -> void:
 	_m.cat.pose = Vector4.ZERO
 	var f := _m.feelings
 	f.feel("it kept \"%s\"" % _card.name, {"joy": 0.2, "company": 0.12, "calm": 0.08}, {
-		"light": "I hung something bright over %s, because of \"%s\"." % [Feelings.the(World.name_of(_item)) if not _item.is_empty() else "it", _card.name],
+		"light": "I hung lights %s. Now one can see from far away that it's \"%s\"." % ["around the middle" if _place is String else "along a roof", _card.name] if _place != null else "I hung something bright over %s, because of \"%s\"." % [Feelings.the(World.name_of(_item)) if not _item.is_empty() else "it", _card.name],
 		"sing": "I sang for \"%s\". I don't know the real song. It was mine." % _card.name, "dance": "I danced, because it's \"%s\"." % _card.name,
 		"quiet": "They say one should be quiet today. I'm good at that."}.get(_what, "") if counts.get(_what, 0) <= 1 else "")
+	if _what == "light" and _place != null:
+		f.say("i put up lights! do you like them?|look, lights! that's for %s.|the lights are up! now it looks like %s.".replace("%s", _card.name.to_lower()), "happy", 0.7)
 	_m._rest()
 
 
@@ -154,6 +167,7 @@ func tick(delta: float) -> void:
 
 ## The day after, it's all taken down again.
 static func take_down(world: World) -> void:
+	world.festoons.take_down(Feast.today().get("name", ""))
 	for item in world.items:
 		if item.has("feast") and Feast.today().get("name", "") != item.feast.because:
 			item.erase("feast")

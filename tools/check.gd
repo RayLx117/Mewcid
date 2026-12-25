@@ -2367,11 +2367,29 @@ func _check_feasts(number: int) -> void:
 	_check(not hung.is_empty() and Air.is_sound(hung[0].feast), "lights hang over %d things" % hung.size())
 	Feast.from_data(JSON.parse_string(JSON.stringify(Feast.known)))
 	_check(Feast.today().get("name") == "Lantern Festival", "the calendar is kept", true)
+	# The raccoon lights up what he built.
+	var part := {"id": 991, "kind": "things", "area": [-40.0, -40.0, 9.0, 9.0], "door": [-35.5, -31.0]}
+	var house := world.buildings.plan_house(part, Manner.born(world.rng), world.rng)
+	var hut := world.buildings.begin(house, {"name": "the lit hut"})
+	world.buildings.complete(hut)
+	var place: Variant = world.festoons.bare_place()
+	while place != null and not place is String and int(place) != int(hut.id):
+		world.festoons.hang(place, "Lantern Festival", Feast.colors_of(lantern))
+		place = world.festoons.bare_place()
+	world.festoons.hang(int(hut.id), "Lantern Festival", Feast.colors_of(lantern))
+	var lights: Array = []
+	for line: Array in world.festoons._spots(world.festoons.list[-1]):
+		lights.append_array(line)
+	var near := lights.filter(func(at: Vector3) -> bool: return Rect2(-41.5, -41.5, 12.0, 12.0).has_point(Vector2(at.x, at.z)) and at.y > 1.2).size()
+	_check(near > 30 and near == lights.size(), "strings of lights go along his roofs: %d of %d" % [near, lights.size()])
+	var strings: Array = JSON.parse_string(JSON.stringify(world.festoons.to_data()))
+	world.festoons.from_data(strings)
+	_check(world.festoons.list.size() == strings.size(), "and hang there after a break, too", true)
 	Days.ahead += 1
 	if mind.doing == "sleep":
 		mind.doing = "rest"
 	mind._feasting.look_at_the_calendar()
-	_check(not world.items.any(func(i: Dictionary) -> bool: return i.has("feast")), "and the next day it's all taken down again")
+	_check(not world.items.any(func(i: Dictionary) -> bool: return i.has("feast")) and world.festoons.list.is_empty(), "and the next day it's all taken down again")
 	Days.ahead -= 1
 	Feast.from_data(null)
 	await _close_world(main)

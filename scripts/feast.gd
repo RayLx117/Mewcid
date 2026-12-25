@@ -81,6 +81,11 @@ static func in_page(page: Page, text: String) -> Dictionary:
 			if card != "" and not things.has(card) and things.size() < 6:
 				things.append(card)
 	out.things = things
+	var colors := []
+	for word in Gate.plain(text).to_lower().replace("\n", " ").replace(",", " ").replace(".", " ").split(" ", false).slice(0, 1500):
+		if Reader.COLORS.has(word) and not word in ["black", "brown", "grey", "gray", "tan"] and not colors.has(Reader.COLORS[word]) and colors.size() < 4: # these don't shine
+			colors.append(Reader.COLORS[word])
+	out.colors = colors
 	return out if is_sound(out) else {}
 
 
@@ -113,6 +118,8 @@ static func _month(word: String) -> int:
 
 
 static func is_sound(c: Variant) -> bool:
+	if c is Dictionary and not (c.get("colors", []) is Array and c.get("colors", []).size() <= 4 and c.get("colors", []).all(func(w: Variant) -> bool: return w is String and Color.html_is_valid(w))):
+		return false
 	if not c is Dictionary or not c.get("name") is String or c.name.length() < 3 or c.name.length() > 48 or not Gate.kind_words(c.name) or not c.get("because") is String or c.because.length() > 240 or not c.get("air") is String or not (c.air == "" or Air.STUFF.has(c.air)):
 		return false
 	for key: String in ["month", "day"] if c.has("day") else ["month", "week", "weekday"]:
@@ -137,6 +144,8 @@ static func learn(card: Dictionary) -> bool:
 					k.things.append(thing)
 			if k.air == "":
 				k.air = card.air
+			if k.get("colors", []).size() < 2 and not card.get("colors", []).is_empty():
+				k.colors = card.colors
 			return false
 	var new := not known.has(card.name)
 	if new and known.size() >= KEPT:
@@ -191,6 +200,12 @@ static func date_of(c: Dictionary) -> String:
 	if c.has("day"):
 		return "on %s %d" % [month, int(c.day)]
 	return "on the %s %s in %s" % [{1: "first", 2: "second", 3: "third", 4: "fourth"}.get(int(c.week), "last"), WEEKDAYS[int(c.weekday)].capitalize(), month]
+
+
+## The colors of its lights: the ones the page speaks of, or the ones of what is in the air then.
+static func colors_of(c: Dictionary) -> Array:
+	var said: Array = c.get("colors", [])
+	return (said if said.size() >= 2 else said + Air.STUFF[c.air if c.air != "" else "stars"][1]).duplicate()
 
 
 ## In the animal's words: what they do on that day.
