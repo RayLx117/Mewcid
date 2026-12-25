@@ -27,9 +27,10 @@ func _f() -> Feelings:
 
 
 ## Things on its mind that it can picture, the dearest first.
+## Only things: nobody can put a hat on "gardening", or come on stage as that.
 func on_its_mind(most: int) -> Array:
 	var f := _f()
-	var names: Array = f.subjects.keys().filter(func(n: String) -> bool: return Vision.can_be_used(n))
+	var names: Array = f.subjects.keys().filter(func(n: String) -> bool: return Vision.can_be_used(n) and not Cards.is_no_thing(n))
 	names.sort_custom(func(a: String, b: String) -> bool: return f.subjects[a].interest + 0.3 * f.subjects[a].fondness > f.subjects[b].interest + 0.3 * f.subjects[b].fondness)
 	return names.slice(0, most)
 
@@ -223,7 +224,7 @@ func a_play() -> Dictionary:
 			best = t
 	if best != "" and rng.randf() < 0.75:
 		return Show.known[best]
-	var names := on_its_mind(7).filter(func(n: Variant) -> bool: return not Cards.is_no_thing(str(n))) # nobody can come on as "gardening"
+	var names := on_its_mind(7)
 	if names.size() < 2 or rng.randf() > 0.3 + 0.2 * _f().who.playful:
 		return {}
 	var one: String = names[rng.randi() % names.size()]

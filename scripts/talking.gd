@@ -2044,6 +2044,8 @@ func overheard(kind: String, about: String) -> void:
 			if about == "":
 				return
 			if s.is_empty() and not Cards.can_make(about):
+				if about.get_slice_count(" ") > 2 or Pastime._match("(?i)^(?:make|build|do|get|go|come|let|look|play|put|give|show|tell|bring|take|stop|try|find|help) ").search(about): # that was for the other one to do, not something one can know
+					return
 				f._meet(about, 0.5)
 				says = "what's %s? i don't know that either." % about if cat else "what's %s? i don't know %s." % [about, about]
 			elif s.get("fondness", 0.0) < -0.3:

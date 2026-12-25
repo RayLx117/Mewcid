@@ -630,7 +630,7 @@ func _place_words(item: Dictionary) -> String:
 	if not next.is_empty():
 		return "the one next to %s" % called(next)
 	if not b.is_empty():
-		return "the one in the %s" % b.name
+		return "the one in %s" % Cards.the(b.name)
 	return "the one %s" % ("near you" if World.spot_of(item).distance_to(CatMind._flat(_m._player.position)) < 5.0 else "over there")
 
 
@@ -1147,7 +1147,7 @@ func _where_short(item: Dictionary) -> String:
 		return "right next to you"
 	if not next.is_empty():
 		return "next to %s" % called(next)
-	return "in the %s" % b.name if not b.is_empty() else "over there"
+	return "in %s" % Cards.the(b.name) if not b.is_empty() else "over there"
 
 
 func _tell_building(what: String, b: Dictionary, out: Callable, hit: RegExMatch) -> Dictionary:
