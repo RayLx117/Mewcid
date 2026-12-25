@@ -52,7 +52,7 @@ func _run() -> void:
 	var time := {}; var n := {}; var was := {}; var talk := []; var perhour := {}
 	var goal := Vector2(4, 9); var t0 := Time.get_ticks_msec()
 	var steps := int(hours * 3600.0 / CatMind.STEP); var heard := {}
-	var speaks := {}; var diary := {}
+	var speaks := {}; var diary := {}; var asked := {}
 	for i in steps:
 		var minds := [main.mind, world.friend].filter(func(m): return m != null)
 		for who: CatMind in minds:
@@ -88,6 +88,12 @@ func _run() -> void:
 		if i % 4800 == 4700: # every four minutes you say something to the nearer one
 			var near: Array = minds.duplicate(); near.sort_custom(func(x, y): return x._here().distance_to(Vector2(main.player.position.x, main.player.position.z)) < y._here().distance_to(Vector2(main.player.position.x, main.player.position.z)))
 			main.chat.to = near[0]; main.chat.say(SAY[you.randi() % SAY.size()])
+			asked = {"who": near[0], "at": i, "says": str(near[0].talking.lines[-1]) if not near[0].talking.lines.is_empty() else "", "doing": near[0].doing}
+		if not asked.is_empty() and i - int(asked.at) == 900: # nobody said anything for 45 seconds
+			var ls: Array = asked.who.talking.lines
+			if not ls.is_empty() and ls[-1][0] == "you" and not asked.who.feelings.asleep:
+				talk.append("%5.0f SILENT %s was at %s, now %s, thinks: %s" % [i * CatMind.STEP / 60.0, asked.who.whose, asked.doing, asked.who.doing, asked.who.talking.get("_next")])
+			asked = {}
 		if Time.get_ticks_msec() - t0 > 1000 * float(a[2]): print("CUT at hour ", i * CatMind.STEP / 3600.0); steps = i; break
 	print("== hours ", steps * CatMind.STEP / 3600.0, " in s ", (Time.get_ticks_msec() - t0) / 1000.0)
 	for k in time:
@@ -104,4 +110,7 @@ func _run() -> void:
 	print("PASTIMES ", Pastime.known.keys(), " GAMES ", Game.known.keys(), " FEASTS ", Feast.known.keys(), [main.mind, world.friend].map(func(m): return m._feasting.counts))
 	print("ASKS ", world.creator.asks.map(func(w): return "%s (%s)" % [w.doing, w.from]))
 	for l in talk: print("SAY ", l)
+	if OS.has_environment("MEWCID_KEEP"): # to look at it afterwards: tools/capture.gd with MEWCID_WORLD=user://audit<seed>
+		World.lives_on = true
+		world.save()
 	quit()
