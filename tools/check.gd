@@ -3301,6 +3301,10 @@ func _check_raised(number: int) -> void:
 	var wrong := {"of": "Great arena", "colors": ["9e9d9e", "670524", "7bd6b3", "6d2ab8"], "saw": [], "parts": [Study.mass({"on": -1, "w": 20.0, "d": 14.0, "h": 4.0}), Study.mass({"is": "part", "at": "top", "w": 20.0, "d": 14.0, "h": 20.0})]}
 	var both := Study.together(read, wrong)
 	_check(both.parts.size() == read.parts.size() and both.parts[0].h == read.parts[0].h and both.colors == wrong.colors, "a picture gives it colors, but puts nothing on what is open to the sky")
+	var desk := Drafting.new(null)
+	desk.studies = [read.duplicate(true).merged({"of": "Great arena", "read": true, "seen": true, "liking": 0.5}, true)]
+	desk._keep(wrong.duplicate(true), 0.7, true)
+	_check(desk.studies.size() == 1 and desk.studies[0].parts[0].hollow > 0.0 and desk.studies[0].colors == wrong.colors, "and however many pictures he sees, he keeps what he read")
 	StandInBrowser.more = {"great arena": ["oval building in an old town", ARENA]}
 	var main := _open_world()
 	await _frames(3)

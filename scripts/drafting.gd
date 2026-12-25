@@ -39,16 +39,21 @@ func _keep(new: Dictionary, liking: float, was_picture: bool) -> bool:
 	new.of = called(new.of)
 	new.liking = snappedf(liking, 0.01)
 	new.seen = was_picture
+	new.read = not was_picture
 	for i in studies.size():
 		if _same(studies[i].of, new.of):
 			var old := studies[i]
 			var both := new
-			if old.get("seen", false) != was_picture: # read about it and seen it: now he knows it
-				both = Study.together(old if was_picture else new, new if was_picture else old)
-				both.liking = new.liking
-				both.seen = was_picture
+			var has_read: bool = old.get("read", not old.get("seen", false))
+			if has_read and was_picture: # read about it and seen it: now he knows it. A picture never takes away what he read
+				both = Study.together(old, new)
+			elif not has_read and not was_picture:
+				both = Study.together(new, old)
 			elif weight(old) > weight(new):
 				both = old
+			both.liking = new.liking
+			both.seen = was_picture or old.get("seen", false)
+			both.read = has_read or not was_picture
 			studies[i] = both
 			return true
 	studies.append(new)

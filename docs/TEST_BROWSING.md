@@ -42,6 +42,13 @@ Then in the game: ask the cat "make me a gramophone", and the raccoon "build me 
 lighthouse", "make me a coffee mug", "make me a tiny lighthouse", "make me a blue whale". The mug should be small and still look like a mug. The big lighthouse should go to the raccoon and be
 about as high as a real one, the tiny one shouldn't. How long does each take, and does the game stay smooth next to the big one?
 
+**3c. Looking things up for you.** In the game: "look up capybaras", "look up juggling", "what is a kalimba?", three to each animal. They now also listen to the short answer the
+search engine gives by itself (HEAR), and click the results that are about your word. Do they come back with something true about it, in a sentence a child could say? How often do
+they come back with nothing? And do they ever click a result that has nothing to do with it?
+
+**3d. Special days.** In `todo.txt`: `christmas`, `halloween`, `what holiday is today`. In the game (on a holiday, or the day before): do they find out by themselves what day it is? Then they
+hang up lights, sing, dance, and each makes a present, one for you, too.
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 

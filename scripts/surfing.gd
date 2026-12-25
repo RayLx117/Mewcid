@@ -416,6 +416,11 @@ func _begin() -> void:
 	if _f.subjects.is_empty() and _rng.randf() < 0.8: # a head with nothing in it yet begins with whatever comes out of there
 		_roll()
 		return
+	if _world.wonder_about != "": # where that small visitor came from, or what day it is. That can't wait for long
+		var words := _world.wonder_about
+		_world.wonder_about = ""
+		_search(words)
+		return
 	if _rng.randf() < 0.65 and _goes_online():
 		return
 	if _mind.craze.has_more() and _rng.randf() < 0.15 + 0.6 * _mind.craze.heat(): # on from where it stopped
@@ -432,11 +437,6 @@ func _begin() -> void:
 		if other != "" and _fresh(other) > 0.3:
 			_go(other)
 			return
-	if _world.wonder_about != "": # where that small visitor came from
-		var words := _world.wonder_about
-		_world.wonder_about = ""
-		_search(words)
-		return
 	if _rng.randf() < _f.wants_something_new():
 		_roll()
 		return
@@ -1769,6 +1769,9 @@ func _hear_the_answer() -> void:
 	_mind.craze.hears(asked, _page.answer)
 	_mind._practice.read(p, _page.answer, 0.5)
 	_mind.balance.read(asked, _page.answer, [])
+	p.title = asked.capitalize().replace("'S", "'s")
+	_a_special_day(p, _page.answer)
+	p.title = asked
 	_mind.curious.take_in(asked.trim_suffix(" building").trim_suffix(" shape"), _page.address, _page.answer, maxf(_liking, 0.5))
 	var says := ""
 	for line in Life.sentences(_page.answer):
@@ -1776,6 +1779,13 @@ func _hear_the_answer() -> void:
 			says = Gate.plain(line).strip_edges()
 	if says != "" and _mind.senses.ready_for("the tower answered", 240.0):
 		_f.feel("the tower answered it", {"interest": 0.12}, "I asked the tower about \"%s\". It said: \"%s\"" % [asked, says])
+
+
+## It read about a day that is not like the others.
+func _a_special_day(page: Page, said: String) -> void:
+	var special := Feast.in_page(page, said)
+	if not special.is_empty() and Feast.learn(special):
+		_f.write("There's a day called \"%s\". It's %s. They %s then. I'll remember that." % [special.name, Feast.date_of(special), Feast.told(special)])
 
 
 ## A game that's waiting to begin.
@@ -2279,9 +2289,7 @@ func _take_in() -> void:
 	var game := Game.from_text(short_title(_page.title), _page.about, said)
 	if not game.is_empty() and Game.learn(game):
 		_f.feel("it read about a game", {"interest": 0.2, "joy": 0.08}, "There's a game called \"%s\". %s. I want to try that with somebody." % [game.name, Senses._first(Game.told(game))])
-	var special := Feast.in_page(_page, said)
-	if not special.is_empty() and Feast.learn(special):
-		_f.write("There's a day called \"%s\". It's %s. They %s then. I'll remember that." % [special.name, Feast.date_of(special), Feast.told(special)])
+	_a_special_day(_page, said)
 	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
 		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))

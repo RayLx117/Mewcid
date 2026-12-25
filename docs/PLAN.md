@@ -868,6 +868,15 @@ and hiding things, racing, a drawing half each, being awake at night)
 - Letters it leaves for you while you're away
 - Visiting another player's cat, through a saved file, with no server
 
+**Things that now belong together** (December 24 and 25, found by letting whole lives of 8 hours run and reading every line of them)
+- *Built:* when one of them offers you a game, your "yes" starts it; you can join a game the two are playing; you can name the game you want
+- *Built:* they remember your favorites, and presents for you are made of them: your favorite animal, in your favorite color
+- *Built:* holidays: they understand an ordinary page about one, look up on the day itself what day it is, and you get a present, too
+- *Built:* what the search engine answers by itself counts as found, so "look up capybaras" nearly always comes back with something
+- *Built:* things people do (juggling, stargazing) are learned or wished for, never sculpted; places are called after what stands in them
+- *Built:* "make it bigger" means what was just made or talked about; if they have to ask which one, they say what the things are, not their pet names
+- `tools/live_through.gd` is the recorder for this: `-- <seed> <hours> <most seconds>` lives a whole day without a window and writes down everything that was said and made
+
 ## Trying it on your PC
 
 - The game looks for a new version every few minutes, waits for a quiet moment, saves, and comes back as the new one (`scripts/updates.gd`).

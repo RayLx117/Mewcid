@@ -126,6 +126,18 @@ static func is_sound(c: Variant) -> bool:
 static func learn(card: Dictionary) -> bool:
 	if not is_sound(card):
 		return false
+	for name: String in known: # "Christmas Day" is Christmas. What people do then belongs together
+		var k: Dictionary = known[name]
+		if name != card.name and k.month == card.month and k.get("day", -1) == card.get("day", -2) and (name.containsn(card.name) or card.name.containsn(name)):
+			for what: String in card.does:
+				if not k.does.has(what):
+					k.does.append(what)
+			for thing: String in card.things:
+				if not k.things.has(thing) and k.things.size() < 6:
+					k.things.append(thing)
+			if k.air == "":
+				k.air = card.air
+			return false
 	var new := not known.has(card.name)
 	if new and known.size() >= KEPT:
 		known.erase(known.keys()[0])

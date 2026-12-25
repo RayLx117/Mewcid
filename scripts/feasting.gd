@@ -38,7 +38,8 @@ func look_at_the_calendar() -> void:
 		if card.is_empty() and (not asked_today or _told.get("asked", 0) != day) and _m._world.wonder_about == "" and f.age > (300.0 if not asked_today else 900.0) * maxf(_m.pace, 1.0) and Feast.in_days(1).is_empty() and Feast.in_days(2).is_empty():
 			_told["asked today" if not asked_today else "asked"] = day
 			var soon := Time.get_datetime_dict_from_unix_time((day + int(asked_today)) * 86400 + 43200)
-			_m._world.wonder_about = "%s %d holiday" % [Feast.MONTHS[soon.month - 1], soon.day]
+			var called: String = {"christmas eve": "christmas eve", "christmas": "christmas", "last of the year": "new year's eve", "new year": "new year's day", "valentine": "valentine's day", "april first": "april fools' day", "halloween": "halloween"}.get(Remarks.holiday(soon), "") # the ones everybody has heard of
+			_m._world.wonder_about = called if called != "" else "%s %d holiday" % [Feast.MONTHS[soon.month - 1], soon.day]
 	if not card.is_empty() and _told.get("today", 0) != day:
 		_told.today = day
 		counts = {}
