@@ -37,10 +37,13 @@ static var theirs := "Brave"        # where the animals search
 static var yours_is := "Google"     # and where you do
 const LISTS := "https://easylist.to/easylist/"
 const LIST_NAMES := ["easylist.txt", "easyprivacy.txt"]
+## Somebody paid for that link. It leads there by a detour that counts who came.
+const PAID_FOR := "(?i)googleadservices\\.|doubleclick\\.|googlesyndication\\.|/aclk\\?|/aclick\\?|/pagead/|/sspa/click|[?&]adurl=|/y\\.js\\?"
 const LISTS_HERE := "user://ad_lists"
 static var careful := false        # the search engines' own safe mode
 static var _private: RegEx
 static var _name: RegEx
+static var _paid: RegEx
 
 var on := true:                 # the switch in the menu
 	get:
@@ -613,7 +616,7 @@ func may_go(url: String) -> bool:
 				return false
 	if is_search(host): # what you ask them to look for is typed as you said it
 		return not Gate.never(url.uri_decode().replace("+", " "))
-	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)):
+	if _private.search(host) or _private.search(url.get_slice("://", 1).get_slice("?", 0)) or is_paid_for(url):
 		return false
 	if url.contains("action=edit") or url.contains("Special:") and not (url.begins_with(DICE) and not url.contains("?")): # it reads, it doesn't write into other people's books
 		return false
@@ -621,6 +624,12 @@ func may_go(url: String) -> bool:
 	if file in ["exe", "msi", "zip", "rar", "7z", "dmg", "apk", "bat", "cmd", "scr", "jar", "iso", "torrent", "ps1", "pdf"]:
 		return false
 	return Gate.kind_words(url.uri_decode().replace("-", " ").replace("_", " ").replace("/", " ").replace(".", " ").replace("+", " "))
+
+
+static func is_paid_for(url: String) -> bool:
+	if _paid == null:
+		_paid = RegEx.create_from_string(PAID_FOR)
+	return _paid.search(url) != null
 
 
 ## Nothing in it that could mean something else further on: no spaces, no new lines, and no other door than the usual one.
@@ -672,10 +681,10 @@ func _on_error(_url: String, code: int, _text: String) -> void:
 # --- Eyes ---------------------------------------------------------------------------------
 
 ## Look at the page. What is there comes with "arrived".
-func look() -> void:
+func look(only_the_film := false) -> void:
 	if _browser:
 		_looking = true
-		_browser.call("eval", _script)
+		_browser.call("eval", _script.replace("ONLY_THE_FILM = false", "ONLY_THE_FILM = true") if only_the_film else _script)
 
 
 func _on_message(message: String) -> void:

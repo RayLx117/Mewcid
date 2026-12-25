@@ -21,7 +21,10 @@ const LETS_PLAY := "(?i)^(play( now| today'?s?.*)?|start( game)?|new game|contin
 const MONEY := "(?i)\\b(subscri(be|ption)s?|free trial|\\d+ ?% off|sale of the|special offer|shop now|buy now|gift cards?|upgrade|pricing|sign ?up|sign ?in|log ?in|register|donate)\\b"
 const NOTHING_THERE := ["it couldn't see anything there", "the page didn't come"]
 const FURNITURE := "(?i)^((main |navigation |open |close |toggle |site )*(menu|nav|navigation|sidebar)( button| menu)*|close( button)?|on|off|cancel|settings|toggle .*|.*\\blogo\\b.*)$"
-const ARE_YOU_A_ROBOT := "(?i)captcha|verify (that )?you('re| are) (a )?human|unusual traffic|are you a robot|checking your browser|access denied"
+# What stands around on every page of a place and is only about the place itself.
+const ABOUT_ITSELF := "(?i)^(about( us)?|press( copyright)?|copyright|contact( us)?|creators?|advertise.*|ad choices|my ad cent.*|developers?|(paid service )?terms( (and|&|of) .*)?|privacy( (and|&|policy|notice|settings).*)?|policy( & safety)?|cookie (policy|settings|preferences|notice).*|careers|jobs|help( cent.*)?|support|accessibility.*|legal( notice)?|imprint|site ?map|how youtube works|test new features|nfl sunday ticket|feedback|report (abuse|a problem|history)|do not sell.*|your privacy.*|youtube home|home|shorts|guide|history|©.*)$"
+const AT_THE_DOOR := "(?i)\\bi(['’]?m| am) (not a robot|a? ?human)\\b|check the box to|confirm (that )?you(['’]re| are) (not a (ro)?bot|human|a person)|(security|robot) check|just a moment|one more step|type the characters you see|press (and|&) hold|enable (javascript|cookies) (and cookies )?to continue"
+const ARE_YOU_A_ROBOT := "(?i)captcha|verify (that )?you(['’]re| are) (a )?human|sign in to confirm you|unusual traffic|are you a robot|checking your browser|access denied"
 
 var _sweeps := []               # where its paw goes next while it reads: [to, how long, a pause after]
 var pages := 0
@@ -96,7 +99,12 @@ var _saw_pictures := false
 var _saw_videos := false
 var _last_host := ""
 var _piece: Image                 # the picture it kept last, as it is on the page
-var _films := {}                  # videos, by page: 1 when it pressed play, 2 when it has watched
+var _films := {}                  # videos it has watched, by page
+var _film := {}                   # the one it's watching: {"key", "for" how long it wants to, "seen", "clock" since it last looked, "ad" for how long, "ads", "skips", "plays", "waits", "words", "asked"}
+var _film_most := 2               # after so many there's something else in the world, too
+var _film_places := {}            # where it watched them
+var _shut := {}                   # places that wanted to know if it's a robot
+var _listens := 0                 # how often it waited for what others ask
 var _seeking := ""               # it asked for this and hasn't seen what was found yet. It doesn't wander off before that
 var _asked_for_it := 0           # how often it has tried
 var _hunting := {}                # it's at the site with the 3D models, looking along what came up: {"picks", "is_back"}
@@ -138,6 +146,7 @@ func _init(mind: CatMind, goal := "") -> void:
 	# Late at night one thing leads to another for much too long.
 	var late := hour > 22.0 or hour < 4.0
 	_most = _rng.randi_range(4, 9) + (_rng.randi_range(2, 7) if late else 0)
+	_film_most = _rng.randi_range(1, 3)
 	_left = _rng.randf_range(200.0, 480.0) * (1.6 if late else 1.0)
 	_web.arrived.connect(_on_arrived)
 	_web.lost.connect(_on_lost)
@@ -173,7 +182,7 @@ func tick(delta: float) -> bool:
 	_left -= delta
 	_same = _same + delta if _state == _was else 0.0
 	_was = _state
-	if _same > (150.0 if _state == "watching" else 30.0) and not _state in ["over", "puzzling"]:
+	if _same > (240.0 if _state == "watching" else 30.0) and not _state in ["over", "puzzling"]:
 		_log("STUCK", "for 30 s in \"%s\" at %s" % [_state, _web.address()])
 		_same = 0.0
 	if _left < 0.0 and _last_guess == "" and not (_puzzling and _puzzling.is_busy()): # there is a world outside, too. A puzzle gets finished first.
@@ -211,8 +220,7 @@ func tick(delta: float) -> bool:
 			if _timer <= 0.0:
 				_stare_on()
 		"watching":
-			if _timer <= 0.0:
-				_watched_it()
+			_watch_on(delta)
 		"thinking":
 			if _timer <= 0.0:
 				_do(instinct())
@@ -538,6 +546,12 @@ func _hear_the_others(page: Page) -> void:
 	var offers := page.things.filter(func(t: Dictionary) -> bool:
 		var words: String = t.words.to_lower().strip_edges()
 		return t.kind in ["button", "link"] and t.at.position.y > below and words.length() > typed.length() + 1 and words.length() < 80 and words.contains(typed) and Gate.kind_words(words) and not _looked_up.has(_fit_to_type(words)))
+	if offers.is_empty() and _listens < 2: # it comes a moment after the letters
+		_listens += 1
+		_state = "hearing"
+		_timer = 0.8
+		return
+	_listens = 0
 	if offers.is_empty():
 		_log("OFFER", "none for \"%s\". On the page: %s" % [typed, ", ".join(PackedStringArray(page.things.slice(0, 12).map(func(t: Dictionary) -> String: return "%s \"%s\"" % [t.kind, t.words.left(24)])))])
 	else:
@@ -969,8 +983,9 @@ func _after_a_step() -> void:
 
 func _go(address: String) -> void:
 	_pressed = {}
-	_log("GO", address + ("" if _web.may_go(address) else " (it may not)"))
-	if not _web.may_go(address):
+	var may := _web.may_go(address) and not _shut.has(Web.site_of(Page.host_of(address)))
+	_log("GO", address + ("" if may else " (it may not)"))
+	if not may:
 		_state = "over" if _steps > 0 else "start"
 		_goal = ""
 		_timer = 1.0
@@ -1003,7 +1018,25 @@ func _search(words: String) -> void:
 		if Gate.kind_words(words):
 			_world.trodden.asked(words, _world.days.today)
 	_seeking = words
-	_go(Web.home(_name))
+	var box := _box_here()
+	if box.is_empty():
+		_go(Web.home(_name))
+		return
+	# It's there already. The new words go in where the old ones stand.
+	_pressed = {"to": Web.ask_address(_words, _name), "at": page_key(_page.address), "looks": 0, "ready": _web.ready_at}
+	_enter = true
+	_over_it = true
+	_aim(box.at, "type")
+
+
+## The box to search with, if it sits in front of one.
+func _box_here() -> Dictionary:
+	if _page == null or not _web.is_on_page() or _page.host() != Page.host_of(Web.home(_name)) or page_key(_page.address) != page_key(_web.address()):
+		return {}
+	for t in _page.things:
+		if t.kind == "field" and t.at.position.y >= 0.0 and _page.seen_part(t.at).size.y > 12.0:
+			return t
+	return {}
 
 
 ## The box wasn't there, or Enter did nothing, or the page didn't come. Then the words go up into the address, like anyone
@@ -1046,7 +1079,7 @@ func _weigh(much: float, why := "") -> void:
 
 ## It came for something. Then there was a video, or something it always wanted to see. Not when somebody is waiting for it.
 func _drifts() -> bool:
-	if not _hunting.is_empty() or _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > 0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand()):
+	if not _hunting.is_empty() or _drifted or pages < 1 or _mind.errand.hurry or not _fetching.is_empty() or _rng.randf() > (0.035 + 0.03 * _f.who.open + 0.05 * (1.0 - _liking) * float(not _its_errand())) * _mind.online.hunger_for_films():
 		return false
 	if not _waiting_game(options()).is_empty(): # a puzzle comes first
 		return false
@@ -1126,6 +1159,9 @@ func _look() -> void:
 
 
 func _on_arrived(page: Page) -> void:
+	if _state == "watching":
+		_sees_the_film(page)
+		return
 	if _state != "looking":
 		return
 	if _listening:
@@ -1140,6 +1176,7 @@ func _on_arrived(page: Page) -> void:
 			_decide()
 			return
 	var other := _page == null or _page.address != page.address
+	var before := _page
 	if other:
 		_came_from = _page.address if _page else ""
 	_page = page
@@ -1155,6 +1192,17 @@ func _on_arrived(page: Page) -> void:
 	if not _pressed.is_empty() and _fetching.is_empty(): # it clicked, and nothing happened. Then the address goes up there, like anyone would do it
 		var to: String = _pressed.to
 		var missed: bool = page_key(page.address) == _pressed.at and page_key(to) != _pressed.at and _web.may_go(to)
+		if missed and _pressed.looks < 5: # the page on the other side only takes its time
+			_pressed.looks += 1
+			_state = "settling"
+			_timer = 0.9
+			return
+		if not missed and page_key(page.address) != _pressed.at and _web.ready_at == _pressed.ready: # some places change what's on them and never load anything new. The words come a moment after the address
+			_pressed = {}
+			_state = "settling"
+			_timer = 1.6
+			_page = before
+			return
 		_pressed = {}
 		if missed:
 			_log("MISS", "the click didn't take it to %s" % to)
@@ -1189,7 +1237,7 @@ func _on_arrived(page: Page) -> void:
 		_forget_door(page.address)
 		_go_back_or_on("the page wasn't nice")
 		return
-	if asks_for_a_human(page.title + " " + page.all_text().left(600)):
+	if is_at_the_door(page):
 		# It doesn't pretend to be somebody. It just goes somewhere else.
 		if _mind.senses.ready_for("robot", 3000.0):
 			_f.feel("it was asked if it's a robot", {"interest": 0.05, "calm": -0.05}, "A page asked me if I'm a robot. I'm not a robot. I didn't answer. I left.")
@@ -1199,7 +1247,10 @@ func _on_arrived(page: Page) -> void:
 				_steps += 10
 				_search(_looked_up.keys()[-1])
 				return
-		_weigh(-0.6, "they thought I was a robot")
+		else:
+			_shut[Web.site_of(page.host())] = true
+		_log("DOOR", "they ask if it's a robot: %s" % page.address.left(120))
+		_weigh(-0.9, "they thought I was a robot")
 		_forget_door(page.address)
 		_go_back_or_on("it was asked if it's a robot")
 		return
@@ -1252,46 +1303,166 @@ func _on_arrived(page: Page) -> void:
 		_first_look()
 		_see_numbers()
 	_new_page = false
-	for t in page.text:
-		if not Gate.is_notice(t.words):
-			# A headline has no full stop, and would run into the next sentence.
-			_lines[t.words if t.words.right(1) in [".", "!", "?", ":", ";", ","] else t.words + "."] = true
+	_note_lines(page)
 	_line = 0
 	_timer = 0.0
 	_state = "reading"
 	_watch()
 
 
-## A video. It presses play if nobody did, and then it sits there and watches.
+func _note_lines(page: Page) -> void:
+	for t in page.text:
+		if not Gate.is_notice(t.words):
+			# A headline has no full stop, and would run into the next sentence.
+			_lines[t.words if t.words.right(1) in [".", "!", "?", ":", ";", ","] else t.words + "."] = true
+
+
+## A video. It sits there and watches, and looks at it again and again: whether it runs, whether something paid for is in front of
+## it, and what is spoken in it.
 func _watch() -> void:
 	var key := page_key(_page.address)
-	if _page.film.is_empty() or _films.get(key, 0) == 2 or Web.is_search(_page.host()) or _page.film.left < 3.0:
+	var it := _page.film
+	if it.is_empty() or _films.has(key) or _films.size() >= _film_most + 1 or Web.is_search(_page.host()) or it.at.get_area() < 60000.0 or it.left < 3.0 and not it.ad:
 		return
-	if not _page.film.runs:
-		if _films.has(key):
-			return # then it doesn't
-		_films[key] = 1
-		_did("pressed play")
-		_choice = {"do": "click"}
-		_aim(_page.film.at, "press")
-		return
-	_films[key] = 2
-	_did("watched a video")
-	var long := minf(_page.film.left, _rng.randf_range(25.0, 70.0) * (0.5 + 1.3 * _liking) * (1.0 + 0.3 * _f.who.patient))
-	_left = maxf(_left, long + 40.0)
+	_films[key] = true
+	_film_places[Web.site_of(_page.host())] = true
+	_mind.online.films += 1.0
+	_film = {"key": key, "for": 0.0, "seen": 0.0, "clock": 0.0, "ad": 0.0, "ads": 0, "skips": 0, "plays": 0, "waits": 0, "words": 0, "asked": 0, "said": ""}
 	_state = "watching"
-	_timer = long
-	if _liking > 0.45 and _mind.senses.ready_for("video", 400.0):
-		_f.say("shh, i'm watching this!|look, it's moving!|wait, i want to see the end!", "idea", 0.6)
+	_sees_the_film(_page)
+
+
+func _watch_on(delta: float) -> void:
+	_film.clock += delta
+	if _glide < 1.0:
+		_glide = minf(_glide + delta / maxf(_long, 0.05), 1.0)
+		_web.point(_from.lerp(_to, smoothstep(0.0, 1.0, _glide)))
+	if _timer > 0.0:
+		return
+	_film.asked += 1
+	if _film.asked > 4: # it doesn't see anything any more
+		_watched_it()
+		return
+	_timer = 2.0
+	_web.look(true)
+
+
+func _sees_the_film(page: Page) -> void:
+	var since := minf(_film.clock, 6.0)
+	_film.clock = 0.0
+	_film.asked = 0
+	_timer = 2.0
+	if page_key(page.address) != _film.key: # the next one began by itself
+		_watched_it()
+		return
+	var it := page.film
+	if it.is_empty():
+		_film.waits += 1
+		if _film.waits > 5:
+			_watched_it()
+		return
+	_page.film = it
+	if it.ad:
+		_an_ad(it, since)
+		return
+	if _film.ad > 0.0:
+		_film.ad = 0.0
+		_did("saw the ad go away")
+	if it.over or _film.for > 0.0 and (_film.seen >= _film.for or it.left < 1.5):
+		_watched_it()
+		return
+	if it.rests:
+		if _film.plays >= 2: # then it doesn't
+			_watched_it()
+			return
+		_film.plays += 1
+		_did("pressed play")
+		_press_on_the_film(it.play if it.play.has_area() else it.at)
+		return
+	if not it.runs: # it's still coming
+		_film.waits += 1
+		if _film.waits > 8:
+			_watched_it()
+		return
+	if _film.for == 0.0:
+		_log("FILM", "it runs, %d s are left | %s" % [it.left, SurfLog.shoot(_name, _web)])
+		_film.for = minf(it.left, _rng.randf_range(25.0, 70.0) * (0.5 + 1.3 * _liking) * (1.0 + 0.3 * _f.who.patient))
+		_left = maxf(_left, _film.for + 40.0)
+		_did("started watching")
+		if _liking > 0.45 and _mind.senses.ready_for("video", 400.0):
+			_f.say("shh, i'm watching this!|look, it's moving!|wait, i want to see the end!", "idea", 0.6)
+	else:
+		_film.seen += since
+	_film.said = _joined(_film.said, it.says)
+	if it.words.has_area() and _film.words == 0: # with the words under it, it understands more
+		_film.words = 1
+		_did("turned on the words under it")
+		_press_on_the_film(it.words)
+
+
+func _press_on_the_film(at: Rect2) -> void:
+	_choice = {"do": "film"}
+	_aim(at, "press")
+
+
+## Nobody came for that. The button to skip it often comes only after a while, and then it's quick.
+func _an_ad(it: Dictionary, since: float) -> void:
+	if _film.ad == 0.0:
+		_film.ads += 1
+		_log("AD", "number %d in front of \"%s\", %d s, %s" % [_film.ads, _page.title.left(60), it.left, "it can be skipped" if it.skip.has_area() else "no button to skip it yet"])
+		if _film.ads == 1 and _mind.senses.ready_for("ad", 420.0):
+			_f.say("an ad. where's the skip button?|skip, skip, skip!|i didn't come for that." if _name == "cat" else "ugh, an ad. where do i skip it?|no thanks, i don't need to buy that.|come on, skip!", "plain", 0.5)
+	_film.ad += since + 0.01
+	_timer = 0.8
+	if it.rests and it.play.has_area() and _film.plays < 3: # it waits for somebody to start it. Only the button does that, the picture itself leads to a shop
+		_film.plays += 1
+		_did("pressed play")
+		_press_on_the_film(it.play)
+		return
+	if it.skip.has_area() and _film.skips < 8:
+		_film.skips += 1
+		_film.ad = 0.0 # the next one counts anew
+		_log("AD", "there is the button, it skips it | " + SurfLog.shoot(_name, _web))
+		_did("skipped the ad")
+		_press_on_the_film(it.skip)
+		return
+	if _film.ad > 32.0 + 14.0 * _f.who.patient and it.left > 6.0 or _film.ads > 4:
+		_log("AD", "too long, it goes somewhere else")
+		_f.feel("there were only ads", {"calm": -0.03}, "I wanted to watch something, and there were only ads. I left.")
+		_film = {}
+		_go_back_or_on("didn't wait for the ads")
+		return
+	if _glide >= 1.0 and _web.pointer.distance_to(it.at.end - Vector2(90, 80)) > 40.0: # that's where it will be
+		_from = _web.pointer
+		_to = it.at.end - Vector2(90, 80)
+		_glide = 0.0
+		_long = 0.7
+
+
+## What is spoken comes in pieces, and the next one often begins with the end of the last.
+static func _joined(said: String, more: String) -> String:
+	more = more.strip_edges()
+	if more == "" or said.ends_with(more):
+		return said
+	for n in range(mini(more.length(), said.length()), 5, -1):
+		if said.ends_with(more.left(n)):
+			return said + more.substr(n)
+	return (said + " " + more).strip_edges().right(6000)
 
 
 func _watched_it() -> void:
 	_liking = clampf(_liking + _rng.randfn(0.06, 0.12), 0.03, 1.0)
+	var said: String = Gate.plain(_film.get("said", ""))
+	if said.length() > 30 and Gate.kind_words(said):
+		_lines[said if said.right(1) in [".", "!", "?"] else said + "."] = true
+	_log("FILM", "\"%s\": watched %d s, %d ads, skipped %d, %d letters of what was said: %s" % [_page.title.left(60), _film.get("seen", 0.0), _film.get("ads", 0), _film.get("skips", 0), said.length(), said.left(140)])
 	var title := short_title(_page.title)
-	if title.length() > 2 and Gate.kind_words(title):
+	if _film.get("seen", 0.0) > 4.0 and title.length() > 2 and Gate.kind_words(title):
+		_did("watched a video")
 		_f.feel("it watched a video", {"interest": 0.12 * _liking, "joy": 0.08 * _liking, "calm": 0.05}, "I watched \"%s\" in the tower. %s" % [title, "I'd watch it again." if _liking > 0.6 else ("It went on for a while." if _liking > 0.35 else "I didn't understand why somebody filmed that.")])
-	_state = "reading"
-	_timer = 0.0
+	_film = {}
+	_state = "settling" # by now all of the page is there. It looks at the rest of it
+	_timer = 0.3
 
 
 ## Hardly anything there yet: only what stands on top of every page of that place.
@@ -1299,6 +1470,14 @@ func _is_bare() -> bool:
 	if Web.is_search(_page.host()) or _page.things.any(func(t: Dictionary) -> bool: return t.kind == "canvas") or not _waiting_game(options()).is_empty():
 		return false
 	return _page.text.size() < 3 and _page.pictures.is_empty() and _page.tiles.is_empty() and _page.fours.is_empty() and _page.grid.is_empty() and _page.numbers.is_empty()
+
+
+## Somebody stands at the door and asks who is there. On a page with a lot to read, the same words are only something it says.
+static func is_at_the_door(page: Page) -> bool:
+	var all := page.title + " " + page.all_text().left(600)
+	if asks_for_a_human(all):
+		return true
+	return page.all_text().length() < 900 and _word_in(AT_THE_DOOR, all + " " + " ".join(PackedStringArray(page.things.slice(0, 12).map(func(t: Dictionary) -> String: return t.words))))
 
 
 static func asks_for_a_human(words: String) -> bool:
@@ -1497,13 +1676,18 @@ static func _differ(a: Image, b: Image) -> bool:
 func options() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var home := Web.is_search(_page.host())
+	var seen_enough := _films.size() >= _film_most
 	for i in _page.things.size():
 		var t := _page.things[i]
+		if _word_in(ABOUT_ITSELF, t.words.strip_edges()) or (t.kind == "button" and (not _page.film.is_empty() or _film_places.has(Web.site_of(_page.host())))): # around a film there are only buttons for the film
+			continue
+		if t.kind == "link" and (_shut.has(Web.site_of(Page.host_of(t.to))) or seen_enough and _film_places.has(Web.site_of(Page.host_of(t.to)))):
+			continue
 		if home and (t.kind == "button" or (t.kind == "link" and Page.host_of(t.to) == _page.host())): # there only what it found counts
 			continue
 		if (t.kind == "link" and (_word_in(MONEY, t.words) or _seen.has(page_key(t.to)))) or (t.kind == "button" and _word_in(FURNITURE, t.words.strip_edges())):
 			continue
-		if t.ad or t.to.contains("/y.js") or _tried.has(key_of(t)) or not Gate.kind_words(t.words):
+		if t.ad or Web.is_paid_for(t.to) or _tried.has(key_of(t)) or not Gate.kind_words(t.words):
 			continue
 		if t.kind == "link" and (not _web.may_go(t.to) or (t.to.get_slice("#", 0) == _page.address.get_slice("#", 0) and t.to.contains("#"))):
 			continue
@@ -1583,6 +1767,14 @@ func _decide() -> void:
 	if _enough():
 		_do({"do": "leave"})
 		return
+	if _films.size() >= _film_most and _film_places.has(Web.site_of(_page.host())): # one could sit here until tomorrow
+		_take_in()
+		_did("watched enough for now")
+		_goal = ""
+		_choice = {}
+		_state = "start"
+		_timer = 0.8
+		return
 	if (Web.is_search(_page.host()) and not _page.address.contains("q=")) or _times.get(page_key(_page.address), 0) > (4 if Web.is_search(_page.host()) else 2): # nothing here, or here again. It goes somewhere else
 		_did("looked for something else")
 		_goal = ""
@@ -1647,6 +1839,9 @@ func what_i_see(can: Array[Dictionary]) -> String:
 	w.append("YOU CAN CLICK:" if not Web.is_search(_page.host()) else "YOU LOOKED SOMETHING UP. THIS IS WHAT WAS FOUND, CLICK WHAT PULLS YOU:")
 	for i in mini(can.size(), 34):
 		w.append("%d. %s %s" % [i, can[i].kind, can[i].words.left(60 if can[i].words.to_utf8_buffer().size() < 100 else 24)])
+	var loves := _what_it_loves()
+	if loves != "":
+		w.append("WHAT YOU ARE INTO RIGHT NOW: " + loves)
 	if _goal != "" and not _goal.begins_with("https://") and pages < 4:
 		w.append("YOU CAME HERE TO FIND OUT: what \"%s\" is" % _goal)
 	if not _done.is_empty():
@@ -1663,17 +1858,50 @@ static func form(count: int) -> Dictionary:
 		"words": {"type": "string", "maxLength": 40}, "idea": {"type": "string", "maxLength": 60}}}
 
 
+func _what_it_loves() -> String:
+	var all: Array = _f.subjects.keys().filter(func(n: String) -> bool: return _f.subjects[n].interest > 0.3)
+	all.sort_custom(func(a: String, b: String) -> bool: return _f.subjects[a].interest > _f.subjects[b].interest)
+	var first := _mind.craze.of()
+	if first != "":
+		all.erase(first)
+		all.push_front(first)
+	return ", ".join(PackedStringArray(all.slice(0, 3)))
+
+
+## A small mind sometimes writes half a bracket, or the same word over and over. That isn't a thought.
+static func sane(words: String) -> String:
+	words = words.strip_edges().lstrip(":;,.}{]['\"?!-\\ ").rstrip("}{][\"\\ ")
+	var all := words.to_lower().replace("-", " ").split(" ", false)
+	var once := {}
+	for w in all:
+		once[w] = true
+	return words if _word_in("[A-Za-z]{2}", words) and once.size() * 5 >= all.size() * 3 else ""
+
+
+## Does what it wants to look up have to do with anything: this page, what it's into, what it just thought?
+func _comes_from_somewhere(words: String, around: String) -> bool:
+	var all := (around + " " + _goal + " " + _what_it_loves() + " " + _page.title + " " + _page.about + " " + _page.all_text() + " " + " ".join(PackedStringArray(_world.words_read.keys().slice(-40)))).to_lower()
+	for w in words.to_lower().split(" ", false):
+		if w.length() > 3 and not YourWords.is_ordinary(w) and all.contains(w.trim_suffix("s")):
+			return true
+	return false
+
+
 ## The model's answer, if it makes sense. Otherwise instinct.
 func checked(answer: Dictionary, can: Array[Dictionary]) -> Dictionary:
 	if not answer.get("do") in DOES:
 		return instinct()
 	if answer.get("liking") is float:
 		_liking = clampf(lerpf(_liking, answer.liking / 10.0, 0.75), 0.0, 1.0)
-	var idea: Variant = answer.get("idea")
+	var idea: Variant = sane(str(answer.get("idea", "")))
+	if idea is String and idea.length() >= 58 and idea.contains(" "): # it ran out of room in the middle of a word
+		idea = idea.left(idea.rfind(" "))
 	if idea is String and idea.strip_edges() != "" and Gate.kind_words(idea) and _liking > 0.5:
 		thought_up = Gate.plain(idea).left(60)
-	var out := {"do": answer.do, "why": Gate.plain(str(answer.get("why", ""))).left(90)}
-	var words := _fit_to_type(str(answer.get("words", "")))
+	var out := {"do": answer.do, "why": Gate.plain(sane(str(answer.get("why", "")))).left(90)}
+	var words := _fit_to_type(sane(str(answer.get("words", ""))))
+	if answer.do in ["search", "type"] and words != "" and not _comes_from_somewhere(words, "%s %s" % [out.why, idea]):
+		words = ""
 	if answer.do in ["back", "search", "type", "leave"]:
 		var found := _one_it_found(can)
 		if not found.is_empty():
@@ -1722,7 +1950,7 @@ func _look_at_pictures() -> bool:
 		return true
 	if Web.shows_videos(_page.address):
 		return false # it takes one of those
-	if not _saw_videos and (_goal == "" or pages > 0) and _rng.randf() < 0.22: # what it came to find out gets read first
+	if not _saw_videos and (_goal == "" or pages > 0) and _rng.randf() < 0.22 * _mind.online.hunger_for_films(): # what it came to find out gets read first
 		_saw_videos = true
 		_did("wanted to see a video about it")
 		_go(Web.videos_of(_looked_up.keys()[-1], _name))
@@ -2065,7 +2293,11 @@ func _after_press() -> void:
 		_timer = 0.2 if _quick else 0.4
 		return
 	if _choice.get("do") == "click" and _choice.get("thing", {}).get("kind", "") == "link" and str(_choice.thing.get("to", "")).begins_with("http") and _page:
-		_pressed = {"to": _choice.thing.to, "at": page_key(_page.address)}
+		_pressed = {"to": _choice.thing.to, "at": page_key(_page.address), "looks": 0, "ready": _web.ready_at}
+	if _choice.get("do") == "film":
+		_state = "watching"
+		_timer = 0.9
+		return
 	_state = "settling"
 	_timer = 0.35 if _quick else 1.3
 	_quick = false
@@ -2081,6 +2313,15 @@ func _type_on() -> void:
 	if not _web.can_type(): # it waits until the keys are heard again
 		_timer = 1.0
 		_unheard += 1
+		var words: String = _seeking if _seeking != "" else str(_choice.get("words", ""))
+		if _unheard > 2 and words != "" and _last_guess == "" and not (_puzzling and _puzzling.is_busy()): # another window is in front, and that may stay so. The address hears it without keys
+			_unheard = 0
+			_words = ""
+			_over_it = false
+			_let_them_finish = false
+			_choice = {}
+			_go(Web.ask_address(_typing(words), _name))
+			return
 		if _unheard > 90:
 			_state = "over"
 		return
@@ -2373,6 +2614,8 @@ func _see_how_it_looks(name: String) -> void:
 
 ## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.
 func _try_to_shape(title: String, what: String, said: String, liking: float, find := "") -> void:
+	if title.to_lower().replace(" ", "") == Web.site_of(_page.host()).get_slice(".", 0): # that's only what the place is called
+		return
 	if not Sculptor.could_try(title, what) or Pastime.is_doing(title, what) or Feast.is_called(title) or is_an_address(title):
 		return
 	var picture := _piece

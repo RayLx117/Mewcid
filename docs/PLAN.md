@@ -801,6 +801,10 @@ and hiding things, racing, a drawing half each, being awake at night)
   - *The same puzzle (built):* when two or three of you did the puzzle of the day, they compare rows: proud, sore, or "neither of us got it".
     Whoever is behind may peek at the next screen once
   - *They notice what you read (built):* if it's about something they love, they say so, and may come and read along next to you
+- **Videos with ads** (your find on the first evening, built in 96). They see when an ad runs in front of a video, wait for the skip button and press it, start the ones that
+  wait for a click, and never press the ad itself. Ads nobody can skip: they wait a while, then go somewhere else. They turn on the words under a video and remember what was said.
+  After one to three videos they want something else for some minutes. A real ad block for YouTube isn't possible with the lists every ad blocker shares, because YouTube
+  sends its ads from the same place as its videos
 - **Bookmarks they stumble on** (your idea, built). You use the browser and keep pages. Now and then one of them looks through the bookmarks, opens
   one, and may get hooked on something on it, or not at all:
   - they know that it was you who kept it, and wonder why ("you kept this. it's about moss."), and take it as a sign that you like such things

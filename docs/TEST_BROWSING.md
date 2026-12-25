@@ -49,6 +49,10 @@ they come back with nothing? And do they ever click a result that has nothing to
 **3d. Special days.** In `todo.txt`: `christmas`, `halloween`, `what holiday is today`. In the game (on a holiday, or the day before): do they find out by themselves what day it is? Then they
 hang up lights, sing, dance, and each makes a present, one for you, too.
 
+**3e. Videos and ads (new in 96).** Watch them on YouTube, or put `how to juggle video` in `todo.txt`. When an ad comes, do they press "Skip" within a second or two after the button is
+there? Do they ever press the ad itself or "Learn more"? Do the words under the video come on, and does FILM show some of what was said? After one to three videos they should go on to something else.
+Clicks: MISS should be rare now, because they wait up to six seconds for the page. Do they still open "Terms", "Guide" or sponsored cards?
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 
@@ -69,6 +73,9 @@ click, type, watch a video. Is the picture sharp, does it react at once, does th
 | HEAR | the search engine's own answer | never there, or cut off, or not the answer |
 | ASK, TOLD | a question for a talk, and what came back | "nothing", or longer than 12 s |
 | WEIGH | how much a page was about what it wanted | a good page with a low number, or the other way round |
+| AD | an ad in front of a video, and whether it could be skipped | the same ad for more than 40 s, or a skip button in the picture that it didn't press |
+| FILM | a video began, or it is done with it: how long it watched, ads, and what was said in it | always 0 s, or never any letters of what was said |
+| DOOR | a page that asks if it's a robot. It leaves and doesn't come back this time | the same place twice |
 | MODEL | the 3D model it chose, or that nobody has one | "nobody has" for something common |
 | GOT | a model or pictures it takes home | |
 | CITY | pictures for the look of the world | |

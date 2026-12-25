@@ -37,6 +37,7 @@ static var filled := ""             # the square, as it was left
 static var takes_keys := true       # or only the buttons on the page
 static var offline := false
 static var visits: Array = []       # every address anyone asked for
+const SPOKEN := ["This dog learned to ride a skateboard.", "learned to ride a skateboard. It took him three weeks.", "Now he goes down the whole street every morning."]
 static var clicks := 0
 static var counted := 0             # by how much the number on the page about the harbor has moved
 static var more := {}               # pages a check adds to the ones above
@@ -57,6 +58,14 @@ static var gives_sound := true    # or it plays by itself, and only the page can
 static var said: Array = []       # what was done to a page
 var muted := true
 var _runs := false                # the film on this page
+static var ads := 0               # so many of them come in front of a film
+static var skips_after := 5.0     # and the button to skip one comes so late
+static var slow := 0.0            # so long nothing happens after a click
+static var ads_seen := 0
+var _ran := 0.0                   # for how long
+var _ad := 0
+var _late := ""
+var _later := 0.0
 static var wild := false           # what a search finds is as mixed as it is out there
 static var helps := true          # while somebody types, it shows what others ask
 static var boxless := false       # and here there is none
@@ -118,10 +127,24 @@ func _go(to: String) -> void:
 	_in_field = false
 	_typed = ""
 	_runs = false
+	_ran = 0.0
+	_ad = ads
 	load_started.emit(to)
 
 
 func pass_time(delta: float) -> void:
+	if _runs:
+		_ran += delta
+		if _ad > 0 and _ran > 40.0:
+			_ad -= 1
+			ads_seen += 1
+			_ran = 0.0
+	if _late != "":
+		_later -= delta
+		if _later <= 0.0:
+			var to := _late
+			_late = ""
+			url = to
 	if _wait <= 0.0:
 		return
 	_wait -= delta
@@ -206,6 +229,8 @@ func _look_up(at: String) -> Dictionary:
 		return {"title": "Sudoku - a square every day", "square": true, "rows": []}
 	if at.contains("/games/connections"):
 		return {"title": "Connections: groups of four", "groups": true, "rows": [["button", "Play", "play"], ["button", "Submit", ""], ["button", "Deselect all", ""], ["link", "LAST SALE OF THE YEAR: 75% off", "https://www.nytimes.com/subscription/games?campaignId=1"]]}
+	if host == "shopdoor.example.com":
+		return {"title": "Amazon.com", "rows": [["text", "Check the box to continue.", ""], ["button", "I am human", ""], ["link", "Conditions of Use", "https://shopdoor.example.com/terms"]]}
 	if host == "robots.example.com":
 		return {"title": "Just a moment", "rows": [["text", "Please verify you are human to go on.", ""], ["button", "I am human", ""]]}
 	if host == "nasty.example.com":
@@ -299,7 +324,9 @@ func eval(script: String) -> void:
 			continue
 		match row[0]:
 			"text", "big": out.text.append({"words": row[1], "at": at, "big": row[0] == "big"})
-			"film": out.film = {"at": at, "runs": _runs, "left": 95.0, "quiet": false}
+			"film":
+				out.film = {"at": at, "runs": _runs, "rests": not _runs, "over": false, "left": 95.0 - _ran if _ad == 0 else 40.0 - _ran, "quiet": false, "ad": _ad > 0, "play": [at[0], at[1] + 140, 40, 40], "words": null,
+					"skip": [at[0] + 300, at[1] + 120, 80, 40] if _ad > 0 and _ran > skips_after else null, "says": "" if _ad > 0 or not _runs else SPOKEN[mini(int(_ran / 6.0), SPOKEN.size() - 1)]}
 			"picture": out.pictures.append({"words": row[1], "at": at, "to": ""})
 			_: out.things.append({"kind": row[0], "words": row[1], "at": at, "to": row[2] if row[0] == "link" else "", "ad": false})
 	var others := _others()
@@ -362,11 +389,23 @@ func _gui_input(event: InputEvent) -> void:
 				return
 	for i in _page.rows.size():
 		var at := _box(i)
-		if Rect2(at[0], at[1], at[2], at[3]).has_point(event.position) and not _closed.has(_page.rows[i][1]):
+		if not _page.rows[i][0] in ["picture", "text", "big"] and Rect2(at[0], at[1], at[2], at[3]).has_point(event.position) and not _closed.has(_page.rows[i][1]):
 			match _page.rows[i][0]:
-				"link": url = _page.rows[i][2]
+				"link":
+					if slow > 0.0:
+						_late = _page.rows[i][2]
+						_later = slow
+					else:
+						url = _page.rows[i][2]
 				"field": _in_field = true
-				"film": _runs = true
+				"film" when _ad > 0 and _ran > skips_after and Rect2(at[0] + 300, at[1] + 120, 80, 40).has_point(event.position):
+					_ad -= 1
+					_ran = 0.0
+					said.append("skipped")
+				"film" when _ad > 0 and _runs:
+					said.append("clicked on the ad")
+					url = "https://jeep.example.com/buy"
+				"film" when not _runs: _runs = true
 				"button" when _page.rows[i][1] == "Submit":
 					if _on.size() == 4 and friends.any(func(f: Array) -> bool: return f.all(func(w: String) -> bool: return _on.has(w))):
 						_still = _still.filter(func(w: String) -> bool: return not _on.has(w))

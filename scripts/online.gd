@@ -25,6 +25,8 @@ var found: Array[Dictionary] = [] # what it came across: {"name", "for": what it
 var strayed := 0                # how often something caught its eye, and how often it still knew afterwards what it had come for
 var came_back := 0
 
+var films := 0.0                # how many it has watched lately. After a few, one has seen enough for a while
+
 var _m: CatMind
 var _now := ""
 var _next_roll := 90.0
@@ -48,7 +50,7 @@ func why(places: int) -> String:
 		_as("mine"): 0.25 + 0.9 * maxf(_m.craze.heat(), _strongest()) if own_thing() != "" else 0.0,
 		_as("wander"): 0.55 + 0.35 * f.who.open + 0.5 * f.wants_something_new(),
 		_as("places"): 0.16 * mini(places, 4) * (1.0 - 0.3 * f.who.open),
-		_as("watch"): 0.3 + 0.35 * tired if own_thing() != "" else 0.0,
+		_as("watch"): (0.3 + 0.35 * tired) * hunger_for_films() if own_thing() != "" else 0.0,
 	}
 	belly.weigh(wishes, f.now, _m.nerves.around())
 	var sum := 0.0
@@ -76,6 +78,7 @@ func is_over() -> void:
 
 func tick(delta: float) -> void:
 	belly.tick(delta)
+	films = maxf(films - delta / 420.0, 0.0)
 	_next_roll -= delta
 	if _next_roll <= 0.0:
 		_next_roll = PAUSE
@@ -100,6 +103,10 @@ func _rolls_without_a_page() -> void:
 			f._meet(name, 0.75)
 			came_across(name, "")
 			f.feel("something came out of the dice", {"interest": 0.2, "joy": 0.08}, "I rolled a number, and it was %s. I didn't know I wanted that." % Feelings.a(name))))
+
+
+func hunger_for_films() -> float:
+	return 1.0 / (1.0 + films * films)
 
 
 func _strongest() -> float:

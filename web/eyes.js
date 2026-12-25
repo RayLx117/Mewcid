@@ -1,6 +1,7 @@
 // What an animal can see of the page it's on: only what is on the screen right now, and only what
 // a person could see too. Runs in the page, changes nothing in it, and sends back plain text.
 (() => {
+  const ONLY_THE_FILM = false; // while it watches one it doesn't look at anything else
   const W = innerWidth, H = innerHeight;
   const clean = (s, n) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   const box = el => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
@@ -19,8 +20,33 @@
       if (all.length > 20000) return;
     }
   };
-  walk(document, 0);
+  if (ONLY_THE_FILM) all.push(...document.querySelectorAll('video'));
+  else walk(document, 0);
+  // What somebody paid for. It says so itself, in a small word, or it leads there by a detour that counts who came.
+  const PAID = /^(sponsored|ads?|promoted|paid partnership|anzeige|gesponsert|sponsoris\u00e9|patrocinado|annonce)(\s*[\u00b7\u2022:|].*)?$/i;
+  const DETOUR = /googleadservices\.|doubleclick\.|googlesyndication\.|\/aclk\?|\/aclick\?|\/pagead\/|\/sspa\/click|[?&]adurl=|\/y\.js\?/i;
+  const paid = [];
+  for (const el of all) {
+    if (paid.length >= 30) break;
+    if (/^(ytd-(ad-slot|in-feed-ad-layout|display-ad|promoted-video|promoted-sparkles-web|companion-slot)-renderer|ins)$/i.test(el.tagName)) { if (el.tagName !== 'INS' || /adsby/i.test(el.className)) paid.push(el); continue; }
+    if (el.childElementCount > 1 || el.firstElementChild?.childElementCount || !el.textContent || el.textContent.length > 60 || /^(SCRIPT|STYLE|OPTION)$/.test(el.tagName) || !PAID.test(el.textContent.trim())) continue;
+    // From the small word up to the box that has something to press in it, but never to half the page.
+    let up = el;
+    for (let i = 0; i < 9 && up.parentElement && up.parentElement !== document.body; i++) {
+      const b = box(up.parentElement);
+      if (b[3] > H * 0.7 || b[2] * b[3] > W * H * 0.4 || up.parentElement.querySelectorAll('a[href]').length > 9) break;
+      up = up.parentElement;
+      if (up.querySelector('a[href]') && box(up)[3] > 60) break;
+    }
+    if (up !== el) paid.push(up);
+  }
+  const isPaid = el => DETOUR.test(el.href || '') || paid.some(p => p.contains(el)) || !!el.closest('[id*="google_ads"],[class*="advert"],[class*="sponsor"],[aria-label*="dvertis"],[data-ad]');
+
   const things = [], taken = new Set();
+  // A picture of a film often says only how long it is. What it's called stands next to it, on another link to the same place.
+  const LONG = /^[\s\d:.,]*(now playing)?$/i;
+  const address = el => el.href.split('#')[0].split('&')[0];
+  const called = el => all.filter(o => o.tagName === 'A' && o !== el && o.href && address(o) === address(el)).map(o => clean(o.innerText || o.getAttribute('aria-label') || o.title, 90)).filter(w => !LONG.test(w)).sort((a, b) => b.length - a.length)[0] || '';
   const FIELDS = ['text', 'search', '', 'url', 'number'];
   for (const el of all) {
     if (things.length >= 90) break;
@@ -34,11 +60,28 @@
     const b = box(el);
     if (!onScreen(b) || !shown(el) || !reachable(el, b)) continue;
     const pic = el.querySelector?.('img');
-    const words = clean(el.innerText || el.getAttribute('aria-label') || el.placeholder || el.title || el.value || pic?.alt || el.name, 90);
+    let words = clean(el.innerText || el.getAttribute('aria-label') || el.placeholder || el.title || el.value || pic?.alt || el.name, 90);
+    if (kind === 'link' && LONG.test(words)) words = called(el);
     const p = spot(b), key = kind + '|' + words + '|' + (el.href || Math.round(p[0] / 8) + ',' + Math.round(p[1] / 8));
     if (taken.has(key) || (!words && kind !== 'canvas' && kind !== 'field')) continue;
     taken.add(key);
-    things.push({ kind, words, at: b, to: kind === 'link' ? el.href.slice(0, 400) : '', ad: !!el.closest('[id*="google_ads"],[class*="advert"],[class*="sponsor"],[aria-label*="dvertis"],[data-ad]') });
+    things.push({ kind, words, at: b, to: kind === 'link' ? el.href.slice(0, 400) : '', ad: isPaid(el) });
+  }
+
+  // What a box offers under the words somebody is writing in it, whatever it's made of.
+  const writing = document.activeElement, asked = writing && /^(INPUT|TEXTAREA)$/.test(writing.tagName) ? clean(writing.value, 80).toLowerCase() : '';
+  if (asked.length > 2) {
+    const under = box(writing), had = new Set(things.map(t => t.words.toLowerCase()));
+    let many = 0;
+    for (const el of all) {
+      if (many >= 10) break;
+      if (/^(SCRIPT|STYLE|INPUT|TEXTAREA|TITLE|BODY)$/.test(el.tagName) || (el.textContent || '').length > 160) continue;
+      const words = clean(el.innerText, 90), b = box(el);
+      if (words.length < asked.length + 2 || !words.toLowerCase().startsWith(asked) || words.toLowerCase().split(asked).length > 2 || had.has(words.toLowerCase()) || b[3] < 14 || b[3] > 80 || b[1] < under[1] + 8 || b[1] > under[1] + 560 || !onScreen(b) || !shown(el) || !reachable(el, b)) continue;
+      had.add(words.toLowerCase());
+      many++;
+      things.push({ kind: 'button', words, at: b, to: '', ad: false });
+    }
   }
 
   // Pictures worth looking at.
@@ -58,7 +101,31 @@
     if (el.tagName !== 'VIDEO') continue;
     const b = box(el);
     if (b[2] < 260 || b[3] < 140 || !onScreen(b) || !shown(el) || film && film.at[2] * film.at[3] >= b[2] * b[3]) continue;
-    film = { at: b, runs: !el.paused && !el.ended && el.readyState > 2, left: isFinite(el.duration) ? Math.max(el.duration - el.currentTime, 0) : 600, quiet: el.muted || el.volume < 0.01 };
+    film = { el, at: b, runs: !el.paused && !el.ended && el.readyState > 2, rests: el.paused && !el.ended, over: el.ended, left: isFinite(el.duration) ? Math.max(el.duration - el.currentTime, 0) : 600, quiet: el.muted || el.volume < 0.01 };
+  }
+  // Something somebody paid for can run in front of it. Then there may be a button to skip that, and it often comes only after a while.
+  if (film) {
+    const [fx, fy, fw, fh] = film.at, inside = b => b[0] + b[2] / 2 > fx - 4 && b[0] + b[2] / 2 < fx + fw + 4 && b[1] + b[3] / 2 > fy - 4 && b[1] + b[3] / 2 < fy + fh + 60;
+    const player = film.el.closest('.html5-video-player');
+    film.ad = !!player && /\bad-(showing|interrupting)\b/.test(player.className);
+    film.skip = film.play = film.words = null;
+    film.says = clean([...(film.el.textTracks || [])].filter(t => t.mode === 'showing').flatMap(t => [...(t.activeCues || [])].map(c => c.text)).join(' '), 300);
+    const around = (player || document).querySelectorAll('button,[role=button],div,span,a');
+    let n = 0;
+    for (const el of around) {
+      if (++n > 3000) break;
+      const own = clean(el.childElementCount > 4 ? '' : el.innerText || '', 60), label = clean(el.getAttribute('aria-label') || el.title, 60), button = el.tagName === 'BUTTON' || el.getAttribute('role') === 'button';
+      if (!own && !label) continue;
+      const b = box(el);
+      if (b[2] < 8 || b[3] < 8 || b[2] > 420 || !inside(b)) continue;
+      if (!film.ad && !button && /^((ad|sponsored)\b.{0,8}(\d+ of \d+.{0,40})?|advertisement|your video will (begin|resume).*|(video|skip) (will|in) .*\d.*)$/i.test(own)) film.ad = shown(el);
+      if (/^skip( (the )?(ads?|advert(isement)?s?|video|intro))?\W*$/i.test(own || label) && shown(el) && (button || !film.skip)) film.skip = b;
+      if (button && !film.play && /^(play|resume)\b/i.test(label || own) && !/playlist|next|all/i.test(label || own)) film.play = b;
+      if (button && !film.words && /^(subtitles|closed captions|captions|cc)\b/i.test(label || own) && !/unavailable/i.test(label) && el.getAttribute('aria-pressed') !== 'true') film.words = b;
+    }
+    if (!film.says && player) film.says = clean([...player.querySelectorAll('.ytp-caption-segment')].map(e => e.innerText).join(' '), 300);
+    if (film.skip && !film.ad && player) film.skip = null; // an intro of the film itself
+    delete film.el;
   }
 
   // What can be read, top to bottom.
@@ -70,6 +137,21 @@
     const words = clean(el.innerText, 1200);
     if (words.length < 4 || el.querySelector('p,li')) continue;
     text.push({ big: /^H[1-4]$/.test(el.tagName), words, at: b });
+  }
+  // Many pages say what they have to say in boxes that aren't called anything.
+  if (text.reduce((n, t) => n + (t.big ? 0 : t.words.length), 0) < 500) {
+    const got = [];
+    for (const el of all) {
+      if (text.length >= 24) break;
+      if (!/^(DIV|SPAN|ARTICLE|SECTION|YT-FORMATTED-STRING|YT-ATTRIBUTED-STRING)$/i.test(el.tagName) || el.closest('nav,footer,button,a,h1,h2,h3,h4,p,li,[role=button],[role=navigation]') || got.some(g => g.contains(el))) continue;
+      const own = [...el.childNodes].filter(n => n.nodeType === 3 || n.nodeType === 1 && /^(A|B|I|EM|STRONG|SPAN|BR)$/.test(n.tagName)).map(n => n.textContent).join('');
+      if (clean(own, 60).length < 45 || !/[a-z]{3,} [a-z]/i.test(own)) continue;
+      const b = box(el);
+      if (!onScreen(b) || b[1] < -20 || !shown(el) || paid.some(p => p.contains(el))) continue;
+      got.push(el);
+      text.push({ big: false, words: clean(el.innerText, 1200), at: b });
+    }
+    text.sort((a, b) => a.at[1] - b.at[1]);
   }
 
   // A puzzle made of letters: tiles that say how right they are. The keys to press are left out.

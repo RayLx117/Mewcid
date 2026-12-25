@@ -22,7 +22,8 @@ var fours: Array[Dictionary] = []      # words of which four each belong togethe
 var place: Array = []                  # [latitude, longitude], if it's about a place on Earth
 var feeds: Array[String] = []          # where it tells what's new
 var answer := ""          # what a search engine itself had to say about what was asked
-var film := {}             # the biggest video on it: {"at", "runs", "left" seconds, "quiet"}
+var film := {}             # the biggest video on it: {"at", "runs", "rests" somebody has to press play, "over", "left" seconds, "quiet",
+							# "ad" something paid for runs in front of it, "skip", "play", "words" the buttons for that, or an empty box, "says" what is spoken}
 var tables := []           # lists of numbers: {"of", "rows": [[name, number as written]]}
 var numbers: Array[Dictionary] = []    # {"label", "value"}: numbers that stand for something, see threads.gd
 var files: Array[Dictionary] = []      # {"kind": shape|sound, "to", "words"}
@@ -81,7 +82,9 @@ static func from_message(message: String) -> Page:
 	if at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) <= 90.0 and absf(at[1]) <= 180.0:
 		p.place = at
 	if d.get("film") is Dictionary and _box(d.film.get("at")).get_area() > 30000.0:
-		p.film = {"at": _box(d.film.at), "runs": d.film.get("runs") == true, "left": clampf(_number(d.film.get("left")), 0.0, 36000.0), "quiet": d.film.get("quiet") == true}
+		p.film = {"at": _box(d.film.at), "runs": d.film.get("runs") == true, "left": clampf(_number(d.film.get("left")), 0.0, 36000.0), "quiet": d.film.get("quiet") == true,
+				"rests": d.film.get("rests") == true, "over": d.film.get("over") == true, "ad": d.film.get("ad") == true, "says": _words(d.film.get("says"), 300),
+				"skip": _box(d.film.get("skip")), "play": _box(d.film.get("play")), "words": _box(d.film.get("words"))}
 	for t: Dictionary in _list(d, "tables", 3):
 		var rows := []
 		if t.get("rows") is Array:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -45,6 +45,15 @@ func _run() -> void:
 		await _check_threads(number)
 		await _check_visitors(number)
 		await _check_feasts(number)
+	if part in ["", "films"]:
+		seed(number)
+		var main := _open_world()
+		await process_frame
+		main.mind.with_pictures = false
+		main.mind.use_rng_seed(number)
+		_check_ads(main.world, main.mind)
+		main.queue_free()
+		await process_frame
 	if part in ["", "errands"]:
 		_check_library()
 		await _check_errands(number)
@@ -2521,6 +2530,75 @@ func _check_videos(world: World, mind: CatMind) -> void:
 	_check(StandInBrowser.visits.any(func(u: String) -> bool: return u.contains("youtube.com/watch")), "from the list of videos it takes one: %s" % [StandInBrowser.visits.slice(0, 3)])
 
 
+## Ads in front of a film: it presses the button to skip them as soon as there is one, never the ad itself. And a click may take its time.
+func _check_ads(world: World, mind: CatMind) -> void:
+	for ads: int in [0, 1, 2]:
+		StandInBrowser.ads = ads
+		StandInBrowser.said = []
+		StandInBrowser.visits.clear()
+		var it := Surfing.new(mind)
+		it._film_most = 1
+		it._go("https://www.youtube.com/watch?v=abc")
+		var seen := 0.0
+		var said := ""
+		for i in 2400:
+			it.tick(0.1)
+			world.web._process(0.1)
+			if not it._film.is_empty():
+				seen = it._film.seen
+				said = it._film.said
+			elif seen > 0.0:
+				break
+		var skipped := StandInBrowser.said.count("skipped")
+		_check(skipped == ads and not StandInBrowser.said.has("clicked on the ad") and seen > 10.0, "%d ads in front of a film: it skipped %d of them and watched %d s of the film" % [ads, skipped, seen])
+		_check(said.count("learned to ride") == 1 and said.contains("three weeks"), "and heard what was said: %s" % said.left(90), true)
+		for i in 60: # it reads the rest of the page
+			it.tick(0.1)
+			world.web._process(0.1)
+		_check(it._lines.keys().any(func(l: String) -> bool: return l.contains("three weeks")), "and keeps it with what it read", true)
+		it.leave()
+	# No button ever comes. Then it doesn't sit there for good.
+	StandInBrowser.ads = 9
+	StandInBrowser.skips_after = 999.0
+	var bored := Surfing.new(mind)
+	bored._go("https://www.youtube.com/watch?v=def")
+	var t := 0.0
+	while t < 400.0 and (bored._film.is_empty() and t < 20.0 or not bored._film.is_empty()):
+		bored.tick(0.1)
+		world.web._process(0.1)
+		t += 0.1
+	_check(t < 220.0 and not StandInBrowser.said.has("clicked on the ad"), "ads that can't be skipped: after %d s it does something else" % t)
+	bored.leave()
+	StandInBrowser.ads = 0
+	StandInBrowser.skips_after = 5.0
+	StandInBrowser.slow = 3.0
+	StandInBrowser.visits.clear()
+	var s := Surfing.new(mind)
+	s._go("https://en.wikipedia.org/wiki/tawny_owl")
+	var clicked := ""
+	for i in 1200:
+		if clicked == "" and s._state == "reading":
+			for th in s._page.things:
+				if th.kind == "link" and th.to.contains("/wiki/") and world.web.may_go(th.to):
+					clicked = th.to
+					s._do({"do": "click", "thing": th})
+					break
+		s.tick(0.1)
+		world.web._process(0.1)
+		if clicked != "" and StandInBrowser.visits.has(clicked):
+			break
+	_check(clicked != "" and StandInBrowser.visits.count(clicked) == 1 and not s._pressed.is_empty(), "a page that opens three seconds after the click: it waits for it, %s" % [StandInBrowser.visits])
+	s.leave()
+	StandInBrowser.slow = 0.0
+	var door := Page.from_message('{"eyes":1,"size":[900.0,600.0],"address":"https://www.amazon.com/x","title":"Amazon.com","text":[{"words":"Check the box to continue."}],"things":[{"kind":"button","words":"I am human","at":[1,1,50,20]}]}')
+	var talk := Page.from_message('{"eyes":1,"size":[900.0,600.0],"address":"https://a.example.com/x","title":"Robots","text":[{"words":"%s"}]}' % ("The robot said: I am human. Nobody believed it. ".repeat(24)))
+	_check(Surfing.is_at_the_door(door) and not Surfing.is_at_the_door(talk), "it knows a page that only wants to know if it's a robot")
+	_check(Web.is_paid_for("https://www.googleadservices.com/pagead/aclk?sa=L") and Web.is_paid_for("https://www.amazon.com/sspa/click?ie=UTF8") and not Web.is_paid_for("https://en.wikipedia.org/wiki/Pagead") and not world.web.may_go("https://www.googleadservices.com/pagead/aclk?sa=L&adurl=x"), "it doesn't follow what somebody paid for", true)
+	_check(Surfing.sane("}") == "" and Surfing.sane("build a cat-cat-cat-cat-cat-cat-cat") == "" and Surfing.sane(":I want to see it") == "I want to see it" and Surfing.sane("a black and white cat") != "", "half a bracket isn't a thought", true)
+	for w: Array in [["Terms", true], ["Paid Service Terms", true], ["About", true], ["Privacy Policy", true], ["Guide", true], ["Chocolate chip cookies", false], ["Report finds new owl", false], ["Guide to knots", false], ["Legal drama", false]]:
+		_check(Surfing._word_in(Surfing.ABOUT_ITSELF, w[0]) == w[1], "\"%s\": %s" % [w[0], "about the place itself" if w[1] else "worth a look"], true)
+
+
 func _to_a_video(world: World, mind: CatMind) -> void:
 	var it := Surfing.new(mind, "tawny owl")
 	it._saw_videos = true
@@ -2883,6 +2961,7 @@ func _check_learning_the_web(number: int) -> void:
 				mind.feelings.now.energy = 0.4
 				StandInBrowser.visits.clear()
 				world.days.today = 100 + part * 5 + i / 5 # five visits a day
+				mind.online.films = maxf(mind.online.films - 1.0, 0.0)
 				var s := Surfing.new(mind, names[(i * 7 + part * 5) % names.size()])
 				_surf(world, s)
 				drifted += int(s._drifted)
@@ -2893,7 +2972,7 @@ func _check_learning_the_web(number: int) -> void:
 				for k in range(1, StandInBrowser.visits.size()): # what it picked out of what a search found
 					var before: String = StandInBrowser.visits[k - 1]
 					var host := Page.host_of(StandInBrowser.visits[k])
-					if before.contains("search?q=") and not Web.is_search(host):
+					if before.contains("search?q=") and not Web.is_search(host) and host != "youtube.com": # films are something else
 						if StandInBrowser.WASTE.has(host) or StandInBrowser.WASTE.has("www." + host):
 							waste += 1
 						else:
