@@ -18,7 +18,6 @@ var changes := 0               # goes up whenever a way could have opened or clo
 var _grid := AStarGrid2D.new()
 var _tiles := {}               # Vector2i -> plots touching it: [area, walk over, passable gap]
 var _worn := {}
-var _paved := {}               # Vector2i cells with a path on them
 var _carpets := {}             # and with a carpet: how many
 var _moving := {}              # cells of floor that moves: nobody just walks along there, see Movers.quicker
 var _closed := {}              # corners nobody could get out of again: how many times closed
@@ -38,7 +37,7 @@ func _rebuild() -> void:
 	for c: Vector2i in _worn:
 		if _grid.region.has_point(c):
 			_grid.set_point_weight_scale(c, 1.12)
-	for c: Vector2i in _paved.keys() + _carpets.keys():
+	for c: Vector2i in _carpets.keys():
 		if _grid.region.has_point(c):
 			_grid.set_point_weight_scale(c, 1.0)
 	for c: Vector2i in _moving:
@@ -208,7 +207,7 @@ func is_on_a_way(area: Rect2) -> bool:
 	for x in range(r.position.x, r.end.x):
 		for y in range(r.position.y, r.end.y):
 			var c := Vector2i(x, y)
-			if _paved.has(c) or _moving.has(c):
+			if _moving.has(c):
 				return true
 	return false
 
@@ -406,16 +405,6 @@ func room_at(p: Vector2) -> float:
 
 # --- Paths ---------------------------------------------------------------------------------
 
-## A tidy way between two places: straight pieces, using paths that are already there.
-func plan_way(from: Vector2, to: Vector2) -> Array[Vector2i]:
-	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-	var cells := _grid.get_id_path(_cell(nearest_free(from)), _cell(nearest_free(to)))
-	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
-	return cells
-
-
 ## Soft to walk on.
 func carpet(area: Rect2, there: bool) -> void:
 	var r := _cells(area)
@@ -430,7 +419,7 @@ func carpet(area: Rect2, there: bool) -> void:
 
 func _weigh(c: Vector2i) -> void:
 	if _grid.region.has_point(c):
-		_grid.set_point_weight_scale(c, 1.6 if _moving.has(c) else 1.0 if _paved.has(c) or _carpets.has(c) else (1.12 if _worn.has(c) else 1.35))
+		_grid.set_point_weight_scale(c, 1.6 if _moving.has(c) else 1.0 if _carpets.has(c) else (1.12 if _worn.has(c) else 1.35))
 
 
 ## The floor moves there, or not any more.
@@ -446,28 +435,11 @@ func moves(area: Rect2, there: bool) -> void:
 			_weigh(c)
 
 
-func is_paved(c: Vector2i) -> bool:
-	return _paved.has(c)
-
-
-func paved() -> Array:
-	return _paved.keys()
-
-
 ## Bare floor, but nicer to walk on than the rest.
 func like_walking(c: Vector2i) -> void:
 	_worn[c] = true
-	if _grid.region.has_point(c) and not _paved.has(c):
+	if _grid.region.has_point(c):
 		_weigh(c)
-
-
-## A stone of path. Nothing gets built on it.
-func pave(c: Vector2i) -> void:
-	if _paved.has(c):
-		return
-	_paved[c] = true
-	_weigh(c)
-	add(Rect2(Vector2(c) * CELL, Vector2.ZERO).grow(CELL * 0.5), true, 0.7)
 
 
 func _cell(p: Vector2) -> Vector2i:

@@ -163,6 +163,8 @@ static func put(work: Dictionary, recipe: Dictionary, name: String, most := MOST
 			work.cubes = Design.packed(cells)
 			work.colors = Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false))
 			work.of = name
+			if FineSkin.has(FineSkin.key_of(recipe)):
+				work.skin = FineSkin.key_of(recipe)
 			return
 
 
@@ -198,12 +200,14 @@ static func foot(work: Dictionary) -> float:
 
 ## How many tiles the place for it needs.
 static func tiles(work: Dictionary) -> Vector2i:
-	return Vector2i.ONE * (clampi(ceili((foot(work) * 2.0 + 2.8) / Halls.TILE), 4, 20) if work.has("spread") else clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8))
+	return Vector2i.ONE * (clampi(ceili((foot(work) * 2.0 + 2.8) / Halls.TILE), 4, 74) if work.has("spread") else clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8))
 
 
 ## [Rect2, how high], from the middle: what nobody walks through. One can walk through an arch.
 static func bodies(work: Dictionary) -> Array:
 	var r := foot(work)
+	if work.has("spread") and work.tall > 9.0 and work.has("cubes"): # so big that one walks through between its legs
+		return _feet(work)
 	if work.has("spread"):
 		return [[Rect2(-work.spread[0], -work.spread[1], work.spread[0] * 2.0, work.spread[1] * 2.0), float(work.tall)]]
 	if work.form == "machine":
@@ -212,6 +216,54 @@ static func bodies(work: Dictionary) -> Array:
 		var leg := r * 0.34
 		return [[Rect2(-r, -leg, leg * 1.2, leg * 2.0), float(work.tall)], [Rect2(r - leg * 1.2, -leg, leg * 1.2, leg * 2.0), float(work.tall)]]
 	return [[Rect2(-r, -r, r * 2.0, r * 2.0), minf(work.tall, 6.0)]]
+
+
+static var _stands := {}           # what was worked out once
+
+## What of it comes further down than somebody is high, in few boxes.
+static func _feet(work: Dictionary) -> Array:
+	var name := hash([work.cubes, work.tall, work.spread, work.get("base", 0)])
+	if _stands.has(name):
+		return _stands[name]
+	var cells := Design.unpacked(work.cubes, CUBES)
+	var low := Vector3i.MAX
+	var top := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = low.min(c)
+		top = top.max(c)
+	var size := Vector3(top - low + Vector3i.ONE)
+	var around := 1.0 if int(work.get("base", 0)) == 0 else 1.18
+	var unit: float = maxf(work.spread[0], work.spread[1]) * 2.0 / around / maxf(size.x, size.z)
+	var under := high_of_base(int(work.get("base", 0)), maxf(work.spread[0], work.spread[1]) * 2.0 / around)
+	var out := []
+	if under > 0.0:
+		out.append([Rect2(-work.spread[0], -work.spread[1], work.spread[0] * 2.0, work.spread[1] * 2.0), under])
+	var step := maxi(ceili(maxf(size.x, size.z) / 26.0), 1)
+	var there := {}
+	for c: Vector3i in cells:
+		if (c.y - low.y) * unit + under < 2.4:
+			var p := Vector2i((c.x - low.x) / step, (c.z - low.z) / step)
+			there[p] = maxf(there.get(p, 0.0), (c.y - low.y + 1) * unit + under)
+	var spots := there.keys()
+	spots.sort()
+	for p: Vector2i in spots:
+		if not there.has(p):
+			continue
+		var n := Vector2i.ONE
+		while there.has(p + Vector2i(0, n.y)):
+			n.y += 1
+		while range(n.y).all(func(y: int) -> bool: return there.has(p + Vector2i(n.x, y))):
+			n.x += 1
+		var high := 0.0
+		for x in n.x:
+			for y in n.y:
+				high = maxf(high, there[p + Vector2i(x, y)])
+				there.erase(p + Vector2i(x, y))
+		out.append([Rect2((Vector2(p * step) - Vector2(size.x, size.z) * 0.5) * unit, Vector2(n * step) * unit), high])
+	if _stands.size() > 60:
+		_stands.clear()
+	_stands[name] = out
+	return out
 
 
 # --- Blocks ------------------------------------------------------------------------------------
@@ -389,6 +441,15 @@ static func _figure(out: Array, w: Dictionary, at: Vector3, high: float, wide: f
 		size /= every
 	var colors: Array = w.colors.map(func(c: String) -> Color: return Color(c))
 	var way: Dictionary = w.way
+	var skin := {} # the same very finely, see fine_skin.gd. It comes out of these blocks from the bottom up
+	if w.get("much", 2) > 0 and way.is_empty() and w.form != "feeling":
+		var paints: Array[Color] = []
+		for c: Color in colors:
+			match w.matter:
+				"as it is": paints.append(c)
+				"patchwork": paints.append(Manner.quiet(c.lerp(Color.from_ok_hsl(rng.randf(), 0.5, 0.65), 0.4)))
+				_: paints.append(Manner.quiet(base * (0.72 + 0.42 * c.get_luminance())))
+		skin = {"key": w.get("skin", ""), "cubes": w.cubes, "colors": paints, "much": int(w.get("much", 2)), "at": at, "turned": Basis(Vector3.UP, -PI * 0.5 * int(w.get("turned", 0))), "long": unit * maxf(size.x, maxf(size.y, size.z))}
 	for r: Array in all:
 		var y: int = r[0].y - low.y
 		var t := y / maxf(size.y, 1.0)
@@ -405,6 +466,8 @@ static func _figure(out: Array, w: Dictionary, at: Vector3, high: float, wide: f
 				shade *= 0.72 + 0.42 * c.get_luminance()
 				c = base
 		Blueprint._add(out, 5, at + p, Vector3(unit * r[1], unit, unit), Manner.quiet(c) if w.matter != "as it is" else c, shade, 0.06 if w.matter == "as it is" else 0.0, false, 0.0, 60 + first + y)
+		if not skin.is_empty():
+			out[-1].append_array([Basis(), 0.0, skin])
 
 
 ## What a figure of yours stands on, if you want it to stand on something: how high that is.
@@ -498,18 +561,25 @@ static func is_sound(w: Variant) -> bool:
 		return false
 	if w.form == "machine" and not Machine.is_sound(w):
 		return false
-	for row: Array in [["tall", TALL[0] if not w.has("real") else 0.5, TALL[1] if not w.has("real") else SizeSense.HIGHEST + 0.1], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
+	for row: Array in [["tall", TALL[0] if not w.has("real") else 0.5, TALL[1] if not w.has("real") else PlanSheet.HIGHEST + 0.1], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
 		if not (w.get(row[0]) is float or w.get(row[0]) is int) or not is_finite(w[row[0]]) or w[row[0]] < row[1] or w[row[0]] > row[2]:
 			return false
 	if w.has("base"):
 		if not (w.base is float or w.base is int) or not int(w.base) in [0, 1, 2]:
 			return false
 		w.base = int(w.base)
+	for row: Array in [["much", 2], ["turned", 3]]:
+		if w.has(row[0]):
+			if not (w[row[0]] is float or w[row[0]] is int) or not int(w[row[0]]) in range(row[1] + 1):
+				return false
+			w[row[0]] = int(w[row[0]])
+	if w.has("skin") and not FineSkin.is_key(w.skin):
+		w.erase("skin")
 	for key: Variant in w.way:
 		if not WAYS.has(key) or not (w.way[key] is float or w.way[key] is int) or not is_finite(w.way[key]):
 			return false
 		w.way[key] = clampf(w.way[key], WAYS[key][0], WAYS[key][1])
-	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= (10.2 if not w.has("real") else 15.3))) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
+	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= (10.2 if not w.has("real") else PlanSheet.WIDEST * 0.51))) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
 		return false
 	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < (CUBES * 5 if w.has("real") else (90000 if w.has("alone") else 40000)) and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
 		return false

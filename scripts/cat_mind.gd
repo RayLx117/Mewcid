@@ -111,11 +111,9 @@ var _has_bed := false
 var _bedside := Vector2.ZERO
 var _climb := 0.0
 var _hold := {}               # what it is moving: {"item", "node", "from", "to", "swapped"}
-var _way: Array[Vector2i] = []
 var _step := Vector2i.ZERO
 var _looking: Array = []
 var _find := {}
-var _way_part := {}
 var _made_room := 0           # how many new things a full world has room for
 var moved := 0
 var taken_apart := 0
@@ -382,8 +380,6 @@ func tick(delta: float) -> void:
 	if cell != _step:
 		_step = cell
 		_world.wear(_here(), 0.02)
-		if doing == "pave":
-			_lay_stones(1.3)
 	_company.tick(delta)
 	_with_you.tick(delta)
 	_settling.tick(delta)
@@ -495,8 +491,6 @@ func _next() -> void:
 		"watch": _see_what_happened()
 		"react": _what_next()
 		"tidy": _tidy()
-		"pave_go": _start_paving()
-		"pave": _way_is_done()
 		"look_go": _start_looking()
 		"look": _look_at_next()
 		"lift_go": _lift()
@@ -2309,7 +2303,7 @@ func _give_up() -> void:
 	if doing == "bring_go":
 		_with_you._bring_soon = true
 		_with_you._set_out = -1e6
-	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "pave_go", "pave", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing) or Deeds.GOING.has(doing):
+	if doing in ["visit_go", "revisit_go", "avoid", "act_go", "past_go", "tap_go", "look_go", "lift_go", "step_back", "apart_go", "carry", "game_go"] or Company.GOING.has(doing) or WithYou.GOING.has(doing) or Settling.GOING.has(doing) or Counting.GOING.has(doing) or Hosting.GOING.has(doing) or Wanting.GOING.has(doing) or Feasting.GOING.has(doing) or Deeds.GOING.has(doing):
 		if not _hold.is_empty() and _hold.has("node"):
 			_world.put_down(_hold.item, _hold.node, _hold.from)
 			_hold.item.erase("lifted")
@@ -2635,18 +2629,11 @@ func _wants_a_map() -> bool:
 	return _order.my_parts().size() >= 4 and _rng.randf() < 0.12 and not mine().slice(-25).any(func(i: Dictionary) -> bool: return i.has("map"))
 
 
-## A path first, then whatever bothers it most.
+## Whatever bothers it most. The ground is the raccoon's business.
 func _plan_arranging() -> void:
 	_hold = {}
 	var order := _order
 	var unloved := _least_loved()
-	_way_part = order.needs_way()
-	if not _way_part.is_empty() and (unloved.is_empty() or _rng.randf() < 0.3):
-		var door := _world.ground.nearest_free(Order.door(_way_part))
-		_way = _world.ground.plan_way(door, _nearest_gate(door))
-		doing = "pave_go"
-		_go(door)
-		return
 	if not unloved.is_empty():
 		_hold = {"item": unloved}
 		doing = "apart_go"
@@ -2679,48 +2666,6 @@ func _look_over(p: Dictionary) -> bool:
 	doing = "look_go"
 	_go(_world.ground.nearest_free(Order.door(p)))
 	return true
-
-
-## Where the open ground around the computer begins, on the side it's coming from.
-func _nearest_gate(from: Vector2) -> Vector2:
-	var far := Town.LOBBY.size.x * 0.5
-	var best := Vector2(0, far)
-	for gate: Vector2 in [Vector2(0, -far), Vector2(far, 0), Vector2(-far, 0)]:
-		if gate.distance_to(from) < best.distance_to(from):
-			best = gate
-	return best
-
-
-func _start_paving() -> void:
-	if _way.is_empty():
-		_way_part.way = true # it's right there already
-		_rest()
-		return
-	doing = "pave"
-	_lay_stones(1.3)
-	_go(Vector2(_way[-1]) * Ground.CELL)
-
-
-## Two stones wide, and three on the main ways.
-func _lay_stones(near: float) -> void:
-	while not _way.is_empty() and _here().distance_to(Vector2(_way[0]) * Ground.CELL) < near:
-		var c: Vector2i = _way.pop_front()
-		var beside: Array[Vector2i] = [Vector2i.ZERO]
-		if absi(c.x) <= 1:
-			beside = [Vector2i(-1 - c.x, 0), Vector2i(-c.x, 0), Vector2i(1 - c.x, 0)]
-		elif absi(c.y) <= 1:
-			beside = [Vector2i(0, -1 - c.y), Vector2i(0, -c.y), Vector2i(0, 1 - c.y)]
-		for b in beside:
-			if _world.ground.is_walkable(Vector2(c + b) * Ground.CELL):
-				_world.lay_stone(c + b)
-
-
-func _way_is_done() -> void:
-	_lay_stones(INF)
-	_way_part.way = true
-	feelings.feel("it laid a path", {"calm": 0.15, "pride": 0.12}, "Now there is a way from the tower to \"%s\"." % _way_part.name)
-	if not _look_over(_way_part): # it's standing there anyway
-		_rest()
 
 
 ## It stands back and lets its eyes go from one thing to the next.

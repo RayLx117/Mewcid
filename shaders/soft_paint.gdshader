@@ -9,6 +9,7 @@ const int MAX_PATCHES = 20;
 
 instance uniform float vivid : hint_range(0.0, 1.0) = 1.0;
 instance uniform int thing_id = 0;
+instance uniform float placed = 1000000.0; // cubes that are there already, for something with a fine skin that is being built
 instance uniform vec4 tint = vec4(0.0); // the cat's mood; a is how strong
 uniform bool dark = false; // pupils
 uniform bool cube_colors = false; // colours come from the mesh, one per cube
@@ -33,6 +34,9 @@ varying vec3 cube_color;
 varying vec3 metres_pos;
 
 void vertex() {
+	if (UV.x >= placed) {
+		VERTEX = vec3(0.0);
+	}
 	spot_seen = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	paint_pos = (to_paint * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

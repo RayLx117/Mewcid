@@ -177,7 +177,10 @@ static func form_of(solid: Dictionary) -> String:
 	if d.problem != "":
 		return ""
 	var form := Design.packed(d.cells)
-	return form if form.length() <= 19900 else Design.packed(d.scaled(0.75)) # too fine to be remembered
+	if form.length() > 19900: # too fine to be remembered
+		form = Design.packed(d.scaled(0.75))
+		FineSkin.also(form.md5_text(), FineSkin.key_of(solid), 0.75)
+	return form
 
 
 static func _as_card(title: String, what: String, clean: String, solid: Dictionary) -> String:

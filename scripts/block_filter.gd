@@ -120,15 +120,19 @@ func _process(_delta: float) -> void:
 		var things := _numbered_things()
 		# If everything doesn't fit in the atlas, use slightly bigger blocks.
 		var coarser := 1.0
-		for attempt in 12:
+		var finest := 0.0
+		for attempt in 16:
 			entries.clear()
 			for thing in things:
 				for mirror in 2:
 					if mirror == 1 or not thing.reflection_only:
-						_add_entry(entries, thing, mirror, coarser)
+						_add_entry(entries, thing, mirror, coarser, finest)
 			if _pack(entries):
 				break
-			coarser *= 1.25
+			if finest < 1.0:
+				finest = maxf(finest * 1.5, 0.3)
+			else:
+				coarser *= 1.25
 	_show(entries)
 
 
@@ -162,7 +166,7 @@ func _numbered_things() -> Array[SoftThing]:
 
 
 ## Works out where a thing is on screen, and which blocks cover it.
-func _add_entry(entries: Array[Dictionary], thing: SoftThing, mirror: int, coarser: float) -> void:
+func _add_entry(entries: Array[Dictionary], thing: SoftThing, mirror: int, coarser: float, finest := 0.0) -> void:
 	var cam := _cameras[mirror]
 	var screen := Vector2(_views[mirror].size)
 	var focal := screen.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5)
@@ -184,7 +188,8 @@ func _add_entry(entries: Array[Dictionary], thing: SoftThing, mirror: int, coars
 	# Blocks have a real-world size, so a thing keeps the same detail at any distance.
 	var anchor := to_cam * thing.anchor()
 	var depth := maxf(-anchor.z, 0.4)
-	var px := clampf(block_size * thing.grain * focal / depth, screen.y / MOST_ROWS, screen.y / FEWEST_ROWS * thing.grain) * coarser
+	var by := thing.grain * clampf(maxf(thing.fineness, finest) * (1.0 if mirror == 0 else 1.6), thing.fineness, 1.0)
+	var px := clampf(block_size * by * focal / depth, screen.y / MOST_ROWS, screen.y / FEWEST_ROWS * by) * coarser
 	area = area.grow(px).intersection(Rect2(Vector2.ZERO, screen))
 	if not area.has_area():
 		return

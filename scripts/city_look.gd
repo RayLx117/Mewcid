@@ -25,9 +25,11 @@ var counts := {}
 var _m: CatMind
 var _since := 0.0
 var _pictures: Array[Image] = []
-var _figures: Array[Dictionary] = [] # things from those pictures, and shapes somebody made of them
-var _names: Array[String] = []
-var _asks_shapes := 0
+var _things: Array[Dictionary] = []  # what will stand around the middle, see rim.gd
+var _small: Array[Dictionary] = [] # and what is so small that it only lies around, see tiny.gd
+var _palette: Array = []       # the colors of something you named, if nobody knew them by heart
+var _only_things := false      # an older world: the look stays, but what stands around is new
+var _brings := false           # they are on their way
 var _read := ""
 var _thought := {}             # what a thinking model made of it
 var _went := false
@@ -48,6 +50,9 @@ func is_ready() -> bool:
 
 func tick(delta: float) -> void:
 	if phase == "":
+		if not look.is_empty() and not look.has("size") and not _m.architect.is_beginning() and _m.architect._b.is_empty():
+			_brings_up_to_date()
+			return
 		if _m.doing == "tap" and _m._desk and _m.architect.must_build(): # not now. First the ground
 			_m._desk._left = minf(_m._desk._left, 1.0)
 		if look.is_empty() and _m.architect.is_beginning(): # also if something of yours stands there already
@@ -57,6 +62,10 @@ func tick(delta: float) -> void:
 				_ask_you()
 		return
 	_since += delta
+	if phase == "searches" and _only_things:
+		if not _brings or _since > LOOKS_FOR:
+			_decide_things()
+		return
 	if phase == "searches":
 		if not _went and _m.doing == "tap" and _m._desk and about != "": # he was there for something else. This comes first
 			_m._get_down()
@@ -68,7 +77,7 @@ func tick(delta: float) -> void:
 			_went = true
 			_m.go_surfing(about)
 		var back: bool = _went and not _m.doing.begins_with("tap") and _since > 8.0
-		if _since > LOOKS_FOR or back or _since > NO_SEAT and not _went and about != "" or _pictures.size() >= ENOUGH and (_asks_shapes == 0 and _since > 25.0) or not searches:
+		if _since > LOOKS_FOR or back or _since > NO_SEAT and not _went and about != "" or _pictures.size() >= ENOUGH and not _brings or not searches:
 			_decide()
 
 
@@ -127,12 +136,14 @@ func _search_for(what: String) -> void:
 	_since = 0.0
 	_went = false
 	_pictures.clear()
-	_figures.clear()
-	_names.clear()
-	_asks_shapes = 0
 	_read = ""
 	_thought = {}
 	about = what
+	_things.clear()
+	_small.clear()
+	_palette.clear()
+	_only_things = false
+	_brings = false
 	if not searches:
 		_decide()
 		return
@@ -144,6 +155,7 @@ func _search_for(what: String) -> void:
 		_went = true
 		_decide()
 		return
+	_look_for_things()
 	if WayLook.read(said, said).size() < 3: # his own small head helps out where the words alone say little
 		_m._world.brain.ask(Brain.who(_m.feelings, _m.whose, "You are a builder. Answer only with the form."), WayLook.asked(said), WayLook.form(), func(a: Dictionary) -> void: _thought = a)
 
@@ -162,7 +174,81 @@ func _draw_one(tries: int) -> void:
 			return
 		_went = false
 		_since = 0.0
+		_look_for_things()
 		_m.feelings.feel("he found how this place begins", {"interest": 0.35, "joy": 0.1}, "Nobody told me how it should look here. So I pulled something out of the internet with my eyes closed: \"%s\". The ground will be made after that." % about))
+
+
+## What you want to have standing there, and colors nobody knows by heart. If you named nothing, benches and flowers go everywhere.
+func _look_for_things() -> void:
+	var mine := about
+	_brings = true
+	var asked := Rim.asked_for(said)
+	var go := func() -> void:
+		if about != mine or phase != "searches":
+			return
+		var names := Rim.names_for(asked, "", "").slice(0, Rim.MOST)
+		counts.things = names.size()
+		var others := Rim.unknown(asked).slice(0, 5)
+		for tiny: String in Rim.small_for(said, "").slice(0, 2):
+			var m := ModelShelf.find(tiny)
+			if not m.is_empty():
+				ModelShelf.bring(_m._world, m, tiny, func(recipe: Dictionary) -> void:
+					var it := Tiny.from_thing(recipe, tiny)
+					if not it.is_empty() and about == mine and phase == "searches":
+						_small.append(it))
+		Rim.fetch(_m._world, names, func(it: Dictionary) -> void:
+			if it.is_empty() and not others.is_empty() and about == mine: # then the big sites, where everybody puts their models
+				_hunt(others, mine)
+			else:
+				_comes(it, mine))
+	var named := WayLook.named_set(said)
+	if named != "" and WayLook._set_in(said).is_empty() and _m._world.ask_web.is_there() and not _m._world.ask_web.is_busy(): # "RGB in peacock colors": which ones are those?
+		_m._world.ask_web.look_up("what colors is %s? main colors" % named, func(told: String) -> void:
+			if about == mine and phase == "searches":
+				_palette = colors_in(told)
+				go.call())
+	else:
+		go.call()
+
+
+## Which colors a text names most, the first one first.
+static func colors_in(text: String) -> Array:
+	var counted := {}
+	for hit in Pastime._match("(?i)\\b(%s)\\b" % "|".join(PackedStringArray(WayLook.COLORS.keys()))).search_all(text.left(3000)):
+		var c: String = WayLook.COLORS[hit.get_string(1).to_lower()]
+		counted[c] = counted.get(c, 0) + 1
+	var out := counted.keys()
+	var first := out.duplicate()
+	out.sort_custom(func(a: String, b: String) -> bool: return counted[a] > counted[b] or counted[a] == counted[b] and first.find(a) < first.find(b))
+	return out.slice(0, 4) if out.size() > 1 else []
+
+
+## Things nobody has on the shelf here. One after the other, and only the best of a few.
+func _hunt(names: Array, mine: String) -> void:
+	if about != mine or phase != "searches":
+		return
+	if names.is_empty() or _things.size() >= Rim.MOST:
+		_brings = false
+		return
+	var name: String = names[0]
+	ModelHunt.look(_m._world, name, "", func(picks: Array) -> void:
+		if about != mine or phase != "searches":
+			return
+		ModelHunt._take(_m._world, name, picks.slice(0, 2), {}, func(shape: Dictionary, _pick: Dictionary) -> void:
+			var it := Rim.thing(shape, name)
+			if not it.is_empty():
+				counts.hunted = counts.get("hunted", 0) + 1
+				_comes(it, mine)
+			_hunt(names.slice(1), mine)))
+
+
+func _comes(it: Dictionary, mine: String) -> void:
+	if about != mine or phase != "searches":
+		return
+	if it.is_empty():
+		_brings = false
+	elif _things.size() < Rim.MOST and not _things.any(func(o: Dictionary) -> bool: return o.of == it.of):
+		_things.append(it)
 
 
 ## He is at the computer because of this.
@@ -170,30 +256,10 @@ func wants_pictures() -> bool:
 	return phase == "searches" and _went and _pictures.size() < ENOUGH
 
 
-func sees(picture: Image, name: String) -> void:
+func sees(picture: Image, _name: String) -> void:
 	if phase != "searches" or picture == null or _pictures.size() >= ENOUGH * 2:
 		return
 	_pictures.append(picture)
-	if name.length() < 3 or not Gate.kind_words(name) or _names.has(name) or _names.size() >= 3:
-		return
-	_names.append(name)
-	var cut := func() -> void: # nobody made one. Then it gets cut out of the picture itself
-		_stands_there(ShapeReader.from_picture(picture, name), name)
-	_asks_shapes += 1
-	_m._ways._find_shape(name, name, 0, func(found: Dictionary) -> void:
-		_asks_shapes -= 1
-		if found.has("recipe") and not found.recipe.is_empty():
-			_stands_there(found.recipe, name)
-		else:
-			cut.call())
-
-
-func _stands_there(recipe: Dictionary, name: String) -> void:
-	if phase != "searches" or _figures.size() >= 3:
-		return
-	var figure := WayLook.figure_from(recipe, name)
-	if not figure.is_empty():
-		_figures.append(figure)
 
 
 func reads(title: String, text: String) -> void:
@@ -225,28 +291,22 @@ func _decide() -> void:
 				new.outline = shape
 	new = WayLook.with(new, WayLook.read(_read, about))
 	new = WayLook.with(new, _thought)
+	new.swing = 0.0 # a page that has a river in it somewhere is no reason to walk in curves. What it's about is
+	_goes_its_way(new)
+	WayLook.soften(new) # a star only if you want a star
 	if said != "":
 		new = WayLook.with(new, WayLook.read(said, said))
+	if WayLook.named_set(said) != "" and WayLook._set_in(said).is_empty() and (_palette.size() > 1 or new.light.size() > 1): # the colors of something, and no others
+		new = WayLook.with(new, {"light": _palette if _palette.size() > 1 else new.light, "moves": "flow", "edge": 1.0, "bright": 1.0})
+	_strew(new)
 	new.name = Gate.cut(Gate.plain(about if about != "" else WayLook.told(new)), 40)
 	new.words = Gate.cut(said, 160)
-	var things: Array = []
-	for word in (said + " " + about).to_lower().replace(",", " ").split(" ", false):
-		var one := word.trim_suffix("s")
-		if one.length() > 2 and not things.has(one) and Cards.can_make(one) and not Pastime._match(FILLER).search(one):
-			things.append(one)
-	for thing: String in new.get("things", []):
-		if not things.has(thing):
-			things.append(thing)
-	if things.is_empty() and Cards.can_make(about):
-		things.append(about)
-	new.figures = _figures.slice(0, 3)
-	for thing: String in things:
-		var figure := WayLook.figure_of(thing) if new.figures.size() < 3 and not _names.has(thing) else {}
-		if not figure.is_empty():
-			new.figures.append(figure)
+	new.figures = _things.slice(0, Rim.MOST)
+	new.figures = new.figures.filter(WayLook._is_figure)
 	if not WayLook.is_sound(new):
 		new = WayLook.born(rng)
 	look = new
+	WayLook.paint(look)
 	counts.decided = counts.get("decided", 0) + 1
 	counts.pictures = _pictures.size()
 	_pictures.clear()
@@ -256,12 +316,68 @@ func _decide() -> void:
 	var paints: Array = _m.architect.manner.colors
 	paints[1] = Color(str(paints[1])).lerp(Manner.quiet(Color(str(look.stuff))), 0.6).to_html(false)
 	paints[3] = Manner.quiet(Color(str(look.accent if rng.randf() < 0.5 else look.light[0]))).to_html(false)
-	again.clear()
-	for b: Dictionary in world.buildings.list: # what is there already gets the new look, one after the other
-		if Buildings.plan_of(b).kind == "street":
-			again.append(int(b.id))
+	_all_again()
 	_m.feelings.feel("he knows how it will look", {"interest": 0.3, "joy": 0.2, "pride": 0.1}, "%s. That's what the ground will be. %s" % [WayLook.told(look).capitalize().left(1) + WayLook.told(look).substr(1), "You wanted it, and I found out how." if said != "" else "It's from \"%s\". Nobody else has a place like that." % about if about != "" else "I made it up while I looked at nothing."])
 	_m.feelings.say(_m.feelings.pick("okay, i know how it should look!|i got it! watch this!|now i know what to do. here we go!"), "happy", 0.95)
+
+
+## Straight, unless it's about something where ways wind. In one piece, unless it's about something made of stones.
+func _goes_its_way(new: Dictionary) -> void:
+	var words := said + ". " + about
+	new.swing = 0.35 if Pastime._match("(?i)\\b(?:%s)\\b" % WayLook.NATURAL).search(words) else 0.0
+	if Pastime._match("(?i)\\b(?:%s)\\b" % WayLook.OF_STONE).search(words):
+		new.joint = "slabs"
+	new.lamps = 1.0 if Pastime._match("(?i)\\b(?:lamps?|lamp ?posts?|street ?lights?|lanterns?|light poles?)\\b").search(said) else 0.0
+
+
+## Flowers, pebbles, sparks: only where they belong.
+func _strew(new: Dictionary) -> void:
+	var found := Tiny.found(said, about, _read, new, _m._rng)
+	if not _small.is_empty() and (found.sown > 0.0 or Pastime._match("(?i)\\b(?:little|tiny|small|mini)\\b").search(said)):
+		found.little = (_small + found.little).slice(0, Tiny.MOST)
+		found.sown = maxf(found.sown, 0.5)
+	new.merge(found, true)
+
+
+## What is there already gets the new look, one after the other, the middle first.
+func _all_again() -> void:
+	again.clear()
+	for b: Dictionary in _m._world.buildings.list:
+		if Buildings.plan_of(b).kind == "street":
+			again.append(int(b.id))
+
+
+## A world from before there were sidewalks. Its colors stay, and he lays the ground once more, the way he does it now.
+func _brings_up_to_date() -> void:
+	phase = "searches"
+	_since = 0.0
+	_things.clear()
+	_small.clear()
+	_only_things = true
+	_brings = false
+	if searches and about != "" and not YourWords.is_private(said):
+		_look_for_things()
+
+
+func _decide_things() -> void:
+	phase = ""
+	_only_things = false
+	var new := look.duplicate(true)
+	new.size = 2.0
+	new.joint = "none"
+	_goes_its_way(new)
+	WayLook.soften(new)
+	new = WayLook.with(new, WayLook.read(said, said)) if said != "" else new
+	_strew(new)
+	new.figures = _things.slice(0, Rim.MOST)
+	new.rim = Plaza.WAYS[_m._rng.randi() % Plaza.WAYS.size()]
+	new.figures = new.figures.filter(WayLook._is_figure)
+	if WayLook.is_sound(new):
+		look = new
+		WayLook.paint(look)
+		_all_again()
+	else:
+		look.size = 0.0
 
 
 ## What he is busy with before the first stone lies, for whoever wonders. "" afterwards.
@@ -288,16 +404,23 @@ func to_lay_again() -> Dictionary:
 ## The same way, with the new look.
 func laid_again(b: Dictionary) -> Dictionary:
 	again.erase(int(b.id))
-	var plan: Dictionary = b.plan.duplicate(true)
-	plan.look = look.duplicate(true)
-	for i in plan.posts.size(): # they stay where they are. What's there now may be thinner, but not much thicker
-		var was: float = Streets.solids(b.plan)[i].size.x * 0.5
-		var kind := WayLook.post_for(look, i, _m._rng)
-		if WayLook.wide_of(look, kind) > was + 0.12:
-			for k in look.posts.size():
-				if WayLook.wide_of(look, 10.0 + k) < WayLook.wide_of(look, kind):
-					kind = 10.0 + k
-		plan.posts[i][2] = kind
+	var world := _m._world
+	var key: String = b.plan.key
+	var about_it := {"key": key, "runs": Streets.runs(b.plan)}
+	if key.begins_with("long"):
+		var now: Rect2 = about_it.runs[0]
+		var lane := Streets.lane_of(world, int(key.right(1)), Buildings.plan_of(world.buildings.list[world.buildings.list.find_custom(func(o: Dictionary) -> bool: return Buildings.plan_of(o).get("key", "") == "lobby")]).get("look", {}))
+		var d := Blueprint.out_of(int(key.right(1)))
+		about_it.runs = [lane.merge(Rect2(lane.get_center() * d.orthogonal().abs() + d.abs() * now.position, now.size * d.abs()))] # as long as it was
+	elif key.begins_with("door"):
+		var p := world.order.part(int(key.get_slice(" ", 1)))
+		var there: Array[Rect2] = Streets.all(world, true).filter(func(r: Rect2) -> bool: return not about_it.runs.has(r))
+		var way := Streets.from_door(world, p, there) if not p.is_empty() else []
+		if not way.is_empty():
+			about_it.runs = way
+	var plan := Streets.plan_for(world, about_it, b.plan.manner, _m._rng, look)
+	if b.plan.has("gaps"):
+		plan.gaps = b.plan.gaps.duplicate(true)
 	return plan
 
 
@@ -333,6 +456,7 @@ func from_data(d: Variant) -> void:
 		return
 	if WayLook.is_sound(d.get("look")):
 		look = d.look
+		WayLook.paint(look)
 	said = d.said.left(300) if d.get("said") is String else ""
 	about = d.about.left(80) if d.get("about") is String and Gate.kind_words(d.about) else ""
 	if d.get("again") is Array:

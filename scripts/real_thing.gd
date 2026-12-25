@@ -86,5 +86,7 @@ static func drawn(shape: Dictionary, name: String, size: Dictionary) -> Dictiona
 	var tall := maxf(box.y * by, 0.8)
 	var work := {"form": "statue", "alone": true, "real": true, "tall": snappedf(tall, 0.01), "steps": 1, "bowls": 1, "jets": 0, "matter": "as it is", "way": {}, "of": name,
 		"cubes": shape.cubes, "colors": shape.colors, "spread": [snappedf(box.x * by * 0.5, 0.01), snappedf(box.z * by * 0.5, 0.01)]}
+	if FineSkin.is_key(shape.get("skin")):
+		work.skin = shape.skin
 	var sheet := PlanSheet.of_work(work, name, shape.colors)
 	return sheet if PlanSheet.is_sound(sheet) else {}

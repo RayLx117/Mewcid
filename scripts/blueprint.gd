@@ -223,8 +223,12 @@ static func bodies(plan: Dictionary) -> Array:
 	if plan.kind == "measured":
 		return Measured.bodies(plan)
 	if plan.kind in ["arcade", "street"]:
-		for r in solids(plan):
-			out.append([Vector3(r.get_center().x - c.x, 1.4, r.get_center().y - c.y), Vector3(r.size.x, 2.8, r.size.y)])
+		var highs: Array = Streets.highs(plan) if plan.kind == "street" else []
+		var all := solids(plan)
+		for i in all.size():
+			var r := all[i]
+			var high: float = highs[i] if i < highs.size() else 2.8
+			out.append([Vector3(r.get_center().x - c.x, high * 0.5, r.get_center().y - c.y), Vector3(r.size.x, high, r.size.y)])
 		return out
 	if plan.has("bent"):
 		return Grown.bodies(plan)

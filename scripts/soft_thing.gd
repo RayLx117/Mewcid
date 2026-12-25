@@ -43,6 +43,8 @@ var plain := false:
 
 ## Close to your eyes, blocks have to be smaller than out there, or a hand would be three of them.
 var grain := 1.0
+## And how small they are if it's a thing with fine cubes, see fine_skin.gd. If there isn't room for all of them, these give way first.
+var fineness := 1.0
 
 ## The space the whole model needs, in its own coordinates, including movement.
 var bounds := AABB()

@@ -683,11 +683,9 @@ func _begin(job: Dictionary) -> bool:
 				return false
 			var plan := Streets.plan_for(world, about, _manner_for(""), rng, city.look)
 			if about.has("change"):
-				_b = about.change
-				_b.why = "longer"
-				all.change(_b, plan)
+				_make_longer(about, plan)
 				return true
-			_b = all.begin(plan, {"name": "the lobby" if about.key == "lobby" else Streets.NAMES[int(about.key.right(1))] if about.key.begins_with("long") else "the street to %s" % about.part.name, "why": "street"})
+			_b = all.begin(plan, {"name": "the lobby" if about.key == "lobby" else Streets.NAMES[int(about.key.right(1))] if about.key.begins_with("long") else "the path to %s" % about.part.name, "why": "street"})
 			_b.phase = "drawing"
 			f.feel("he plans a street", {"interest": 0.2, "calm": 0.05}, "Around the computer nobody builds anything. That's where everybody arrives. Only ways, and one or two nice things. I'm very strict about it." if about.key == "lobby" else "A city without streets is just things standing around. This one goes %d steps, straight as a tail in winter.|Every door looks at something. \"%s\" should look at a street." % [roundi(maxf(plan.area[2], plan.area[3]) / 0.7), about.part.name if about.has("part") else "The middle"])
 			return true
@@ -695,6 +693,7 @@ func _begin(job: Dictionary) -> bool:
 			_b = job.b
 			_b.why = "better"
 			_b.changed = f.age
+			all.shown(_b).let_through() # what stands there goes, so it isn't in the way of what comes
 			all.change(_b, city.laid_again(_b))
 			return true
 		"belts": return _new_belts(job.b, "")
@@ -746,6 +745,37 @@ func _begin(job: Dictionary) -> bool:
 			f.feel("everybody walks there", {"interest": 0.2}, "I counted. Everybody walks to %s this way. A street like that needs %s." % [world.halls.goes_to(h), {"trees": "trees on both sides", "lamps": "lamps"}.get(line, "arches")])
 			return true
 	return false
+
+
+func _make_longer(about: Dictionary, plan: Dictionary) -> void:
+	_b = about.change
+	_b.why = "longer"
+	_all().change(_b, plan)
+
+
+## He knows where it goes, and where its door will be. Now the road has to reach it, then a path leads to the door, and then he builds.
+func _way_comes_first() -> bool:
+	if not _his() or not _b.plan.is_empty() or _b.step > 0 or not _b.has("part") or _b.has("reached") or not is_same(_b, _all().unfinished()):
+		return false
+	var world := _m._world
+	var p := world.order.part(int(_b.part))
+	var about := Streets.before(world, p) if not p.is_empty() else {}
+	if about.is_empty():
+		_b.reached = true
+		return false
+	var plan := Streets.plan_for(world, about, _manner_for(""), _m._rng, city.look)
+	counts.ways_first = counts.get("ways_first", 0) + 1
+	if about.has("change"):
+		_make_longer(about, plan)
+		_f().feel("the road has to go further", {"interest": 0.12}, "\"%s\" will stand where no road goes yet. So the road goes there first." % p.name)
+	else:
+		_b.reached = true
+		var name: String = p.name
+		_b = _all().begin(plan, {"name": "the path to %s" % name, "why": "street"})
+		_b.phase = "drawing"
+		_f().feel("the path before the house", {"interest": 0.15, "calm": 0.05}, "I know where the door of \"%s\" will be. So first comes the path to it.|A house nobody can walk to is only a drawing. First the path, then \"%s\"." % [name, name])
+	_go_on()
+	return true
 
 
 ## The long street that somebody means: by its name, by where they stand, or the one everybody walks along.
@@ -1810,6 +1840,8 @@ func _to_work() -> void:
 	if not _all().list.has(_b) or not _b.has("next"):
 		_m._rest()
 		return
+	if _way_comes_first():
+		return
 	var s := _all().shown(_b)
 	if s.site:
 		s.site.fence_off()
@@ -1926,7 +1958,7 @@ func _raise(delta: float) -> void:
 		_tapped = 0.55
 		_m.cat.tap()
 	while _wait <= 0.0 and s.left() > 0:
-		_wait += EVERY / _f().pace_at(craft()) * (0.4 if _is_high() else 1.0) # with a crane that never sleeps
+		_wait += EVERY / _f().pace_at(craft()) * (0.4 if _is_high() else 1.0) * (0.12 if _plan().kind == "street" and (s.stage() >= 6 or _b.step < s.gone) else 1.0) # with a crane that never sleeps. And what stands around on a square, or goes, is quick
 		var stage := s.stage()
 		var there := s.next_spot()
 		_spot = there

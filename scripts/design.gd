@@ -26,6 +26,7 @@ var low := Vector3i.ZERO
 var size := Vector3i.ZERO
 var problem := ""               # empty if it can be built
 var exact := false              # its colors are meant just so
+var key := ""                   # which skin fits it, see fine_skin.gd
 var cube := CUBE                # how big its cubes are. A teapot has small ones
 
 
@@ -34,6 +35,7 @@ static func from_recipe(recipe: Dictionary) -> Design:
 	d.title = str(recipe.get("name", "thing")).left(40)
 	d.exact = _yes(recipe.get("exact"))
 	d.cube = clampf(_number(recipe.get("cube"), CUBE), 0.02, 0.2)
+	d.key = FineSkin.key_of(recipe)
 	if recipe.get("cubes") is String: # something from outside, cube by cube
 		d.cells = unpacked(recipe.cubes)
 		d._finish()

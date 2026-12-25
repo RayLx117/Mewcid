@@ -243,7 +243,7 @@ func _steps(who: String, at: Vector3, stride: float, loud: float, hard: float) -
 	if _walked[who] > stride:
 		_walked[who] = 0.0
 		var spot := Vector2(at.x, at.z)
-		var paved := _world.ground.is_paved(Vector2i((spot / Ground.CELL).round())) or not Flooring.under(_world.order.parts, spot).is_empty()
+		var paved := not Flooring.under(_world.order.parts, spot).is_empty()
 		_world.sounds.step(at, hard + (0.4 if paved else 0.0), loud)
 
 
@@ -292,7 +292,7 @@ func _hum(who: CatMind, delta: float) -> void:
 		return
 	_until_hum[who.whose] = randf_range(70.0, 200.0)
 	var now: Dictionary = who.feelings.now
-	if not who.doing in ["work", "draw", "floor", "pave", "carry", "tend", "wander"] or now.joy < 0.05 or now.calm < -0.1 or who.cat.position.distance_to(_world.player.position) > 18.0:
+	if not who.doing in ["work", "draw", "carry", "tend", "wander"] or now.joy < 0.05 or now.calm < -0.1 or who.cat.position.distance_to(_world.player.position) > 18.0:
 		return
 	var known := known_tunes(who.whose)
 	var tune: Array = own_tune(_seed_of(who.whose)) if known.is_empty() or randf() < 0.4 else known[randi() % known.size()]

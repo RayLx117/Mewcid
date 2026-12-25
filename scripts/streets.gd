@@ -4,7 +4,7 @@ extends RefCounted
 ## Four long streets run out of it, as far as anything stands beside them. From every door a side street leads to the next street
 ## there is. Beside them stand lamps and trees, where there is room. How they are paved is up to him.
 ## A plan: {"kind": "street", "area": around all of it, "seed", "manner", "runs": [[x, y, w, h], ...], "posts": [[x, y, see POSTS], ...], "key": which one it is,
-##   "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one, "belts" and "drives": see Movers,
+##   "door": where a path to somebody's door begins, "cut": how much of its corners the lobby lacks, "middle": trees down the middle of a long one, "belts" and "drives": see Movers,
 ##   "look": how it all looks in this world, see WayLook. Older worlds have none, there it goes by his manner}
 
 const T := Halls.TILE
@@ -22,12 +22,12 @@ static func runs(plan: Dictionary) -> Array[Rect2]:
 	return out
 
 
-## Everything that is a street already.
-static func all(world: World) -> Array[Rect2]:
+## Everything that is a street already. to_meet: only what a path may lead to. The middle is round and has benches around it, so a path goes to a road.
+static func all(world: World, to_meet := false) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for b in world.buildings.list:
 		var plan := Buildings.plan_of(b)
-		if plan.kind == "street":
+		if plan.kind == "street" and not (to_meet and plan.key == "lobby" and plan.has("look")):
 			out.append_array(runs(plan))
 	return out
 
@@ -38,7 +38,7 @@ static func is_on(world: World, area: Rect2) -> bool:
 
 ## The next street that is missing, or nothing: {"key", "runs": [Rect2], "change": the one that gets longer}
 static func missing(world: World) -> Dictionary:
-	var there := all(world)
+	var there := all(world, true)
 	var made := {}
 	for b in world.buildings.list:
 		var plan := Buildings.plan_of(b)
@@ -54,7 +54,7 @@ static func missing(world: World) -> Dictionary:
 			return {"key": key, "runs": [lane]}
 		var b: Dictionary = made[key]
 		var now: Rect2 = runs(Buildings.plan_of(b))[0]
-		if b.phase == "done" and lane.get_area() > now.get_area() + 5.0 * Halls.LANE.size.x:
+		if b.phase == "done" and lane.get_area() > now.get_area() + 5.0 * minf(lane.size.x, lane.size.y):
 			return {"key": key, "runs": [lane.merge(now)], "change": b}
 	var all_of_them := world.buildings.list.filter(func(b: Dictionary) -> bool: return b.has("built_by")) # yours first
 	all_of_them.append_array(world.buildings.list.filter(func(b: Dictionary) -> bool: return not b.has("built_by")))
@@ -70,10 +70,47 @@ static func missing(world: World) -> Dictionary:
 	return {}
 
 
+## What has to be there before a building goes up: the way to where its door will be, and before that more of the road, if it doesn't
+## reach that far. {} if there is nothing to do, or no way at all.
+static func before(world: World, p: Dictionary) -> Dictionary:
+	var key := "door %d" % int(p.id)
+	var lanes := {}
+	for b in world.buildings.list:
+		var plan := Buildings.plan_of(b)
+		if plan.kind == "street":
+			if plan.key == key:
+				return {}
+			lanes[plan.key] = b
+	if not lanes.has("lobby"):
+		return {}
+	var there := all(world, true)
+	var way := from_door(world, p, there)
+	var long := long_of(way) if not way.is_empty() else INF
+	if long < 10.0:
+		return {"key": key, "runs": way, "part": p}
+	for i in 4:
+		var b: Dictionary = lanes.get("long %d" % i, {})
+		if b.get("phase", "") != "done":
+			continue
+		var now: Rect2 = runs(b.plan)[0]
+		var lane := lane_of(world, i).merge(now)
+		if lane.get_area() > now.get_area() + 1.0:
+			var more := there.duplicate()
+			more.append(lane)
+			var then := from_door(world, p, more)
+			if not then.is_empty() and long_of(then) < long - 4.0: # rather more road than a path that runs beside where one should be
+				return {"key": "long %d" % i, "runs": [lane], "change": b}
+	return {"key": key, "runs": way, "part": p} if not way.is_empty() else {}
+
+
+static func long_of(way: Array) -> float:
+	return way.reduce(func(sum: float, r: Rect2) -> float: return sum + maxf(r.size.x, r.size.y), 0.0)
+
+
 ## The long way in one direction, as long as it should be now.
-static func lane_of(world: World, i: int) -> Rect2:
+static func lane_of(world: World, i: int, look := {}) -> Rect2:
 	var d := Blueprint.out_of(i)
-	var lane := Halls.LANE
+	var lane := _wide_enough(world, i, look)
 	var reach := 0.0
 	for p in world.order.parts:
 		var r := Order.area(p)
@@ -88,6 +125,56 @@ static func lane_of(world: World, i: int) -> Rect2:
 	var a := lane.get_center() * d.orthogonal().abs() + d * from
 	var half := lane.size * 0.5 * d.orthogonal().abs()
 	return Rect2(a - half, half * 2.0).merge(Rect2(a + d * (reach - from) - half, half * 2.0))
+
+
+## As wide as it is already. A new one is as wide as the middle has it, so everything lines up.
+static func _wide_enough(world: World, i: int, look := {}) -> Rect2:
+	var d := Blueprint.out_of(i)
+	var wide := 5.1
+	if look.has("size"):
+		wide = WayLook.SIZES[int(look.size)][0]
+	else:
+		for key: String in ["long %d" % i, "lobby"]:
+			var b: int = world.buildings.list.find_custom(func(o: Dictionary) -> bool: return Buildings.plan_of(o).get("key", "") == key)
+			if b >= 0:
+				var plan := Buildings.plan_of(world.buildings.list[b])
+				wide = runs(plan)[0].size.dot(d.orthogonal().abs()) if key != "lobby" else (WayLook.SIZES[int(plan.look.size)][0] if plan.has("look") and plan.look.has("size") else 5.1)
+				break
+	return Rect2(Halls.LANE.get_center(), Vector2.ZERO).grow(wide * 0.5)
+
+
+## The size all four ways and the middle can have together: the one he wants, or a smaller one if something stands there from before.
+static func fit_size(world: World, want: int) -> int:
+	for size in range(want, 0, -1):
+		var half: float = WayLook.SIZES[size][0] * 0.5
+		var hub := Halls.LANE.get_center()
+		var fits := true
+		for i in 4:
+			var d := Blueprint.out_of(i)
+			var long := 12.8 + 8.0 * T
+			for b in world.buildings.list:
+				if Buildings.plan_of(b).get("key", "") == "long %d" % i:
+					long = maxf(long, absf((runs(Buildings.plan_of(b))[0].get_center() - hub).dot(d)) * 2.0 - 12.8)
+			var e := d.orthogonal().abs() * half
+			var whole := Rect2(hub + d * 12.8 - e, e * 2.0).merge(Rect2(hub + d * long - e, e * 2.0)).grow(-0.05)
+			fits = fits and not world.order.parts.any(func(p: Dictionary) -> bool: return Order.area(p).intersects(whole)) \
+					and not world.buildings.list.any(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind != "street" and Blueprint.area_of(Buildings.plan_of(b)).intersects(whole))
+		if fits:
+			return size
+	return 0
+
+
+## A path that is done ends at a road. Nothing grows where one steps from one onto the other.
+static func open_up(world: World, b: Dictionary) -> void:
+	if not Buildings.plan_of(b).get("key", "").begins_with("door"):
+		return
+	for o in world.buildings.list:
+		if o.phase == "done" and o.plan.get("kind", "") == "street" and not is_same(o, b) and o.plan.has("look") and not o.plan.look.get("little", []).is_empty():
+			for r in runs(b.plan):
+				var at := [snappedf(r.position.x, 0.01), snappedf(r.position.y, 0.01), snappedf(r.size.x, 0.01), snappedf(r.size.y, 0.01)]
+				if Blueprint.area_of(o.plan).grow(1.0).intersects(r) and not o.plan.get("gaps", []).has(at):
+					o.plan.gaps = o.plan.get("gaps", []) + [at]
+					world.buildings._show(o)
 
 
 static func _is_open(world: World, r: Rect2, own: Dictionary) -> bool:
@@ -163,8 +250,9 @@ static func _until(world: World, from: Vector2, d: Vector2, _wide: float, there:
 				var over := r.intersection(tip.grow_individual(absf(d.x), absf(d.y), absf(d.x), absf(d.y)))
 				if long < 0.9 or over.size.dot(d.orthogonal().abs()) < SIDE * 0.6:
 					return Rect2()
-				return _strip(from, d, long - 0.4 + maxf(((r.position if d.x + d.y > 0.0 else r.end) - from - d * (long - 0.4)).dot(d), 0.0))
-		if not _is_open(world, tip, p):
+				var under := minf(r.size.dot(d.abs()) * 0.5, 1.7) if minf(r.size.x, r.size.y) > 5.0 else 0.0 # a bit of it lies under a big road, so there's no gap wherever that begins
+				return _strip(from, d, long - 0.4 + maxf(((r.position if d.x + d.y > 0.0 else r.end) - from - d * (long - 0.4)).dot(d), 0.0) + under)
+		if not _is_open(world, tip, p) or not there.has(Town.LOBBY) and Town.LOBBY.intersects(tip):
 			return Rect2()
 	return Rect2()
 
@@ -173,7 +261,15 @@ static func _until(world: World, from: Vector2, d: Vector2, _wide: float, there:
 static func posts_for(world: World, about: Dictionary, manner: Dictionary, rng: RandomNumberGenerator, look := {}) -> Array:
 	var out := []
 	if not look.is_empty() and about.key == "lobby":
-		return WayLook.posts_in_the_middle(world, look, rng)
+		var hub := Town.LOBBY.get_center()
+		for q: Array in Plaza.places(look): # in an older world something may stand there already
+			var at := hub + Vector2(q[0], q[1])
+			var foot: Array[Rect2] = [Rect2(at, Vector2.ZERO).grow(0.3)]
+			if Plaza.is_one(q[2]):
+				foot = Plaza.solids(look, Vector2(q[0], q[1]), q[2])
+			if foot.all(func(r: Rect2) -> bool: return world.ground.is_free(Rect2(r.position + (hub if Plaza.is_one(q[2]) else Vector2.ZERO), r.size), 1.0)):
+				out.append([snappedf(at.x, 0.001), snappedf(at.y, 0.001), q[2]])
+		return out
 	if about.key == "lobby": # small things only, the same in all four corners
 		var c := Town.LOBBY.get_center()
 		var could := [[[7.0, 7.0, LAMP]], [[7.6, 7.6, PLANTER]], [[8.6, 4.6, BENCH], [4.6, 8.6, BENCH]], [[9.4, 9.4, STONES]], [[9.6, 5.6, LAMP], [5.6, 9.6, LAMP]], [[5.4, 5.4, PLANTER]], [[8.9, 8.9, TREE]]]
@@ -190,6 +286,8 @@ static func posts_for(world: World, about: Dictionary, manner: Dictionary, rng: 
 					var at := c + Vector2(q[0], q[1]) * s
 					if world.ground.is_free(Rect2(at, Vector2.ZERO).grow(0.5), 1.0):
 						out.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), float(q[2])])
+		return out
+	if not look.is_empty(): # a road is a road. What stands around stands at the edge of the middle
 		return out
 	var streets := all(world)
 	streets.append_array(about.runs)
@@ -230,20 +328,52 @@ static func plan_for(world: World, about: Dictionary, manner: Dictionary, rng: R
 		look = before.get("look", {})
 	if not look.is_empty():
 		plan.look = look.duplicate(true)
+		if about.key != "lobby": # what stands around the middle isn't needed here
+			plan.look.figures = []
+			plan.look.strewn = 0.0
+		if plan.look.has("size"): # the middle says how wide everything is
+			var hub: int = world.buildings.list.find_custom(func(o: Dictionary) -> bool: return Buildings.plan_of(o).get("key", "") == "lobby")
+			var its: Dictionary = Buildings.plan_of(world.buildings.list[hub]).get("look", {}) if hub >= 0 else {}
+			plan.look.size = float(fit_size(world, int(look.size))) if about.key == "lobby" else float(its.get("size", look.size))
+	if about.has("part"): # where it begins
+		var place := Order.area(about.part)
+		var out := Blueprint.out_of(Blueprint.side_of(place, Order.door(about.part)))
+		var begins := Order.door(about.part) + out * ((place.get_center() - Order.door(about.part)).dot(out) + place.size.dot(out.abs()) * 0.5)
+		plan.door = [begins.x, begins.y]
+		var last: Rect2 = about.runs[-1]
+		var goes: Vector2 = WayLook._leads(about.runs[-2], last) if about.runs.size() > 1 else out # at the end
+		var flat := goes.x != 0.0
+		var from: Vector2 = about.runs[-2].get_center() if about.runs.size() > 1 else begins
+		var tip := last.get_center() + goes * last.size * 0.5
+		for r in all(world, true):
+			if r.grow(0.06).has_point(tip) and not about.runs.has(r):
+				var near := from.clamp(r.position, r.end)
+				plan.meets = [near.x, last.get_center().y] if flat else [last.get_center().x, near.y]
+				break
 	if about.key == "lobby":
 		plan.cut = [0, 0, 2, 3, 4][rng.randi() % 5]
 	elif about.key.begins_with("long"):
 		plan.middle = before.get("middle", 1.0 if rng.randf() < 0.25 else 0.0)
-	plan.posts = before.get("posts", []) + posts_for(world, about, plan.manner, rng, plan.get("look", {}))
+	plan.posts = (before.get("posts", []) if look.is_empty() or about.key == "lobby" else []) + posts_for(world, about, plan.manner, rng, plan.get("look", {}))
+	if before.has("gaps"):
+		plan.gaps = before.gaps.duplicate(true)
 	if not before.get("belts", []).is_empty(): # and what moves in it gets longer, too
 		plan.drives = before.get("drives", []).duplicate(true)
 		plan = Movers.into(world, plan) if not Movers.belts_for(world, plan).is_empty() else plan
+	elif about.key.begins_with("long") and Movers.has_sidewalks(plan): # its sidewalks move from the first day on
+		var moves := Movers.into(world, plan)
+		plan = moves if not moves.is_empty() else plan
 	return plan
 
 
 static func solids(plan: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	var hub := Town.LOBBY.get_center()
 	for p: Array in plan.posts:
+		if Plaza.is_one(p[2]):
+			for r in Plaza.solids(plan.look, Vector2(p[0], p[1]) - hub, p[2]):
+				out.append(Rect2(r.position + hub, r.size))
+			continue
 		out.append(Rect2(p[0], p[1], 0, 0).grow(WayLook.wide_of(plan.look, p[2]) if p[2] >= 10.0 else [0.17, 0.17, 0.4, 0.55, 0.4][int(p[2])]))
 	out.append_array(Movers.solids(plan))
 	return out
@@ -354,8 +484,22 @@ static func blocks(plan: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return out
 
 
+## How high what stands there is, in the order of solids: one can sit on a bench.
+static func highs(plan: Dictionary) -> Array[float]:
+	var out: Array[float] = []
+	for p: Array in plan.posts:
+		if Plaza.is_one(p[2]):
+			for r in Plaza.solids(plan.look, Vector2(p[0], p[1]) - Town.LOBBY.get_center(), p[2]):
+				out.append(Plaza.high_of(p[2]))
+		else:
+			out.append(2.8)
+	return out
+
+
 static func is_sound(p: Dictionary) -> bool:
 	var rows := func(list: Variant, n: int) -> bool: return list is Array and list.size() < 200 and list.all(func(r: Variant) -> bool: return r is Array and r.size() == n and r.all(func(v: Variant) -> bool: return (v is float or v is int) and is_finite(v)))
+	if p.has("gaps") and not rows.call(p.gaps, 4) or p.has("door") and not rows.call([p.door], 2) or p.has("meets") and not rows.call([p.meets], 2):
+		return false
 	if p.has("look") and not WayLook.is_sound(p.look):
 		return false
-	return Movers.is_sound(p) and p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and (r[2] < 5.0 or p.has("look") and r[2] >= 10.0 and r[2] < 20.0 + p.look.figures.size())) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)
+	return Movers.is_sound(p) and p.get("key") is String and rows.call(p.get("runs"), 4) and not p.runs.is_empty() and p.posts.all(func(r: Array) -> bool: return r[2] >= 0.0 and (r[2] < 5.0 or p.has("look") and Plaza.is_one(r[2]) or p.has("look") and r[2] >= 10.0 and r[2] < 20.0 + p.look.figures.size())) and p.runs.all(func(r: Array) -> bool: return r[2] > 0.0 and r[3] > 0.0 and r[2] < 80.0 and r[3] < 80.0) and rows.call(p.get("posts"), 3)

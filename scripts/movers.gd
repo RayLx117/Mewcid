@@ -328,6 +328,11 @@ func _count(who: String, here: Vector2, down: bool) -> void:
 
 # --- Where he puts them ------------------------------------------------------------------------
 
+## A road that has sidewalks. One that winds is for walking slowly.
+static func has_sidewalks(plan: Dictionary) -> bool:
+	return _long_one(plan) and plan.has("look") and WayLook.walk_of(plan.look) > 0.0
+
+
 static func _long_one(plan: Dictionary) -> bool:
 	return plan.kind == "street" and plan.key.begins_with("long")
 
@@ -343,9 +348,14 @@ static func belts_for(world: World, plan: Dictionary) -> Array:
 	var long := r.size.dot(d.abs())
 	var wide := r.size.dot(right.abs())
 	var lane := (wide - 0.3) / 3.0
+	var rows := [[1.0, lane, lane - 0.06, 1.0], [-1.0, lane, lane - 0.06, -1.0]] # [which side, how far from the middle, how wide, 1 is away from the middle]
+	var walk := WayLook.walk_of(plan.look) if plan.has("look") else 0.0
+	if walk > 0.0: # each sidewalk goes one way, like the cars on a road: out on the right, home on the left
+		rows = [[1.0, (wide - walk) * 0.5, walk - 0.34, 1.0], [-1.0, (wide - walk) * 0.5, walk - 0.34, -1.0]]
 	var start := r.get_center() - d * long * 0.5
 	var out := []
-	for side: float in [1.0, -1.0]:                    # right goes out, left comes home
+	for row: Array in rows:
+		var side: float = row[0]
 		var closed := []                               # [from, to] where people cross
 		var edge := r.get_center() + right * side * wide * 0.5
 		var strip := Rect2(edge - d * long * 0.5, Vector2.ZERO).expand(edge + d * long * 0.5).grow(0.25)
@@ -363,17 +373,17 @@ static func belts_for(world: World, plan: Dictionary) -> Array:
 					closed.append([off.dot(d) - 1.5, off.dot(d) + 1.5])
 		closed.append([long - EDGE, long + 99.0])
 		closed.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
-		var at := EDGE
-		var mid := right * side * lane
+		var at := EDGE if walk <= 0.0 else 0.3 # those begin right where the middle ends
+		var mid := right * side * float(row[1])
 		for c: Array in closed:
 			if c[0] - 0.3 - at >= SHORT:
 				var a := start + mid + d * at
 				var b: Vector2 = start + mid + d * (c[0] - 0.3)
-				if side < 0.0:
+				if row[3] < 0.0:
 					var t := a
 					a = b
 					b = t
-				out.append([snappedf(a.x, 0.01), snappedf(a.y, 0.01), snappedf(b.x, 0.01), snappedf(b.y, 0.01), snappedf(lane - 0.06, 0.01)])
+				out.append([snappedf(a.x, 0.01), snappedf(a.y, 0.01), snappedf(b.x, 0.01), snappedf(b.y, 0.01), snappedf(row[2], 0.01)])
 			at = maxf(at, c[1] + 0.3)
 	return out
 
@@ -416,6 +426,8 @@ static func into(world: World, plan: Dictionary) -> Dictionary:
 	out.erase("drives")
 	if out.belts.is_empty():
 		return {}
+	if plan.has("look"): # nothing stands beside a road
+		return out
 	out.drives = plan.drives.duplicate(true) if not plan.get("drives", []).is_empty() else drives_for(world, out)
 	return out
 
@@ -463,6 +475,14 @@ static func _row(out: Array, stage: int, at: Vector3, size: Vector3, color: Colo
 static func blocks(out: Array, plan: Dictionary, colors: Array) -> void:
 	var c := Blueprint.area_of(plan).get_center()
 	var dark: Color = Color("3d3f4a").lerp(colors[2], 0.22)
+	var points := 0.0          # what color the arrows have: 0 is warm light, otherwise a place in the rainbow
+	var cover := ALONG
+	var glow := Blueprint.GLOW
+	if plan.has("look"): # made of the same as the road, but one sees where it is
+		dark = WayLook.walk_color(plan.look).darkened(0.12)
+		glow = Color(str(plan.look.light[0]))
+		points = 0.02 + 0.97 * fposmod(glow.h - 0.98, 1.0) if glow.s > 0.2 else 0.0
+		cover = ALONG + ({"rainbow": 0.2, "flow": 0.4}.get(plan.look.moves, 0.0) as float)
 	for i in plan.belts.size():
 		var q: Array = plan.belts[i]
 		var a := Vector2(q[0], q[1]) - c
@@ -478,10 +498,10 @@ static func blocks(out: Array, plan: Dictionary, colors: Array) -> void:
 		parts.append_array([[long - ease, long - ease * 0.5, 1.9], [long - ease * 0.5, long, 1.1]])
 		for p: Array in parts:
 			var mid: Vector2 = a + d * (p[0] + p[1]) * 0.5
-			_row(out, 5, Vector3(mid.x, 0.011, mid.y), Vector3(q[4], 0.026, p[1] - p[0] - 0.02), dark, 0.8, 0.0, ALONG, i, turned_as, p[2])
+			_row(out, 5, Vector3(mid.x, 0.011, mid.y), Vector3(q[4], 0.026, p[1] - p[0] - 0.02), dark, 0.8, points, cover, i, turned_as, p[2])
 		for e: Array in [[a - d * 0.1, 1.0], [b + d * 0.1, 0.8]]: # where one gets on, and off
 			_row(out, 5, Vector3(e[0].x, 0.02, e[0].y), Vector3(q[4], 0.044, 0.2), colors[1], 0.95, 0.0, 0.0, i, turned_as, 0.0)
-			_row(out, 6, Vector3(e[0].x, 0.026, e[0].y), Vector3(q[4] - 0.3, 0.044, 0.05), Blueprint.GLOW, e[1], 0.9, 0.0, i, turned_as, 0.0)
+			_row(out, 6, Vector3(e[0].x, 0.026, e[0].y), Vector3(q[4] - 0.3, 0.044, 0.05), glow, e[1], 0.9, 0.0, i, turned_as, 0.0)
 	for i in plan.get("drives", []).size():
 		var q: Array = plan.drives[i]
 		drive(out, Vector3(q[0] - c.x, 0, q[1] - c.y), q[2], colors, 20 + i)

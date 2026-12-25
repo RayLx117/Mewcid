@@ -1519,7 +1519,6 @@ func doing_now() -> String:
 		"petted": return "being petted"
 		"tap_go": return "on the way to the computer"
 		"sleep", "bed_go", "hang": return "sleeping" if _m.doing != "bed_go" else "on the way to bed"
-		"pave", "pave_go": return "laying a path"
 		"floor", "measure_go": return "measuring something"
 		"build": return "building something"
 		"act", "act_go": return "playing pretend"

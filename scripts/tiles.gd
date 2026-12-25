@@ -17,9 +17,7 @@ var full := {}                # tiles shown in full
 var _world: World
 var _nodes := {}              # id -> node of a thing shown in full
 var _far := {}                # Vector2i -> MeshInstance3D
-var _paths := {}              # Vector2i -> MultiMeshInstance3D
 var _stale := {}              # tiles whose far mesh is out of date
-var _stale_paths := {}
 var _simple := {}             # id -> simple shape: [middle, size, color] each
 var _jobs := {}               # key -> {"task", "result", "tile" or "item"}
 var _timer := 0.0
@@ -93,10 +91,6 @@ func shown() -> int:
 	return _nodes.size()
 
 
-func path_changed(cell: Vector2i) -> void:
-	_stale_paths[at(Vector2(cell) * Ground.CELL)] = true
-
-
 ## Nothing left to load around you.
 func is_settled() -> bool:
 	return _jobs.is_empty() and not _waiting
@@ -133,16 +127,9 @@ func _look_around() -> void:
 		for y in range(here.y - reach, here.y + reach + 1):
 			tiles.append(Vector2i(x, y))
 	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return away(a, you) < away(b, you))
-	var paths := 0
 	_waiting = false
 	for t in tiles:
 		var d := away(t, you)
-		if d < FAR and _stale_paths.has(t):
-			paths += 1
-			if paths <= 2:
-				_draw_paths(t)
-			else:
-				_waiting = true
 		if not items.has(t):
 			continue
 		if d < NEAR:
@@ -308,37 +295,6 @@ func _show_far(t: Vector2i, result: Dictionary) -> void:
 	_far[t] = mi
 	# Stays until everything in the tile is there in full.
 	mi.visible = not full.has(t) or items[t].any(func(i: Dictionary) -> bool: return not _nodes.has(int(i.id)))
-
-
-# --- Paths ---------------------------------------------------------------------------------
-
-func _draw_paths(t: Vector2i) -> void:
-	_stale_paths.erase(t)
-	var cells: Array = _world.path_cells(Rect2(Vector2(t) * SIZE, Vector2.ONE * SIZE))
-	if cells.is_empty():
-		if _paths.has(t):
-			_paths[t].queue_free()
-			_paths.erase(t)
-		return
-	if not _paths.has(t):
-		var made := MultiMeshInstance3D.new()
-		made.material_override = ShaderMaterial.new()
-		made.material_override.shader = preload("res://shaders/path.gdshader")
-		made.material_override.render_priority = -2
-		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		made.layers = 1
-		add_child(made)
-		_paths[t] = made
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = PlaneMesh.new()
-	mm.mesh.size = Vector2.ONE * Ground.CELL
-	mm.instance_count = cells.size()
-	for i in cells.size():
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cells[i][0].x, 0.008, cells[i][0].y)))
-		mm.set_instance_color(i, cells[i][1])
-	_paths[t].multimesh = mm
 
 
 func _exit_tree() -> void:

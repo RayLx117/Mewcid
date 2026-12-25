@@ -23,7 +23,7 @@ var sorting := {"subject": 0.9, "color": 0.3, "kind": 0.3, "feeling": 0.2}
 ## What makes a spot feel right, -1 to 1 each.
 var eye := {"near": 0.5, "line": 0.0, "middle": 0.0, "mirror": 0.0, "edge": 0.0, "room": 0.3, "color": 0.2, "view": 0.3, "door": 0.0}
 var fence := "low wall"
-## {"id", "name", "kind": "things" | "yard" | "home", "area": [x, y, w, h], "door": [x, y], "color", "why", "born", "looked", "way": bool}
+## {"id", "name", "kind": "things" | "yard" | "home", "area": [x, y, w, h], "door": [x, y], "color", "why", "born", "looked"}
 var parts: Array[Dictionary] = []
 var mess := 0.0               # how much it could be better, as far as it has looked
 
@@ -42,7 +42,7 @@ static func newborn(world: World, rng: RandomNumberGenerator) -> Order:
 	if world.bare: # it asks for a home when it wants one, see architect.gd
 		return o
 	o.parts.append({"id": HOME, "name": "home", "kind": "home", "area": [-22.4, -13.1, 9.4, 10.6], "door": [-12.8, -4.4], "color": "8a7c92",
-			"why": "This was here when I woke up.", "born": 0.0, "looked": 0.0, "way": false})
+			"why": "This was here when I woke up.", "born": 0.0, "looked": 0.0})
 	return o
 
 
@@ -643,7 +643,6 @@ func start_far(rng: RandomNumberGenerator) -> Dictionary:
 	var p := _add_part(best, "things", Color.from_ok_hsl(rng.randf(), 0.45, 0.6), "Nobody has been out here. I can start again.")
 	p.name = ["far out", "elsewhere", "the other place", "away from it all"][rng.randi() % 4]
 	p.far = true
-	p.way = true
 	return p
 
 
@@ -654,7 +653,7 @@ func _add_part(spot: Rect2, kind: String, color: Color, why: String, way_in := V
 	var c := spot.get_center()
 	var at := way_in if way_in.is_finite() else _door_of(spot)
 	var p := {"id": id, "name": "", "kind": kind, "area": [spot.position.x, spot.position.y, spot.size.x, spot.size.y], "door": [at.x, at.y],
-			"color": color.to_html(false), "why": why, "born": _f().age, "looked": _f().age, "way": false}
+			"color": color.to_html(false), "why": why, "born": _f().age, "looked": _f().age}
 	if whose != "cat":
 		p.by = whose
 	parts.append(p)
@@ -1072,8 +1071,6 @@ func bare() -> int:
 
 ## How much there is to put in order, 0 to 1.
 func untidy() -> float:
-	if not needs_way().is_empty():
-		return 1.0
 	if _world.strain.is_full:
 		return 0.8
 	if not stray().is_empty():
@@ -1101,14 +1098,6 @@ func map_recipe() -> Dictionary:
 		colors.append("8f8fb0")
 	made.append({"shape": "box", "at": [0, 10, 0], "size": [3, 3, 1], "color": 5})
 	return {"name": "whole place", "flat": true, "colors": colors + ["9aa0b8", "f4f0ff"], "parts": made}
-
-
-## A part that isn't connected to the computer yet.
-func needs_way() -> Dictionary:
-	for p in my_parts():
-		if not p.way and (p.kind != "things" or members(p).size() >= 2):
-			return p
-	return {}
 
 
 ## The part it hasn't looked over for longest.
@@ -1187,12 +1176,9 @@ func from_data(data: Variant) -> void:
 		mess = data.mess
 	if whose == "cat" and data.get("parts") is Array:
 		for p: Variant in data.parts:
-			if p is Dictionary and p.get("area") is Array and p.area.size() == 4 and p.get("door") is Array and p.has_all(["id", "name", "kind", "color", "why", "born", "looked", "way"]) and part(int(p.id)).is_empty():
+			if p is Dictionary and p.get("area") is Array and p.area.size() == 4 and p.get("door") is Array and p.has_all(["id", "name", "kind", "color", "why", "born", "looked"]) and part(int(p.id)).is_empty():
 				parts.append(p)
 			elif p is Dictionary and int(p.get("id", -1)) == HOME and not parts.is_empty():
-				parts[0].way = p.get("way", false) == true
-				if p.has("floor"):
-					parts[0].floor = p.floor
 				if p.has("paints"):
 					parts[0].paints = p.paints
 	for p in parts:
@@ -1207,7 +1193,4 @@ func from_data(data: Variant) -> void:
 			p.erase("canvas")
 		if p.has("paints") and not Cards.paints_are_sound(p.paints):
 			p.erase("paints")
-		if p.has("floor") and not Flooring.is_sound(p.floor):
-			p.erase("floor")
-		elif p.has("floor"):
-			_world.floors.lay_all(p.floor, door(p))
+		p.erase("floor") # in older worlds the animals laid tiles in their places, always the same way

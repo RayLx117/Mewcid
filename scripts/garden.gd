@@ -474,4 +474,4 @@ static func told(plan: Dictionary) -> String:
 
 
 static func is_sound(p: Dictionary) -> bool:
-	return PLACES.has(p.get("style")) and (p.style != Monument.STYLE or Monument.is_sound(p.get("work"))) and (p.get("grown") is float or p.get("grown") is int) and p.grown >= 0.0 and p.grown <= 1.0 and p.area[2] >= 6.0 and p.area[3] >= 6.0 and p.area[2] <= 34.0 and p.area[3] <= 34.0
+	return PLACES.has(p.get("style")) and (p.style != Monument.STYLE or Monument.is_sound(p.get("work"))) and (p.get("grown") is float or p.get("grown") is int) and p.grown >= 0.0 and p.grown <= 1.0 and p.area[2] >= 6.0 and p.area[3] >= 6.0 and p.area[2] <= (34.0 if p.style != Monument.STYLE else 128.0) and p.area[3] <= (34.0 if p.style != Monument.STYLE else 128.0)

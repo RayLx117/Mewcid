@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "begin", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "fine", "sizes", "belts", "walls", "begin", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -113,6 +113,9 @@ func _run() -> void:
 		await _check_building(number)
 	if part in ["", "split"]:
 		await _check_split(number)
+	if part in ["", "fine"]:
+		_check_fine()
+		await _check_ways_first(number)
 	if part in ["", "sizes"]:
 		_check_reading_sizes()
 		await _check_sizes(number)
@@ -3779,7 +3782,7 @@ func _check_begin(number: int) -> void:
 				aside += t
 			_check(streets.size() >= 5 and world.buildings.list.size() == streets.size(), "the middle and the four roads come first, before what you order: %d of them after %d s" % [streets.size(), time - answered])
 			_check(aside < 90.0, "and hardly anything in between: %s" % other)
-			_check(streets.all(func(b: Dictionary) -> bool: return b.plan.look == city.look), "all of them look the way he decided for the middle")
+			_check(streets.all(func(b: Dictionary) -> bool: return ["ground", "light", "moves", "joint", "size", "swing", "accent"].all(func(k: String) -> bool: return b.plan.look.get(k) == city.look.get(k))), "all of them look the way he decided for the middle")
 			var kept := CityLook.new(he)
 			kept.from_data(JSON.parse_string(JSON.stringify(city.to_data())))
 			_check(WayLook.told(kept.look) == WayLook.told(city.look) and kept.said == city.said and kept.said.contains("lounge"), "and he still knows it after a break: \"%s\"" % kept.said)
@@ -3798,6 +3801,182 @@ func _check_begin(number: int) -> void:
 		await _frames(3)
 
 
+## The middle and the four roads belong together: the same size where they meet, sidewalks that go one way each, nothing beside the roads.
+## Wherever a house goes, the way to its door is there before its walls are.
+func _check_ways_first(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var main := _open_world()
+	await process_frame
+	var world: World = main.world
+	world.arrive()
+	for m in world.minds():
+		m.with_pictures = false
+		m.set_process(false)
+	main.player.position = Vector3(0, 0, 90)
+	var he: CatMind = world.friend
+	he.use_rng_seed(number)
+	var arch := he.architect
+	arch._wake()
+	arch.city.look = WayLook.born(he._rng)
+	arch.city.phase = ""
+	for i in 5:
+		var next := Streets.missing(world)
+		world.buildings.complete(world.buildings.begin(Streets.plan_for(world, next, arch.manner, he._rng, arch.city.look), {"name": next.key, "why": "street"}))
+	var with := 0
+	var longer := 0
+	for k in 9:
+		var p := he._order.start_room(["ships", "bees", "clocks", "tulips", "masks", "tea", "kites", "maps", "shells"][k], he._rng)
+		if p.is_empty():
+			continue
+		arch._b = arch._new_house(p, "", "")
+		if arch._b.is_empty():
+			continue
+		var house := arch._b
+		house.phase = "work"
+		for step in 6:
+			if not arch._way_comes_first():
+				break
+			var way := arch._b
+			_check(way.next.kind == "street" and is_same(world.buildings.unfinished(), way) and house.step == 0, "the way comes before \"%s\"" % p.name, true)
+			_check(Blueprint.is_sound(JSON.parse_string(JSON.stringify(way.next))), "%s is sound" % way.next.key, true)
+			longer += int(way.next.key.begins_with("long"))
+			world.buildings.complete(way)
+			if way.plan.key.begins_with("door"):
+				with += 1
+				var runs := Streets.runs(way.plan)
+				_check(way.plan.has("meets") and Streets.all(world, true).any(func(r: Rect2) -> bool: return not runs.has(r) and r.grow(0.05).has_point(Vector2(way.plan.meets[0], way.plan.meets[1]))), "it ends at a road: %s, door %s of %s, meets %s, there are %s" % [runs, Order.door(p), Order.area(p), way.plan.get("meets", "nothing"), Streets.all(world, true)], true)
+				_check(runs[0].grow(0.9).has_point(Order.door(p)), "and begins at the door", true)
+				var blocks := Blueprint.blocks(way.plan)
+				_check(blocks.size() > 3 and blocks.all(func(b: Array) -> bool: return b[Blueprint.AT].is_finite() and b[Blueprint.AT].y + b[Blueprint.SIZE].y * 0.5 < 0.7), "%d blocks, and one can walk there" % blocks.size(), true)
+			arch._b = house
+		_check(house.has("reached"), "then the house", true)
+		world.buildings.complete(house)
+	var far := he._order._add_part(Rect2(9.0, 40.0, 6.0, 6.0), "things", Color.WHITE, "Far out.", Vector2(9.0, 43.0)) # where no road goes yet
+	var tent := world.buildings.begin(arch._draw_house(far, ""), {"part": int(far.id), "name": "far out"})
+	var needs := Streets.before(world, far)
+	_check(needs.get("key", "") == "long 1" and needs.has("change"), "for a house far out the road grows first: %s, %s" % [needs.get("key", "nothing"), needs.get("runs", [])])
+	if needs.has("change"):
+		world.buildings.change(needs.change, Streets.plan_for(world, needs, arch.manner, he._rng, arch.city.look))
+		world.buildings.complete(needs.change)
+		needs = Streets.before(world, far)
+		_check(needs.get("key", "") == "door %d" % int(far.id), "and then comes the path")
+	world.buildings.complete(tent)
+	_check(with >= 6, "%d houses had a path to the door before they had walls, and the road grew for them %d times" % [with, longer])
+	await _close_world(main)
+
+
+## What is cut out of a model, very finely: small, and as big as the printer makes it.
+func _check_fine() -> void:
+	var colors := ["c4523f", "e08a4a", "f0d060", "60a050", "4070b0", "8050a0"]
+	var points := PackedVector3Array()
+	for y in 12: # a ball
+		for x in 24:
+			var at := func(i: int, j: int) -> Vector3: return Vector3(cos(i * TAU / 24.0) * sin(j * PI / 12.0), cos(j * PI / 12.0) + 1.0, sin(i * TAU / 24.0) * sin(j * PI / 12.0))
+			points.append_array([at.call(x, y), at.call(x + 1, y), at.call(x, y + 1), at.call(x + 1, y), at.call(x + 1, y + 1), at.call(x, y + 1)])
+	FineSkin.forget_all()
+	var ball := ShapeReader.from_triangles(points, PackedColorArray(), "ball", colors)
+	var d := World.design_of(ball)
+	var skin := FineSkin._find(d.key)
+	_check(d.problem == "" and not skin.is_empty() and skin.bytes.size() / 5 > d.cells.size() * 4, "a ball has %d cubes, and %d small ones one can see" % [d.cells.size(), skin.get("bytes", []).size() / 5])
+	FineSkin.forget_all()
+	var again := FineSkin._find(d.key)
+	_check(again.get("bytes") == skin.bytes and again.x == skin.x and again.z == skin.z, "it is still there after a break")
+	var paints: Array[Color] = Design.colors_of(ball)
+	for in_order: bool in [false, true]:
+		var got := []
+		var unit: float = d.cube / skin.k
+		var arrays := FineSkin.arrays(skin, paints, unit, Vector3((skin.x + 2) * unit - (d.low.x + d.size.x * 0.5) * d.cube, 0, (skin.z + 2) * unit - (d.low.z + d.size.z * 0.5) * d.cube), d if in_order else null)
+		var box := AABB()
+		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			box = box.expand(v)
+		_check((box.size - d.metres()).abs()[(box.size - d.metres()).abs().max_axis_index()] < d.cube * 1.1 and absf(box.get_center().x) < d.cube, "its skin is where it is: %.2v and %.2v" % [box.size, d.metres()], in_order)
+		if in_order:
+			var whens := {}
+			for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+				whens[int(uv.x)] = true
+			_check(whens.size() > d.order.size() / 4 and whens.keys().all(func(i: int) -> bool: return i >= 0 and i < d.order.size()), "and it comes along cube by cube")
+	var tower := FineSkin.rounded(d.cells)
+	_check(tower.bytes.size() > 0, "without a model it gets rounded off")
+	FineSkin.also("0123456789abcdef0123456789abcdef", d.key, 0.75)
+	# As big as a house, and as big as a hill
+	var glb := pyramid()
+	var fine := ShapeReader.fine(glb, colors, PlanSources.FINE, RealThing.MOST)
+	_check(FineSkin.is_key(fine.get("skin")), "something huge knows its skin")
+	var big_skin := FineSkin._find(fine.skin)
+	_check(not big_skin.is_empty() and big_skin.bytes.size() / 5 > fine.many, "and that one is cut when somebody looks: %d instead of %d" % [big_skin.get("bytes", []).size() / 5, fine.many])
+	_check(FineSkin.halved(big_skin).bytes.size() < big_skin.bytes.size() / 2, "or half as fine", true)
+	var last := 0.0
+	for size: float in PlanSheet.SIZES.statue:
+		for turn in 4:
+			for base in 3:
+				var sheet := PlanSheet.statue(PlanSources.cut(fine, size, turn % 3), "pyramid", size, {"turn": turn, "base": base, "detail": turn % 3})
+				_check(not sheet.is_empty() and PlanSheet.is_sound(JSON.parse_string(JSON.stringify(sheet))), "%d meters are fine" % size, true)
+				var blocks := Blueprint.blocks(sheet.next)
+				var mine := blocks.filter(func(k: Array) -> bool: return k.size() > Buildings.Shown.SKIN)
+				_check(mine.size() > 40 if turn % 3 > 0 else mine.is_empty(), "with a skin, unless you want it chunky", true)
+				_check(not Blueprint.solids(sheet.next).is_empty(), "and nobody walks through it", true)
+				if turn == 1 and base == 0:
+					_check(sheet.next.work.tall > last * 1.5, "%s: %.1f m high, %d blocks" % [PrintShop.BIG[PlanSheet.SIZES.statue.find(size)], sheet.next.work.tall, blocks.size()])
+					last = sheet.next.work.tall
+
+
+func _check_roads(number: int) -> void:
+	VoxelPiece.skip_meshes = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	for size in WayLook.SIZES.size():
+		var main := _open_world()
+		await process_frame
+		var world: World = main.world
+		for m in world.minds():
+			m.set_process(false)
+		main.player.position = Vector3(0, 0, 60)
+		var look := WayLook.born(rng)
+		look.size = float(size)
+		if size < 3: # the usual one. The last may be a star
+			WayLook.soften(look)
+		_check(look.swing == 0.0, "roads are straight", true)
+		var cubes := {}
+		for x in 5:
+			for y in 9:
+				for z in 5:
+					cubes[Vector3i(x - 2, y, z - 2)] = y / 3
+		var chair := {"name": "beanbag", "cubes": Design.packed(cubes), "colors": ["d05050", "50d050", "5050d0", "d0d050", "d050d0", "50d0d0"]}
+		look.figures = [Rim.thing(chair, "beanbag"), Rim.thing(chair, "arcade cabinet"), Rim.thing(chair, "speaker")]
+		look.little = [Tiny.of("flower", "flower", "", look, rng)]
+		look.sown = 0.8
+		look.strewn = 0.6
+		_check(WayLook.is_sound(JSON.parse_string(JSON.stringify(look))), "size %d, with beanbags and little flowers" % size, true)
+		var seen := 0
+		for i in 5:
+			var next := Streets.missing(world)
+			if next.is_empty() or next.has("change"):
+				break
+			var plan := Streets.plan_for(world, next, Manner.born(rng), rng, look)
+			_check(Blueprint.is_sound(JSON.parse_string(JSON.stringify(plan))), "%s is sound" % next.key, true)
+			world.buildings.complete(world.buildings.begin(plan, {"name": next.key, "why": "street"}))
+			if next.key == "lobby":
+				var hub: Vector2 = Streets.runs(plan)[0].get_center()
+				_check(plan.posts.size() >= (8 if size < 3 else 4) and plan.posts.all(func(q: Array) -> bool: return WayLook.middle_of(look) * WayLook.outline(look, (Vector2(q[0], q[1]) - hub).angle()) - Vector2(q[0], q[1]).distance_to(hub) < 1.8), "%d things, all at the very edge of the middle" % plan.posts.size(), size > 0)
+				continue
+			seen += 1
+			var d := Blueprint.out_of(int(next.key.right(1)))
+			var r := Streets.runs(plan)[0]
+			_check(plan.posts.is_empty(), "nothing stands beside a road", true)
+			_check(absf(r.size.dot(d.orthogonal().abs()) - WayLook.road_of(look)) < 0.02, "%s is as wide as where it leaves the middle: %.2f m" % [next.key, r.size.dot(d.orthogonal().abs())], true)
+			var out_there := 0
+			var home := 0
+			for q: Array in plan.get("belts", []):
+				var goes := Vector2(q[2] - q[0], q[3] - q[1]).normalized().dot(d)
+				var right := (Vector2(q[0], q[1]) - r.get_center()).dot(-d.orthogonal()) > 0.0
+				_check(right == (goes > 0.0), "out on the right, home on the left", true)
+				out_there += int(goes > 0.9)
+				home += int(goes < -0.9)
+			_check(out_there > 0 and home > 0, "a sidewalk each way", true)
+		_check(seen == 4, "size %d: four roads that fit, a sidewalk on each side, one way each" % size)
+		main.free()
+
+
 func _check_city(number: int) -> void:
 	for row: Array in [["make the roads black with red lights", true], ["can the paths look like lava", true], ["raccoon, i want the spawn area to be a candy forest style", true], ["build me a road to the castle", false],
 			["who made the roads?", false], ["i like the roads", false], ["make a lamp", false], ["build moving walkways", false]]:
@@ -3809,6 +3988,11 @@ func _check_city(number: int) -> void:
 	_check(Color(both.ground[0]).v < 0.15 and both.moves == "rainbow" and not both.has("light"), "black roads and rgb lines: the roads are black, the lines aren't")
 	_check(WayLook.read("black and white roads").ground == [WayLook.COLORS.black, WayLook.COLORS.white], "black and white roads are both")
 	_check(WayLook.read("a cyberpunk castle in a palm jungle with lava and candy").is_empty(), "he doesn't know what a castle or a jungle looks like. He has to go and see")
+	for row: Array in [["make it RGB with fire colors (red, orange, and yellow)", ["red", "orange", "yellow"]], ["rgb lights that are pink, cyan and white", ["pink", "cyan", "white"]], ["RGB in ocean colors", []]]:
+		var run := WayLook.read(row[0], row[0])
+		_check(run.get("moves", "") == "flow" and run.get("light", []).size() > 1 and (row[1].is_empty() or run.light == row[1].map(func(c: String) -> String: return WayLook.COLORS[c])) and not run.has("ground"), "\"%s\": only those colors, one into the next" % row[0])
+	_check(WayLook.read("rgb lines", "rgb lines").moves == "rainbow", "and just RGB is all of them")
+	_check(CityLook.colors_in("Peacock colors are blue, green and a bit of gold. The blue is the most famous, green comes second. Blue!").slice(0, 2) == [WayLook.COLORS.blue, WayLook.COLORS.green], "what he looks up has colors in it")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
 	var seen := {}
@@ -3817,6 +4001,7 @@ func _check_city(number: int) -> void:
 		_check(WayLook.is_sound(JSON.parse_string(JSON.stringify(look))), "a look can be kept", true)
 		seen["%s %s %s %s" % [look.ground[0], look.corners, look.moves, look.posts[0].crown]] = true
 	_check(seen.size() == 60, "sixty worlds, sixty looks")
+	await _check_roads(number)
 	var broken := WayLook.born(rng)
 	broken.tile = 900.0
 	_check(not WayLook.is_sound(broken) and not WayLook.is_sound({"tile": 1.0}) and not WayLook.is_sound(WayLook.born(rng).merged({"print": {"n": 4, "cells": "999", "colors": []}}, true)), "and nothing broken gets in")
@@ -4768,9 +4953,7 @@ func _check_lived(number: int) -> void:
 		_check(longest[who][0] < (900.0 if longest[who][1] == "tap" else 420.0), # late at night they stay at the computer for much too long, as people do
 			 "the %s never did one thing for longer than %.0f s (%s)" % [who, longest[who][0], longest[who][1]])
 	var parts := world.order.parts
-	var laid := parts.filter(func(p: Dictionary) -> bool: return p.has("floor") and int(p.floor.laid) == Flooring.size_of(p.floor))
-	_check(laid.size() >= 3, "%d places have floors: %s" % [laid.size(), ", ".join(PackedStringArray(laid.map(func(p: Dictionary) -> String: return "%s (%s %s)" % [p.name, p.floor.how, p.floor.of])))])
-	_check(parts.all(func(p: Dictionary) -> bool: return not p.has("floor") or Flooring.is_sound(p.floor)), "floors are sound")
+	_check(parts.size() > 3 and not parts.any(func(p: Dictionary) -> bool: return p.has("floor")), "nobody lays tiles in their places any more, the ground is the raccoon's business")
 	var both := {}
 	for who: CatMind in [main.mind, world.friend]:
 		for what: String in (who._settling.counts if who else {}):
@@ -4784,7 +4967,7 @@ func _check_lived(number: int) -> void:
 		var said := world.ways.put("paint", spot, {"paints": Cards.scraps_of("Water Lilies").paints})
 		var painted := world.order.part(int(spot.part))
 		var wears: Array = Flooring.from_paints(painted.paints)[1]
-		_check(world.ways._things_of(painted).all(func(i: Dictionary) -> bool: return i.color in wears) and (not painted.has("floor") or Flooring.is_sound(painted.floor)), "%s" % said)
+		_check(world.ways._things_of(painted).all(func(i: Dictionary) -> bool: return i.color in wears), "%s" % said)
 	_check(world.items.size() > 45 and world.items.size() < 160, "%d things after 5 hours" % world.items.size())
 	_check(world.items.all(func(i: Dictionary) -> bool: return World.is_sound(i)), "all of them sound")
 	# Nothing stands in anything else.
@@ -5796,8 +5979,6 @@ func _look_at_order(world: World, mind: CatMind) -> void:
 	_check(pairs.x > 0 and inside / pairs.x > outside / maxf(pairs.y, 1.0) + 0.15, "things in one place belong together (%.2f, against %.2f)" % [inside / maxf(pairs.x, 1.0), outside / maxf(pairs.y, 1.0)])
 	var messy: bool = world.feelings.who.tidy < -0.6 # some are born that way
 	_check(mind.moved > 0 or made.size() < 32 or messy, "moved %d things to where they sit better, took %d apart" % [mind.moved, mind.taken_apart])
-	var worth := order.parts.filter(func(p: Dictionary) -> bool: return p.kind != "things" or order.members(p).size() >= 2)
-	_check(worth.filter(func(p: Dictionary) -> bool: return p.way).size() >= worth.size() / (4 if messy else 3), "paths lead to its places (%d stones, %d of %d)" % [world.ground.paved().size(), worth.filter(func(p: Dictionary) -> bool: return p.way).size(), worth.size()])
 	_check(order.reach() < 60.0, "stays near the computer (%.0f m)" % order.reach())
 	var ids := {}
 	for item in world.items:

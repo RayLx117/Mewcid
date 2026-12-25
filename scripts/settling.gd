@@ -1,12 +1,11 @@
 class_name Settling
 extends RefCounted
-## How a world gets lived in. An animal lays floors in the places it likes, goes far out to begin again where nobody
+## How a world gets lived in. An animal goes far out to begin again where nobody
 ## has been, takes up what it once gave up on, and builds on to old things it loves.
 
-const KINDS := ["floor", "leave", "finish", "extend", "runner"]
+const KINDS := ["leave", "finish", "extend", "runner"]
 const STATES := ["leave"]                      # standing somewhere
-const GOING := ["floor_go", "floor", "leave_go", "runner_go", "runner"]
-const SPEED := 9.0                             # tiles a second
+const GOING := ["leave_go", "runner_go", "runner"]
 const ADDS := ["on top", "on top", "all over", "all over", "with wings", "on wheels", "on legs", "tower"]
 
 var counts := {}              # what it has done so far, for the checks
@@ -14,9 +13,6 @@ var counts := {}              # what it has done so far, for the checks
 var _m: CatMind
 var _since := {}
 var _part := {}
-var _order: Array = []        # tiles, in the order they're laid
-var _done := 0.0
-var _hums := 0
 var _corner := 0.0            # as far as it goes before it turns, in metres
 var _hall := {}               # the carpet it is unrolling
 
@@ -36,8 +32,6 @@ func _ago(kind: String) -> float:
 func wish(w: Dictionary) -> void:
 	var f := _f()
 	var up := func(v: float) -> float: return maxf(v, 0.0)
-	if _m.job.is_empty() and _ago("floor") > 240.0 and not _bare_place().is_empty():
-		w.floor = (6.0 if _begun(_bare_place()) else 2.8) * (1.0 + clampf(_ago("floor") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.3 * f.who.patient + 0.3 * f.now.calm)
 	if _m.job.is_empty() and _ago("runner") > (600.0 if _m.whose == "cat" else 300.0) and not (_m.whose == "cat" and _m._world.friend) and (not _unfinished_hall().is_empty() or not _m._world.halls.worth_it(_m._order).is_empty()):
 		w.runner = 2.6 * (1.0 + clampf(_ago("runner") / Feelings.LONG_AGO, 0.0, 1.5)) * up.call(0.7 + 0.5 * f.who.tidy + 0.2 * f.now.calm)
 	var ruin := _ruin() if _ago("finish") > 240.0 else {}
@@ -54,18 +48,6 @@ func wish(w: Dictionary) -> void:
 func start(what: String) -> bool:
 	_since[what] = _f().age
 	match what:
-		"floor":
-			_part = _bare_place()
-			if _part.is_empty():
-				return false
-			if not _begun(_part):
-				_plan()
-			_order = Flooring.order_of(_part.floor, Order.door(_part))
-			_m._world.floors.hold(_part.floor)
-			var door := _m._world.ground.nearest_free(Order.door(_part))
-			if _m._world.ground.path(_m._here(), door).is_empty(): # there is another way in
-				door = _m._world.ground.nearest_free(Order.area(_part).get_center())
-			_go("floor_go", door)
 		"leave":
 			_part = _m._order.start_far(_m._rng)
 			if _part.is_empty():
@@ -96,14 +78,6 @@ func _go(state: String, to: Vector2) -> void:
 
 func next(doing: String) -> void:
 	match doing:
-		"floor_go":
-			_done = _part.floor.laid
-			_follow()
-		"floor":
-			if _done >= _order.size():
-				_floor_is_done()
-			else:
-				_follow()
 		"runner_go", "runner":
 			if _hall.laid >= Halls.long_of(_hall) - 0.1 or not _m._world.halls.list.has(_hall):
 				_hall_is_done()
@@ -133,23 +107,9 @@ func next(doing: String) -> void:
 			_m._rest()
 
 
-## The tiles come down around it while it walks along with them.
-func tick(delta: float) -> void:
+func tick(_delta: float) -> void:
 	if _m.doing == "runner" and not _hall.is_empty():
 		_unroll()
-		return
-	if _m.doing != "floor" or _part.is_empty():
-		return
-	var before := int(_done)
-	_done = minf(_done + delta * SPEED * _m._look.walk, _order.size())
-	for i in range(before, int(_done)):
-		_m._world.floors.lay(_part.floor, _order[i])
-	_part.floor.laid = int(_done)
-	_hums += int(_done) - before
-	if _hums > 12:
-		_hums = 0
-		var at := Flooring.spot_of(Flooring.tile_at(_part.floor, _order[mini(int(_done), _order.size() - 1)]))
-		_m._world.sounds.cube(Vector3(at.x, 0.0, at.y))
 
 
 func to_data() -> Dictionary:
@@ -210,73 +170,6 @@ func _hall_is_done() -> void:
 	if f.now.joy > 0.25:
 		f.say("it's so soft!|i like this carpet.", "happy", 0.4)
 	_hall = {}
-	_m._rest()
-
-
-# --- Floors --------------------------------------------------------------------------------
-
-func _begun(p: Dictionary) -> bool:
-	return p.has("floor") and int(p.floor.laid) < Flooring.size_of(p.floor)
-
-
-## The place that should get a floor next: one it began, or the one it loves most that has none. If all have one,
-## maybe one it is tired of.
-func _bare_place() -> Dictionary:
-	var best := {}
-	var top := 0.0
-	for p in _m._order.my_parts():
-		if _begun(p):
-			return p
-		if p.kind == "yard" or (p.has("floor") and _f().age - p.floor.get("since", 0.0) < 16000.0):
-			continue
-		var things := _m._order.members(p)
-		if things.size() < 3 and p.kind != "home":
-			continue
-		var love := 0.6
-		for item in things:
-			love += item.fondness
-		if p.has("floor"):
-			love *= 0.25
-		if love > top:
-			top = love
-			best = p
-	return best
-
-
-func _plan() -> void:
-	var things: Array = _m._order.members(_part).filter(func(i: Dictionary) -> bool: return not i.has("unfinished"))
-	things.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.fondness > b.fondness)
-	things = things.slice(0, 4)
-	# A picture it saw out there can lie on the ground as well as hang on a wall.
-	var finds: Array = _m._world.finds.values()
-	if not finds.is_empty():
-		var find: Dictionary = finds[_m._rng.randi() % finds.size()]
-		if find.get("recipe") is Dictionary and find.recipe.has("name"):
-			things.append({"recipe": find.recipe, "fondness": find.get("liking", 0.3) - 0.6, "colors": find.recipe.get("colors", [])})
-	var old: Dictionary = _part.get("floor", {})
-	_part.floor = Flooring.plan(Order.area(_part), Color(str(_part.color)), things, _m._order.eye, _m._rng, "" if old.is_empty() else old.how + old.of)
-	if _part.has("paints"):
-		_part.floor.colors = Flooring.from_paints(_part.paints)[0]
-	_part.floor.since = _f().age
-
-
-func _follow() -> void:
-	_m.doing = "floor"
-	for ahead: int in [40, 15, 80, 120]:
-		var tile: int = _order[mini(int(_done) + ahead, _order.size() - 1)]
-		var spot := _m._world.ground.nearest_free(Flooring.spot_of(Flooring.tile_at(_part.floor, tile)))
-		if not _m._world.ground.path(_m._here(), spot).is_empty():
-			_m._go(spot)
-			return
-	_m._be("floor", 3.0) # it can't get to that corner. The tiles can
-
-
-func _floor_is_done() -> void:
-	var f := _f()
-	_part.floor.laid = _order.size()
-	f.feel("it laid a floor", {"pride": 0.25, "calm": 0.2, "joy": 0.12}, "\"%s\" has a floor now. %s" % [_part.name, Flooring.told(_part.floor)])
-	if f.now.joy > 0.3:
-		f.say("don't step on the lines! it's a game.|look at the floor! nice, right?", "happy", 0.4)
 	_m._rest()
 
 

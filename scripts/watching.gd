@@ -9,12 +9,14 @@ enum {FOLLOW, CLOSE, ABOVE, EYES, FREE}
 
 const VIEW := 50.0
 const LET_GO := 4.0             # seconds without your hand on it
-const NEAREST := {FOLLOW: 3.8, CLOSE: 1.7, ABOVE: 8.0}
-const FURTHEST := 17.0
+const NEAREST := {FOLLOW: 6.2, CLOSE: 2.0, ABOVE: 8.0}
+const ROOM := {FOLLOW: 1.32, CLOSE: 1.12} # how much further back it stands than it has to
+const DOWN := {FOLLOW: [-0.46, -0.64], CLOSE: [-0.28, -0.46]} # always from a bit above, looking down on them
+const FURTHEST := 22.0
 const HIGHEST := 60.0
 const LOOK_EVERY := 0.35        # how often it looks for a better place to stand
 const BETTER := 0.24            # and how much better that has to be
-const DESK := Vector2(0.16, 0.07) # at the computer: a little beside its back, looking up a little
+const DESK := Vector2(0.16, -0.2) # at the computer: a little beside its back, over its head
 const JUMPS := 14.0             # further than this it doesn't fly, it's just there
 
 var on := false
@@ -29,9 +31,9 @@ var _far := 6.0
 var _far_speed := 0.0
 var _yaw := 0.0
 var _yaw_speed := 0.0
-var _pitch := -0.3
+var _pitch := -0.46
 var _pitch_speed := 0.0
-var _goal := Vector2(0.0, -0.3) # yaw and pitch it wants to have
+var _goal := Vector2(0.0, -0.46) # yaw and pitch it wants to have
 var _closer := 1.0              # your wheel
 var _hand := 0.0                # seconds until it takes over again
 var _look := 0.0
@@ -271,7 +273,7 @@ func _begin_looking(at_once := false) -> void:
 	_pitch = _goal.y
 	var fit := fits(seen.points, Basis.from_euler(Vector3(_pitch, _yaw, 0)))
 	_middle = fit.middle
-	_far = clampf(fit.far, NEAREST.get(way, 1.0), FURTHEST)
+	_far = _back_from(fit.far)
 	_in = 1.0 if at_once or _from.origin.distance_to(_middle) > JUMPS else 0.0
 
 
@@ -408,11 +410,15 @@ func fits(points: PackedVector3Array, turn: Basis) -> Dictionary:
 	return {"middle": turn * Vector3(x, y, depth), "far": maxf(eye - depth, 0.5)}
 
 
+func _back_from(far: float) -> float:
+	return clampf(far * ROOM.get(way, 1.0), NEAREST.get(way, 1.0), FURTHEST)
+
+
 ## How much of it you'd see from there, and how well. About 0 to 1.
 func how_good(m: CatMind, seen: Dictionary, yaw: float, pitch: float) -> float:
 	var turn := Basis.from_euler(Vector3(pitch, yaw, 0))
 	var fit := fits(seen.points, turn)
-	var eye: Vector3 = fit.middle + turn.z * clampf(fit.far, NEAREST.get(way, 1.0), FURTHEST) * _closer
+	var eye: Vector3 = fit.middle + turn.z * _back_from(fit.far) * _closer
 	if eye.y < 0.35:
 		return -1.0
 	var good := 0.0
@@ -436,7 +442,7 @@ func how_good(m: CatMind, seen: Dictionary, yaw: float, pitch: float) -> float:
 			good += 0.2 * (1.0 - absf(absf(to_eye.angle_to(faces)) - 1.9) / PI)
 		else:
 			good += 0.3 * (1.0 - absf(absf(to_eye.angle_to(faces)) - 0.6) / PI)
-	good -= 0.1 * absf(pitch + 0.3)
+	good -= 0.1 * absf(pitch - DOWN.get(way, [pitch])[0])
 	return good
 
 
@@ -471,7 +477,7 @@ func _find_a_place(m: CatMind, seen: Dictionary, fresh := false) -> void:
 	var best := now
 	var to := Vector2(_yaw, _pitch)
 	for i in 16:
-		for pitch: float in ([-0.3, -0.62] if way == FOLLOW else [-0.12, -0.35]):
+		for pitch: float in DOWN[way]:
 			var yaw := i * TAU / 16.0
 			var good := how_good(m, seen, yaw, pitch) - 0.12 * absf(angle_difference(_yaw, yaw)) / PI
 			if good > best:
@@ -581,7 +587,7 @@ func _follow(m: CatMind, delta: float) -> Transform3D:
 		var s := spring(_middle[i], _middle_speed[i], fit.middle[i], 0.45, delta)
 		_middle[i] = s.x
 		_middle_speed[i] = s.y
-	var d := spring(_far, _far_speed, clampf(fit.far, NEAREST[way], FURTHEST), 0.7, delta)
+	var d := spring(_far, _far_speed, _back_from(fit.far), 0.7, delta)
 	_far = d.x
 	_far_speed = d.y
 	# Walls and roofs in between open up by themselves, see in_the_way() in look.gdshaderinc. Only never under the floor.

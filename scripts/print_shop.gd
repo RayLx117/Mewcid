@@ -5,7 +5,7 @@ extends Control
 ## everything that can be chosen about that. What a building is made from, see plan_sources.gd.
 
 const MADE := {"picture": "on paper", "thing": "object", "statue": "statue", "building": "building", "house": "house of its shape"}
-const BIG := ["small", "medium", "big", "huge"]
+const BIG := ["small", "medium", "big", "huge", "gigantic", "gargantuan"]
 const FINE := ["chunky", "fine", "very fine"]
 const UNDER := ["the floor", "steps", "a pedestal"]
 const ROOFS := {"": "its own", "flat": "flat", "gabled": "gabled", "hipped": "hipped", "pyramidal": "pointed", "mansard": "mansard", "dome": "a dome", "onion": "an onion", "round": "a barrel", "open": "none"}
@@ -16,7 +16,7 @@ const WAITS := "Search for 3D models, or bring me something: a picture or a 3D f
 ## made from, "looking"}: at least one of the first two, or a word
 var from := {}
 var made := "thing"
-var want := {"size": 1, "detail": 1, "matter": "as it is", "base": 0, "turn": 0, "view": "", "roof": "", "floors": 1, "paint": 0}
+var want := {"size": 1, "detail": 2, "matter": "as it is", "base": 0, "turn": 0, "view": "", "roof": "", "floors": 1, "paint": 0}
 var item := {}                  # what would be printed now
 
 var _desk: Desktop
@@ -433,8 +433,8 @@ func _make() -> void:
 
 ## Metres along its longest side.
 func how_big() -> float:
-	if want.size < 4 or SizeSense.of(from.name).is_empty():
-		return PlanSheet.SIZES.statue[mini(want.size, 3)]
+	if want.size < BIG.size() or SizeSense.of(from.name).is_empty():
+		return PlanSheet.SIZES.statue[mini(want.size, BIG.size() - 1)]
 	var box := Vector3(from.fine.size[0], from.fine.size[1], from.fine.size[2])
 	return SizeSense.step(SizeSense.of(from.name), box) * maxf(box.x, maxf(box.y, box.z))
 
@@ -626,6 +626,7 @@ func print_it() -> void:
 	if not _world.printer.add(item.duplicate(true)):
 		say("The tray is full. Take something out first.")
 		return
+	FineSkin.make_ready(item.get("next", {}).get("work", {}).get("skin", ""))
 	_number = randi() % 100000
 	say("It's coming out at the corner of the computer. Get up with Esc and take it with E." if item.type == "drawing" else "Your plan is coming out at the corner of the computer. Take it with E, put it where you want it, and hold E to build.")
 	_show_the_last()

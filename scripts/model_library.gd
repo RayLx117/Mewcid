@@ -291,7 +291,7 @@ func _fetch(hand: HTTPRequest, address: String, card: Control, is_model: bool) -
 		return
 	var six := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
 	WorkerThreadPool.add_task(func() -> void:
-		var recipe := ShapeReader.from_model(bytes, "shape", six)
+		var recipe := ShapeReader.from_model(bytes, "shape", six, false)
 		(func() -> void:
 			if is_instance_valid(self):
 				_build_it(recipe, card, address)).call_deferred())

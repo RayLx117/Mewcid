@@ -80,6 +80,7 @@ var _saving := -1
 static var _designs := {}
 var _since_save := 0.0
 var _since_hung := 0.0
+var _since_fine := 0.0
 var _saves := 0
 
 
@@ -191,6 +192,10 @@ func _process(delta: float) -> void:
 		_since_hung = 0.0
 		for node: CanvasBoard in get_tree().get_nodes_in_group("canvases"):
 			hang(node.get_meta("of"), node)
+	_since_fine += delta
+	if _since_fine > 5.0:
+		_since_fine = 0.0
+		FineSkin.look_again(self)
 	_since_save += delta
 	if _since_save > SAVE_EVERY:
 		save(false)
@@ -724,37 +729,15 @@ func settle_in(item: Dictionary, spot: Vector2, turn: int, on := {}, node: Node3
 
 # --- Paths ---------------------------------------------------------------------------------
 
-## The floor remembers where the cat walks. After a while there is a path, and it likes to use it.
+## The floor remembers where the cat walks, and it likes to walk there again. One doesn't see it.
 func wear(p: Vector2, amount: float) -> void:
 	var c := Vector2i((p / Ground.CELL).round())
 	var before: float = _wear.get(c, 0.0)
-	if before >= 1.0 or ground.is_paved(c):
+	if before >= 1.0:
 		return
 	_wear[c] = minf(before + amount, 1.0)
-	if floorf(before * 8.0) != floorf(_wear[c] * 8.0):
-		tiles.path_changed(c)
 	if before < 0.5 and _wear[c] >= 0.5:
 		ground.like_walking(c)
-
-
-func lay_stone(c: Vector2i) -> void:
-	ground.pave(c)
-	tiles.path_changed(c)
-
-
-## For showing: [place, color with alpha for how much] of every bit of path.
-func path_cells(area: Rect2) -> Array:
-	var out := []
-	var from := Vector2i((area.position / Ground.CELL).ceil())
-	var to := Vector2i((area.end / Ground.CELL).ceil())
-	for x in range(from.x, to.x):
-		for y in range(from.y, to.y):
-			var c := Vector2i(x, y)
-			if ground.is_paved(c):
-				out.append([Vector2(c) * Ground.CELL, Color(0.42, 0.43, 0.54, 0.86)])
-			elif _wear.get(c, 0.0) > 0.12:
-				out.append([Vector2(c) * Ground.CELL, Color(0.5, 0.52, 0.66, 0.34 * _wear[c])])
-	return out
 
 
 # --- What it brought back from the web -----------------------------------------------------
@@ -892,12 +875,9 @@ func save(wait := true) -> void:
 	for c: Vector2i in _wear:
 		if _wear[c] > 0.05:
 			wear_now.append_array([c.x, c.y, snappedf(_wear[c], 0.01)])
-	var stones := []
-	for c in ground.paved():
-		stones.append_array([c.x, c.y])
 	var data := {
 		"version": VERSION, "called": called, "most": strain.most, "entered": entered, "bare": bare, "items": items.map(_copy) + loose.map(func(i: Dictionary) -> Dictionary: return _copy(i).merged({"flew": true})), "style": style, "seed": rng.seed, "state": str(rng.state),
-		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "festoons": festoons.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "stones": stones, "kept": kept.duplicate(),
+		"order": order.to_data().duplicate(true), "halls": halls.to_data(), "buildings": buildings.to_data(), "festoons": festoons.to_data(), "sites": sites.to_data(), "printer": printer.to_data(), "builds": mind.architect.to_data(), "wear": wear_now, "kept": kept.duplicate(),
 		"cards": Cards.mine.duplicate(true), "pastimes": Pastime.known.duplicate(true), "special_days": Feast.known.duplicate(true), "games": Game.known.duplicate(true), "played": playing.to_data(), "feasts": mind._feasting.to_data(), "does": mind._practice.to_data(), "shows": Show.known.duplicate(true), "repertoire": mind._imagining.to_data(), "you_are": mind._with_you.to_data(), "settled": mind._settling.to_data(), "fur": mind.petting.to_data(), "wants": mind._wanting.to_data(), "quirks": mind.quirks.to_data(), "balance": mind.balance.to_data(), "idea_web": mind.idea_web.to_data(), "curious": mind.curious.to_data(), "nerves": mind.nerves.to_data(), "craze": mind.craze.to_data(), "errand": mind.errand.to_data(), "nose": mind.nose.to_data(), "agenda": mind.agenda.to_data(), "roller": roller.to_data(), "trodden": trodden.to_data(), "doors": mind.other_door.to_data(), "online": mind.online.to_data(), "abilities": abilities.to_data(), "creator": creator.to_data(), "days": days.to_data().duplicate(true), "places": places_online.duplicate(true), "finds": finds.duplicate(), "words_read": words_read.duplicate(),
 		"web": {"on": web.on, "yours": web.yours.keys(), "shelf": web.shelf.to_data(), "tabs": web.tabs.to_data(func(_who: String, address: String) -> bool: return web.may_go(address)), "beside": beside.to_data()}, "brain": {"on": brain.on, "size": brain.size},
 		"live": live.to_data(), "visits": visitors.to_data(), "scraps": Cards.scraps.duplicate(true), "ways": ways.to_data(), "sound": sounds.volume, "music": sounds.music, "mailbox": {"on": mailbox.on, "secret": mailbox.secret}, "known": known.duplicate(true), "feelings": feelings.to_data().duplicate(true), "saved_at": Time.get_unix_time_from_system(),
@@ -1233,9 +1213,6 @@ func _load() -> bool:
 		var worn: Array = data.wear if data.get("wear") is Array else []
 		for i in range(0, worn.size() - 2, 3):
 			wear(Vector2(worn[i], worn[i + 1]) * Ground.CELL, worn[i + 2])
-		var stones: Array = data.stones if data.get("stones") is Array else []
-		for i in range(0, stones.size() - 1, 2):
-			lay_stone(Vector2i(int(stones[i]), int(stones[i + 1])))
 		halls.from_data(data.get("halls"))
 		for item: Variant in data.items:
 			if item is Dictionary:

@@ -13,7 +13,7 @@ const FAR := 4.5               # metres that are worth it
 const SOON := {"visit_go": 0.45, "follow_go": 0.75, "bring_go": 0.7, "fetch_go": 0.5, "feast_go": 0.8, "host_go": 0.6, "want_go": 0.45, "game_go": 0.6, "tap_go": 0.35, "check_go": 0.4, "revisit_go": 0.2, "knock_go": 0.4,
 	"raise_go": 0.3, "ribbon_go": 0.5, "up_go": 0.2, "mech_go": 0.5, "play_go": 0.35, "show_go": 0.55, "lift_go": 0.35}
 ## Where nobody runs: it's about the way, or somebody has to keep up.
-const SLOWLY := ["stroll_go", "lead_go", "bed_go", "ride_go", "ride_to", "ride_back", "pace", "look_on_go", "look_in_go", "admire", "pave", "pave_go", "measure_out", "tea_go", "water_go"]
+const SLOWLY := ["stroll_go", "lead_go", "bed_go", "ride_go", "ride_to", "ride_back", "pace", "look_on_go", "look_in_go", "admire", "measure_out", "tea_go", "water_go"]
 
 var runs := false              # on this way
 var breath := 1.0

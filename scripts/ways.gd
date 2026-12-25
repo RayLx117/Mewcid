@@ -419,7 +419,7 @@ func place_to_paint(mind: CatMind) -> Dictionary:
 	var top := 0.0
 	for p in mind._order.my_parts():
 		var there := _things_of(p)
-		if there.is_empty() or (there.size() < 2 and not p.has("floor")): # a sign alone is no room
+		if there.is_empty() or (there.size() < 2): # a sign alone is no room
 			continue
 		var pull := (there.size() + 1.0) * mind._rng.randf_range(0.3, 1.0) * (0.25 if p.has("paints") else 1.0)
 		if pull > top:
@@ -442,9 +442,6 @@ func _paint(item: Dictionary, paints: Array) -> String:
 	for i in _things_of(p):
 		i.color = two[1][hash(i.kind) % 6]
 		_world.tiles.refresh(i)
-	if p.has("floor"):
-		p.floor.colors = two[0]
-		_world.floors.lay_all(p.floor, Order.door(p))
 	return "\"%s\" has its colors now" % p.name
 
 

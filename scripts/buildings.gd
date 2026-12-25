@@ -55,10 +55,14 @@ static func plan_of(b: Dictionary) -> Dictionary:
 
 
 func unfinished() -> Dictionary:
+	var first := {}
 	for b in list:
 		if b.phase != "done" and not b.has("yours"): # you build that one yourself, see your_sites.gd
-			return b
-	return {}
+			if plan_of(b).kind == "street": # the way there before the house
+				return b
+			if first.is_empty():
+				first = b
+	return first
 
 
 func done() -> Array[Dictionary]:
@@ -382,6 +386,8 @@ func complete(b: Dictionary) -> void:
 	b.step = 0
 	b.phase = "done"
 	_show(b)
+	if b.plan.kind == "street":
+		Streets.open_up(_world, b)
 	moving.renew()
 	machines.renew()
 
@@ -501,6 +507,7 @@ class Shown extends Node3D:
 	var _flying: Array = []        # [index, time, from where, comes down]
 	var _solid_for := {}
 	var _lifts: Array = []         # [see Skyways.lifts, its node]
+	var _skins := {}               # what gets a fine skin: name -> {"what", "blocks": which of all of them, "node", ...}, see fine_skin.gd
 
 	func _init(of: Buildings, building: Dictionary) -> void:
 		_of = of
@@ -530,6 +537,7 @@ class Shown extends Node3D:
 	func stand() -> void:
 		_mm = _multimesh(_keep + todo)
 		_seen = _instance(_mm)
+		_find_skins()
 		for i in todo.size():
 			if (i >= b.step) == (i >= gone): # not there yet, or not there any more
 				_hide(i)
@@ -580,15 +588,105 @@ class Shown extends Node3D:
 			add_child(i)
 			return i
 		var tall := 26.0
-		if Buildings.plan_of(b).kind in ["raised", "measured"]: # it's made to be seen from far away
+		var plan := Buildings.plan_of(b)
+		var huge: float = plan.work.tall if plan.kind == "garden" and plan.has("work") else 0.0
+		if plan.kind in ["raised", "measured"] or huge > 14.0: # it's made to be seen from far away
 			i.visibility_range_end = 0.0
 			i.set_instance_shader_parameter("grand", 1.0)
-			tall = maxf(Blueprint.height_of(Buildings.plan_of(b)) + 6.0, 26.0)
+			tall = maxf(maxf(Blueprint.height_of(plan), huge) + 6.0, 26.0)
 		i.custom_aabb = AABB(Vector3(-area.size.x * 0.5 - 2.0, -0.1, -area.size.y * 0.5 - 2.0), Vector3(area.size.x + 4.0, tall, area.size.y + 4.0))
 		add_child(i)
 		return i
 
 	const RUNS := Mega.BASIS + 1   # how fast it moves by itself, see Movers
+	const SKIN := RUNS + 1         # what it belongs to, if that has a fine skin
+
+	## Big things out of big blocks: as soon as a row of them is done, small ones come out of it. From far away the big ones are enough.
+	func _find_skins() -> void:
+		if VoxelPiece.skip_meshes:
+			return
+		var all := _keep + todo
+		for i in all.size():
+			if all[i].size() <= SKIN:
+				continue
+			var what: Dictionary = all[i][SKIN]
+			var name := "%.2v %s %s" % [what.at, what.key, what.colors[0]]
+			if not _skins.has(name):
+				_skins[name] = {"what": what, "blocks": [], "goes": false, "node": null}
+			_skins[name].blocks.append(i)
+			if i >= _keep.size() and i < _keep.size() + gone:
+				_skins[name].goes = true
+		for name: String in _skins.keys():
+			var s: Dictionary = _skins[name]
+			if s.goes: # it falls apart in big pieces
+				_skins.erase(name)
+				continue
+			var least := INF
+			s.after = {}                 # block -> how low the lowest is that comes with it or later
+			var order: Array = s.blocks.duplicate()
+			order.reverse()
+			for i: int in order:
+				least = minf(least, _bottom(all[i]))
+				s.after[i] = least
+			s.tops = s.blocks.map(func(i: int) -> Array: return [_bottom(all[i]) + all[i][Blueprint.SIZE].y, i])
+			s.tops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			s.hidden = 0
+			FineSkin.figure(s.what.key, s.what.colors, s.what.much, s.what.cubes, _puts_on.bind(name))
+
+	static func _bottom(k: Array) -> float:
+		return k[Blueprint.AT].y - k[Blueprint.SIZE].y * 0.5
+
+	func _puts_on(mesh: ArrayMesh, name: String) -> void:
+		if not _skins.has(name) or is_queued_for_deletion():
+			return
+		var s: Dictionary = _skins[name]
+		var i := MeshInstance3D.new()
+		i.mesh = mesh
+		if _skin_paint == null:
+			_skin_paint = ShaderMaterial.new()
+			_skin_paint.shader = preload("res://shaders/fine.gdshader")
+		i.material_override = _skin_paint
+		i.layers = 1 | 16
+		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		i.transform = Transform3D(s.what.turned * Basis.from_scale(Vector3.ONE * s.what.long), s.what.at)
+		add_child(i)
+		s.node = i
+		if _seen.visibility_range_end == 0.0:
+			i.set_instance_shader_parameter("grand", 1.0)
+		var far: float = maxf(s.what.long * 5.0, 30.0)
+		if b.has("next"):
+			_come_out(name)
+		elif _seen.visibility_range_end == 0.0 or far < _seen.visibility_range_end: # the big ones are for whoever is far away
+			i.visibility_range_end = far
+			var mine: Array = s.blocks.map(func(k: int) -> Array: return _keep[k])
+			var big := _instance(_multimesh(mine))
+			big.visibility_range_begin = far
+			big.visibility_range_begin_margin = 0.0
+			for k: int in s.blocks:
+				_mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -3, 0)))
+		else:
+			i.visibility_range_end = _seen.visibility_range_end
+			for k: int in s.blocks:
+				_mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -3, 0)))
+
+	static var _skin_paint: ShaderMaterial
+
+	## How high up it is finished.
+	func _come_out(name: String) -> void:
+		var s: Dictionary = _skins[name]
+		if s.node == null:
+			return
+		var up := INF
+		for row: Array in _flying:
+			up = minf(up, s.after.get(_keep.size() + int(row[0]), INF))
+		for i: int in range(_keep.size() + int(b.step), _keep.size() + todo.size()):
+			if s.after.has(i):
+				up = minf(up, s.after[i])
+				break
+		s.node.set_instance_shader_parameter("risen", minf(up - s.what.at.y, 100000.0))
+		while s.hidden < s.tops.size() and s.tops[s.hidden][0] <= up + 0.001:
+			_mm.set_instance_transform(s.tops[s.hidden][1], Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -3, 0)))
+			s.hidden += 1
 
 	static func _multimesh(blocks: Array) -> MultiMesh:
 		var mm := MultiMesh.new()
@@ -640,6 +738,11 @@ class Shown extends Node3D:
 			_hide(row[0])
 		else:
 			_mm.set_instance_transform(_keep.size() + int(row[0]), rest(todo[row[0]]))
+			if todo[row[0]].size() > SKIN:
+				for name: String in _skins:
+					if _skins[name].after.has(_keep.size() + int(row[0])):
+						_flying.erase(row)
+						_come_out(name)
 
 	## One of the last blocks again: it wasn't straight.
 	func redo(i: int, from: Vector3) -> void:

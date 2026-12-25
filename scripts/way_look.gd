@@ -8,9 +8,12 @@ extends RefCounted
 ## The numbers come from what you said, from words and pictures out there (each word that means something to somebody who builds changes
 ## a few of them), from a thinking model if there is one, and where nobody says anything, from luck. See city_look.gd for who asks whom.
 ##
-## A look: {"name", "words", "ground": [two colors], "accent", "stuff", "plant": colors, "light": [1 to 4 colors],
+## A look: {"name", "words", "ground": [two colors], "accent", "stuff", "plant": colors, "light": [1 to 6 colors],
 ##   "lay": "grid" | "rings", "tile", "long", "gap", "shift", "luck": the slabs, "waves": [[kind, how often, turn, how much], ...], "much",
+##   "joint": "none", one smooth floor from edge to edge, or "slabs", stones with gaps between them,
 ##   "corners", "deep", "sharp", "turn": the shape of the middle, "swing", "bends", "narrow": the long ways,
+##   "size": which of SIZES, for the middle and the ways together, "little", "sown", "strewn": very small things, see tiny.gd,
+##   "rim", "lamps": what stands around the middle, see plaza.gd,
 ##   "edge", "seams", "dots", "line": how much light is where, "moves": see MOVES, "pace", "bright",
 ##   "posts": [see POST, up to 4], "every": metres between them, "things": names of things that stand there, too, "figures": what those are made of,
 ##   and from pictures, if there were any: "print": {"n", "cells", "colors"}, the picture itself, laid in slabs, "outline": the shape of something as the shape of the middle}
@@ -19,12 +22,18 @@ const RANGES := {"tile": [0.85, 1.7], "long": [1.0, 3.0], "gap": [0.0, 0.16], "s
 	"corners": [0.0, 9.0], "deep": [0.0, 0.5], "sharp": [0.4, 3.0], "turn": [0.0, 1.0], "swing": [0.0, 1.0], "bends": [0.5, 3.0], "narrow": [0.7, 1.0],
 	"edge": [0.0, 1.0], "seams": [0.0, 1.0], "dots": [0.0, 1.0], "line": [0.0, 1.0], "pace": [0.1, 1.0], "bright": [0.2, 1.0], "every": [3.2, 11.0]}
 const LAYS := ["grid", "rings"]
-const MOVES := ["still", "breathe", "run", "rainbow", "flicker"]
+const MOVES := ["still", "breathe", "run", "rainbow", "flicker", "flow"] # flow: through the colors of "light", one after the other, and no others
 const CROWNS := ["none", "ball", "leaf", "frond", "spike", "disc", "box", "hoop"]
 const KINDS := ["rings", "rays", "stripes", "luck", "checks", "diamonds", "spiral"]
 ## Something that stands beside a way: how high and thick, how it leans, what is on top of it and how that is spread.
 const POST := {"tall": [0.4, 7.0], "thick": [0.05, 0.7], "lean": [-0.4, 0.4], "thin": [0.0, 0.9], "tiers": [1.0, 7.0], "arms": [1.0, 9.0], "reach": [0.1, 2.2], "fat": [0.05, 1.2],
 	"droop": [-1.0, 1.0], "down": [0.0, 0.9], "bands": [0.0, 6.0], "glow": [0.0, 1.0], "often": [0.1, 1.0]}
+## What goes together: [how wide a road is with its sidewalks, how wide one of those is, how far the middle reaches]. The way out of the
+## middle is exactly as wide as the road that begins there, and its sidewalks begin where the middle ends.
+const SIZES := [[5.1, 1.2, 10.2], [6.8, 1.6, 11.05], [8.5, 1.9, 11.9], [8.5, 2.5, 11.9]]
+const WHOLE := 0.5              # as cover: part of one big surface without a seam
+const WINDS := 0.15             # with more swing than that a way winds
+const CELL := 0.425             # metres, how fine a pattern is on a floor without seams
 const LIVES := 10.0            # as cover: light that lives, see building.gdshader
 const MIDDLE := 11.9           # metres from the computer to the edge of the middle, at most
 const END := 12.75              # and to where the ways begin
@@ -36,13 +45,23 @@ const WORDS := [
 	["glow\\w*|luminous|light strips?|lit up|led|neon|illuminat\\w+", {"edge": 1.0, "bright": 1.0}], ["puls\\w+|breath\\w+", {"moves": "breathe"}],
 	["(?:running|chasing) lights?|lights? (?:going|running|moving|flowing)", {"moves": "run", "line": 1.0}], ["flicker\\w*", {"moves": "flicker"}],
 	["round|circular|circles?", {"corners": 0.0, "deep": 0.0, "lay": "rings"}], ["stars?|star-shaped", {"corners": 5.0, "deep": 0.35, "sharp": 0.6}], ["triang\\w+", {"corners": 3.0, "deep": 0.35, "sharp": 0.6}],
-	["hexagon\\w*", {"corners": 6.0, "deep": 0.1, "sharp": 0.6}], ["wind(?:ing|y)|curv\\w+|meander\\w*|wavy|twist\\w*", {"swing": 1.0}], ["straight", {"swing": 0.0}],
+	["hexagon\\w*", {"corners": 6.0, "deep": 0.1, "sharp": 0.6}], ["straight", {"swing": 0.0}], ["wind(?:ing|y)|curv\\w+|meander\\w*|wavy|twist\\w*", {"swing": 0.6}],
+	["smooth|seamless|asphalt|concrete|polished|glassy|edge to edge|connected|one piece", {"joint": "none"}], ["cobble\\w*|bricks?|flagstones?|masonry|grout\\w*|paving stones?|(?:stone|old|broken|cracked|loose) (?:tiles?|slabs?|roads?|paths?|ways?|streets?|floors?)", {"joint": "slabs"}],
+	["(?:wide|big|large|huge|broad|giant) (?:[a-z]+ )?(?:roads?|streets?|ways?|highways?|spawn|middle|plaza|lobby)|highways?", {"size": 3.0}], ["(?:narrow|small|tiny|little|slim) (?:[a-z]+ )?(?:roads?|streets?|ways?|spawn|middle|plaza|lobby)", {"size": 0.0}],
 	["chequered|checkered|checkerboard", {"waves": [[4, 0.5, 0.0, 1.0]], "much": 0.5, "luck": 0.0}], ["stripes?|striped", {"waves": [[2, 0.5, 0.15, 1.0]], "much": 0.45}], ["spirals?|swirl\\w*", {"waves": [[6, 0.35, 0.3, 1.0]], "much": 0.45, "lay": "rings"}],
 	["(?:big|large|huge) (?:tiles?|slabs?|stones?)", {"tile": 1.7}], ["(?:small|little|tiny) (?:tiles?|slabs?|stones?)", {"tile": 0.85, "long": 1.0}], ["crowded|dense|full of|lots of", {"every": 3.4}], ["empty|sparse|few", {"every": 10.0}],
 ]
+## Where a way winds although most of them are straight, and where one sees the stones. Only for what you say and what it's about: nearly
+## every page has a river in it somewhere.
+const NATURAL := "nature|natural|forests?|jungle|woods|woodland|trails?|hik(?:e|ing)|wild(?:erness)?|enchanted|magic(?:al)?|myst(?:ic|ical|ery|erious)|fair(?:y|ies)|fairy ?tale|roman|swamp|overgrown"
+const OF_STONE := "roman|medieval|ancient|ruins?|castle|temple|dungeon"
+## What people mean when they say such colors. For all the others he asks around, see city_look.gd.
+const SETS := {"fire|flames?|lava|fiery|hot|volcano": ["red", "orange", "yellow"], "ice|icy|frost|frozen|cold|cool": ["cyan", "white", "blue"], "ocean|sea|water|aqua": ["navy", "blue", "turquoise"], "sunset|sunrise|warm": ["pink", "orange", "purple"],
+	"forest|jungle|leaf|earth": ["green", "lime", "brown"], "candy|pastel|cotton candy|bubblegum": ["pink", "mint", "violet"], "galaxy|space|cosmic|vaporwave|synthwave": ["purple", "magenta", "blue"], "toxic|acid|poison": ["lime", "yellow", "green"], "gold|royal|treasure": ["gold", "yellow", "orange"]}
 const COLORS := {"red": "e0413a", "blue": "3f74e0", "green": "4fa35a", "yellow": "f0cf4a", "white": "f0eee8", "pink": "f28ab8", "orange": "f08a3c", "purple": "8d5ad8", "violet": "8d5ad8", "turquoise": "3cc8c0", "teal": "2a9d96",
 	"cyan": "38d6f0", "magenta": "e84fc0", "gold": "d9b24a", "golden": "d9b24a", "silver": "c3c9d2", "black": "17171c", "gray": "85888f", "grey": "85888f", "brown": "7c5c44", "cream": "ece0c4", "beige": "d8c7a4", "lime": "a4e03c", "mint": "a8e6c8", "navy": "22315e", "maroon": "6e2a34"}
-const IS_LIGHT := "lights?|lines?|leds?|strips?|glow\\w*|lamps?|neon|lit|lighting|beams?|lanterns?"
+const CHANGES := "rgb\\w*|colou?r-? ?(?:changing|shifting|cycl\\w+)|cycl(?:e|es|ing)|shift(?:s|ing)?|gradient"
+const IS_LIGHT := "rgbs?|lights?|lines?|leds?|strips?|glow\\w*|lamps?|neon|lit|lighting|beams?|lanterns?"
 const IS_GROUND := "roads?|paths?|streets?|grounds?|floors?|tiles?|sidewalks?|walkways?|pavements?|paving|ways?|plaza|square|lobby|stones?|bricks?|spawn"
 const IS_PLANT := "trees?|plants?|lea(?:f|ves)|bush(?:es)?|flowers?|palms?|grass"
 const IS_POST := "poles?|posts?|pillars?|columns?|fences?|signs?|statues?|benches|walls?"
@@ -64,7 +83,7 @@ static func born(rng: RandomNumberGenerator) -> Dictionary:
 		look.light.append(_hsl(hue + other + i * rng.randf_range(0.05, 0.3), rng.randf_range(0.6, 1.0), rng.randf_range(0.6, 0.8)))
 	for field: String in RANGES:
 		look[field] = snappedf(rng.randf_range(RANGES[field][0], RANGES[field][1]), 0.01)
-	look.corners = float([0, 0, 3, 4, 4, 5, 6, 7, 8][rng.randi() % 9])
+	look.corners = float([0, 0, 0, 0, 0, 0, 4, 5, 6, 7, 8][rng.randi() % 11]) # round is what everybody likes best
 	look.long = float(rng.randi_range(1, 3))
 	look.tile = [0.85, 0.85, 1.275, 1.7][rng.randi() % 4]
 	look.gap *= rng.randf()
@@ -73,7 +92,12 @@ static func born(rng: RandomNumberGenerator) -> Dictionary:
 			look[where] = 0.0
 	if look.edge + look.seams + look.dots + look.line < 0.3:
 		look[["edge", "dots", "line"][rng.randi() % 3]] = 1.0
-	look.swing = look.swing if rng.randf() < 0.5 else 0.0
+	look.swing = 0.0 # a road goes straight, unless what it's about says otherwise
+	look.joint = "none" if rng.randf() < 0.72 else "slabs"
+	look.size = float([1, 2, 2, 3][rng.randi() % 4])
+	while look.moves == "flow" and look.light.size() < 2:
+		look.moves = MOVES[rng.randi() % MOVES.size()]
+	look.merge({"little": [], "sown": 0.0, "strewn": 0.0, "rim": Plaza.WAYS[rng.randi() % Plaza.WAYS.size()], "lamps": 0.0})
 	for i in rng.randi_range(1, 3):
 		look.waves.append(_wave(rng))
 	for i in rng.randi_range(2, 3):
@@ -127,6 +151,14 @@ static func read(text: String, title := "") -> Dictionary:
 			if v[0] > best[0]:
 				best = v
 		out[field] = best[1].duplicate(true) if best[1] is Array else best[1]
+	# "RGB in fire colors (red, orange and yellow)": several colors that belong together, wherever they stand.
+	var set_of := _set_in(all.left(1200))
+	if not set_of.is_empty():
+		out.light = set_of.colors
+		out.moves = "flow" if set_of.changes or set_of.colors.size() > 1 and out.get("moves", "") == "rainbow" else ("still" if out.get("moves", "rainbow") == "rainbow" else out.moves)
+		out.edge = maxf(out.get("edge", 0.0), 1.0)
+		out.bright = 1.0
+		all = set_of.rest
 	# "Black roads with red lines": a color belongs to what stands beside it.
 	var named := "|".join(PackedStringArray(COLORS.keys()))
 	var parts := []
@@ -146,10 +178,13 @@ static func read(text: String, title := "") -> Dictionary:
 			found.append(COLORS[hit.get_string(1).to_lower()])
 		if found.is_empty():
 			continue
-		if Pastime._match("(?i)\\b(?:%s)\\b" % IS_LIGHT).search(words):
-			out.light = found.slice(0, 4)
-			if not out.has("moves") or out.moves == "rainbow" and not Pastime._match("(?i)\\brgb|rainbow").search(words):
-				out.moves = "still"
+		if Pastime._match("(?i)\\b(?:%s)\\b" % IS_LIGHT).search(words) and not (Pastime._match("(?i)\\b(?:%s)\\b" % IS_LIGHT.trim_prefix("rgbs?|")).search(words) == null and Pastime._match("(?i)\\b(?:%s)\\b" % IS_GROUND).search(words)):
+			if set_of.is_empty():
+				out.light = found.slice(0, 6)
+				if found.size() > 1 and Pastime._match("(?i)\\b(?:%s)\\b" % CHANGES).search(words):
+					out.moves = "flow"
+				elif not out.has("moves") or out.moves == "rainbow" and (found.size() == 1 or not Pastime._match("(?i)\\brgb|rainbow").search(words)):
+					out.moves = "still"
 			out.edge = maxf(out.get("edge", 0.0), 1.0)
 			out.bright = 1.0
 		elif Pastime._match("(?i)\\b(?:%s)\\b" % IS_PLANT).search(words):
@@ -163,6 +198,57 @@ static func read(text: String, title := "") -> Dictionary:
 		elif not out.has("accent"):
 			out.accent = found[0]
 	return out
+
+
+## Colors that are named together for the light: {"colors", "changes": whether it goes from one to the next, "rest": the text without them}, or {}.
+static func _set_in(text: String) -> Dictionary:
+	var one := "(?:(?:dark|light|bright|deep|neon|hot|pale) )?(?:%s)(?:ish)?" % "|".join(PackedStringArray(COLORS.keys()))
+	var changes := Pastime._match("(?i)\\b(?:%s)\\b" % CHANGES).search(text) != null
+	for hit in Pastime._match("(?i)\\b%s(?:(?:\\s*[,/&+-]\\s*(?:and |or |to )?|\\s+(?:and|or|to|then)\\s+|\\s+)%s)+\\b" % [one, one]).search_all(text):
+		var after := text.substr(hit.get_end(), 30)
+		var before := Pastime._match("(?i)[^.;!?]*$").search(text.left(hit.get_start())).get_string()
+		if Pastime._match("(?i)^\\s*(?:[a-z-]+ )?(?:%s|%s|%s)\\b" % [IS_GROUND, IS_PLANT, IS_POST]).search(after): # "black and white roads"
+			continue
+		var mine := Pastime._match("(?i)^\\s*(?:[a-z-]+ )?(?:%s|colou?rs?)\\b" % IS_LIGHT).search(after) != null
+		if not mine:
+			var last := ""
+			for named in Pastime._match("(?i)\\b(?:%s|colou?r(?:s|ed)?|%s|%s|%s)\\b" % [IS_LIGHT, IS_GROUND, IS_PLANT, IS_POST]).search_all(before):
+				last = named.get_string()
+			mine = last != "" and Pastime._match("(?i)^(?:%s|colou?r(?:s|ed)?)$" % IS_LIGHT).search(last) != null and (changes or Pastime._match("(?i)^colou?r").search(last) == null)
+		if mine:
+			var colors := []
+			for c in Pastime._match("(?i)\\b(%s)" % "|".join(PackedStringArray(COLORS.keys()))).search_all(hit.get_string()):
+				if not colors.has(COLORS[c.get_string(1).to_lower()]):
+					colors.append(COLORS[c.get_string(1).to_lower()])
+			return {"colors": colors.slice(0, 6), "changes": changes and colors.size() > 1, "rest": text.replace(hit.get_string(), " ")}
+	var word := named_set(text)
+	for names: String in SETS:
+		if word != "" and Pastime._match("(?i)^(?:%s)$" % names).search(word):
+			return {"colors": SETS[names].map(func(c: String) -> String: return COLORS[c]), "changes": true, "rest": text}
+	return {}
+
+
+## "Fire colors", "ocean colored RGB", "RGB like a peacock": the word for them, or "".
+static func named_set(text: String) -> String:
+	for how: String in ["\\b([a-z]{3,}(?: candy)?)[ -](?:colou?rs|colou?red|colou?r (?:palette|scheme|set)|palette)\\b", "\\b([a-z]{3,}) rgbs?\\b", "\\brgb(?:s| lights?| lines?| strips?| colou?rs?)? (?:like|of|in|as) (?:an? |the )?([a-z]{3,})\\b"]:
+		for hit in Pastime._match("(?i)" + how).search_all(text):
+			var w := hit.get_string(1).to_lower()
+			if not COLORS.has(w) and not (" all the that this these those different many some other bright dark light custom rgb full every more with and nice cool pretty random same rainbow multi changing own two three four has have use using certain main glowing moving colorful neon road roads of in as for " + " ").contains(" %s " % w) or w == "cool" and hit.get_string().contains("olor"):
+				return w
+	return ""
+
+
+## Hands the chosen colors to everything that glows, see building.gdshader.
+static func paint(look: Dictionary) -> void:
+	var colors := PackedVector3Array()
+	for c: Variant in look.get("light", []):
+		var color := Color(str(c))
+		colors.append(Vector3(color.r, color.g, color.b))
+	var many := colors.size()
+	colors.resize(6)
+	var m: ShaderMaterial = load("res://scenes/building.tres")
+	m.set_shader_parameter("set_of_colors", colors)
+	m.set_shader_parameter("set_many", many)
 
 
 ## Whether it says which part it's about.
@@ -305,8 +391,8 @@ static func with(base: Dictionary, new: Dictionary) -> Dictionary:
 		elif field == "ground" and v is Array and v.size() > 0 and v.all(_is_color):
 			out.ground = [Color(v[0]).to_html(false), (Color(v[1]) if v.size() > 1 else Color(v[0]).darkened(0.12)).to_html(false)]
 		elif field == "light" and v is Array and v.size() > 0 and v.all(_is_color):
-			out.light = v.slice(0, 4).map(func(c: String) -> String: return Color(c).to_html(false))
-		elif field == "lay" and v in LAYS or field == "moves" and v in MOVES:
+			out.light = v.slice(0, 6).map(func(c: String) -> String: return Color(c).to_html(false))
+		elif field == "lay" and v in LAYS or field == "moves" and v in MOVES or field == "joint" and v in ["none", "slabs"]:
 			out[field] = v
 		elif field == "waves" and v is Array:
 			var waves: Array = v.filter(_is_wave).slice(0, 3)
@@ -323,6 +409,8 @@ static func with(base: Dictionary, new: Dictionary) -> Dictionary:
 				out.posts = posts.slice(0, 4)
 		elif field == "print" and _is_print(v) or field == "outline" and _is_outline(v):
 			out[field] = v.duplicate(true)
+		elif field == "size" and (v is float or v is int) and int(v) >= 0 and int(v) < SIZES.size():
+			out.size = float(int(v))
 		elif field in ["name", "words"] and v is String:
 			out[field] = Gate.cut(Gate.plain(v), 160 if field == "words" else 40)
 		elif field == "things" and v is Array:
@@ -373,20 +461,28 @@ static func _is_wave(w: Variant) -> bool:
 static func is_sound(look: Variant) -> bool:
 	if not look is Dictionary or not RANGES.keys().all(func(f: String) -> bool: return (look.get(f) is float or look.get(f) is int) and is_finite(look[f]) and look[f] >= RANGES[f][0] - 0.01 and look[f] <= RANGES[f][1] + 0.01):
 		return false
-	if not (look.get("ground") is Array and look.ground.size() == 2 and look.ground.all(_is_color) and look.get("light") is Array and look.light.size() > 0 and look.light.size() < 5 and look.light.all(_is_color) and ["accent", "stuff", "plant"].all(func(f: String) -> bool: return _is_color(look.get(f)))):
+	if not (look.get("ground") is Array and look.ground.size() == 2 and look.ground.all(_is_color) and look.get("light") is Array and look.light.size() > 0 and look.light.size() < 7 and look.light.all(_is_color) and ["accent", "stuff", "plant"].all(func(f: String) -> bool: return _is_color(look.get(f)))):
 		return false
 	if not (look.get("lay") in LAYS and look.get("moves") in MOVES and look.get("waves") is Array and look.waves.size() < 4 and look.waves.all(_is_wave) and look.get("name") is String and look.get("words") is String and Gate.kind_words(look.name)):
 		return false
 	if not (look.get("posts") is Array and look.posts.size() > 0 and look.posts.size() < 5 and look.posts.all(func(p: Variant) -> bool: return p is Dictionary and p.get("crown") in CROWNS and p.get("of") is String and POST.keys().all(func(f: String) -> bool: return (p.get(f) is float or p.get(f) is int) and p[f] >= POST[f][0] - 0.01 and p[f] <= POST[f][1] + 0.01))):
 		return false
+	if look.has("size") and not ((look.size is float or look.size is int) and int(look.size) >= 0 and int(look.size) < SIZES.size()) or not Tiny.is_sound(look):
+		return false
+	if not look.get("joint", "slabs") in ["none", "slabs"] or not look.get("rim", "long") in Plaza.WAYS or not (look.get("lamps", 0.0) is float or look.lamps is int):
+		return false
 	if look.has("print") and not _is_print(look.print) or look.has("outline") and not _is_outline(look.outline):
 		return false
-	return look.get("things") is Array and look.things.all(func(t: Variant) -> bool: return t is String and Gate.kind_words(t)) and look.get("figures") is Array and look.figures.size() < 4 and look.figures.all(_is_figure)
+	return look.get("things") is Array and look.things.all(func(t: Variant) -> bool: return t is String and Gate.kind_words(t)) and look.get("figures") is Array and look.figures.size() <= 10 and look.figures.all(_is_figure)
 
 
 static func _is_figure(f: Variant) -> bool:
-	return f is Dictionary and f.get("of") is String and (f.get("dot") is float or f.get("dot") is int) and f.dot > 0.0 and f.dot < 1.0 and f.get("cubes") is Array and f.cubes.size() <= Blueprint.FIGURE \
-			and f.cubes.all(func(q: Variant) -> bool: return q is Array and q.size() == 4 and [0, 1, 2].all(func(i: int) -> bool: return (q[i] is float or q[i] is int) and absf(q[i]) < 2.0) and _is_color(q[3]))
+	if f is Dictionary and f.has("paint") and not f.paint is bool:
+		return false
+	if f is Dictionary and f.has("tall") and not ((f.tall is float or f.tall is int) and f.tall > 0.2 and f.tall < 6.0):
+		return false
+	return f is Dictionary and f.get("of") is String and (f.get("dot") is float or f.get("dot") is int) and f.dot > 0.0 and f.dot < 1.0 and f.get("cubes") is Array and f.cubes.size() <= Rim.CUBES \
+			and f.cubes.all(func(q: Variant) -> bool: return q is Array and (q.size() == 4 or q.size() < 7 and q.slice(4).all(func(n: Variant) -> bool: return (n is float or n is int) and n >= 1.0 and n < 40.0)) and [0, 1, 2].all(func(i: int) -> bool: return (q[i] is float or q[i] is int) and absf(q[i]) < 2.0) and _is_color(q[3]))
 
 
 # --- For a thinking model ----------------------------------------------------------------------------
@@ -407,7 +503,7 @@ static func form() -> Dictionary:
 
 
 static func asked(words: String) -> String:
-	return "You design the ground of a small world: a square in the middle and four long roads. It should look like this: \"%s\".\nColors are six letters like ff8800. ground: two colors of the slabs. accent: the pattern. stuff: poles and stone. plant: leaves. light: colors of the lights. moves: how the lights move (rainbow is changing colors, run is light that runs along the road). tile: metres, long: how many times longer than wide, luck: 0 is exact, 1 is old and uneven. corners: of the square, 0 is round, deep: 0 is full, 0.5 a sharp star. swing: 0 is a straight road, 1 winds. edge, seams, dots, line: how much light is at the edges, between the slabs, as dots, down the middle. posts: what stands beside the roads (tall in metres; crown is the top: leaf is a tree, frond a palm, spike a crystal, disc a pine or a mushroom, box a lantern, ball a globe, hoop a ring; droop 1 hangs, -1 stands up; glow 1 is a lamp). things: up to three real things that should stand there, each one word or two, or none.\nMake it bold, and exactly what the words say." % words
+	return "You design the ground of a small world: a square in the middle and four long roads. It should look like this: \"%s\".\nColors are six letters like ff8800. ground: two colors of the slabs. accent: the pattern. stuff: poles and stone. plant: leaves. light: colors of the lights. moves: how the lights move (rainbow is every color, flow goes through the colors in light and no others, run is light that runs along the road). tile: metres, long: how many times longer than wide, luck: 0 is exact, 1 is old and uneven. corners: of the square, 0 is round, deep: 0 is full, 0.5 a sharp star. swing: 0 is a straight road, and most are, 1 winds like a path in a forest. edge, seams, dots, line: how much light is at the edges, between the slabs, as dots, down the middle. posts: what stands beside the roads (tall in metres; crown is the top: leaf is a tree, frond a palm, spike a crystal, disc a pine or a mushroom, box a lantern, ball a globe, hoop a ring; droop 1 hangs, -1 stands up; glow 1 is a lamp). things: up to three real things that should stand there, each one word or two, or none.\nMake it bold, and exactly what the words say." % words
 
 
 # --- In words ----------------------------------------------------------------------------------------
@@ -415,7 +511,7 @@ static func asked(words: String) -> String:
 static func told(look: Dictionary) -> String:
 	var c := int(look.corners)
 	var shape: String = "round" if c < 2 or look.deep < 0.04 else ("a star with %d points" % c if look.deep > 0.28 and look.sharp < 1.2 else ("a flower with %d petals" % c if look.sharp >= 1.2 else "a middle with %d corners" % c))
-	var light: String = {"still": "quiet light", "breathe": "light that breathes", "run": "light that runs away from the middle", "rainbow": "light in every color there is", "flicker": "light like fire"}[look.moves]
+	var light: String = {"still": "quiet light", "breathe": "light that breathes", "run": "light that runs away from the middle", "rainbow": "light in every color there is", "flicker": "light like fire", "flow": "light that goes from %s" % " to ".join(PackedStringArray(look.light.map(func(c: Variant) -> String: return color_name(Color(str(c))))))}[look.moves]
 	return "%s, %s ground, %s" % [shape, color_name(Color(str(look.ground[0]))), light]
 
 
@@ -432,6 +528,32 @@ static func color_name(c: Color) -> String:
 
 # --- What it looks like --------------------------------------------------------------------------------
 
+## How wide a sidewalk is. 0 where there is none: beside a way that winds, and in a world from before there were any.
+static func walk_of(look: Dictionary) -> float:
+	return SIZES[int(look.size)][1] if look.has("size") and look.swing <= WINDS else 0.0
+
+
+## How wide the road is, sidewalks and all.
+static func road_of(look: Dictionary) -> float:
+	if not look.has("size"):
+		return 5.1
+	var wide: float = SIZES[int(look.size)][0]
+	return wide if look.swing <= WINDS else snappedf(wide * lerpf(0.8, 0.45, look.swing), 0.01)
+
+
+static func middle_of(look: Dictionary) -> float:
+	return SIZES[int(look.size)][2] if look.has("size") else MIDDLE
+
+
+## Made of the same as the road, but one sees where it begins.
+static func walk_color(look: Dictionary) -> Color:
+	var road := Color(str(look.ground[0]))
+	var out := road.lerp(Color(str(look.stuff)), 0.45)
+	if absf(out.get_luminance() - road.get_luminance()) < 0.09:
+		out = out.lightened(0.13) if road.get_luminance() < 0.3 else out.darkened(0.3)
+	return out
+
+
 ## How far the middle reaches in one direction, 0 to 1.
 static func outline(look: Dictionary, angle: float) -> float:
 	if look.has("outline"):
@@ -441,6 +563,13 @@ static func outline(look: Dictionary, angle: float) -> float:
 		return 1.0
 	var w: float = 0.5 - 0.5 * cos(angle * roundf(look.corners) + look.turn * TAU)
 	return 1.0 - look.deep * pow(w, look.sharp)
+
+
+## Round, or nearly. What stands around the edge needs a clear line, and deep bays leave it none.
+static func soften(look: Dictionary) -> void:
+	look.deep = minf(look.deep, 0.06)
+	if look.has("outline"):
+		look.outline = look.outline.map(func(v: float) -> float: return snappedf(1.0 - (1.0 - v) * 0.16, 0.001))
 
 
 ## 0 to 1: whether a spot is part of the pattern, before anybody decides how much of it there is. p in metres from the computer.
@@ -454,7 +583,7 @@ static func pattern(look: Dictionary, p: Vector2) -> float:
 		match int(w[0]):
 			0: v = cos((p.length() * often + turn) * TAU * 0.5)
 			1: v = cos(p.angle() * roundf(4.0 + often * 16.0) + turn * TAU)
-			2: v = cos(p.rotated(turn * PI).x * often * TAU * 0.5)
+			2: v = cos(p.rotated((turn if look.get("joint", "slabs") != "none" else snappedf(turn, 0.25)) * PI).x * often * TAU * 0.5)
 			3: v = float(absi(hash(Vector2i((p * (0.4 + often)).round()) + Vector2i(roundi(turn * 90.0), 0))) % 200) * 0.01 - 1.0
 			4: v = 1.0 if posmod(floori(p.x * often + 0.01) + floori(p.y * often + 0.01), 2) == 0 else -1.0
 			5: v = cos((absf(p.x) + absf(p.y)) * often * PI + turn * TAU)
@@ -472,6 +601,84 @@ static func _put(out: Array, stage: int, at: Vector3, size: Vector3, color: Colo
 static func _shine(out: Array, look: Dictionary, at: Vector3, size: Vector3, turned: Basis, side: int, phase: float, which := 0) -> void:
 	var color := Color(str(look.light[which % look.light.size()]))
 	_put(out, 5, at, size, color, 0.55 + 0.45 * look.bright, 0.5 + 0.5 * look.bright, turned, side, LIVES + MOVES.find(look.moves) + 0.24 * look.pace, fposmod(phase, 1.0))
+
+
+## What color a floor without seams has somewhere. p in metres from the computer. The pattern goes from the middle on into the ways.
+static func _color_there(look: Dictionary, p: Vector2) -> int:
+	if look.has("print"):
+		var n := int(look.print.n)
+		return 10 + int(look.print.cells[int(pingpong((p.y + END) / (END * 2.0), 1.0) * n * 0.9999) * n + int(pingpong((p.x + END) / (END * 2.0), 1.0) * n * 0.9999)])
+	var much := pattern(look, p) - float(look.much)
+	return 2 if much < 0.0 else (1 if much < 0.14 else 0)
+
+
+## A floor from edge to edge: cells of one color that lie together become one piece. What lies across the edge is cut finer.
+static func _whole_floor(out: Array, look: Dictionary, box: Rect2, inside: Callable, side_of: Callable, off: Vector2, flip := Vector2.ONE) -> void:
+	const N := 8 # cells in one square
+	var colors := {0: Color(str(look.ground[0])), 1: Color(str(look.ground[1])), 2: Color(str(look.accent))}
+	if look.has("print"):
+		for i in 6:
+			colors[10 + i] = Color(str(look.print.colors[i]))
+	var from := Vector2(box.position.x if flip.x > 0.0 else box.end.x, box.position.y if flip.y > 0.0 else box.end.y) # it begins there, so a longer one keeps its pieces
+	for y in ceili(box.size.y / (CELL * N) - 0.01):
+		for x in ceili(box.size.x / (CELL * N) - 0.01):
+			var cells := PackedInt32Array()
+			cells.resize(N * N)
+			cells.fill(-1)
+			for j in N:
+				for i in N:
+					var a := Vector2(x * N + i, y * N + j) * CELL
+					if a.x > box.size.x - 0.05 or a.y > box.size.y - 0.05:
+						continue
+					var p := from + (a + Vector2.ONE * CELL * 0.5) * flip
+					var n := 0
+					for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+						n += int(inside.call(p + q * CELL * 0.48))
+					if n == 4:
+						cells[j * N + i] = _color_there(look, p)
+					elif n > 0:
+						var color: Color = colors[_color_there(look, p)]
+						for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+							if inside.call(p + q * CELL * 0.25):
+								_piece(out, p + q * CELL * 0.25 - off, Vector2.ONE * CELL * 0.5, color, side_of.call(p))
+			for j in N:
+				for i in N:
+					var which := cells[j * N + i]
+					if which < 0:
+						continue
+					var w := 1
+					while i + w < N and cells[j * N + i + w] == which:
+						w += 1
+					var h := 1
+					while j + h < N and range(w).all(func(k: int) -> bool: return cells[(j + h) * N + i + k] == which):
+						h += 1
+					for k in h:
+						for l in w:
+							cells[(j + k) * N + i + l] = -1
+					var a := Vector2(x * N + i, y * N + j) * CELL
+					var b := (a + Vector2(w, h) * CELL).min(box.size)
+					var mid := from + (a + b) * 0.5 * flip
+					_piece(out, mid - off, b - a, colors[which], side_of.call(mid))
+
+
+## What one sees between slabs: earth or mortar, and never a hole.
+static func _grout(out: Array, look: Dictionary, box: Rect2, inside: Callable, side_of: Callable, off: Vector2, flip := Vector2.ONE) -> void:
+	var under := look.duplicate()
+	under.erase("print")
+	under.waves = []
+	var c := Color(str(look.ground[0])).lerp(Color(str(look.ground[1])), 0.5).darkened(0.32).to_html(false)
+	under.ground = [c, c]
+	under.accent = c
+	var made := []
+	_whole_floor(made, under, box, inside, side_of, off, flip)
+	for k: Array in made:
+		k[Blueprint.AT].y = 0.002
+		k[Blueprint.SIZE].y = 0.006
+	out.append_array(made)
+
+
+static func _piece(out: Array, at: Vector2, size: Vector2, color: Color, side: int) -> void:
+	_put(out, 0, Vector3(at.x, 0.007, at.y), Vector3(size.x + 0.004, 0.014, size.y + 0.004), color, 0.78, 0.0, Basis(), side, WHOLE)
 
 
 ## One slab, with its part of the pattern.
@@ -498,16 +705,30 @@ static func blocks(plan: Dictionary) -> Array:
 		_middle(out, look, c - hub)
 	else:
 		var n := 0
-		for r in Streets.runs(plan):
-			n += _way(out, plan, look, r, c, hub, n)
+		if plan.key.begins_with("door"):
+			_path(out, plan, look, c)
+		else:
+			for r in Streets.runs(plan):
+				n += _way(out, plan, look, r, c, hub, n)
+		if plan.key.begins_with("door"): # where they meet, the big one lies on top
+			for k in out:
+				k[Blueprint.AT].y -= 0.003 + 0.001 * (int(plan.key) % 3)
+		var gaps: Array = plan.get("gaps", []).map(func(g: Array) -> Rect2: return Rect2(g[0] - c.x, g[1] - c.y, g[2], g[3]))
+		if not gaps.is_empty(): # nothing grows where a path begins
+			out = out.filter(func(k: Array) -> bool: return k[Blueprint.STAGE] < 6 or not gaps.any(func(g: Rect2) -> bool: return g.has_point(Vector2(k[Blueprint.AT].x, k[Blueprint.AT].z))))
 	if plan.has("belts"):
 		Movers.blocks(out, plan, [Color(str(look.ground[0])), Color(str(look.ground[1])), Color(str(look.stuff)), Color(str(look.accent))])
 	for i in plan.posts.size():
 		var p := Vector2(plan.posts[i][0], plan.posts[i][1]) - c
 		var from := out.size()
 		var kind := int(plan.posts[i][2])
-		if kind >= 20 and kind - 20 < look.figures.size():
-			_figure(out, look, look.figures[kind - 20], p, i)
+		if Plaza.is_one(plan.posts[i][2]):
+			Plaza.blocks(out, look, p, plan.posts[i][2], c - hub, i)
+		elif kind >= 20 and kind - 20 < look.figures.size():
+			if look.figures[kind - 20].has("tall"):
+				Rim.blocks(out, look, look.figures[kind - 20], p, i, roundi((float(plan.posts[i][2]) - kind) * 10.0))
+			else:
+				_figure(out, look, look.figures[kind - 20], p, i)
 		else:
 			post(out, Vector3(p.x, 0, p.y), look, look.posts[posmod(kind - 10, look.posts.size())], i, hash(plan.posts[i]))
 		for k in range(from, out.size()):
@@ -517,15 +738,25 @@ static func blocks(plan: Dictionary) -> Array:
 
 
 static func _middle(out: Array, look: Dictionary, off: Vector2) -> void:
-	var half: float = Halls.LANE.size.x * 0.5
+	var half := road_of(look) * 0.5
+	var walk := walk_of(look)
+	var far := middle_of(look)
 	var in_a_lane := func(p: Vector2) -> bool: return (absf(p.x) < half or absf(p.y) < half) and maxf(absf(p.x), absf(p.y)) < END
-	var shape := func(p: Vector2) -> bool: return p.length() < MIDDLE * outline(look, p.angle())
+	var shape := func(p: Vector2) -> bool: return p.length() < far * outline(look, p.angle())
 	var inside := func(p: Vector2) -> bool: return shape.call(p) or in_a_lane.call(p)
 	var t: float = look.tile
-	if look.lay == "rings":
+	if look.get("joint", "slabs") == "none":
+		_whole_floor(out, look, Rect2(-END, -END, END * 2.0, END * 2.0), func(p: Vector2) -> bool: return p.length() > 1.3 and inside.call(p),
+			func(p: Vector2) -> int: return int(p.length() / 1.7) * 8 + int(fposmod(p.angle(), TAU) / TAU * 8.0), off)
+	else:
+		_grout(out, look, Rect2(-END, -END, END * 2.0, END * 2.0), func(p: Vector2) -> bool: return p.length() > 1.3 and inside.call(p),
+			func(p: Vector2) -> int: return int(p.length() / 1.7) * 8 + int(fposmod(p.angle(), TAU) / TAU * 8.0), off)
+	if look.get("joint", "slabs") == "none":
+		pass
+	elif look.lay == "rings":
 		var r := 1.35 + t * 0.5
 		var ring := 0
-		while r + t * 0.4 < MIDDLE:
+		while r + t * 0.4 < far:
 			var n := maxi(roundi(TAU * r / (t * look.long)), 6)
 			for i in n:
 				var a: float = (i + (0.5 if ring % 2 == 1 else 0.0) * look.shift * 2.0) * TAU / n
@@ -558,46 +789,92 @@ static func _middle(out: Array, look: Dictionary, off: Vector2) -> void:
 				x += long
 				if slab.size.x > 0.15 and slab.size.y > 0.15:
 					_cut(out, look, slab, inside, int(p.length() / 1.7) * 8 + int(fposmod(p.angle(), TAU) / TAU * 8.0), off, 3)
-	if look.edge > 0.3: # its outline, where no way goes out, and both sides of those
-		for i in 4:
-			var d := Blueprint.out_of(i)
-			for s: float in [-1.0, 1.0]:
-				var e := d.orthogonal() * s * half
-				var from := END - 0.85
-				while from > 1.5 and not shape.call(d * from + e):
-					var p := d * (from + 0.425) + e - off
-					_shine(out, look, Vector3(p.x, 0.03, p.y), Vector3(0.87, 0.05, 0.05 + 0.08 * look.edge), Basis(Vector3.UP, -d.angle()), 102, from * 0.06, 0 if s < 0.0 else 1)
-					from -= 0.85
-		var n := 108
-		for i in n:
-			var a := i * TAU / n
-			var p := Vector2.from_angle(a) * MIDDLE * outline(look, a)
-			var q := Vector2.from_angle(a + TAU / n) * MIDDLE * outline(look, a + TAU / n)
-			if in_a_lane.call((p + q) * 0.5):
-				continue
-			var mid := (p + q) * 0.5 - off
+	_ways_out(out, look, off, half, walk, shape)
+	var n := 108
+	for i in n: # its outline, where no way goes out: light, or a curb
+		var a := i * TAU / n
+		var p := Vector2.from_angle(a) * far * outline(look, a)
+		var q := Vector2.from_angle(a + TAU / n) * far * outline(look, a + TAU / n)
+		if in_a_lane.call((p + q) * 0.5):
+			continue
+		var mid := (p + q) * 0.5 - off
+		if look.edge > 0.3:
 			_shine(out, look, Vector3(mid.x, 0.03, mid.y), Vector3(p.distance_to(q) + 0.04, 0.05, 0.07 + 0.07 * look.edge), Basis(Vector3.UP, -(q - p).angle()), 90 + int(i / 9.0), float(i) / n * maxf(roundf(look.corners), 3.0), int(i * look.light.size() / float(n)))
+		else:
+			_put(out, 0, Vector3(mid.x, 0.02, mid.y), Vector3(p.distance_to(q) + 0.04, 0.045, 0.14), Color(str(look.stuff)), 0.8, 0.0, Basis(Vector3.UP, -(q - p).angle()), 90 + int(i / 9.0))
+	Tiny.along(out, look, TAU * far, func(s: float) -> Array:
+		var a := s / far
+		var p := Vector2.from_angle(a) * far * outline(look, a)
+		return [] if in_a_lane.call(p) or in_a_lane.call(p * 1.06) else [p - off, p.normalized()], func(s: float) -> int: return 90 + int(s / far / TAU * 12.0), 7)
+	Tiny.strewn(out, look, func(p: Vector2) -> bool: return shape.call(p * 1.05) and p.length() > 3.0, far, off)
 	if look.seams > 0.3: # rings of light in the ground
 		var r := 3.2
 		var k := 0
-		while r < MIDDLE - 0.6:
-			var n := maxi(roundi(TAU * r / 1.3), 8)
+		while r < far - 0.6:
+			n = maxi(roundi(TAU * r / 1.3), 8)
 			for i in n:
 				var a := i * TAU / n
-				if r < MIDDLE * outline(look, a) - 0.4:
+				if r < far * outline(look, a) - 0.4:
 					var p := Vector2.from_angle(a) * r - off
 					_shine(out, look, Vector3(p.x, 0.022, p.y), Vector3(0.06, 0.02, TAU * r / n * (0.98 if look.seams > 0.7 else 0.55)), Basis(Vector3.UP, -a), 100 + k, r * 0.12, k)
 			r += 6.4 - 3.6 * look.seams
 			k += 1
-	if look.dots > 0.3:
-		var n := maxi(roundi(look.corners), 3) * 2
-		for k in 3:
+	if look.dots > 0.3: # in even rings, the same toward every road
+		n = 16 if look.dots < 0.7 else 24
+		for k in 2:
 			for i in n:
-				var a: float = (i + 0.5 * (k % 2)) * TAU / n - look.turn * TAU / maxf(roundf(look.corners), 3.0)
-				var p := Vector2.from_angle(a) * (4.2 + k * 2.6)
+				var a: float = (i + 0.5) * TAU / n
+				var p := Vector2.from_angle(a) * far * (0.42 + k * 0.3)
 				if inside.call(p):
 					p -= off
-					_shine(out, look, Vector3(p.x, 0.024, p.y), Vector3(0.24, 0.024, 0.24), Basis(Vector3.UP, a), 110 + k, float(i) / n + k * 0.2, i)
+					_shine(out, look, Vector3(p.x, 0.024, p.y), Vector3(0.15, 0.024, 0.3), Basis(Vector3.UP, -a), 110 + k, float(i) / n + k * 0.2, i)
+
+
+## From where the middle ends to where the road begins it's the road already: the same edges, the same sidewalks, the same line, all in one row.
+static func _ways_out(out: Array, look: Dictionary, off: Vector2, half: float, walk: float, shape: Callable) -> void:
+	for i in 4:
+		var d := Blueprint.out_of(i)
+		var turned := Basis(Vector3.UP, -d.angle())
+		var rows := [[0.0, "line"]] if look.line > 0.3 else []
+		for s: float in [-1.0, 1.0]:
+			rows.append([s * half, "edge"])
+			if walk > 0.0:
+				rows.append_array([[s * (half - walk), "curb"], [s * (half - walk * 0.5), "walk"]])
+		for row: Array in rows:
+			var e: Vector2 = d.orthogonal() * float(row[0])
+			var from := 1.5
+			while from < END and shape.call(d * from + e):
+				from += 0.1
+			var long := END - from
+			if long < 0.15:
+				continue
+			var n := maxi(roundi(long / 0.85), 1)
+			for k in n:
+				var a := from + long * k / n
+				var p := d * (a + long / n * 0.5) + e - off
+				var piece := long / n
+				match str(row[1]):
+					"edge": _edge(out, look, p, piece, turned, 102, a * 0.06, 0 if row[0] < 0.0 else 1)
+					"curb": _curb(out, look, p, piece, turned, 102, a * 0.06, 1 if row[0] < 0.0 else 0)
+					"walk": _put(out, 0, Vector3(p.x, 0.012, p.y), Vector3(piece + 0.01, 0.018, walk), walk_color(look), 0.8, 0.0, turned, 101, WHOLE)
+					"line":
+						if look.line > 0.75 or k % 3 == 1:
+							_shine(out, look, Vector3(p.x, 0.024, p.y), Vector3(piece + 0.03, 0.024, 0.05 + 0.08 * look.line), turned, 102, a * 0.06, 2)
+
+
+## The outside of a way, or of what leads there.
+static func _edge(out: Array, look: Dictionary, p: Vector2, long: float, turned: Basis, side: int, phase: float, which: int) -> void:
+	if look.edge > 0.3:
+		_shine(out, look, Vector3(p.x, 0.03, p.y), Vector3(long + 0.03, 0.05, 0.05 + 0.08 * look.edge), turned, side, phase, which)
+	else:
+		_put(out, 0, Vector3(p.x, 0.02, p.y), Vector3(long + 0.03, 0.045, 0.14), Color(str(look.stuff)), 0.8, 0.0, turned, side)
+
+
+## Where the road ends and its sidewalk begins.
+static func _curb(out: Array, look: Dictionary, p: Vector2, long: float, turned: Basis, side: int, phase: float, which: int) -> void:
+	_put(out, 0, Vector3(p.x, 0.024, p.y), Vector3(long + 0.03, 0.05, 0.16), Color(str(look.stuff)), 0.8, 0.0, turned, side)
+	if look.edge > 0.3:
+		_shine(out, look, Vector3(p.x, 0.05, p.y), Vector3(long + 0.03, 0.03, 0.05), turned, side, phase, which)
 
 
 ## A slab that lies across the edge gets cut, twice as fine every time.
@@ -628,21 +905,35 @@ static func _way(out: Array, plan: Dictionary, look: Dictionary, r: Rect2, c: Ve
 	var long := r.size.dot(d.abs())
 	var wide := r.size.dot(e.abs())
 	var start := r.get_center() - d * long * 0.5
-	var big: bool = plan.key.begins_with("long") and plan.get("belts", []).is_empty()
+	var walk: float = walk_of(look) if plan.key.begins_with("long") else 0.0
+	var walks := walk > 0.0
+	var big: bool = plan.key.begins_with("long") and plan.get("belts", []).is_empty() and not walks
 	# It may wind, as far as there is room. Where a belt runs it can't.
-	var own: float = wide * (look.narrow - 0.22 * look.swing if big else 1.0)
+	var own: float = (minf(road_of(look), wide) if look.has("size") else wide * (look.narrow - 0.22 * look.swing)) if big else wide
 	var room := (wide - own) * 0.5
 	var lead := (start - hub).dot(d)
-	var aside := func(s: float) -> float: return room * sin((s + lead) / 20.0 * TAU * look.bends + look.turn * TAU) * smoothstep(0.0, 6.0, s) if big else 0.0
+	var aside := func(s: float) -> float: return room * sin((s + lead) / 34.0 * TAU * clampf(look.bends, 0.5, 1.3) + look.turn * TAU) * smoothstep(0.0, 6.0, s) if big else 0.0
 	var t: float = look.tile
-	var winds: bool = big and look.swing > 0.15 and room > 0.2
+	var winds: bool = big and look.swing > WINDS and room > 0.2
+	var smooth: bool = look.get("joint", "slabs") == "none"
 	var step: float = t if look.long < 1.5 or not big else t * look.long
 	if winds: # short ones, so it doesn't look broken
 		step = 0.85
 	var steps := maxi(ceili(long / step), 1)
 	var across := maxi(roundi(own / t), 1)
 	var turn := -d.angle()
-	for i in steps:
+	if smooth and winds: # the same floor, only that its edges go from side to side
+		var strip := Rect2(start - hub - e * wide * 0.5, Vector2.ZERO).expand(start - hub + e * wide * 0.5 + d * long)
+		_whole_floor(out, look, strip, func(p: Vector2) -> bool: return absf((p + hub - start).dot(e) - aside.call((p + hub - start).dot(d))) < own * 0.5,
+			func(p: Vector2) -> int: return begun + int((p + hub - start).dot(d) / step), c - hub, Vector2(-1.0 if d.x < -0.5 else 1.0, -1.0 if d.y < -0.5 else 1.0))
+	elif smooth:
+		var strip := Rect2(start - hub - e * own * 0.5, Vector2.ZERO).expand(start - hub + e * own * 0.5 + d * long)
+		_whole_floor(out, look, strip, func(_p: Vector2) -> bool: return true, func(p: Vector2) -> int: return begun + int((p + hub - start).dot(d) / step), c - hub, Vector2(-1.0 if d.x < -0.5 else 1.0, -1.0 if d.y < -0.5 else 1.0))
+	else:
+		var strip := Rect2(start - hub - e * wide * 0.5, Vector2.ZERO).expand(start - hub + e * wide * 0.5 + d * long)
+		_grout(out, look, strip, func(p: Vector2) -> bool: return absf((p + hub - start).dot(e) - aside.call((p + hub - start).dot(d))) < own * 0.5,
+			func(p: Vector2) -> int: return begun + int((p + hub - start).dot(d) / step), c - hub, Vector2(-1.0 if d.x < -0.5 else 1.0, -1.0 if d.y < -0.5 else 1.0))
+	for i in steps if not smooth else 0:
 		var a := i * step
 		var b := minf(a + step, long)
 		if b - a < 0.1:
@@ -654,7 +945,7 @@ static func _way(out: Array, plan: Dictionary, look: Dictionary, r: Rect2, c: Ve
 			var lies := turn + (atan2(aside.call(s + 0.3) - aside.call(s - 0.3), 0.6) if winds else 0.0)
 			var p: Vector2 = start + d * s + e * (((k + 0.5) / across - 0.5) * own + aside.call(s))
 			_slab(out, look, p - c, Vector2(b - a + (0.06 if winds else 0.0), own / across), lies, side, c - hub)
-	var pieces := maxi(ceili(long / 1.7), 1)
+	var pieces := maxi(ceili(long / (1.7 if not winds else 0.85)), 1)
 	for i in pieces:
 		var s0 := long * i / pieces
 		var s1 := long * (i + 1) / pieces
@@ -667,20 +958,126 @@ static func _way(out: Array, plan: Dictionary, look: Dictionary, r: Rect2, c: Ve
 		var piece := Vector2(s1 - s0, o1 - o0).length() + 0.03
 		for s: float in [-1.0, 1.0]:
 			var p := mid + e * s * (own * 0.5 + 0.02)
-			if look.edge > 0.3:
-				_shine(out, look, Vector3(p.x, 0.03, p.y), Vector3(piece, 0.05, 0.05 + 0.08 * look.edge), Basis(Vector3.UP, angle), side, phase, 0 if s < 0.0 else 1)
-			else:
-				_put(out, 0, Vector3(p.x, 0.02, p.y), Vector3(piece, 0.045, 0.14), Color(str(look.stuff)), 0.8, 0.0, Basis(Vector3.UP, angle), side)
-		if big and look.line > 0.3 and (look.line > 0.75 or i % 3 == 1):
+			_edge(out, look, p, piece - 0.03, Basis(Vector3.UP, angle), side, phase, 0 if s < 0.0 else 1)
+		if walks:
+			for s: float in [-1.0, 1.0]:
+				_curb(out, look, mid + e * s * (own * 0.5 - walk), piece - 0.03, Basis(Vector3.UP, angle), side, phase, 1 if s < 0.0 else 0)
+				var p := mid + e * s * (own - walk) * 0.5
+				_put(out, 0, Vector3(p.x, 0.012, p.y), Vector3(piece - 0.02, 0.018, walk), walk_color(look), 0.8, 0.0, Basis(Vector3.UP, angle), side, WHOLE)
+		if (big or walks) and look.line > 0.3 and (look.line > 0.75 or i % 3 == 1):
 			_shine(out, look, Vector3(mid.x, 0.024, mid.y), Vector3(piece if look.line > 0.75 else 0.8, 0.024, 0.05 + 0.08 * look.line), Basis(Vector3.UP, angle), side, phase, 2)
 		if look.seams > 0.3 and i % maxi(roundi(5.0 - 4.0 * look.seams), 1) == 0 and i > 0:
 			var p := start + d * s0 + e * o0 - c
-			_shine(out, look, Vector3(p.x, 0.022, p.y), Vector3(0.05, 0.02, own * 0.96), Basis(Vector3.UP, turn), side, phase, i)
+			_shine(out, look, Vector3(p.x, 0.022, p.y), Vector3(0.05, 0.02, own * 0.96 - walk * 2.0), Basis(Vector3.UP, turn), side, phase, i)
 		if look.dots > 0.3 and i % 2 == 0:
 			for s: float in [-1.0, 1.0]:
-				var p := mid + e * s * own * 0.32
+				var p := mid + e * s * (own * 0.32 if not walks else (own * 0.5 - walk) * 0.55)
 				_shine(out, look, Vector3(p.x, 0.024, p.y), Vector3(0.18, 0.022, 0.18), Basis(Vector3.UP, turn + PI * 0.25), side, phase, i)
+	for s: float in [-1.0, 1.0] if plan.key.begins_with("long") else []:
+		Tiny.along(out, look, long, func(at: float) -> Array: return [start + d * at + e * (s * own * 0.5 + aside.call(at)) - c, e * s], func(at: float) -> int: return begun + int(at / long * steps), hash([plan.key, s]))
 	return steps
+
+
+## From the sidewalk to somebody's door: narrower than a road, made of the same, and no two of them alike.
+static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([plan.key, plan.seed])
+	var smooth: bool = look.get("joint", "slabs") == "none"
+	var wild: bool = look.swing > WINDS
+	var could := ["stones", "steps"] if wild else (["ribbon", "diamonds", "planks", "steps"] if smooth else ["planks", "steps", "stones", "diamonds"])
+	var style: String = could[rng.randi() % could.size()]
+	var own: float = [1.7, 2.1, 2.5][rng.randi() % 3]
+	var a := Color(str(look.ground[0]))
+	var b := Color(str(look.ground[1]))
+	var accent := Color(str(look.accent))
+	if absf(a.get_luminance() - b.get_luminance()) < 0.04:
+		b = walk_color(look)
+	var many := rng.randi_range(3, 6)
+	var runs := Streets.runs(plan)
+	var from := Vector2.INF
+	var side := 0
+	for i in runs.size():
+		var r := runs[i]
+		var d := Vector2.RIGHT if r.size.x > r.size.y else Vector2.DOWN
+		if i > 0:
+			d = _leads(runs[i - 1], r)
+		elif plan.has("door"):
+			var to := r.get_center() - Vector2(plan.door[0], plan.door[1])
+			d = Vector2(signf(to.x), 0) if absf(to.x) > absf(to.y) else Vector2(0, signf(to.y))
+		else: # an older one: toward what comes next
+			var next: Vector2 = runs[1].get_center() if runs.size() > 1 else Halls.LANE.get_center()
+			d *= 1.0 if (next - r.get_center()).dot(d) >= 0.0 else -1.0
+		var e := d.orthogonal()
+		var mid := r.get_center()
+		var start := mid - d * r.size.dot(d.abs()) * 0.5
+		var end := mid + d * r.size.dot(d.abs()) * 0.5
+		if i > 0: # where it came around the corner
+			start = from
+		if i + 1 < runs.size():
+			end += d * ((runs[i + 1].get_center() - end).dot(d) + own * 0.5)
+			var next := _leads(r, runs[i + 1])
+			from = end - d * own * 0.5 + next * own * 0.5
+		elif plan.has("meets"): # up to the sidewalk, not under it
+			end += d * (Vector2(plan.meets[0], plan.meets[1]) - end).dot(d)
+		var long := (end - start).dot(d)
+		if long < 0.2:
+			continue
+		var turned := Basis(Vector3.UP, -d.angle())
+		var row: float = {"stones": 0.85, "steps": 1.05, "planks": 0.425, "ribbon": 1.7, "diamonds": 1.275}[style]
+		var n := maxi(roundi(long / row), 1)
+		row = long / n
+		for k in n:
+			var p := start + d * (k + 0.5) * row - c
+			var number := side + k
+			var phase := float(number) * row * 0.06
+			match style:
+				"stones": # two, close together, none quite like the other
+					var cut := rng.randf_range(0.36, 0.64)
+					for half: Array in [[-0.5 + cut * 0.5, cut], [0.5 - (1.0 - cut) * 0.5, 1.0 - cut]]:
+						var q := p + e * float(half[0]) * own + d * rng.randf_range(-0.06, 0.06)
+						var tone := (a if rng.randf() < 0.55 else b).lightened(rng.randf_range(0.0, 0.07))
+						_put(out, 0, Vector3(q.x, 0.012, q.y), Vector3(row * rng.randf_range(0.8, 0.9), 0.024, own * float(half[1]) - rng.randf_range(0.1, 0.2)), tone, 0.8, 0.0, Basis(Vector3.UP, -d.angle() + rng.randf_range(-0.07, 0.07)), number)
+				"steps":
+					_put(out, 0, Vector3(p.x, 0.014, p.y), Vector3(row - 0.2, 0.028, own), a if number % 2 == 0 else b, 0.8, 0.0, turned, number)
+					if look.edge > 0.3: # light in the gaps
+						var q := p + d * row * 0.5
+						_shine(out, look, Vector3(q.x, 0.012, q.y), Vector3(0.06, 0.02, own * 0.92), turned, number, phase, number)
+				"planks":
+					var gap := 0.0 if smooth else 0.05
+					if not smooth: # never a hole
+						_put(out, 0, Vector3(p.x, 0.003, p.y), Vector3(row + 0.004, 0.006, own), a.darkened(0.35), 0.75, 0.0, turned, number, WHOLE)
+					_put(out, 0, Vector3(p.x, 0.008, p.y), Vector3(row - gap + (0.004 if smooth else 0.0), 0.016, own), accent if number % many == 0 else (a if number % 2 == 0 else b), 0.79, 0.0, turned, number, WHOLE if smooth else 0)
+				_:
+					_put(out, 0, Vector3(p.x, 0.007, p.y), Vector3(row + 0.004, 0.014, own), a, 0.79, 0.0, turned, number, WHOLE)
+					if style == "ribbon":
+						for s: float in [-1.0, 1.0]:
+							var q := p + e * s * own * 0.31
+							_put(out, 0, Vector3(q.x, 0.012, q.y), Vector3(row + 0.004, 0.014, own * 0.09), accent, 0.82, 0.0, turned, number, WHOLE)
+					else:
+						_put(out, 0, Vector3(p.x, 0.012, p.y), Vector3(own * 0.36, 0.014, own * 0.36), accent, 0.82, 0.0, Basis(Vector3.UP, -d.angle() + PI * 0.25), number)
+			if style in ["ribbon", "diamonds", "planks"]:
+				for s: float in [-1.0, 1.0]:
+					_edge(out, look, p + e * s * (own * 0.5 + 0.02), row, turned, number, phase, 0 if s < 0.0 else 1)
+			if look.dots > 0.3 and k % maxi(roundi(1.7 / row), 1) == 0 and style != "steps":
+				for s: float in [-1.0, 1.0]:
+					var q := p + e * s * own * 0.42
+					_shine(out, look, Vector3(q.x, 0.024, q.y), Vector3(0.14, 0.02, 0.14), turned, number, phase, number)
+		if i == 0: # right before the door: a bit wider, something to stand on while one knocks
+			var q := start + d * 0.42 - c
+			_put(out, 0, Vector3(q.x, 0.018, q.y), Vector3(0.84, 0.032, minf(own + 0.7, 3.2)), accent.lerp(a, 0.35), 0.82, 0.0, turned, 0)
+		var begun := side
+		for s: float in [-1.0, 1.0]:
+			Tiny.along(out, look, long, func(at: float) -> Array: return [start + d * at + e * s * own * 0.5 - c, e * s] if at > 1.0 else [], func(at: float) -> int: return begun + int(at / long * n), hash([plan.key, i, s]))
+		side += n
+
+
+## Which way it goes from one stretch to the next: they touch on one side.
+static func _leads(a: Rect2, b: Rect2) -> Vector2:
+	if b.position.x > a.end.x - 0.1:
+		return Vector2.RIGHT
+	if b.end.x < a.position.x + 0.1:
+		return Vector2.LEFT
+	return Vector2.DOWN if b.position.y > a.end.y - 0.1 else Vector2.UP
 
 
 ## Something that stands there. From a palm to a street lamp it's the same few steps: up, and then out.
@@ -808,32 +1205,6 @@ static func figure_from(recipe: Dictionary, name: String) -> Dictionary:
 
 # --- Where things stand -----------------------------------------------------------------------------------
 
-## In the middle: the same in every direction, and never in a way.
-static func posts_in_the_middle(world: World, look: Dictionary, rng: RandomNumberGenerator) -> Array:
-	var out := []
-	var hub := Halls.LANE.get_center()
-	var n: int = clampi(roundi(look.corners), 4, 8) if look.corners >= 2.0 else [4, 8, 6][rng.randi() % 3]
-	var used: Array[Vector2] = []
-	var rows := []
-	for i in mini(look.posts.size(), 3 if look.figures.is_empty() else 1):
-		rows.append(10 + i)
-	for i in look.figures.size():
-		rows.append(20 + i)
-	rows = rows.slice(0, 4)
-	for k in rows.size():
-		var r: float = [9.6, 6.6, 11.0, 8.2][k]
-		var many: int = mini(n, 4) if rows[k] >= 20 else n
-		for i in many:
-			var a: float = (i + 0.5) * TAU / many + (0.32 * (1.0 if i % 2 == 0 else -1.0) if k % 2 == 1 else 0.0)
-			var p := Vector2.from_angle(a) * minf(r, MIDDLE * outline(look, a) - 0.5)
-			if p.length() < 4.6 or minf(absf(p.x), absf(p.y)) < Halls.LANE.size.x * 0.5 + 0.55 or used.any(func(u: Vector2) -> bool: return u.distance_to(p) < 1.9):
-				continue
-			if world.ground.is_free(Rect2(hub + p, Vector2.ZERO).grow(0.5), 1.0):
-				used.append(p)
-				out.append([snappedf(hub.x + p.x, 0.01), snappedf(hub.y + p.y, 0.01), float(rows[k])])
-	return out
-
-
 ## Beside a way it's this one now. i counts along it.
 static func post_for(look: Dictionary, i: int, rng: RandomNumberGenerator) -> float:
 	if not look.figures.is_empty() and i % 2 == 1:
@@ -846,4 +1217,4 @@ static func post_for(look: Dictionary, i: int, rng: RandomNumberGenerator) -> fl
 
 
 static func wide_of(look: Dictionary, kind: float) -> float:
-	return 0.52 if kind >= 20.0 else clampf(look.posts[posmod(int(kind) - 10, look.posts.size())].thick * 0.6, 0.17, 0.42)
+	return Rim.half_of(look.figures[mini(int(kind) - 20, look.figures.size() - 1)]) if kind >= 20.0 and not look.figures.is_empty() else clampf(look.posts[posmod(int(kind) - 10, look.posts.size())].thick * 0.6, 0.17, 0.42)

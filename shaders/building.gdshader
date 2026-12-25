@@ -8,6 +8,9 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 instance uniform float ghost = 0.0;  // 1 is only an idea
 
+uniform vec3 set_of_colors[6]; // what the light goes through when somebody chose the colors, see WayLook.paint
+uniform int set_many = 0;
+
 instance uniform float grand = 0.0;  // so big that one still sees it from the other end of the city
 
 varying vec3 local_pos;
@@ -18,6 +21,16 @@ varying vec3 world_pos;
 varying float view_dist;
 varying flat vec4 about; // shade, lamp, cover, seed
 varying flat vec3 tint;
+
+// From one chosen color to the next, and round again. Nothing in between that nobody asked for, or hardly.
+vec3 through_the_set(float at) {
+	if (set_many < 1) {
+		return turn_hue(vec3(1.0, 0.16, 0.3), at * TAU);
+	}
+	float x = fract(at) * float(set_many);
+	int i = int(x);
+	return mix(set_of_colors[i % 6], set_of_colors[(i + 1) % max(set_many, 1)], smoothstep(0.3, 0.9, fract(x)));
+}
 
 void vertex() {
 	if (INSTANCE_CUSTOM.z > 3.5 && INSTANCE_CUSTOM.z < 9.5) {
@@ -50,14 +63,20 @@ void fragment() {
 	light *= mix(0.82, 1.0, smoothstep(0.0, 0.9, world_pos.y));
 	light += grand * 0.1 * dot(n, vec3(-0.55, 0.0, 0.83)); // its sides are as different as day and evening, so one sees its shape
 	vec3 col = tint * mix(0.5, 1.12, about.x);
-	col = turn_hue(col, (hash12(vec2(about.w, 3.0)) - 0.5) * 0.16) * (0.965 + 0.07 * hash12(vec2(about.w, 9.0)));
+	bool whole = about.z > 0.4 && about.z < 0.6; // part of one big surface: nobody may see where one piece ends
+	if (!whole) {
+		col = turn_hue(col, (hash12(vec2(about.w, 3.0)) - 0.5) * 0.16) * (0.965 + 0.07 * hash12(vec2(about.w, 9.0)));
+	}
+	float shines = about.y;
 	if (about.z > 9.5) {
 		// Light that lives: still, breathing, running along, all the colors, or like fire. See way_look.gd.
 		float how = floor(about.z + 0.004) - 10.0;
 		float pace = 0.15 + fract(about.z + 0.004) * 4.0;
 		float on = 1.0;
 		col = tint;
-		if (how > 3.5) {
+		if (how > 4.5) {
+			col = through_the_set(about.w + TIME * pace * 0.12);
+		} else if (how > 3.5) {
 			float beat = TIME * (3.0 + pace * 6.0) + about.w * 57.0;
 			on = 0.6 + 0.4 * mix(hash12(vec2(floor(beat), about.w)), hash12(vec2(floor(beat) + 1.0, about.w)), smoothstep(0.0, 1.0, fract(beat)));
 		} else if (how > 2.5) {
@@ -71,7 +90,17 @@ void fragment() {
 		col *= on * mix(0.6, 1.1, about.x) * mix(1.0, light, 0.45);
 		about_lamp = 2.4 * about.y * on;
 	} else if (about.z > 2.5 && about.z < 3.5) {
-		// A floor that moves: slats, and arrows that say which way.
+		// A floor that moves: slats, and arrows that say which way. Their color comes along as a number, see movers.gd
+		shines = 0.0;
+		vec3 points = about.y < 0.01 ? vec3(1.0, 0.86, 0.62) : turn_hue(vec3(1.0, 0.24, 0.34), about.y * TAU);
+		if (about.z > 3.3) {
+			points = through_the_set(dot(world_pos.xz, vec2(0.06)) + TIME * 0.06);
+		} else if (about.z > 3.1) {
+			points = turn_hue(vec3(1.0, 0.16, 0.3), (dot(world_pos.xz, vec2(0.06)) + TIME * 0.06) * TAU);
+		}
+		if (dot(tint, vec3(0.3, 0.6, 0.1)) > 0.55) {
+			points *= 0.5;
+		}
 		col *= light;
 		if (a.y > 0.5) {
 			float many = max(floor(half_size.z * 2.0 / 0.85 + 0.5), 1.0);
@@ -83,7 +112,7 @@ void fragment() {
 			float arrow = abs(fract(along + across * 0.42) - 0.5);
 			float soft = fwidth(along) + 0.02;
 			float on = (1.0 - smoothstep(0.1, 0.1 + soft, arrow)) * (1.0 - smoothstep(0.6, 0.66, across)) * smoothstep(0.7, 0.2, soft);
-			col = mix(col, vec3(1.0, 0.86, 0.62), on * 0.62);
+			col = mix(col, points, on * 0.78);
 			about_lamp = on * 0.6;
 		}
 	} else if (about.z > 1.5 && about.z < 2.5) {
@@ -111,8 +140,8 @@ void fragment() {
 	}
 	vec3 to_edge = half_size - abs(local_pos) + step(0.5, a) * 100.0;
 	float d = min(to_edge.x, min(to_edge.y, to_edge.z));
-	float line = 1.0 - smoothstep(0.006, 0.02 + fwidth(d), d);
-	col = mix(col, vec3(0.85, 0.88, 1.0), line * 0.13 * smoothstep(16.0, 3.0, view_dist) * (1.0 - about.y));
+	float line = whole ? 0.0 : 1.0 - smoothstep(0.006, 0.02 + fwidth(d), d);
+	col = mix(col, vec3(0.85, 0.88, 1.0), line * 0.13 * smoothstep(16.0, 3.0, view_dist) * (1.0 - shines));
 	if (ghost > 0.0) {
 		// Only the edges, and a flicker.
 		float there = 0.5 + 0.5 * sin(shift_time * (0.7 + hash12(vec2(about.w, 1.0))) + about.w);
@@ -129,7 +158,7 @@ void fragment() {
 	} else {
 		// What is that big stands in the haze like a mountain, and its lamps shine through.
 		float gone = mix(haze(view_dist), smoothstep(25.0, 210.0, view_dist) * 0.72 * (1.0 - clear_air), grand);
-		gone *= 1.0 - 0.6 * grand * max(about.y, about_lamp);
-		ALBEDO = mix(to_linear(col) * (1.0 + max(about.y, about_lamp) * 0.25), BACKDROP, gone);
+		gone *= 1.0 - 0.6 * grand * max(shines, about_lamp);
+		ALBEDO = mix(to_linear(col) * (1.0 + max(shines, about_lamp) * 0.25), BACKDROP, gone);
 	}
 }

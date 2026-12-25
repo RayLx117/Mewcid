@@ -18,7 +18,7 @@ static var why_not := ""        # why the last one didn't work, in the cat's wor
 # --- 3D models ------------------------------------------------------------------------------
 
 ## bytes: the file. colors: six to use if it has none of its own.
-static func from_model(bytes: PackedByteArray, name: String, colors: Array) -> Dictionary:
+static func from_model(bytes: PackedByteArray, name: String, colors: Array, finely := true) -> Dictionary:
 	why_not = ""
 	var soup := triangles_of(bytes)
 	if soup.is_empty() or soup.points.size() < 12:
@@ -43,14 +43,20 @@ static func _broadside(points: PackedVector3Array) -> PackedVector3Array:
 static func triangles_of(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 84:
 		return {}
+	if ShapeFiles.is_box(bytes):
+		var box := ShapeFiles.opened(bytes)
+		return box.triangles() if box else {}
 	if bytes.decode_u32(0) == 0x46546C67:
 		return _glb(bytes)
 	if bytes.size() >= 84 + 50 * bytes.decode_u32(80) and bytes.decode_u32(80) > 0 and bytes.decode_u32(80) < 20000000:
 		return _stl(bytes)
-	var head := bytes.slice(0, 400).get_string_from_ascii()
+	var head := bytes.slice(0, 4000).get_string_from_ascii()
+	for row: Array in [["<COLLADA", "it.dae"], ["Kaydara FBX", "it.fbx"], ["\"asset\"", "it.gltf"]]:
+		if head.contains(row[0]):
+			return ShapeFiles.opened(ShapeFiles.parcel(row[1], {row[1]: bytes})).triangles()
 	if head.strip_edges().begins_with("solid"):
 		return _stl_text(bytes.get_string_from_ascii())
-	if head.contains("v "):
+	if head.contains("\nv ") or head.begins_with("v "):
 		return _obj(bytes.get_string_from_ascii())
 	return {}
 
@@ -118,7 +124,13 @@ static func _glb(bytes: PackedByteArray) -> Dictionary:
 		elif kind == 0x004E4942 and data.is_empty():
 			data = bytes.slice(at + 8, at + 8 + length)
 		at += 8 + length
-	if not plan is Dictionary or data.is_empty():
+	if not plan is Dictionary:
+		return {}
+	return _scene(plan, data)
+
+
+static func _scene(plan: Dictionary, data: PackedByteArray) -> Dictionary:
+	if data.is_empty():
 		return {}
 	for needed: Variant in plan.get("extensionsRequired", []) if plan.get("extensionsRequired") is Array else []:
 		if str(needed).contains("draco") or str(needed).contains("meshopt"):
@@ -506,12 +518,26 @@ static func _count_of(plan: Dictionary, index: Variant) -> float:
 # --- Into cubes -----------------------------------------------------------------------------
 
 ## skin: where every corner lies on which picture, for models that have some (see _glb).
-static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array, skin := {}) -> Dictionary:
+static func from_triangles(points: PackedVector3Array, tints: PackedColorArray, name: String, colors: Array, skin := {}, finely := true) -> Dictionary:
 	var sums := _without_plate(points, tints, skin)
 	if sums.is_empty():
 		why_not = "There was nothing in it."
 		return {}
-	return _finished(sums.cells, name, colors)
+	var out := _finished(sums.cells, name, colors)
+	if not out.is_empty() and finely: # it gets a fine skin, too, see fine_skin.gd
+		var small := _cubes_of(points, tints, skin, sums.get("above", -INF), Vector2(WIDE, TALL) * FineSkin.TIMES)
+		if not small.is_empty():
+			_wears(out, small.cells, FineSkin.TIMES)
+	return out
+
+
+## The same thing a lot finer, for whoever looks at it. sums as _cubes_of gives them.
+static func _wears(recipe: Dictionary, sums: Dictionary, times: int) -> void:
+	_drop_loose(sums)
+	for c: Vector3i in sums:
+		var t: Color = sums[c][0] / sums[c][1]
+		sums[c] = t if t.a <= 0.0 else Color(t.r, t.g, t.b)
+	FineSkin.remember(FineSkin.key_of(recipe), FineSkin.cut(sums, times, Design.unpacked(recipe.cubes), recipe.colors))
 
 
 static func _without_plate(points: PackedVector3Array, tints: PackedColorArray, skin: Dictionary) -> Dictionary:
@@ -549,9 +575,26 @@ static func fine(bytes: PackedByteArray, colors: Array, long: int, most: int) ->
 		if many <= most and painted.cells.size() < Monument.CUBES:
 			var out := _on_the_ground(painted.cells, painted.colors)
 			out.flies = flies
+			out.skin = out.cubes.md5_text()
+			var shape := out.duplicate()
+			FineSkin.later(out.skin, func() -> Dictionary:
+				var again := triangles_of(bytes)
+				if again.is_empty():
+					return {}
+				var small := _cubes_of(_broadside(again.points), again.colors, again, above, Vector2.ONE * FineSkin.LONG)
+				return _skin_of(small.cells, shape) if not small.is_empty() else {})
 			return out
 		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
 	return {}
+
+
+static func _skin_of(sums: Dictionary, shape: Dictionary) -> Dictionary:
+	sums = _off_the_ground(sums)
+	_drop_loose(sums)
+	for c: Vector3i in sums:
+		var t: Color = sums[c][0] / sums[c][1]
+		sums[c] = t if t.a <= 0.0 else Color(t.r, t.g, t.b)
+	return FineSkin.cut_huge(sums, shape)
 
 
 static func _on_the_ground(cells: Dictionary, colors: Array) -> Dictionary:
@@ -577,7 +620,14 @@ static func fine_picture(picture: Image, long: int, most: int) -> Dictionary:
 		var painted := _painted(_only_outside(sums), [])
 		var many := Monument.rows(painted.cells).size()
 		if many <= most and painted.cells.size() < Monument.CUBES:
-			return _on_the_ground(painted.cells, painted.colors)
+			var out := _on_the_ground(painted.cells, painted.colors)
+			out.skin = out.cubes.md5_text()
+			var shape := out.duplicate()
+			var from := picture.duplicate() as Image
+			FineSkin.later(out.skin, func() -> Dictionary:
+				var small := _blown_up(from, 46 * 6, WIDE * 6, TALL * 6, 7.0 * 6, true)
+				return _skin_of(small, shape) if not small.is_empty() else {})
+			return out
 		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
 	return {}
 
@@ -662,7 +712,10 @@ static func coarser(shape: Dictionary, step: int) -> Dictionary:
 			if votes[p][i] > votes[p][most]:
 				most = i
 		out[p] = most
-	return _on_the_ground(out, shape.colors)
+	var less := _on_the_ground(out, shape.colors)
+	if shape.has("skin"):
+		less.skin = shape.skin
+	return less
 
 
 ## What air from outside gets to. What is in there, floors, engines and all, nobody would see.
@@ -823,8 +876,10 @@ static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin:
 	var middle := box.position + Vector3(box.size.x * 0.5, 0.0, box.size.z * 0.5)
 	# Flat ones, like maps, get their bumps made bigger. Otherwise there's nothing to see.
 	var by := Vector3.ONE / longest
-	if box.size.y > 0.0 and box.size.y * by.y < 6.0 and box.size.y < minf(box.size.x, box.size.z) * 0.3:
-		by.y = 6.0 / box.size.y
+	var least := 6.0 * room.y / TALL
+	if box.size.y > 0.0 and box.size.y * by.y < least and box.size.y < minf(box.size.x, box.size.z) * 0.3:
+		by.y = least / box.size.y
+	var most_steps := maxi(80 if room.x < 30.0 else 180, ceili(maxf(room.x, room.y) / 0.58))
 	var which: PackedInt32Array = skin.get("which", PackedInt32Array())
 	var spots: PackedVector2Array = skin.get("spots", PackedVector2Array())
 	var sums := {}
@@ -842,11 +897,11 @@ static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin:
 			holes = skin.looks[which[i / 3]].holes
 		var along := ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.6)
 		var across := ceili(b.distance_to(c) / 0.6)
-		along = clampi(along, 1, 80 if room.x < 30.0 else 180)
+		along = clampi(along, 1, most_steps)
 		for u in along + 1:
 			var one := a.lerp(b, float(u) / along)
 			var two := a.lerp(c, float(u) / along)
-			var steps := clampi(ceili(across * float(u) / along), 0, 80 if room.x < 30.0 else 180)
+			var steps := clampi(ceili(across * float(u) / along), 0, most_steps)
 			for v in steps + 1:
 				var at := one.lerp(two, float(v) / maxf(steps, 1.0))
 				if at.y < -0.5:
@@ -1002,11 +1057,17 @@ static func _fill_inside(cells: Dictionary) -> void:
 ## A picture of a thing, blown up like a cushion. It has to stand clear of what's behind it.
 static func from_picture(picture: Image, name: String) -> Dictionary:
 	var sums := _blown_up(picture, 46, WIDE, TALL, 7.0)
-	return _finished(sums, name, []) if not sums.is_empty() else {}
+	var out := _finished(sums, name, []) if not sums.is_empty() else {}
+	if not out.is_empty():
+		var k := FineSkin.TIMES
+		var small := _blown_up(picture, 46 * k, WIDE * k, TALL * k, 7.0 * k, true)
+		if not small.is_empty():
+			_wears(out, small, k)
+	return out
 
 
 ## pixels: how many of the picture's it looks at, along its longer side. room: how many cubes there are across and up. fat: half as deep at most.
-static func _blown_up(picture: Image, pixels: int, room_x: int, room_y: int, fat: float) -> Dictionary:
+static func _blown_up(picture: Image, pixels: int, room_x: int, room_y: int, fat: float, hollow := false) -> Dictionary:
 	why_not = "I can't tell what's the thing and what's behind it."
 	if picture == null or picture.get_width() < 24 or picture.get_height() < 24:
 		return {}
@@ -1076,6 +1137,8 @@ static func _blown_up(picture: Image, pixels: int, room_x: int, room_y: int, fat
 			var tint := small.get_pixel(p.x, p.y)
 			tint.a = 1.0
 			for z in range(-thick, thick + 1):
+				if hollow and absi(z) < thick - 5 and d >= 4.0: # nobody ever sees that
+					continue
 				# Mirrored, because it is looked at from its front, which is -z.
 				sums[Vector3i(int(size.x / by * 0.5) - x, int(size.y / by) - y, z)] = [tint, 1]
 	return sums

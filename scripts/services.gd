@@ -40,6 +40,15 @@ const LINES := {
 	"sketch_page": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24&cursor={1}", 14.0],
 	"museum": ["https://3d-api.si.edu/api/v1.0/content/file/search?q={0}&file_type=glb&usage=Download3D&rows=80", 30.0],
 	"sketch_liked": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24&sort_by=-likeCount", 14.0],
+	"sketch_built": ["https://api.sketchfab.com/v3/search?q={0}&type=models&downloadable=true&count=24&categories=architecture", 14.0],
+	"fuel": ["https://fuel.gazebosim.org/1.0/models?q={0}&per_page=40", 30.0],
+	"kit": ["https://www.blenderkit.com/api/v1/search/?query={0}+asset_type:model+is_free:true&page_size=30", 30.0],
+	"haven": ["https://api.polyhaven.com/assets?type=models", 30.0],
+	"oga": ["https://opengameart.org/art-search-advanced?keys={0}&field_art_type_tid%5B%5D=10", 30.0],
+	"scans": ["https://threedscans.com/wp-json/wp/v2/posts?search={0}&per_page=20&_fields=id,link,title", 30.0],
+	"zenodo": ["https://zenodo.org/api/records?q={0}&file_type=glb&size=20&sort=bestmatch", 30.0],
+	"osm3d": ["https://3dmr.eu/api/search/title/{0}", 30.0],
+	"osm3d_one": ["https://3dmr.eu/api/info/{0}", 30.0],
 	"there": ["https://huggingface.co/api/datasets/allenai/objaverse/paths-info/main", 30.0],
 	"roll_drawer": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=categorymembers&cmprop=title&cmtype=page%7Csubcat&cmlimit=400&cmtitle=Category:{0}&cmstartsortkeyprefix={1}", 7.0],
 	"roll_known": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&sites=enwiki&props=descriptions%7Csitelinks&languages=en&titles={0}", 7.0],
@@ -60,6 +69,9 @@ const FILES := [
 	ModelHunt.STORE,
 	Web.LISTS,
 	"https://3d-api.si.edu/content/document/",
+	ModelSites.ZENODO,
+	ModelSites.OSM,
+	ModelSites.AMAZON,
 ]
 const FREE := "(?i)^(?!.*\\b(?:nc|nd|noncommercial|noderiv\\w*)\\b)(cc0|public domain|pd|cc[ -]by([ -]sa)?([ -][\\d.]+)?|by|by-sa|pdm|no restrictions)"
 
@@ -130,7 +142,7 @@ func ask_file(address: String, done: Callable) -> void:
 		return
 	if pretend:
 		done.call(pretended["file"].call(address) if pretended.has("file") else PackedByteArray())
-	elif not FILES.any(func(f: String) -> bool: return address.begins_with(f)) or address.uri_decode().contains("..") or not Web._is_plain(address):
+	elif not (ModelSites.is_one(address) or FILES.any(func(f: String) -> bool: return address.begins_with(f))) or address.uri_decode().contains("..") or not Web._is_plain(address):
 		done.call(PackedByteArray())
 	else:
 		_waiting.append(["file", address, done])
@@ -147,6 +159,9 @@ func fetch_picked(address: String, done: Callable) -> void:
 		return
 	if web and not web.on:
 		done.call(PackedByteArray())
+		return
+	if ModelSites.is_one(address):
+		done.call(await ModelSites.bring(self, address))
 		return
 	if _picking == null:
 		_picking = HTTPRequest.new()
@@ -248,6 +263,8 @@ func _fetch(need: String, about: String, done: Callable) -> void:
 	var found := {}
 	if need == "news":
 		found = news_from(body)
+	elif need == "oga":
+		found = ModelSites.from_page(body.get_string_from_utf8())
 	elif not body.is_empty():
 		found = read(need, parse(body.get_string_from_utf8()))
 	if days > 0.0 and not found.is_empty():
@@ -286,7 +303,7 @@ func _read_number(address: String, label: String) -> Dictionary:
 func _fetch_file(address: String, done: Callable) -> void:
 	var bytes := _kept(address, KEEP_DAYS)
 	if bytes.is_empty():
-		bytes = await _bring(address, "*/*")
+		bytes = await _bring(address, "*/*") if not ModelSites.is_one(address) else await ModelSites.bring(self, address)
 		if not bytes.is_empty():
 			_keep(address, bytes)
 	_give(done, bytes)
@@ -401,6 +418,8 @@ static func read(need: String, said: Variant) -> Dictionary:
 	var out := {}
 	if need.begins_with("roll_"):
 		return Roller.read(need, said)
+	if need in ["fuel", "kit", "haven", "scans", "zenodo", "osm3d", "osm3d_one"]:
+		return ModelSites.read(need, said)
 	match need:
 		"article": # what an encyclopedia says about it, only the words
 			for p: Dictionary in _list(_dict(said, "query"), "pages"):
@@ -485,7 +504,7 @@ static func read(need: String, said: Variant) -> Dictionary:
 					all.append(one)
 			all = all.filter(func(s: Dictionary) -> bool: return not s.is_empty())
 			return {"models": all} if not all.is_empty() else {}
-		"sketch", "sketch_liked", "sketch_page":
+		"sketch", "sketch_liked", "sketch_page", "sketch_built":
 			var all := []
 			for m in _list(said, "results"):
 				var whose := words(_dict(m, "user").get("displayName", _dict(m, "user").get("username")), 50)

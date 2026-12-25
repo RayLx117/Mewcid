@@ -7,9 +7,9 @@ extends RefCounted
 ##    big ones, with its middle at 0 and its door towards +y}
 
 const KINDS := ["thing", "giant", "house", "copy", "building"]
-const SIZES := {"picture": [0.7, 1.0, 1.45], "giant": [4.0, 8.0, 15.0], "house": [7, 9, 11], "statue": [3.0, 7.0, 15.0, 30.0], "building": [0.72, 1.1, 1.6]}
-const WIDEST := 30.0             # metres, a statue
-const HIGHEST := 44.0
+const SIZES := {"picture": [0.7, 1.0, 1.45], "giant": [4.0, 8.0, 15.0], "house": [7, 9, 11], "statue": [3.0, 7.0, 15.0, 30.0, 60.0, 120.0], "building": [0.72, 1.1, 1.6]}
+const WIDEST := 120.0            # metres, a statue
+const HIGHEST := 134.0
 const PAPER := Color("2f5aa8")
 const LINE := Color("dcebff")
 const FRESH := {"type": "plan", "at": [0.0, 0.0], "turn": 0, "care": 1.0, "fondness": 0.5, "placed": 0, "by": "you"}
@@ -106,6 +106,10 @@ static func statue(fine: Dictionary, name: String, big: float, more := {}) -> Di
 	var around := 1.0 if kind == 0 else 1.18
 	var work := {"form": "statue", "alone": true, "real": true, "tall": snappedf(minf(size.y * by + under, HIGHEST), 0.01), "steps": 1, "bowls": 1, "jets": 0, "matter": more.get("matter", "as it is"), "way": {}, "of": called(name), "base": kind,
 		"cubes": fine.cubes if quarter == 0 else _turned(fine.cubes, quarter), "colors": fine.colors.duplicate(), "spread": [snappedf(size.x * by * around * 0.5, 0.01), snappedf(size.z * by * around * 0.5, 0.01)]}
+	if FineSkin.is_key(fine.get("skin")):
+		work.skin = fine.skin
+		work.turned = quarter
+	work.much = clampi(more.get("detail", 2), 0, 2)
 	var sheet := of_work(work, name, fine.colors)
 	return sheet if is_sound(sheet) else {}
 
