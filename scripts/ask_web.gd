@@ -116,6 +116,29 @@ func look_up(words: String, done: Callable) -> void:
 	_page.open(Web.ask_address(words.left(150), "asks"))
 
 
+## A longer question, and all of what the page that answers writes: done gets it as it is, or "".
+func explain(words: String, done: Callable) -> void:
+	if is_busy() or not is_there():
+		done.call("")
+		return
+	asked += 1
+	if pretend.is_valid():
+		done.call(str(pretend.call(words)))
+		return
+	_page = _web.sit("asks", -2)
+	if _page == null:
+		done.call("")
+		return
+	if not _page.arrived.is_connected(_sees):
+		_page.arrived.connect(_sees)
+		_page.lost.connect(_is_lost)
+	_idle = 0.0
+	_look = 1.2
+	_now = {"done": done, "said": words, "question": words, "since": Time.get_ticks_msec(), "way": "explains", "words": "", "again": 0, "facts": true}
+	SurfLog.say("asks", "EXPLAINS", words)
+	_page.open(Web.answers_address(words))
+
+
 func _took() -> float:
 	return (Time.get_ticks_msec() - _now.since) * 0.001
 

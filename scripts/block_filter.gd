@@ -11,6 +11,7 @@ const LAYER_PAINT := 2
 const LAYER_WHITE := 4
 const LAYER_EYES := 8
 const LAYER_REFLECTION := 16
+const LAYER_PORTRAIT := 512       # nothing is on it, but cameras that take pictures say so with it, see portrait.gd
 
 const ATLAS_SIZE := 1024
 const MAX_THINGS := 62 # ids are 6 bits; 0 is nothing and 63 is the environment

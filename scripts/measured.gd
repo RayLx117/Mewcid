@@ -267,6 +267,11 @@ static func _opened(survey: Dictionary, size: int) -> Dictionary:
 		unit = minf(LONG[size] * 1.2 / box.y, WIDEST / maxf(box.x, box.z))
 	unit = maxf(unit, 5.0 / maxf(minf(box.x, box.z), 1.0)) if size < 3 else unit
 	unit = snappedf(minf(unit, minf(WIDEST / maxf(box.x, box.z), HIGHEST / box.y)), 0.0001)
+	if survey.get("hollow", false): # it has rooms, see walk_in.gd
+		var found := WalkIn.opened(cells, unit)
+		if found.is_empty():
+			return {}
+		return {"from": "model", "hollow": true, "rooms": found.rooms, "cubes": Design.packed(found.cells), "unit": unit, "colors": survey.colors.duplicate(), "paint": survey.colors.duplicate(), "door": [found.door.x * unit, found.door.y * unit]}
 	_without_floor(cells, unit)
 	# The way in: where the front of it is nearest and in the middle.
 	var front := {}
@@ -966,11 +971,72 @@ static func _cubes(out: Array, plan: Dictionary, c: Array) -> void:
 	var top := 1
 	for k: Vector3i in cells:
 		top = maxi(top, k.y)
+	if s.get("hollow", false):
+		var long: float = GRAIN[int(plan.grain)]
+		for r: Array in _in_blocks(cells, maxi(roundi(long * 1.5 / u), 1), maxi(roundi(long * 0.6 / u), 1)):
+			var size := Vector3(r[1]) * u
+			var at := (Vector3(r[0]) + Vector3(r[1]) * 0.5) * u + off
+			if r[0].y == 0 and r[3]: # what one walks on
+				size.y = 0.07
+				at.y = 0.035
+			var luck := (hash(r[0]) % 100) / 100.0
+			Grown._put(out, 2 if r[0].y < top * 0.7 else 5, at, size, Basis(), paint[r[2] % paint.size()], 0.72 + 0.14 * r[0].y / top + 0.07 * luck, 0.04)
+		_frame(out, Vector2(plan.door[0], plan.door[1]), Vector2.LEFT, HEAD + 1.0, c)
+		return
 	for r: Array in Monument.rows(cells):
 		var at := Vector3(r[0].x + r[1] * 0.5, r[0].y + 0.5, r[0].z + 0.5) * u + off
 		var luck := (hash(r[0]) % 100) / 100.0
 		Grown._put(out, 2 if r[0].y < top * 0.7 else 5, at, Vector3(u * r[1], u, u), Basis(), paint[r[2] % paint.size()], 0.72 + 0.14 * r[0].y / top + 0.05 * luck, 0.04)
 	_frame(out, Vector2(plan.door[0], plan.door[1]), Vector2.LEFT, HEAD + 1.0, c)
+
+
+## The same cells in as few blocks as it goes, big ones in the middle of a wall and small ones where something ends: [first cell, how many
+## each way, color, is it only floor]. long: the most along the ground, high: the most upwards.
+static func _in_blocks(cells: Dictionary, long: int, high: int) -> Array:
+	var out := []
+	var left := cells.duplicate()
+	var keys: Array = cells.keys()
+	keys.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.y < b.y if a.y != b.y else (a.z < b.z if a.z != b.z else a.x < b.x))
+	var is_flat := func(c: Vector3i) -> bool: return c.y == 0 and not cells.has(c + Vector3i.UP)
+	for c: Vector3i in keys:
+		if not left.has(c):
+			continue
+		var color: int = cells[c]
+		var flat: bool = is_flat.call(c)
+		var size := Vector3i.ONE
+		var row := posmod(c.y / maxi(high, 1), 2) # like bricks, every other row begins with a half one
+		for axis: int in ([0, 2] if left.get(c + Vector3i.RIGHT, -1) == color else [2, 0]) + [1]:
+			if axis == 1 and flat:
+				continue
+			var most := long if axis != 1 else high
+			if axis != 1 and size.x * size.z == 1 and row == 1 and not left.has(c - (Vector3i.RIGHT if axis == 0 else Vector3i.BACK)) and not cells.has(c - (Vector3i.RIGHT if axis == 0 else Vector3i.BACK)):
+				most = maxi(long / 2, 1)
+			while size[axis] < most:
+				var face := size
+				face[axis] = 1
+				var from := c
+				from[axis] += size[axis]
+				var fits := true
+				for x in face.x:
+					for y in face.y:
+						for z in face.z:
+							var q := from + Vector3i(x, y, z)
+							if left.get(q, -1) != color or is_flat.call(q) != flat:
+								fits = false
+								break
+						if not fits:
+							break
+					if not fits:
+						break
+				if not fits:
+					break
+				size[axis] += 1
+		for x in size.x:
+			for y in size.y:
+				for z in size.z:
+					left.erase(c + Vector3i(x, y, z))
+		out.append([c, size, color, flat])
+	return out
 
 
 # --- For everybody else ------------------------------------------------------------------------------------------------------------------------
@@ -1038,7 +1104,7 @@ static func from_afar(plan: Dictionary) -> Array:
 static func told(plan: Dictionary) -> String:
 	match plan.survey.from:
 		"plan": return "every wall where the drawing has one"
-		"model": return "after a model, with a way into it"
+		"model": return "after a model, with a way into it" if not plan.survey.get("hollow", false) else "after a model, with rooms in it"
 	return "after its real measures"
 
 

@@ -23,6 +23,7 @@ static var _none := {}          # key -> true: there is no file
 static var _meshes := {}        # key and colors -> WeakRef of the mesh
 static var _lock := Mutex.new()
 static var _busy := 0
+static var _rests := false      # there's no world open right now
 static var _todo: Array[Callable] = []
 static var _asked := {}         # models that were fetched once more in this session
 static var _later := {}         # key -> how to cut it, as soon as somebody wants to see it
@@ -509,9 +510,19 @@ static func _made(made: Array, name: String, done: Callable) -> void:
 		done.call(mesh)
 
 
+## When a world closes. Godot never comes to an end if it's told to quit while there is still work waiting for a free processor (4.8:
+## the window is gone, the program stays), so whatever waits is done first. The rest is cut when the next world opens.
+static func rest(on: bool) -> void:
+	_rests = on
+	if on:
+		WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func() -> void: pass))
+	else:
+		_next()
+
+
 ## Two at a time, so there is always a processor left for the game.
 static func _next() -> void:
-	while _busy < 2 and not _todo.is_empty():
+	while _busy < 2 and not _todo.is_empty() and not _rests:
 		_busy += 1
 		var work: Callable = _todo.pop_front()
 		var then: Callable = _todo.pop_front()

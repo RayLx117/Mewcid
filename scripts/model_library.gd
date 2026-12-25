@@ -4,7 +4,7 @@ extends Control
 ## and where it's from. You take one, and the printer cuts it into cubes.
 ##
 ## A pick: as in model_hunt.gd, and "thumb": the address of a picture of it, "from": which place, or "special": something else one could
-## do with that word. Where a place has no pictures, the model itself is fetched and shown in cubes.
+## do with that word. "rooms": its name says that one can go inside. Where a place has no pictures, the model itself is fetched and shown in cubes.
 
 const PLACES := ["Sketchfab", "Smithsonian", "Gazebo", "BlenderKit", "Poly Haven", "Amazon", "OpenGameArt", "3D Scans", "Zenodo", "3DMR", "NASA", "Mint", "Wikimedia"]
 ## Where one has to look oneself: they want no programs, but in the browser here one can walk in like anybody. What one downloads there
@@ -12,6 +12,11 @@ const PLACES := ["Sketchfab", "Smithsonian", "Gazebo", "BlenderKit", "Poly Haven
 const DOORS := [["Thingiverse", "https://www.thingiverse.com/search?q=%s&type=things&sort=relevant"], ["Printables", "https://www.printables.com/search/models?q=%s"], ["MakerWorld", "https://makerworld.com/en/search/models?keyword=%s"],
 	["Thangs", "https://thangs.com/search/%s?scope=all"], ["MyMiniFactory", "https://www.myminifactory.com/search/?query=%s"], ["Cults", "https://cults3d.com/en/search?q=%s&only_free=true"], ["Poly Pizza", "https://poly.pizza/search/%s"],
 	["Free3D", "https://free3d.com/3d-models/%s"], ["CGTrader", "https://www.cgtrader.com/free-3d-models?keywords=%s"], ["TurboSquid", "https://www.turbosquid.com/Search/3D-Models/free/%s"], ["3D Warehouse", "https://3dwarehouse.sketchup.com/search/models?q=%s"], ["NIH 3D", "https://3d.nih.gov/discover?search=%s"]]
+## Many build houses for games, with everything inside. They call them like this. See walk_in.gd
+const WITH_ROOMS := ["%s with interior", "enterable %s", "%s interior"]
+const ROOMY := "(?i)\\b(interiors?|enter(?:able)?|walk-?in|inside|furnished|explorable|rooms?)\\b"
+## What only stands in one of them.
+const FURNITURE := "(?i)\\b(signs?|signpost|mugs?|tools?|furniture|tables?|chairs?|benche?s?|props?|doors?|lamps?|lanterns?|barrels?|kit ?bash|textures?|characters?|beds?|stools?|shelf|shelves|windows?)\\b"
 const MUSEUM := "https://3d-api.si.edu/content/document/"
 const PICTURES := ["https://media.sketchfab.com/", "https://upload.wikimedia.org/wikipedia/commons/", MUSEUM] # they only come from here
 const AT_ONCE := 4               # pictures on their way
@@ -31,6 +36,7 @@ static var _shots := {}          # address -> Texture2D, or null where there is 
 var word := ""
 var picks: Array[Dictionary] = []
 var only := ""                   # one of PLACES, or "" for all
+var buildings := false           # only what one can live in
 
 var _world: World
 var _desk: Desktop
@@ -38,6 +44,8 @@ var _says: Label
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _chips := {}
+var _tabs := {}
+var _firsts := []
 var _row: HFlowContainer
 var _wide := Vector2.ZERO
 var _open := 0                   # questions nobody has answered yet
@@ -46,7 +54,7 @@ var _had := {}
 var _later := []
 var _loaders: Array[HTTPRequest] = []
 var _drawing := false
-var _view: SubViewport
+var _view: CubeShot
 
 
 func _init(desk: Desktop, world: World, wide: Vector2) -> void:
@@ -59,7 +67,7 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 	add_child(bed)
 	_says = SoftUi.label(self, 20, 0.9)
 	_says.position = Vector2(20, 18)
-	_says.size = Vector2(wide.x - 130, 30)
+	_says.size = Vector2(wide.x - 420, 30)
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_says.clip_text = true
 	_wide = wide
@@ -73,6 +81,10 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 		_chips[place] = desk._button(_row, place, Rect2(0, 0, 52, 36), func() -> void: show_only("" if place == "all" else place))
 		_chips[place].clip_text = false
 	_row.resized.connect(_make_way)
+	for which: String in ["objects", "buildings"]:
+		var at := wide.x - 390 + 142 * _tabs.size()
+		_tabs[which] = desk._button(self, which, Rect2(at, 12, 136, 38), func() -> void: show_kind(which == "buildings"))
+		desk._spots["search " + which] = _tabs[which]
 	desk._spots["back to the printer"] = desk._button(self, "back", Rect2(wide.x - 90, 12, 72, 38), func() -> void: left.emit())
 	_scroll = ScrollContainer.new()
 	_scroll.position = Vector2(16, 100)
@@ -100,8 +112,10 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 # --- What there is ------------------------------------------------------------------------------
 
 ## firsts: what else one could do with it, see above.
-func look_for(name: String, firsts: Array) -> void:
+func look_for(name: String, firsts: Array, only_buildings := buildings) -> void:
 	word = name
+	buildings = only_buildings
+	_firsts = firsts
 	picks.clear()
 	_had.clear()
 	_next = ""
@@ -112,10 +126,16 @@ func look_for(name: String, firsts: Array) -> void:
 	_scroll.scroll_vertical = 0
 	only = ""
 	for p: Dictionary in firsts:
-		_add(p)
-	# What is known here comes at once.
+		if not buildings or p.special != "known":
+			_add(p)
 	for place: String in _chips: # each comes once it has something
 		_chips[place].visible = place == "all"
+	if buildings:
+		_later = []
+		_look_for_buildings()
+		_tell()
+		return
+	# What is known here comes at once.
 	_later = ModelShelf.several(name, 30)
 	_some_from_the_shelf(7)
 	for row: Array in Ways.shapes_like(name, 12):
@@ -126,13 +146,39 @@ func look_for(name: String, firsts: Array) -> void:
 		_ask("sketch_liked", name, _from_sketchfab)
 		for place: String in ModelSites.PLACES:
 			_open += 1
-			ModelSites.ask(_world, place, name, func(found: Array) -> void: _answered(name, func() -> void: _from_a_site(place, found)), true)
+			ModelSites.ask(_world, place, name, func(found: Array) -> void: _answered(name, func() -> void: _from_a_site(place, found), false), true)
 		_ask("sketch_built", name, _from_sketchfab)
 		_ask("model", name, _from_commons) # they want to be asked slowly, so they come last
 	else:
 		_some_from_the_shelf(99)
 		_doors()
 	_tell()
+
+
+## Houses, not what looks like one on a shelf: those with rooms first, then all the others, and what's on the maps of the world.
+func _look_for_buildings() -> void:
+	if not _world.web.on:
+		_doors()
+		return
+	for how: String in WITH_ROOMS if not has_rooms(word) else ["%s"]:
+		_ask("sketch_built", how % word, _from_sketchfab)
+	var mine := word
+	for place: String in ModelSites.PLACES:
+		if ModelSites.PLACES[place][1] == "buildings" or place == "OpenGameArt":
+			_open += 1
+			ModelSites.ask(_world, place, mine, func(found: Array) -> void: _answered(mine, func() -> void: _from_a_site(place, found), true), true)
+	if not has_rooms(word):
+		_ask("sketch_built", word, _from_sketchfab)
+
+
+static func has_rooms(name: String) -> bool:
+	return Pastime._match(ROOMY).search(name) != null
+
+
+## The other tab: the same word.
+func show_kind(only_buildings: bool) -> void:
+	if only_buildings != buildings:
+		look_for(word, _firsts, only_buildings)
 
 
 func _doors() -> void:
@@ -157,14 +203,15 @@ func _some_from_the_shelf(most: int) -> void:
 func _ask(need: String, about: String, then: Callable) -> void:
 	_open += 1
 	var mine := word
+	var kind := buildings
 	_world.services.ask(need, about, func(found: Dictionary) -> void:
 		if is_instance_valid(self):
-			_answered(mine, func() -> void: then.call(found)), true)
+			_answered(mine, func() -> void: then.call(found), kind), true)
 
 
 ## Somebody said something about that word.
-func _answered(mine: String, then: Callable) -> void:
-	if mine != word:
+func _answered(mine: String, then: Callable, kind := buildings) -> void:
+	if mine != word or kind != buildings:
 		return
 	_open -= 1
 	then.call()
@@ -213,6 +260,8 @@ func _tell() -> void:
 	_says.text = "\"%s\": %d%s" % [Gate.cut(word, 22), many, "" if _open == 0 else ", looking..."]
 	if _open == 0 and many == 0:
 		_says.text = "Nobody shares a \"%s\"." % Gate.cut(word, 22) if only == "" else "None from %s." % only
+	for which: String in _tabs:
+		_tabs[which].add_theme_color_override("font_color", Desktop.GOLD if (which == "buildings") == buildings else Desktop.INK)
 	for place: String in _chips:
 		_chips[place].visible = place == "all" or picks.any(func(p: Dictionary) -> bool: return p.from == place and not p.has("special"))
 		_chips[place].add_theme_color_override("font_color", Desktop.GOLD if place == (only if only != "" else "all") else Desktop.INK)
@@ -230,13 +279,23 @@ func show_only(place: String) -> void:
 func _add(p: Dictionary) -> void:
 	if picks.any(func(o: Dictionary) -> bool: return o.has("file") and o.file == p.get("file", "") or p.has("at") and o.get("at", "") == p.at):
 		return
-	picks.append(p)
+	if buildings and not p.has("special"):
+		if has_rooms(p.name):
+			p.rooms = true
+		elif Pastime._match(FURNITURE).search(p.name) != null and Pastime._match(FURNITURE).search(word) == null:
+			return
+	# The ones to walk into come first.
+	var at := picks.size()
+	while p.get("rooms", false) and at > 0 and not picks[at - 1].has("special") and not picks[at - 1].get("rooms", false):
+		at -= 1
+	picks.insert(at, p)
 	var card := Button.new()
 	card.focus_mode = Control.FOCUS_NONE
 	card.custom_minimum_size = CARD
 	card.pressed.connect(func() -> void: taken.emit(p))
 	card.visible = only == "" or p.from == only
 	_grid.add_child(card)
+	_grid.move_child(card, at)
 	var shot := TextureRect.new()
 	shot.position = Vector2(6, 6)
 	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -251,7 +310,7 @@ func _add(p: Dictionary) -> void:
 	empty.position = Vector2(6, 50)
 	empty.size = Vector2(SHOT.x, 60)
 	card.set_meta("empty", empty)
-	for row: Array in [[p.name, 160, 0.95], [p.from, 184, 0.5]]:
+	for row: Array in [[p.name, 160, 0.95], ["rooms inside, " + p.from if p.get("rooms", false) else p.from, 184, 0.5]]:
 		var l := SoftUi.label(card, 20, row[2])
 		l.text = row[0]
 		l.position = Vector2(8, row[1])
@@ -364,66 +423,12 @@ func _hang(card: Variant, shot: Texture2D) -> void:
 ## In cubes, the way it would stand here.
 func _build_it(recipe: Dictionary, card: Variant, address: String) -> void:
 	_drawing = true
-	var shot: Texture2D = null
-	var d: Design = Design.from_recipe(recipe) if not recipe.is_empty() else null
-	if d and d.problem == "" and not d.cells.is_empty() and DisplayServer.get_name() != "headless":
-		if _view == null:
-			_make_room()
-		var colors := Design.colors_of(recipe)
-		var keys: Array = d.cells.keys()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = BoxMesh.new()
-		mm.instance_count = keys.size()
-		var box := AABB(Vector3(keys[0]), Vector3.ZERO)
-		for i in keys.size():
-			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(keys[i])))
-			mm.set_instance_color(i, colors[clampi(int(d.cells[keys[i]]), 0, colors.size() - 1)])
-			box = box.expand(Vector3(keys[i]))
-		var it: MultiMeshInstance3D = _view.get_child(3)
-		it.multimesh = mm
-		var cam: Camera3D = _view.get_child(2)
-		var far := (box.size.length() * 0.5 + 1.0) / sin(deg_to_rad(18.0))
-		cam.near = far * 0.05
-		cam.far = far * 3.0
-		cam.look_at_from_position(box.get_center() + Vector3(0.62, 0.42, 0.9).normalized() * far, box.get_center())
-		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		await RenderingServer.frame_post_draw
-		if not is_instance_valid(self):
-			return
-		shot = ImageTexture.create_from_image(_view.get_texture().get_image())
-	if address != "":
-		_remember(address, shot)
-	_hang(card, shot)
-	_drawing = false
-
-
-func _make_room() -> void:
-	_view = SubViewport.new()
-	_view.size = SHOT
-	_view.own_world_3d = true
-	_view.msaa_3d = Viewport.MSAA_4X
-	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_view)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("1d2b52")
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("aebfe8")
-	env.environment.ambient_light_energy = 0.6
-	_view.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, 20, 0)
-	_view.add_child(sun)
-	var cam := Camera3D.new()
-	cam.fov = 36.0
-	_view.add_child(cam)
-	var it := MultiMeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.9
-	it.material_override = mat
-	_view.add_child(it)
+	if _view == null:
+		_view = CubeShot.new(SHOT)
+		add_child(_view)
+	_view.take(recipe, func(shot: Texture2D) -> void:
+		if address != "":
+			_remember(address, shot)
+		if is_instance_valid(self):
+			_hang(card, shot)
+			_drawing = false)

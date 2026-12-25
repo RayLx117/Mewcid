@@ -20,6 +20,7 @@ global uniform float dull_light;   // how bright the dullest things are
 
 const uint LAYER_WHITE = 4u;        // see scripts/block_filter.gd
 const uint LAYER_MIRROR_ONLY = 16u;
+const uint LAYER_PORTRAIT = 512u;    // a camera that takes a picture of something: nothing gets out of its way
 const float MASK_DEPTH_RANGE = 100.0;
 const int SOLID_ID = 63;            // marks solid things in the mirrored picture
 const vec3 BACKDROP = vec3(0.0085, 0.0162, 0.0405);
@@ -94,7 +95,7 @@ float even_steps(vec2 pixel) {
 }
 
 bool lets_through(float open, vec2 pixel, uint layers) {
-	return open > ((layers & LAYER_MIRROR_ONLY) != 0u ? 0.5 : even_steps(pixel));
+	return (layers & LAYER_PORTRAIT) == 0u && open > ((layers & LAYER_MIRROR_ONLY) != 0u ? 0.5 : even_steps(pixel));
 }
 
 // The hidden pictures store r = distance, and in g and b a 6-6-6 bit colour plus a 6-bit

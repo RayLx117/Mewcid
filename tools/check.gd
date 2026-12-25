@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "fine", "sizes", "belts", "walls", "begin", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "tabs", "films", "surfs", "errands", "nose", "learns", "online", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "fine", "sizes", "belts", "walls", "begin", "city", "manager", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -41,6 +41,7 @@ func _run() -> void:
 		_check_guessing(number)
 		_check_pixels(number)
 		_check_pages()
+	if part in ["", "surfs"]:
 		await _check_surfing(number)
 		await _check_threads(number)
 		await _check_visitors(number)
@@ -68,7 +69,9 @@ func _run() -> void:
 		await _check_errands(number)
 	if part in ["", "nose"]:
 		await _check_your_search(number)
+	if part in ["", "learns"]:
 		await _check_learning_the_web(number)
+	if part in ["", "online"]:
 		await _check_online(number)
 	if part in ["", "doors"]:
 		_check_reading_lives()
@@ -85,6 +88,8 @@ func _run() -> void:
 		await _check_begin(number)
 	if part in ["", "city"]:
 		await _check_city(number)
+	if part in ["", "manager"]:
+		await _check_manager(number)
 	if part in ["", "raised"]:
 		await _check_raised(number)
 	if part in ["", "visions"]:
@@ -176,6 +181,14 @@ func _into_shapes(f: Feelings) -> Feelings:
 		if not f.subjects.has(r.name):
 			f._meet(r.name, 0.4)
 	return f
+
+
+## Whoever sits at the front of the computer gets up, so that you can sit there.
+func _free_seat(main: Node) -> void:
+	var there: CatMind = main.world.whoever_is_at(0)
+	if there:
+		there._stand_still()
+		there._rest()
 
 
 func _close_world(main: Node3D) -> void:
@@ -948,6 +961,7 @@ func _check_plans(number: int) -> void:
 func _check_printer(main: Node, number: int) -> void:
 	var world: World = main.world
 	var journal: Node = main.get_node("Journal")
+	_free_seat(main)
 	journal.sit_down(0, "printer")
 	var web: Web = world.web.at_side(0)
 	_check(web != null and web.desk.app == "printer" and web.desk.shop != null, "E at the empty printer opens its window")
@@ -1065,12 +1079,95 @@ func _check_wall(shop: PrintShop) -> void:
 	for kind: String in ["statue", "building"]:
 		shop._choose(kind, 1)
 		_check(not shop.item.is_empty() and World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "it can be a %s, too: %s" % [kind, shop.told()])
+	# The other tab: houses, those with rooms first.
+	var asked_for := []
+	Services.pretended.sketch_built = func(about: String) -> Dictionary:
+		asked_for.append(about)
+		return Services.read("sketch", {"results": [["c", "Lighthouse"], ["d", "Lighthouse sign"], ["e", "Lighthouse with interior"]].map(func(r: Array) -> Dictionary:
+			return {"uid": r[0].repeat(32), "name": r[1], "faceCount": 900.0, "license": {"label": "CC Attribution"}, "user": {"displayName": "Somebody"}})})
+	Services.pretended.there = func(about: String) -> Dictionary:
+		var files := {}
+		for uid in about.split(","):
+			files[uid] = ["x/%s.glb" % uid, 5000.0]
+		return {"files": files}
+	shop.look_for("lighthouse")
+	var houses := wall.picks.filter(func(p: Dictionary) -> bool: return p.from == "Sketchfab").map(func(p: Dictionary) -> String: return p.name)
+	_check(wall.buildings and asked_for.has("lighthouse with interior") and houses == ["Lighthouse with interior", "Lighthouse"], "a tab only for buildings, the ones with rooms first: %s" % [houses])
+	wall.show_kind(false)
+	_check(not wall.buildings and wall.picks.size() > 2, "and back to all kinds of things", true)
+	shop._choose("thing", 1)
 	Services.pretended = {}
 	shop.look_for("lighthouse")
 	shop._take_from_the_wall(shop.library.picks.filter(func(p: Dictionary) -> bool: return p.get("special") == "known")[0])
 	_check(not shop.item.is_empty(), "and what they know here needs no internet: %s" % shop._says.text)
 	shop._choose("thing", 1)
 	Services.pretended = before
+
+
+## A house of three rooms without a way in, on a base of half a meter. One can walk into it, and from there everywhere.
+func _check_rooms(shop: PrintShop) -> void:
+	var text := PackedStringArray()
+	var many := [0]
+	var box := func(at: Vector3, size: Vector3) -> void:
+		for i in 8:
+			var p := at + size * Vector3(i & 1, i >> 1 & 1, i >> 2 & 1)
+			text.append("v %f %f %f" % [p.x, p.y, p.z])
+		for f: Array in [[1, 2, 4, 3], [5, 6, 8, 7], [1, 2, 6, 5], [3, 4, 8, 7], [1, 3, 7, 5], [2, 4, 8, 6]]:
+			text.append("f %d %d %d %d" % [f[0] + many[0], f[1] + many[0], f[2] + many[0], f[3] + many[0]])
+		many[0] += 8
+	box.call(Vector3(0, 0, 0), Vector3(12, 0.5, 9)) # base
+	for wall: Array in [[0, 0, 12, 0.3], [0, 8.7, 12, 0.3], [0, 0, 0.3, 9], [11.7, 0, 0.3, 9], [5, 0, 0.3, 9], [5, 4.5, 7, 0.3]]:
+		box.call(Vector3(wall[0], 0.5, wall[1]), Vector3(wall[2], 3.0, wall[3]))
+	box.call(Vector3(-0.5, 3.5, -0.5), Vector3(13, 0.3, 10))
+	var six := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
+	var bytes := "\n".join(text).to_utf8_buffer()
+	var shape := WalkIn.read(bytes, six)
+	_check(not shape.is_empty() and absf(shape.m - 13.0) < 0.5 and shape.room > 40.0, "it notices that there are rooms in a model: %.0f square meters, %.1f m long" % [shape.get("room", 0.0), shape.get("m", 0.0)])
+	var solid := []
+	box.call(Vector3(1, 0, 1), Vector3(10, 3.4, 7)) # the same, but full
+	for i in 30:
+		box.call(Vector3(0.4 * i, 0.5, 0), Vector3(0.4, 3.0, 9))
+	_check(WalkIn.read("\n".join(text).to_utf8_buffer(), six).is_empty(), "and that there are none", true)
+	for how in 3:
+		var sheet := PlanSources.sheet({"survey": shape.merged({"from": "model"})}, "rooms", "house", {"size": how, "detail": how}, 3)
+		if sheet.is_empty():
+			solid.append("nothing")
+			continue
+		var plan := PlanSheet.placed(sheet, Vector2.ZERO, 1)
+		# Somebody who is 60 cm wide walks in from the outside.
+		var area := Blueprint.area_of(plan)
+		var blocked := {}
+		for b: Array in PlanSheet.blocks_of(sheet):
+			var at: Vector3 = b[1]
+			var size: Vector3 = b[2]
+			if at.y + size.y * 0.5 > 0.5 and at.y - size.y * 0.5 < 1.8:
+				var r := Rect2(at.x - size.x * 0.5, at.z - size.z * 0.5, size.x, size.z).grow(0.28)
+				for x in range(floori(r.position.x * 5.0), ceili(r.end.x * 5.0) + 1):
+					for z in range(floori(r.position.y * 5.0), ceili(r.end.y * 5.0) + 1):
+						if r.has_point(Vector2(x, z) * 0.2):
+							blocked[Vector2i(x, z)] = true
+		var room := Rect2(area.position * 5.0, area.size * 5.0).grow(3.0)
+		var seen := {}
+		var todo: Array[Vector2i] = [Vector2i(room.position)]
+		while not todo.is_empty():
+			var p: Vector2i = todo.pop_back()
+			if seen.has(p) or blocked.has(p) or not room.has_point(p):
+				continue
+			seen[p] = true
+			todo.append_array([p + Vector2i.LEFT, p + Vector2i.RIGHT, p + Vector2i.UP, p + Vector2i.DOWN])
+		# In the middle of each of the three rooms, however it is turned.
+		var free := range(-60, 60).filter(func(x: int) -> bool: return range(-60, 60).any(func(z: int) -> bool: return room.has_point(Vector2(x, z)) and not blocked.has(Vector2i(x, z)) and not seen.has(Vector2i(x, z))))
+		if free.size() > 2:
+			solid.append("closed at %s" % [free])
+		var sizes := {}
+		for b: Array in PlanSheet.blocks_of(sheet):
+			sizes[Vector3(b[2]).snappedf(0.1)] = true
+		if sizes.size() < 8:
+			solid.append("all the same")
+	_check(solid.is_empty(), "one can walk into every room of it, and it is built out of blocks of different sizes%s" % ("" if solid.is_empty() else ": " + str(solid)))
+	shop.take_model(bytes, "house.obj", {"thanks": "by Somebody"})
+	shop._choose("building", 1, {"view": "rooms"})
+	_check(shop.view() == "rooms" and shop._says.text.contains("rooms") and shop.item.get("as") == "building", "and you can print it: %s" % shop._says.text)
 
 
 ## Buildings out of real measures, drawings and words, big statues out of small blocks, and the right button on a page.
@@ -1102,6 +1199,8 @@ func _check_buildings(web: Web, shop: PrintShop, number: int) -> void:
 						bad.append("%s %s %d turned %d" % [what, view, how, side])
 		shop.want.merge({"roof": "", "paint": 0, "floors": 1, "view": "", "detail": 1, "size": 1}, true)
 	try_all.call("church")
+	_check_rooms(shop)
+	try_all.call("house with rooms")
 	for place: String in ["palace", "tower", "house"]:
 		stands[0] = MadeUpPlaces.new().call(place)
 		shop.take_place(48.0, 11.0)
@@ -1614,6 +1713,7 @@ func _check_keys(number: int) -> void:
 	# Your eyes come back to where they were, however quickly you change your mind.
 	var rest := Vector3(player.camera.position)
 	for wait: int in [0, 3, 9, 30]:
+		_free_seat(main)
 		main.get_node("Journal").sit_down(0)
 		_check(player.seated, "you sit down", true)
 		await _frames(wait)
@@ -2181,6 +2281,7 @@ func _check_surfing(number: int) -> void:
 	world.web._idle = 999.0
 	world.web._process(0.1)
 	world.web._process(0.1)
+	Guesser.new()
 	for i in 12:
 		StandInBrowser.answer = Guesser._common[(number * 31 + i * 77) % 950]
 		var s := Surfing.new(mind, "https://www.nytimes.com/games/wordle/index.html")
@@ -4142,6 +4243,104 @@ func _check_city(number: int) -> void:
 	CityLook.searches = false
 	main.queue_free()
 	await process_frame
+
+
+## The app with everything that was built: folders, pictures, taking away, making different.
+func _check_manager(number: int) -> void:
+	for row: Array in [["redo the spawn area", true], ["i don't like the lobby", true], ["rebuild the starting area please", true], ["get rid of the main roads", true], ["who made the lobby?", false], ["i like the lobby", false], ["rebuild the library", false]]:
+		_check(CityLook.wants_it_new(row[0]) == row[1], "\"%s\" %s" % [row[0], "means all of it, new" if row[1] else "means something else"], true)
+	var page := "THEME: haunted carnival at night COLORS: black, red, yellow MATERIAL: old wood LOOK: Dark ground with red lights and yellow stripes."
+	var says := Meaning.read(page)
+	_check(says.get("theme") == "haunted carnival at night" and says.get("colors") == ["black", "red", "yellow"] and says.get("material") == "old wood" and says.get("look", "").begins_with("Dark ground"), "what the internet says you mean, in four lines: %s" % says)
+	var asked := Meaning.question("make it like that clown movie", "the starting area")
+	_check(Meaning.read(asked, asked).is_empty() and Meaning.read("**Theme:** Neon arcade\n**Colours:** Purple and cyan\n") == {"theme": "neon arcade", "colors": ["purple", "cyan"]}, "its own question is no answer, and stars and lines don't matter")
+	seed(number)
+	World.folder = "user://check_manager_%d" % number
+	var main := _open_world()
+	await _frames(3)
+	var world: World = main.world
+	var it: CatMind = main.mind
+	it.with_pictures = false
+	it.use_rng_seed(number)
+	VoxelPiece.skip_meshes = true
+	if world.friend == null:
+		world.arrive()
+	var he: CatMind = world.friend
+	he.with_pictures = false
+	he.use_rng_seed(number + 100)
+	_into_shapes(it.feelings)
+	_into_shapes(he.feelings)
+	var arch := he.architect
+	var ready := func() -> bool: return not arch.is_first_job() and world.buildings.unfinished().is_empty()
+	_live(world, it, ready, 2400.0)
+	_check(not arch.is_first_job(), "the starting area is there")
+	# A house, a garden he was asked for, and something of the cat's.
+	world.buildings.requests.push_front({"for": "owls", "by": "you", "at": he.feelings.age, "words": "a house for owls", "building": "library", "looked": true})
+	var stands := func(b: Dictionary) -> bool: return b.phase == "done" and b.get("for", "") == "owls"
+	_live(world, it, func() -> bool: return world.buildings.list.any(stands), 3000.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	for i in 3:
+		var item := {"id": 910000 + i, "type": "piece", "recipe": StarterDesigns.varied(rng, []), "seed": i, "care": 1.0, "fondness": 0.5, "placed": 1, "podium": 0.0, "turn": 0, "at": [0.0, 0.0], "part": -1, "colors": ["c4a050", "70a0c0", "c07090", "80b070", "9070c0", "d0d0c0", "505868", "c08050"]}
+		var spot := world.room_for(item, Vector2(14.0 + i * 6.0, 14.0))
+		world.settle_in(item, spot, 0)
+	var web := world.web.at_side(0)
+	_free_seat(main)
+	main.get_node("Journal").sit_down(0)
+	web = world.web.at_side(0)
+	web.desk.open_app("builds")
+	var app: BuildManager = web.desk.builds
+	_check(app != null and web.desk.app == "builds", "the app opens, for you")
+	if app == null:
+		return
+	var folders := BuildManager.folders_of(world, "raccoon")
+	print("      his folders: ", folders.keys(), ", the cat's: ", BuildManager.folders_of(world, "cat").keys())
+	_check(folders.keys()[0] == "Starting area" and folders["Starting area"].size() == 1 and folders.values().any(func(l: Array) -> bool: return l.any(func(c: Dictionary) -> bool: return c.ref.get("for", "") == "owls")), "the starting area is one card, and the house has one")
+	var before := world.buildings.list.size()
+	app._cards[0].delete.pressed.emit()
+	_check(world.buildings.list.size() == before and app._cards[0].delete.text == "sure?", "one click takes nothing away")
+	# Another color for a thing, and one less.
+	app.show_tab("cat")
+	_check(app.folder != "" and not app._cards.is_empty(), "the cat has its own folders")
+	var mine: Array = app._cards.filter(func(c: Dictionary) -> bool: return int(c.ref.id) >= 910000)
+	if mine.size() > 1:
+		var was: Array = mine[0].ref.colors.duplicate()
+		app.change(mine[0], "make it blue")
+		_check(mine[0].ref.colors != was, "blue, right away")
+		var spot := World.spot_of(mine[1].ref)
+		var id := int(mine[1].ref.id)
+		app.change(mine[1], "a bigger one")
+		_check(world.by_id(id).is_empty() and it.agenda.list.any(func(p: Dictionary) -> bool: return p.by == "you") and it.deeds.places_ahead.values().any(func(a: Dictionary) -> bool: return a.has("at") and Vector2(a.at[0], a.at[1]).distance_to(spot) < 0.1), "a bigger one: the old one goes, and it makes another one there")
+		app.remove(mine[0])
+		_check(world.by_id(int(mine[0].ref.id)).is_empty(), "gone is gone")
+	# The house: different, and then away, with the path to its door.
+	var house: Dictionary = world.buildings.list[world.buildings.list.find_custom(stands)] if world.buildings.list.any(stands) else {}
+	_check(not house.is_empty(), "the house stands")
+	if not house.is_empty():
+		var asks_for := AskWeb.pretend
+		AskWeb.pretend = func(q: String) -> String: return "THEME: ice palace COLORS: blue, white MATERIAL: ice LOOK: Blue walls." if q.contains("THEME") else ""
+		BuildManager.change_building(world, house, "like in that movie where she freezes everything")
+		AskWeb.pretend = asks_for
+		var wish: Dictionary = world.buildings.requests[0]
+		_check(int(wish.get("change", -1)) == int(house.id) and wish.words.contains("blue walls"), "he found out what you mean: %s" % wish.words)
+		var old := JSON.stringify(house.plan)
+		_live(world, it, func() -> bool: return house.phase == "done" and JSON.stringify(house.plan) != old, 2400.0)
+		_check(JSON.stringify(house.plan) != old, "and it is another house now")
+		var part := int(house.part)
+		BuildManager.take_building(world, house)
+		_check(not world.buildings.list.any(func(b: Dictionary) -> bool: return int(b.get("part", -1)) == part or Buildings.plan_of(b).get("key", "") == "door %d" % part) and world.buildings.of_part(part).is_empty(), "the house is gone, and the path to its door, too")
+	# And all of the middle.
+	BuildManager.take_start(world)
+	_check(arch.is_beginning() and not world.buildings.list.any(BuildManager.is_start) and arch.city.look.is_empty(), "no middle and no roads")
+	var took := _live(world, it, ready, 2400.0)
+	_check(not arch.is_first_job() and world.buildings.list.filter(BuildManager.is_start).size() == 5, "and he builds them again (%d min)" % roundi(took / 60.0))
+	app.fill()
+	world.save()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	_check(main.world.buildings.list.filter(BuildManager.is_start).size() == 5, "still so the next time")
+	await _close_world(main)
 
 
 func _check_bare(number: int) -> void:

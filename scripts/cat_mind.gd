@@ -1604,7 +1604,7 @@ func _plan_furniture(only := {}, along := 0) -> void:
 		return
 	for p: Dictionary in parts:
 		item.kind = order.lacks(p, _rng)
-		if item.kind == "" or (not only.is_empty() and not (item.kind in Order.EDGES or item.kind == order.fence)):
+		if item.kind == "" or (not only.is_empty() and not (item.kind in Order.EDGES or item.kind in ["sign", order.fence])):
 			continue
 		# Everything that marks out one part has the same color.
 		item.color = FURNITURE_COLORS[hash(str(p.id)) % FURNITURE_COLORS.size()]

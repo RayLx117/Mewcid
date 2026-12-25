@@ -256,12 +256,12 @@ func look_for(text: String) -> void:
 		add_child(library)
 	var firsts := []
 	if made == "building" or SizeSense.is_big(name):
-		firsts.append({"special": "real", "name": "the real one", "from": "from the map, plans, descriptions"})
+		firsts.append({"special": "real", "name": "the real one", "from": "map, plans, descriptions"})
 	if Cards.can_make(name) or Show.get_to_know(name):
 		firsts.append({"special": "known", "name": name, "from": "they know that one here", "recipe": Cards.recipe(name)})
 	if _world.web.on:
 		firsts.append({"special": "picture", "name": "from a picture", "from": "look for one on the web"})
-	library.look_for(name, firsts)
+	library.look_for(name, firsts, made == "building" or library.buildings)
 	_show_the_wall(true)
 
 
@@ -305,6 +305,9 @@ func _take_from_the_wall(pick: Dictionary) -> void:
 			say("They didn't give me that one. Take another.")
 			return
 		var thanks := "\"%s\" by %s" % [Gate.cut(pick.name, 50), pick.credit]
+		if library.buildings: # built, not cut
+			made = "building"
+			want.view = "rooms" if pick.get("rooms", false) else ""
 		take_model(bytes, name, {"thanks": thanks}, thanks + "."))
 
 
@@ -497,6 +500,7 @@ func _say_what_from() -> void:
 		"outline":
 			var s: Dictionary = from.views.outline.survey
 			say("The real \"%s\": %d meters long and %s. (%s)" % [s.get("title", from.name), roundi(s.wide), "nobody wrote down how high, so I guessed" if s.guessed else "%d high" % roundi(s.tall), Footprint.THANKS])
+		"rooms": say("There are rooms in that model%s. I build it wall by wall, so you can walk in." % (": " + from.thanks if from.has("thanks") else ""))
 		"model": say("After a 3D model%s, with a door in it." % (": " + from.thanks if from.has("thanks") else ""))
 		"words": say("After what is written about it.")
 		"picture": say("After the picture: how wide, how high, and what repeats.")

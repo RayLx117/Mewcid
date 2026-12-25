@@ -990,7 +990,8 @@ func _change(p: Dictionary, how: String) -> void:
 				latest.about = _order_name(else_what[0] if else_what[0] != "" else kind, kind)
 			else:
 				world.friend.architect.redraw(p.ref, how)
-		"house": world.buildings.requests.push_front({"for": p.ref.name, "by": "you", "at": world.friend.feelings.age, "words": how, "building": p.ref.get("building", ""), "change": int(p.ref.id)})
+		"house": Meaning.clearer(world, how, "a building called \"%s\"" % p.ref.name, func(words: String) -> void:
+			world.buildings.requests.push_front({"for": p.ref.name, "by": "you", "at": world.friend.feelings.age, "words": words, "building": p.ref.get("building", ""), "change": int(p.ref.id)}))
 		"job":
 			var m: CatMind = p.who
 			var what := "draw" if m.job.type == "drawing" else "make"

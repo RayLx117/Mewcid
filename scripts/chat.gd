@@ -169,7 +169,7 @@ func say(text: String) -> void:
 		return
 	if _answers_a_question(text, m) or main.asking.takes(text, m):
 		return
-	if CityLook.is_about(text) and main.world.friend and _named_in(text) != "cat":
+	if (CityLook.is_about(text) or CityLook.wants_it_new(text)) and main.world.friend and _named_in(text) != "cat":
 		var his: CatMind = main.world.friend
 		if his._here().distance_to(CatMind._flat(main.player.position)) < CALLED and his.architect.city.wish(text):
 			_with = his

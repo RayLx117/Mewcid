@@ -204,8 +204,11 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and mind:
 		save()
+	elif what == NOTIFICATION_ENTER_TREE:
+		FineSkin.rest(false)
 	elif what == NOTIFICATION_EXIT_TREE:
 		_wait_for_save()
+		FineSkin.rest(true)
 
 
 ## Working out a design takes a moment, so recent ones are remembered.

@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## which: "drawing", "outline", "model", "words", "picture", "shape". what: {"survey"} for measured.gd or {"study"} for raised.gd.
 
-const ORDER := ["drawing", "outline", "model", "words", "picture", "shape"] # the best first
-const NAMES := {"drawing": "floor plan", "outline": "real outline", "model": "3D model", "words": "description", "picture": "picture", "shape": "its shape"}
+const ORDER := ["drawing", "rooms", "outline", "model", "words", "picture", "shape"] # the best first
+const NAMES := {"rooms": "3D model with rooms", "drawing": "floor plan", "outline": "real outline", "model": "3D model", "words": "description", "picture": "picture", "shape": "its shape"}
 const FINE := 88                 # cubes along the longest side
 
 
@@ -36,6 +36,11 @@ static func find(world: World, from: Dictionary, work: Callable, ready: Callable
 		world.services.ask("article", name, func(got: Dictionary) -> void:
 			var study := Study.read(got.get("text", ""), name) if got.has("text") else {}
 			one.call("words", {"study": study} if is_a_study(study) else {}))
+	if from.get("bytes") is PackedByteArray:
+		left[0] += 1
+		var bytes: PackedByteArray = from.bytes
+		var six := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
+		work.call(func() -> Array: return [WalkIn.read(bytes, six)], func(shape: Dictionary) -> void: one.call("rooms", {"survey": shape.merged({"from": "model"})} if not shape.is_empty() else {}))
 	if from.get("bytes") is PackedByteArray or from.get("word", false) and world.web.on:
 		left[0] += 1
 		fine(world, from, work, func(shape: Dictionary) -> void: one.call("model", as_model(shape, name)))
@@ -126,7 +131,7 @@ static func sheet(what: Dictionary, which: String, name: String, want: Dictionar
 				m.top = ""
 		elif survey.masses.all(func(m: Dictionary) -> bool: return m.tint == "") and seen.get("study", {}).get("colors", []).size() == 4: # the picture knows
 			more.colors = seen.study.colors
-	elif survey["from"] == "model":
+	elif survey["from"] == "model" and not survey.get("hollow", false):
 		survey = survey.duplicate()
 		var long: float = Measured.LONG[want.size] if want.size < 3 else survey.m
 		var shape := cut(survey, long, want.detail)

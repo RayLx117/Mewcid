@@ -11,7 +11,7 @@ const LOOKS_FOR := 90.0        # seconds he may look things up before he starts 
 const NO_SEAT := 30.0          # and as long as this he waits for a place at the computer, or for the internet
 const ENOUGH := 3              # pictures
 const PEOPLE := "(?i)\\b(?:born|politician|player|footballer|actor|actress|singer|writer|company|surname|given name|album|season|election|list of|code|language|award|law|software)\\b" # what doesn't look like a place
-const FILLER := "(?i)\\b(?:uh+|um+|like|maybe|please|just|kind of|sort of|kinda|sorta|you know|or something|something|i (?:want|would like|think|guess|wanna)|i'?d (?:like|love)|can you|could you|would you|make|want|do|have|give|it|them|this|that|to|be|look|looks|looking|really|very|some|the|a|an|with|and|in|for|of|all|so|should|is|are|raccoon|spawn(?: area)?|area|middle|lobby|plaza|roads?|paths?|streets?|sidewalks?|ground|floor|theme|themed|style|styled|vibes?|everything|whole|world|place|please)\\b"
+const FILLER := "(?i)\\b(?:uh+|um+|like|maybe|please|just|kind of|sort of|kinda|sorta|you know|or something|something|i (?:want|would like|think|guess|wanna)|i'?d (?:like|love)|can you|could you|would you|make|want|do|have|give|it|them|this|that|to|be|look|looks|looking|really|very|some|the|a|an|with|and|in|for|of|all|so|should|is|are|raccoon|spawn(?: area)?|start(?:ing)? area|area|middle|lobby|redo|rebuild|replace|tear down|start over|remove|delete|change|turn|into|instead|different(?:ly)?|again|current|(?:do not|don'?t) (?:really )?(?:like|want)|hate|ugly|boring|my|your|our|new one|plaza|roads?|paths?|streets?|sidewalks?|ground|floor|theme|themed|style|styled|vibes?|everything|whole|world|place|please)\\b"
 
 static var searches := DisplayServer.get_name() != "headless" # the checks have no time for it
 
@@ -31,8 +31,10 @@ var _palette: Array = []       # the colors of something you named, if nobody kn
 var _only_things := false      # an older world: the look stays, but what stands around is new
 var _brings := false           # they are on their way
 var _read := ""
+var _meant := {}               # and the internet, of your words
 var _thought := {}             # what a thinking model made of it
 var _went := false
+var _asks := false             # he found out that he doesn't know what that is, and asked, see meaning.gd
 
 
 func _init(m: CatMind) -> void:
@@ -73,7 +75,7 @@ func tick(delta: float) -> void:
 			var other := _m._world.other_of(_m.whose)
 			if other and other._desk:
 				other._desk._left = minf(other._desk._left, 1.0)
-		if not _went and _m._can_surf() and not _m.doing.begins_with("tap") and _m.feelings.talks <= 0.0:
+		if not _went and not _asks and _m._can_surf() and not _m.doing.begins_with("tap") and _m.feelings.talks <= 0.0:
 			_went = true
 			_m.go_surfing(about)
 		var back: bool = _went and not _m.doing.begins_with("tap") and _since > 8.0
@@ -83,7 +85,7 @@ func tick(delta: float) -> void:
 
 # --- You first ---------------------------------------------------------------------------------------
 
-func _ask_you() -> void:
+func _ask_you(once_more := false) -> void:
 	phase = "asks"
 	_since = 0.0
 	if _asking() == null or not _asking().is_somebody_there():
@@ -91,6 +93,8 @@ func _ask_you() -> void:
 		return
 	counts.asked = counts.get("asked", 0) + 1
 	var words := _m.feelings.pick("nothing here yet. i like that. how should it look, the middle and all the roads?|i'm going to build the middle and the roads now. how do you want them? anything goes.|before i lay the first stone: what should this place look like? the ground, the lights, the things beside the roads?")
+	if once_more:
+		words = _m.feelings.pick("okay, all of it new. how should the middle and the roads look now?|good, i'll take it all out and lay it again. what should it look like this time?|then i do it over. tell me: what should this place look like?")
 	_asking().ask({"key": "look", "who": _m.whose, "text": words, "hint": "a neon city, a candy forest, black roads with red lights, anything at all", "options": ["surprise me"], "wait": WAITS, "opens": true, "done": _heard})
 
 
@@ -138,6 +142,8 @@ func _search_for(what: String) -> void:
 	_pictures.clear()
 	_read = ""
 	_thought = {}
+	_meant = {}
+	_asks = false
 	about = what
 	_things.clear()
 	_small.clear()
@@ -155,7 +161,19 @@ func _search_for(what: String) -> void:
 		_went = true
 		_decide()
 		return
-	_look_for_things()
+	if said != "" and _m._world.ask_web.is_there() and not _m._world.ask_web.is_busy():
+		_asks = true
+		var mine := said
+		Meaning.ask(_m._world, said, "the round starting area in the middle and the four main roads", func(m: Dictionary) -> void:
+			if said == mine and phase == "searches":
+				_asks = false
+				_since = 0.0
+				_meant = m
+				if m.has("theme") and what.split(" ", false).size() > 4: # nobody finds a picture of a whole sentence
+					about = m.theme
+				_look_for_things())
+	else:
+		_look_for_things()
 	if WayLook.read(said, said).size() < 3: # his own small head helps out where the words alone say little
 		_m._world.brain.ask(Brain.who(_m.feelings, _m.whose, "You are a builder. Answer only with the form."), WayLook.asked(said), WayLook.form(), func(a: Dictionary) -> void: _thought = a)
 
@@ -291,6 +309,11 @@ func _decide() -> void:
 				new.outline = shape
 	new = WayLook.with(new, WayLook.read(_read, about))
 	new = WayLook.with(new, _thought)
+	if not _meant.is_empty():
+		counts.explained = counts.get("explained", 0) + 1
+		new = WayLook.with(new, WayLook.read("%s. %s" % [_meant.get("look", ""), "ground made of " + _meant.material if _meant.has("material") else ""], about))
+		if _meant.has("colors"):
+			new = WayLook.with(new, WayLook.read("%s roads with %s lights" % [_meant.colors[0], _meant.colors[-1]]))
 	new.swing = 0.0 # a page that has a river in it somewhere is no reason to walk in curves. What it's about is
 	_goes_its_way(new)
 	WayLook.soften(new) # a star only if you want a star
@@ -429,10 +452,17 @@ func laid_again(b: Dictionary) -> Dictionary:
 ## "Make the roads black with red lights", "can the paths look like lava": about all of them, not about one more.
 static func is_about(text: String) -> bool:
 	var t := text.to_lower()
-	return Pastime._match("(?i)\\b(?:roads|paths|streets|sidewalks|walkways|pavements?|paving|spawn(?: area)?|lobby|plaza|(?:the|this) (?:middle|square|ground)|street ?lamps|(?:the|all the|those|these) (?:lamps|road|path|street))\\b").search(t) != null \
+	return Pastime._match("(?i)\\b(?:roads|paths|streets|sidewalks|walkways|pavements?|paving|spawn(?: area)?|lobby|plaza|(?:the|this) (?:middle|square|ground)|street ?lamps|(?:the|all the|those|these) (?:lamps|road|path|street)|start(?:ing)? area)\\b").search(t) != null \
 			and Pastime._match("(?i)\\b(?:make|turn|change|redo|repave|pave|want|wish|should|could|can|have|give|paint|lay|more like|look(?:ed)? like|into)\\b").search(t) != null \
 			and Pastime._match("(?i)\\b(?:moving|belts?|conveyor|who|why|when|did you|do you|where|how do|how did|name|called)\\b").search(t) == null \
 			and (Pastime._match("(?i)\\b(?:look(?:ed|s)? like|more like|style|themed?|into|different|another|new)\\b").search(t) != null or not WayLook.read(t, t).is_empty())
+
+
+## "Redo the spawn area", "i don't like the lobby": something has to happen, but he has to ask what.
+static func wants_it_new(text: String) -> bool:
+	return Pastime._match("(?i)\\b(?:redo|rebuild|re-?make|re-?design|re-?work|re-?decorate|start over|do over|tear down|replace|change|get rid of|remove|delete|(?:do not|don'?t) (?:really )?like|hate|(?:is|looks?|so) (?:ugly|boring|bad|wrong)|(?:make|do|build) (?:a )?new)\\b").search(text) != null \
+			and Pastime._match("(?i)\\b(?:spawn|start(?:ing)? area|lobby|plaza|main roads?|all the roads|(?:the|this) middle)\\b").search(text) != null \
+			and Pastime._match("(?i)^(?:who|why|when|did|do you|what|how)\\b").search(text.strip_edges()) == null
 
 
 ## You want it different. false if he can't think about that now.
@@ -441,8 +471,23 @@ func wish(text: String) -> bool:
 		return false
 	if phase == "asks" and _asking():
 		_asking().drop("look")
-	_heard(text)
+	var left := " ".join(RegEx.create_from_string(FILLER).sub(text, " ", true).split(" ", false)).rstrip("?!., ")
+	if left.length() < 3 and _asking() and _asking().is_somebody_there():
+		_ask_you(true)
+		return true
+	_heard(text if left.length() >= 3 else "")
 	return true
+
+
+## All of it is gone. He wants it back, but first he wants to hear from you how. See architect.gd: is_beginning.
+func forget_all() -> void:
+	if phase == "asks" and _asking():
+		_asking().drop("look")
+	phase = ""
+	look = {}
+	said = ""
+	about = ""
+	again.clear()
 
 
 # --- Saving ------------------------------------------------------------------------------------------------------
