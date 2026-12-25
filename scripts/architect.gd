@@ -134,7 +134,7 @@ func wish(w: Dictionary) -> void:
 		if _m._world.friend == null:
 			return
 		if _wants_a_home() and _ago("ask_home") > 90.0:
-			w.ask_home = 9.0
+			w.ask_home = 9.0 * clampf(_f().age / 200.0, 1.0, 8.0) # the longer it has none, the more it wants one
 		elif _ago("ask_walls") > 60.0 and not _open_place().is_empty():
 			w.ask_walls = 11.0 if _open_place().has("canvas") else 7.0
 		var o := _m._world.other_of(_m.whose)
@@ -386,7 +386,8 @@ func _next_job(only_look := false) -> Dictionary:
 			var ready := all.requests.filter(func(r: Dictionary) -> bool: return not _is_finding_out(r))
 			if ready.is_empty():
 				return {}
-			var r: Dictionary = ready[0]
+			var first := ready.find_custom(func(q: Dictionary) -> bool: return q.has("home")) # somebody without a home comes before somebody without a tulip gallery
+			var r: Dictionary = ready[maxi(first, 0)]
 			return {"what": "house", "part": world.order.part(int(r.part)), "request": r} if r.has("part") else {"what": "room", "request": r}
 	for b in all.done():
 		if b.has("part") and _new_ways(b).size() > 0:

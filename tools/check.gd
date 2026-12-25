@@ -3478,6 +3478,8 @@ func _check_bare(number: int) -> void:
 		for i in 200:
 			it.tick(CatMind.STEP)
 			he.tick(CatMind.STEP)
+			if world.web.is_busy(): # its pages take as long as in the game
+				world.web._process(CatMind.STEP)
 		time += 200 * CatMind.STEP
 		for b: Dictionary in world.buildings.list:
 			if not order.has(str(b.get("name", ""))):
@@ -3499,7 +3501,7 @@ func _check_bare(number: int) -> void:
 	await _frames(3)
 	world = main.world
 	b = home.call(world)
-	_check(world.bare and main.get_node("Furniture").get_child_count() == 0 and not b.is_empty() and str(b.home.how.get("roof")) == str(how.get("roof")) and world.friend.feelings.craft.size() == craft, "all of that is still so tomorrow")
+	_check(world.bare and main.get_node("Furniture").get_child_count() == 0 and not b.is_empty() and str(b.home.how.get("roof")) == str(how.get("roof")) and world.friend.feelings.craft.size() == craft, "all of that is still so tomorrow (%s, %s, %d)" % [b.get("home", {}).get("how", {}), how, craft - world.friend.feelings.craft.size()])
 	world.save()
 	await _close_world(main)
 	# A world from before this keeps what it had.
