@@ -147,7 +147,9 @@ func _tops() -> Array[Vector3]:
 ## Lines along the upper edge of what stands there, one for every side: whatever its shape is.
 func _roof(b: Dictionary) -> Array:
 	var c := Blueprint.area_of(b.plan).get_center()
-	var blocks := Blueprint.blocks(b.plan)
+	var there := _world.buildings.shown(b)
+	var blocks: Array = there._keep if there and not there._keep.is_empty() else Blueprint.blocks(b.plan) # they are at hand already
+	blocks = blocks.filter(func(k: Array) -> bool: return k[Blueprint.AT].y >= 1.6)
 	var out := []
 	for side in 4:
 		var d := Blueprint.out_of(side)
@@ -156,8 +158,6 @@ func _roof(b: Dictionary) -> Array:
 		for turn in 2:
 			for k: Array in blocks:
 				var at: Vector3 = k[Blueprint.AT]
-				if at.y < 1.6:
-					continue
 				var size: Vector3 = k[Blueprint.SIZE]
 				var flat := Vector2(at.x, at.z)
 				var reach := flat.dot(d) + Vector2(size.x, size.z).dot(d.abs()) * 0.5
