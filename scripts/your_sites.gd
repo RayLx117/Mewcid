@@ -5,8 +5,8 @@ extends Node3D
 ## he makes ("yours" in buildings.gd), so everybody lives with them the same way. You can lend him a hand at his own sites, too.
 ## A site is {"small": one of the list} or {"b": a building}.
 
-const LONG := {"thing": 9.0, "giant": 20.0, "house": 34.0, "copy": 34.0, "his": 45.0} # seconds with your finger on it
-const MOST_AT_ONCE := 90.0       # blocks a second, also for something enormous
+const LONG := {"thing": 9.0, "giant": 20.0, "house": 34.0, "copy": 34.0, "building": 34.0, "his": 45.0} # seconds with your finger on it
+const MOST_AT_ONCE := 240.0       # blocks a second, also for something enormous
 const NEAR := 5.6                # how far away it can be: a small one. Always as far as you can put one down
 const FAR := 12.0                # and a big one
 const MOST := 24                 # small ones at once
@@ -51,8 +51,8 @@ func _put(s: Dictionary) -> void:
 
 
 ## Where a big one would stand that is put down around here, on the lines of the floor. side: where its door looks to.
-func plot(sheet: Dictionary, middle: Vector2) -> Rect2:
-	return Order._on_the_lines(middle, PlanSheet.size_of(sheet))
+func plot(sheet: Dictionary, middle: Vector2, side := PlanSheet.DOOR) -> Rect2:
+	return Order._on_the_lines(middle, PlanSheet.size_of(sheet, side))
 
 
 ## "" if it can, or what's in the way.

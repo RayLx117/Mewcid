@@ -884,6 +884,21 @@ and hiding things, racing, a drawing half each, being awake at night)
 - *Built:* what he read about a building stays, however many pictures he sees of it; a finished present waits until you are near; nobody says the same line twice in a row
 - `tools/live_through.gd` is the recorder for this: `-- <seed> <hours> <most seconds>` lives a whole day without a window and writes down everything that was said and made
 
+**The printer, second version** (your messages of December 25)
+- *Built:* four modes: on paper, an object, a statue, a building (and "house of its shape", the old one). Statues get more and smaller blocks the bigger they are, can be marble,
+  bronze and so on, stand on the ground, steps or a pedestal, and have nothing around them but a round gray plate
+- *Built:* building mode (`plan_sources.gd`, `footprint.gd`, `floor_plan.gd`, `measured.gd`). It looks for the real one: its true outline and height from OpenStreetMap, a drawn floor plan,
+  a 3D model, what is written about it, a picture. You choose which one to use, its size, roof, floors and colors. One can walk in
+- *Built:* the right mouse button on a page (`web/under.js`, `page_menu.gd`): print this picture on paper, as an object, a statue or a building; print a 3D file; on a map, the building you point at
+- *Later:* floors and stairs inside real buildings; the raccoon uses real outlines for his own ideas; a whole street from a map; standing in front of a finished one with a photo of the real one beside it;
+  blueprints other people share as a source; mixing two sources (the outline of one, the look of another)
+- *Built:* what they say shows in front of everything, also through walls
+
+**Tabs and favorite channels** (same day, next)
+- Tabs in the browser. The cat and the raccoon each keep their own open, find them again when they come back, and close what no longer interests them
+- A video can be paused, left open in its tab and watched to the end later. No video twice
+- You recommend channels, in their app on the computer or by talking; they look for that channel and watch what's new there
+
 ## Trying it on your PC
 
 - The game looks for a new version every few minutes, waits for a quiet moment, saves, and comes back as the new one (`scripts/updates.gd`).

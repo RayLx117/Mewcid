@@ -39,7 +39,8 @@ var _guess := ["", 0.0]
 var _said_guess := ""
 var _hour_at := -1e6
 var made_alone := -1          # the best thing it made while you were gone. It wants you to know
-var _bring_soon := false
+var _bring_soon := false       # it has something for you, until it has told you so
+var _set_out := -1e6            # when it last went to tell you. Something may come between
 var _waits := -1.0              # a present from last time that it couldn't give you any more
 var reading := ""              # something it loves, that you have on your screen right now
 var _reading_at := -1e6
@@ -90,8 +91,9 @@ func comfort() -> float:
 func wish(w: Dictionary) -> void:
 	var f := _f()
 	var up := func(v: float) -> float: return maxf(v, 0.0)
-	if for_you != "" and _ago("bring") > 1200.0 and (not _m.job.has("recipe") or World.name_of(_m.job) != for_you): # that came to nothing
+	if for_you != "" and _ago("bring") > 1200.0 and (not _m.job.has("recipe") or World.name_of(_m.job) != for_you): # that came to nothing. It hasn't forgotten you
 		for_you = ""
+		_since.bring = _f().age - 21600.0
 	var near: bool = _m.senses.unheard < 20.0 and _m.senses.distance < 14.0
 	if made_alone >= 0 and _m.senses.distance < 40.0 and _f().you.warmth > -0.2:
 		w.visit = w.get("visit", 0.0) + 5.0
@@ -99,7 +101,7 @@ func wish(w: Dictionary) -> void:
 		_thing = _m._world.by_id(int(_waits))
 		_bring_soon = not _thing.is_empty()
 		_waits = -1.0
-	if _bring_soon and near: # it still has to tell you
+	if _bring_soon and near and _f().age - _set_out > 90.0: # it still has to tell you
 		w.bring = 30.0
 		return
 	var hands := _hands()
@@ -120,7 +122,7 @@ func wish(w: Dictionary) -> void:
 		w.ask = (12.0 if _q_next.has("item") else 8.0 * clampf(_ago("ask") / 1300.0, 1.0, 4.0)) * up.call(0.12 + comfort()) * (1.0 + 0.4 * f.now.interest)
 	if near and _ago("bring") > 1800.0 and for_you == "" and not _m._world.strain.is_full and gift_idea() != "":
 		# Never a reward for a number of presents. A kind one gives sooner, a selfish one takes its time.
-		w.bring = 3.4 * clampf(_ago("bring") / 3600.0, 1.0, 4.0) * up.call(0.9 * f.you.gratitude + 0.5 * f.you.warmth + 0.35 * f.who.kind - 0.45 - f.you.hurt)
+		w.bring = 3.4 * clampf(_ago("bring") / 3600.0, 1.0, 9.0) * up.call(0.9 * f.you.gratitude + 0.5 * f.you.warmth + 0.35 * f.who.kind - 0.45 - f.you.hurt)
 
 
 ## Even in the middle of its work, what you are doing over there can be too interesting. Not always.
@@ -936,7 +938,7 @@ func finished(item: Dictionary) -> void:
 	for_you = ""
 	if item.get("score", 0.5) < 0.3 and _botched < 1:
 		_botched += 1
-		_since.bring = _f().age - 1200.0 # it tries again before long
+		_since.bring = _f().age - 21600.0 # it tries again before long
 		_f().write("It was for %s, but it didn't come out right. I'm not saying anything." % _f().your_name())
 		return
 	_thing = item
@@ -947,12 +949,15 @@ func finished(item: Dictionary) -> void:
 
 ## True if it goes to tell you now.
 func comes_to_tell() -> bool:
-	if not _bring_soon:
+	if not _bring_soon or _f().age - _set_out < 90.0:
 		return false
 	if _m.senses.distance > 40.0: # you're far away. It keeps it for when you're back
 		return false
-	_bring_soon = false
+	_set_out = _f().age
 	var world := _m._world
+	if world.by_id(int(_thing.get("id", -1))).is_empty(): # it's gone, whoever took it
+		_bring_soon = false
+		return false
 	if World.is_handy(_thing) and not is_same(world.by_id(int(_thing.id)), {}) and not world.is_in_use(_thing) and world.pocket.any(func(p: Dictionary) -> bool: return p.is_empty()):
 		_go("fetch_go", _m._in_front_of(_thing)) # it puts it in your hand
 	else:
@@ -1038,6 +1043,7 @@ func _give() -> void:
 		_m.looks_at_you = 12.0
 		return
 	gave += 1
+	_bring_soon = false
 	var f := _f()
 	var name := World.name_of(_thing)
 	_m._think_of([_m._shape_of(_thing)])

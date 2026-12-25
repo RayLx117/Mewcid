@@ -292,7 +292,7 @@ func could_stand(plan: Dictionary, less: Array) -> bool:
 		ok = plan.openings.all(func(o: Array) -> bool:
 			var free := ground.nearest_free(Vector2(o[0], o[1]))
 			return free.is_finite() and free.distance_to(Vector2(o[0], o[1])) < 2.0 and not ground.path(from, free).is_empty()) and before > 200
-	elif plan.kind == "raised":
+	elif plan.kind in ["raised", "measured"]:
 		var c := Blueprint.area_of(plan).get_center()
 		var spots: Array = plan.openings.map(func(o: Array) -> Vector2: return ground.nearest_free(Vector2(o[0], o[1]) + (Vector2(o[0], o[1]) - c).normalized().round() * 0.8))
 		ok = spots.all(func(s: Vector2) -> bool: return s.is_finite() and not ground.path(spots[0], s).is_empty())
@@ -580,7 +580,7 @@ class Shown extends Node3D:
 			add_child(i)
 			return i
 		var tall := 26.0
-		if Buildings.plan_of(b).kind == "raised": # it's made to be seen from far away
+		if Buildings.plan_of(b).kind in ["raised", "measured"]: # it's made to be seen from far away
 			i.visibility_range_end = 0.0
 			i.set_instance_shader_parameter("grand", 1.0)
 			tall = maxf(Blueprint.height_of(Buildings.plan_of(b)) + 6.0, 26.0)
@@ -698,7 +698,7 @@ class Shown extends Node3D:
 				plots.append(r)
 			_make_mega_solid(plan)
 			return
-		if plan.kind in ["house", "garden", "raised"]:
+		if plan.kind in ["house", "garden", "raised", "measured"]:
 			var p := Vector2(plan.openings[0][0], plan.openings[0][1])
 			_pockets = ground.cut_off(Blueprint.area_of(plan).grow(1.5), p + (p - Blueprint.area_of(plan).get_center()).normalized().round() * 0.8)
 			ground.close(_pockets)
@@ -715,7 +715,7 @@ class Shown extends Node3D:
 		add_child(_walls)
 		# Whoever stood in a corner that is closed now steps out of it.
 		for m in _of._world.minds():
-			if m.doing != "up" and not m.in_bed and not ground.is_walkable(m._here()) and plan.kind in ["house", "garden", "raised"] and Blueprint.area_of(plan).grow(1.0).has_point(m._here()):
+			if m.doing != "up" and not m.in_bed and not ground.is_walkable(m._here()) and plan.kind in ["house", "garden", "raised", "measured"] and Blueprint.area_of(plan).grow(1.0).has_point(m._here()):
 				var free := ground.nearest_free(m._here())
 				if free.is_finite():
 					m.cat.position.x = free.x
@@ -897,8 +897,8 @@ class Site extends Node3D:
 						var along := Vector2((i + 0.5) / 12.0 - 0.5, 0.0) if r.size.x > r.size.y else Vector2(0.0, (i + 0.5) / 12.0 - 0.5)
 						var q := p + along * r.size * by
 						_sheet_lines.append(box(_sheet, Vector3(q.x, 0.03, q.y), Vector3(maxf(r.size.x * by * (0.07 if along.x != 0.0 else 1.0), 0.03), 0.012, maxf(r.size.y * by * (0.07 if along.y != 0.0 else 1.0), 0.03)), Color("e8f0ff"), 1.0))
-			elif _plan.kind == "raised": # what touches the ground
-				var all := Raised.solids(_plan)
+			elif _plan.kind in ["raised", "measured"]: # what touches the ground
+				var all := Blueprint.solids(_plan)
 				var c := Blueprint.area_of(_plan).get_center()
 				for r: Rect2 in all.slice(0, 160):
 					_sheet_lines.append(box(_sheet, Vector3((r.get_center().x - c.x) * by, 0.03, (r.get_center().y - c.y) * by), Vector3(r.size.x * by, 0.012, r.size.y * by), Color("e8f0ff"), 1.0))
@@ -974,7 +974,7 @@ class Site extends Node3D:
 			sign.position = Blueprint._at(_half, door, t - Blueprint.DOOR * 0.5 - 1.5, 0.0, 0.5)
 			var out := Blueprint.out_of(door)
 			sign.rotation.y = atan2(-out.x, -out.y)
-		elif _plan.kind in ["garden", "mega", "raised"]:
+		elif _plan.kind in ["garden", "mega", "raised", "measured"]:
 			for i in 4:
 				_cone(_corner(i) * 1.04)
 		elif _plan.kind == "street":
@@ -1028,7 +1028,7 @@ class Site extends Node3D:
 
 	## A crane, for what is too high for him.
 	func raise_crane() -> void:
-		if _crane or not _plan.kind in ["house", "mega", "raised"] and _plan.get("work", {}).get("real") != true:
+		if _crane or not _plan.kind in ["house", "mega", "raised", "measured"] and _plan.get("work", {}).get("real") != true:
 			return
 		var area := _yard()
 		var at := Vector2.INF

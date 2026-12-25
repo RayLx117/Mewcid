@@ -2,6 +2,7 @@
 // The pages look like the ones out there: a film with an ad in front of it, a search that offers words, results somebody paid for.
 const { chromium } = require('playwright');
 const eyes = require('fs').readFileSync(__dirname + '/../web/eyes.js', 'utf8');
+const under = require('fs').readFileSync(__dirname + '/../web/under.js', 'utf8');
 let bad = 0;
 const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FAIL  ') + what); bad += !ok; };
 const film = (state, more) => `<title>A film - YouTube</title><div class="html5-video-player ${state}" style="position:relative;width:640px;height:360px;background:#222"><video style="width:640px;height:360px"></video>
@@ -36,6 +37,23 @@ const SKIP = '<button style="position:absolute;right:10px;bottom:60px;width:90px
   check(p.things.filter(t => t.kind === 'button').map(t => t.words).join() === 'why are there so many crabs,why are there leap years', 'what a search offers while one types');
   p = await look('<title>r</title><div style="height:140px"><span>Sponsored</span><h3><a href="https://jeep.example.com/x">2027 Jeep</a></h3><p>Buy it today.</p></div><div style="height:140px"><h3><a href="https://en.wikipedia.org/wiki/Jeep">Jeep - Wikipedia</a></h3></div><a href="https://www.googleadservices.com/pagead/aclk?sa=L">Cat toys</a><a href="https://a.example.com/adding">Adding numbers</a>');
   check(p.things.filter(t => t.ad).map(t => t.words).join() === '2027 Jeep,Cat toys', 'which links somebody paid for');
+  const at = (x, y) => under.replace('X = 0, Y = 0', `X = ${x}, Y = ${y}`);
+  const PIC = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+  p = await look(`<title>t</title><figure style="margin:0;position:relative"><a href="https://a.example.com/x"><img src="${PIC}" srcset="https://a.example.com/s.jpg 200w, https://a.example.com/b.jpg 1600w" style="width:300px;height:200px"></a><div style="position:absolute;inset:0"></div><figcaption>An old lighthouse</figcaption></figure>`, '', at(100, 100));
+  check(p.picture.words === 'An old lighthouse' && p.picture.at[2] === 300 && p.picture.from === 'https://a.example.com/b.jpg', 'a right click on a picture, with something lying over it');
+  p = await look('<title>t</title><p style="margin:0">Only words here <a href="https://a.example.com/owl.stl">an owl</a></p>', 'body', at(130, 8));
+  check(!p.picture && p.link.to === 'https://a.example.com/owl.stl' && p.link.words === 'an owl', 'and on a link');
+  p = await look('<title>n</title><nav><a href="https://a.example.com/talk">Talk</a></nav><p><a href="https://a.example.com/owl">Owl</a></p>');
+  check(p.things.map(t => t.words + t.side).join() === 'Talktrue,Owlfalse', 'what belongs to the menu of a site');
+  await page.route('https://duckduckgo.com/**', r => r.fulfill({ contentType: 'text/html', body: '<title>d</title><header><div><a>DuckDuckGo</a> <a>Open menu</a> <a>All</a> <a>Images</a> <a>Videos</a> <a>News</a> <a>More</a> <a>Search Assist</a> <a>Ask Duck.ai</a> <a>Search Settings and everything else</a></div></header>' + (r.request().url().includes('yes') ? '<section><h2><span>Search Assist</span></h2><div>To juggle three balls, start with one ball and throw it in a gentle arc from hand to hand at eye level.</div></section>' : '') }));
+  const answer = async to => { await page.goto(to); await page.evaluate(() => { window.sendIpcMessage = m => { window.got = JSON.parse(m); }; }); await page.evaluate(eyes); return (await page.evaluate(() => window.got)).answer; };
+  check(await answer('https://duckduckgo.com/?q=no') === '', 'a menu is no answer');
+  check((await answer('https://duckduckgo.com/?q=yes')).includes('start with one ball'), 'and an answer is one');
+  await page.route('https://www.openstreetmap.org/**', r => r.fulfill({ contentType: 'text/html', body: '<title>map</title><body style="margin:0"><div id=map style="position:absolute;left:0;top:32px;width:1120px;height:600px"></div>' }));
+  await page.goto('https://www.openstreetmap.org/#map=18/41.8902/12.4922');
+  const spot = async (x, y) => { await page.evaluate(() => { window.sendIpcMessage = m => { window.got = JSON.parse(m); }; }); await page.evaluate(at(x, y)); return (await page.evaluate(() => window.got)).place; };
+  const mid = await spot(560, 332), right = await spot(660, 332), up = await spot(560, 232), m = 156543.034 * Math.cos(41.8902 * Math.PI / 180) / 2 ** 18 * 100;
+  check(Math.abs(mid[0] - 41.8902) < 1e-6 && Math.abs(mid[1] - 12.4922) < 1e-6 && Math.abs((right[1] - mid[1]) * 111320 * Math.cos(41.8902 * Math.PI / 180) - m) < 1 && Math.abs((up[0] - mid[0]) * 111320 - m) < 1, 'and on a map: which spot on Earth that is');
   await browser.close();
   console.log(bad ? 'FAILED' : 'All checks passed');
   process.exit(bad ? 1 : 0);

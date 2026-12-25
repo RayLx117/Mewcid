@@ -53,6 +53,13 @@ hang up lights, sing, dance, and each makes a present, one for you, too.
 there? Do they ever press the ad itself or "Learn more"? Do the words under the video come on, and does FILM show some of what was said? After one to three videos they should go on to something else.
 Clicks: MISS should be rare now, because they wait up to six seconds for the page. Do they still open "Terms", "Guide" or sponsored cards?
 
+**3f. Clicks and menus (new in 97).** PAGE lines may now say "its own size is ... x ...": that means Windows shows everything bigger, and before 97 they aimed beside the links. MISS should be
+rare now; if not, send that size. HEAR should have the answer and never the search engine's menu ("Open menu All Images ..."). Do they stay out of Wikipedia's back rooms (Talk:, Help:, page history)?
+No more "how big is a real christmas". One dead link shouldn't end a visit. AD lines have a picture now.
+
+**3g. The printer (new in 97), needs the window.** Right-click a picture: does the menu open at the pointer, and does each kind of printing work? In the printer, building mode: `notre dame`, `white house`,
+`colosseum`. Which source did it find ("The real ..." is the outline from the map)? Does it look like the real one? On openstreetmap.org, zoom in on a house and right-click it.
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 

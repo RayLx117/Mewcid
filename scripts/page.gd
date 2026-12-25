@@ -7,6 +7,7 @@ var address := ""
 var title := ""
 var about := ""
 var size := Vector2(1120, 632)
+var own := Vector2.ZERO            # the same in the page's own dots
 var down := 0.0            # how far it has scrolled
 var tall := 632.0
 var secret := false        # there is a password or a card number to fill in here
@@ -31,6 +32,9 @@ var code: Array[String] = []           # text that is laid out letter by letter
 
 
 ## The page in a message from the browser, or null if it isn't one.
+static var _by := Vector2.ONE     # dots of the screen for one of the page being read
+
+
 static func from_message(message: String) -> Page:
 	if message.length() > 400000 or not message.begins_with("{\"eyes\":1"):
 		return null
@@ -42,14 +46,19 @@ static func from_message(message: String) -> Page:
 	p.title = _words(d.get("title"), 160)
 	p.about = _words(d.get("about"), 300)
 	p.size = Vector2(_number(d.size[0]), _number(d.size[1])).clamp(Vector2(100, 100), Vector2(8000, 8000))
-	p.down = maxf(_number(d.get("down")), 0.0)
-	p.tall = maxf(_number(d.get("tall")), p.size.y)
+	# If Windows shows everything bigger, a page counts in bigger dots than the screen it's on. From here on there are only those of the screen.
+	p.own = p.size
+	_by = Vector2(Web.SIZE) / p.size if absf(p.size.x - Web.SIZE.x) > 3.0 else Vector2.ONE
+	if _by != Vector2.ONE:
+		p.size = Vector2(Web.SIZE)
+	p.down = maxf(_number(d.get("down")) * _by.y, 0.0)
+	p.tall = maxf(_number(d.get("tall")) * _by.y, p.size.y)
 	p.answer = _words(d.get("answer"), 2600)
 	p.secret = d.get("secret") == true
 	p.writing = d.get("writing") == true
 	for t: Dictionary in _list(d, "things", 90):
 		if t.get("kind") in ["link", "button", "field", "canvas"]:
-			p.things.append({"kind": t.kind, "words": _words(t.get("words"), 90), "at": _box(t.get("at")), "to": _words(t.get("to"), 400), "ad": t.get("ad") == true})
+			p.things.append({"kind": t.kind, "words": _words(t.get("words"), 90), "at": _box(t.get("at")), "to": _words(t.get("to"), 400), "ad": t.get("ad") == true, "side": t.get("side") == true})
 	for t: Dictionary in _list(d, "pictures", 16):
 		p.pictures.append({"words": _words(t.get("words"), 140), "at": _box(t.get("at")), "to": _words(t.get("to"), 400)})
 	var notes := RegEx.create_from_string("\\[(?:[a-z]|\\d{1,3}|note \\d+|citation needed)\\](?:: ?[\\d–-]+)?")
@@ -63,21 +72,21 @@ static func from_message(message: String) -> Page:
 	if tiles_in is Array:
 		for t: Variant in tiles_in.slice(0, 200):
 			if t is Array and t.size() == 4 and t[0] is String and t[0].length() <= 1:
-				p.tiles.append({"letter": t[0], "how": clampi(int(_number(t[1])), -1, 2), "at": Vector2(_number(t[2]), _number(t[3]))})
+				p.tiles.append({"letter": t[0], "how": clampi(int(_number(t[1])), -1, 2), "at": Vector2(_number(t[2]), _number(t[3])) * _by})
 	var square: Variant = d.get("grid")
 	if square is Dictionary and square.get("n") in [4.0, 6.0, 9.0] and square.get("cells") is String and square.get("at") is Array and square.get("step") is Array and square.at.size() == 2 and square.step.size() == 2:
 		var n := int(square.n)
 		var fits: bool = square.cells.length() == n * n
 		for letter: String in square.cells:
 			fits = fits and (letter == "." or (letter >= "1" and letter <= str(n)))
-		var step := Vector2(_number(square.step[0]), _number(square.step[1]))
+		var step := Vector2(_number(square.step[0]), _number(square.step[1])) * _by
 		if fits and step.x > 10.0 and step.y > 10.0:
-			p.grid = {"n": n, "at": Vector2(_number(square.at[0]), _number(square.at[1])), "step": step, "cells": square.cells}
+			p.grid = {"n": n, "at": Vector2(_number(square.at[0]), _number(square.at[1])) * _by, "step": step, "cells": square.cells}
 	var words_in: Variant = d.get("fours")
 	if words_in is Array and words_in.size() <= 16 and words_in.size() % 4 == 0:
 		for t: Variant in words_in:
 			if t is Array and t.size() == 4 and t[0] is String:
-				p.fours.append({"words": _words(t[0], 26), "at": Vector2(_number(t[1]), _number(t[2])), "on": t[3] == true})
+				p.fours.append({"words": _words(t[0], 26), "at": Vector2(_number(t[1]), _number(t[2])) * _by, "on": t[3] == true})
 	var at: Variant = d.get("place")
 	if at is Array and at.size() == 2 and at[0] is float and at[1] is float and absf(at[0]) <= 90.0 and absf(at[1]) <= 180.0:
 		p.place = at
@@ -122,7 +131,7 @@ static func _number(v: Variant) -> float:
 static func _box(v: Variant) -> Rect2:
 	if not v is Array or v.size() != 4:
 		return Rect2()
-	return Rect2(_number(v[0]), _number(v[1]), maxf(_number(v[2]), 0.0), maxf(_number(v[3]), 0.0))
+	return Rect2(Vector2(_number(v[0]), _number(v[1])) * _by, Vector2(maxf(_number(v[2]), 0.0), maxf(_number(v[3]), 0.0)) * _by)
 
 
 static func _list(d: Dictionary, key: String, most: int) -> Array:

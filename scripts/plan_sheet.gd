@@ -6,8 +6,10 @@ extends RefCounted
 ##   {"type": "plan", "as": see KINDS, "recipe": its shape, "kind": its name, "colors", "seed", "next": a plan as in blueprint.gd for the
 ##    big ones, with its middle at 0 and its door towards +y}
 
-const KINDS := ["thing", "giant", "house", "copy"]
-const SIZES := {"picture": [0.7, 1.0, 1.45], "giant": [4.0, 8.0, 15.0], "house": [7, 9, 11]}
+const KINDS := ["thing", "giant", "house", "copy", "building"]
+const SIZES := {"picture": [0.7, 1.0, 1.45], "giant": [4.0, 8.0, 15.0], "house": [7, 9, 11], "statue": [3.0, 7.0, 15.0, 30.0], "building": [0.72, 1.1, 1.6]}
+const WIDEST := 30.0             # metres, a statue
+const HIGHEST := 44.0
 const PAPER := Color("2f5aa8")
 const LINE := Color("dcebff")
 const FRESH := {"type": "plan", "at": [0.0, 0.0], "turn": 0, "care": 1.0, "fondness": 0.5, "placed": 0, "by": "you"}
@@ -55,7 +57,7 @@ static func copy_of(b: Dictionary) -> Dictionary:
 
 static func can_copy(b: Dictionary) -> bool:
 	var plan := Buildings.plan_of(b)
-	return b.get("phase") == "done" and plan.get("kind") in ["house", "garden"] and plan.get("work", {}).get("form", "") != "machine"
+	return b.get("phase") == "done" and plan.get("kind") in ["house", "garden", "raised", "measured"] and plan.get("work", {}).get("form", "") != "machine"
 
 
 static func called(name: String) -> String:
@@ -84,6 +86,61 @@ static func _giant(recipe: Dictionary, name: String, tall: float, rng: RandomNum
 		return {}
 	work.spread = [snappedf(size.x * by * 0.5, 0.01), snappedf(size.z * by * 0.5, 0.01)]
 	return _around(work, Design.colors_of(recipe), rng)
+
+
+## Something to look at, out of small cubes even if it's huge. fine: {"cubes", "colors", "size"} as from ShapeReader.fine. big: metres along its
+## longest side. more: {"matter", "base": see Monument.high_of_base, "turn"}.
+static func statue(fine: Dictionary, name: String, big: float, more := {}) -> Dictionary:
+	if fine.is_empty():
+		return {}
+	var size := Vector3(fine.size[0], fine.size[1], fine.size[2])
+	var quarter := posmod(more.get("turn", 0), 4)
+	if quarter % 2 == 1:
+		size = Vector3(size.z, size.y, size.x)
+	var wide := maxf(size.x, size.z)
+	var kind: int = more.get("base", 0)
+	var by := minf(big / maxf(size.y, wide), minf(HIGHEST * 0.9 / size.y, WIDEST / (wide * (1.0 if kind == 0 else 1.18))))
+	var under := Monument.high_of_base(kind, wide * by)
+	if size.y * by + under < 0.55:
+		return {}
+	var around := 1.0 if kind == 0 else 1.18
+	var work := {"form": "statue", "alone": true, "real": true, "tall": snappedf(minf(size.y * by + under, HIGHEST), 0.01), "steps": 1, "bowls": 1, "jets": 0, "matter": more.get("matter", "as it is"), "way": {}, "of": called(name), "base": kind,
+		"cubes": fine.cubes if quarter == 0 else _turned(fine.cubes, quarter), "colors": fine.colors.duplicate(), "spread": [snappedf(size.x * by * around * 0.5, 0.01), snappedf(size.z * by * around * 0.5, 0.01)]}
+	var sheet := of_work(work, name, fine.colors)
+	return sheet if is_sound(sheet) else {}
+
+
+## One goes in there: real walls, floors, windows and a roof. plan: what Measured.plan gave, or one out of a study.
+static func building(plan: Dictionary, name: String) -> Dictionary:
+	if plan.is_empty():
+		return {}
+	var from: Array = plan.colors if plan.has("colors") else (plan.study.colors if plan.get("study", {}).get("colors", []).size() == 4 else plan.manner.colors)
+	var colors := (from + from).slice(0, 6).map(func(c: Variant) -> String: return Color(str(c)).to_html(false))
+	var sheet := FRESH.duplicate(true).merged({"as": "building", "kind": called(name), "colors": colors, "seed": int(plan.seed) % 97, "next": plan}, true)
+	return sheet if is_sound(sheet) else {}
+
+
+## Out of what somebody read or saw, see study.gd. size: 0 to 2, or 3 for as big as it says there.
+static func out_of_study(study: Dictionary, name: String, size: int, rng: RandomNumberGenerator, colors := []) -> Dictionary:
+	if study.is_empty():
+		return {}
+	var m := Manner.born(rng)
+	var own := Raised.finished(study, m)
+	if not colors.is_empty():
+		own.colors = colors.duplicate()
+		for p: Dictionary in own.parts:
+			p.tint = ""
+	var box := Raised._box(Raised._spread(own, 1.0, 1.0)).size
+	var tiles := Vector2(Raised.tiles(own))
+	if size > 2:
+		var by := minf(1.0, 56.0 / maxf(box.x, box.y))
+		tiles = Vector2(ceilf((box.x * by + 1.6) / Halls.TILE), ceilf((box.y * by + 1.6) / Halls.TILE))
+	else:
+		tiles = (tiles * SIZES.building[size]).ceil()
+	tiles = tiles.clamp(Vector2(5, 5), Vector2(34, 34))
+	var area := tiles * Halls.TILE
+	var plan := {"kind": "raised", "area": [-area.x * 0.5, -area.y * 0.5, area.x, area.y], "seed": rng.randi() % 1000000, "manner": m, "openings": [[0.0, area.y * 0.5 + 0.5]], "quirks": [], "study": own, "faces": DOOR}
+	return building(plan, name)
 
 
 ## The place it stands on.
@@ -140,8 +197,12 @@ static func _move(plan: Dictionary, by: Vector2) -> void:
 		o[1] += by.y
 
 
-static func size_of(item: Dictionary) -> Vector2:
-	return Blueprint.area_of(item.next).size if item.has("next") else World.size_of(target_of(item))
+## side: where its door looks to. What isn't square lies across then.
+static func size_of(item: Dictionary, side := DOOR) -> Vector2:
+	if not item.has("next"):
+		return World.size_of(target_of(item))
+	var size := Blueprint.area_of(item.next).size
+	return Vector2(size.y, size.x) if item.as != "copy" and posmod(side - DOOR, 2) == 1 else size
 
 
 ## What stands there in the end, for a small one.
@@ -153,7 +214,14 @@ static func target_of(item: Dictionary) -> Dictionary:
 static func placed(item: Dictionary, middle: Vector2, side: int) -> Dictionary:
 	var plan: Dictionary = item.next.duplicate(true)
 	var quarter := posmod(side - DOOR, 4)
-	if item.as != "copy" and quarter != 0: # a square stays a square, so only what's in it turns
+	if item.as != "copy" and plan.has("faces"): # the whole of it turns
+		var way := Basis(Vector3.UP, [PI * 0.5, 0.0, -PI * 0.5, PI][side])
+		var door := way * Vector3(plan.openings[0][0], 0, plan.openings[0][1])
+		var size := size_of(item, side)
+		plan.faces = side
+		plan.openings = [[snappedf(door.x, 0.01), snappedf(door.z, 0.01)]]
+		plan.area = [-size.x * 0.5, -size.y * 0.5, size.x, size.y]
+	elif item.as != "copy" and quarter != 0: # a square stays a square, so only what's in it turns
 		var half: float = plan.area[2] * 0.5 + 0.5
 		var out := Blueprint.out_of(side)
 		plan.openings = [[out.x * half, out.y * half]]
@@ -278,4 +346,6 @@ static func is_sound(item: Dictionary) -> bool:
 		return false
 	if item.as == "thing":
 		return item.has("recipe") and item.colors.size() >= 6
-	return Blueprint.is_sound(item.get("next")) and item.next.kind in ["house", "garden"] and (item.as == "copy" or is_equal_approx(item.next.area[2], item.next.area[3]))
+	if not Blueprint.is_sound(item.get("next")):
+		return false
+	return item.next.kind in ["raised", "measured"] or item.next.kind in ["house", "garden"] and (item.as == "copy" or is_equal_approx(item.next.area[2], item.next.area[3]))

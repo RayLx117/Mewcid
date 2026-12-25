@@ -19,6 +19,9 @@ const MOST := 20 * 1024 * 1024  # bytes in one answer
 const KEEP_DAYS := 30.0
 const KEEP_BYTES := 150 * 1024 * 1024
 
+## Every building and every part of one around a place. See footprint.gd.
+const HOUSES := "%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B%28way%28around%3A130%2C{0}%2C{1}%29%5Bbuilding%5D%3Brelation%28around%3A130%2C{0}%2C{1}%29%5Bbuilding%5D%3Bway%28around%3A130%2C{0}%2C{1}%29%5B%22building%3Apart%22%5D%3Brelation%28around%3A130%2C{0}%2C{1}%29%5B%22building%3Apart%22%5D%3B%29%3Bout%20tags%20geom%3B"
+
 ## need: [address with {0}, {1}... for the parts of the question, days an answer stays good]
 const LINES := {
 	"weather": ["https://api.open-meteo.com/v1/forecast?current=temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m&latitude={0}&longitude={1}", 0.0],
@@ -40,6 +43,8 @@ const LINES := {
 	"roll_known": ["https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&sites=enwiki&props=descriptions%7Csitelinks&languages=en&titles={0}", 7.0],
 	"roll_day": ["https://en.wikipedia.org/api/rest_v1/feed/featured/{0}", 0.0],
 	"article": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles={0}", 30.0],
+	"place": ["https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=5&gsrnamespace=0&prop=coordinates%7Cpageprops&ppprop=wikibase_item&colimit=5&gsrsearch={0}", 30.0],
+	"houses": ["https://overpass-api.de/api/interpreter?data=" + HOUSES, 60.0],
 	"tunes": ["https://thesession.org/tunes/search?format=json&q={0}", 30.0],
 	"tune": ["https://thesession.org/tunes/{0}?format=json", 30.0],
 }
@@ -389,6 +394,18 @@ static func read(need: String, said: Variant) -> Dictionary:
 			for p: Dictionary in _list(_dict(said, "query"), "pages"):
 				if p.get("extract") is String and p.extract.length() > 40:
 					return {"text": p.extract.left(40000)}
+		"place":
+			var all := []
+			for p: Dictionary in _list(_dict(said, "query"), "pages"):
+				var one := {"title": words(p.get("title"), 80), "rank": number(p.get("index")), "item": words(_dict(p, "pageprops").get("wikibase_item"), 20)}
+				for c in _list(p, "coordinates"):
+					if not is_nan(number(c.get("lat"))) and not is_nan(number(c.get("lon"))):
+						one.at = [number(c.lat), number(c.lon)]
+				all.append(one)
+			all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
+			return {"places": all} if not all.is_empty() else {}
+		"houses":
+			return Footprint.read(said)
 		"weather", "sea":
 			var now := _dict(said, "current")
 			for row: Array in [["wind", "wind_speed_10m"], ["rain", "precipitation"], ["heat", "temperature_2m"], ["clouds", "cloud_cover"], ["from", "wind_direction_10m"], ["waves", "wave_height"], ["tide", "sea_level_height_msl"]]:

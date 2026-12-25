@@ -214,6 +214,13 @@ static func question(name: String) -> String:
 	return "how big is a real %s in meters" % name.to_lower().replace(",", " ")
 
 
+## Something one could stand next to. what: what it is, as far as somebody knows.
+static func is_a_thing(name: String, what := "") -> bool:
+	if name.split(" ", false).size() > 5 or Pastime._match("(?i)^(?:how|why|what|when|where|who|which)\\b|\\b(?:videos?|tutorials?|songs?|recipes?|music|history of|theory)\\b").search(name):
+		return false
+	return Pastime._match("(?i)\\b(?:holidays?|festivals?|celebrations?|skills?|sports?|games?|events?|genres?|songs?|albums?|films?|movies?|series|theor(?:y|ies)|concepts?|activit(?:y|ies)|processe?s?|languages?|religions?|eras?|periods?|battles?|wars?|emotions?|feelings?|colou?rs?|techniques?|professions?|phenomen(?:on|a)|diseases?)\\b").search(what.get_slice(".", 0).left(90)) == null
+
+
 ## done gets it, or {} if nobody has an idea. text: what was read about it already.
 static func find_out(world: World, name: String, what: String, text: String, done: Callable) -> void:
 	var known := of(name)
@@ -224,6 +231,9 @@ static func find_out(world: World, name: String, what: String, text: String, don
 	if not says.is_empty():
 		keep(name, says)
 		done.call(says)
+		return
+	if not is_a_thing(name, what if what != "" else Cards.fact_of(name)): # nobody can put a ruler to christmas
+		done.call({})
 		return
 	if _asking.has(name):
 		_asking[name].append(done)

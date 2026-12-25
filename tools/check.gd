@@ -944,6 +944,8 @@ func _check_printer(main: Node, number: int) -> void:
 		for how in 3:
 			shop._choose(kind, how)
 			_check(World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "a lighthouse as %s %d: %s" % [kind, how, shop.told()], true)
+	_check_buildings(web, shop, number)
+	shop = web.desk.shop
 	var im := Image.create_empty(300, 260, false, Image.FORMAT_RGBA8)
 	im.fill(Color("dfeaf4"))
 	for y in range(40, 230):
@@ -958,7 +960,7 @@ func _check_printer(main: Node, number: int) -> void:
 	_check(not shop.item.is_empty() and shop.item.kind == "red tent", "a picture of a tent becomes %s: %s" % [shop.item.get("type", "nothing"), shop._says.text])
 	var before := world.printer.printed
 	var wanted := 0
-	for kind: String in ["picture", "thing", "giant", "house"]:
+	for kind: String in ["picture", "thing", "statue", "house"]:
 		shop._choose(kind, 0)
 		shop.print_it()
 		wanted += 1
@@ -996,6 +998,79 @@ func _check_printer(main: Node, number: int) -> void:
 			main.carrying.choose(i)
 			_check(main.carrying.held().get("type") == "drawing" and World.is_handy(main.carrying.held()), "the picture is something to put up")
 	world.pocket.fill({})
+
+
+## Buildings out of real measures, drawings and words, big statues out of small blocks, and the right button on a page.
+func _check_buildings(web: Web, shop: PrintShop, number: int) -> void:
+	var world := shop._world
+	var before: Dictionary = Services.pretended
+	var stands := [MadeUpPlaces.church()]
+	Services.pretended = {"place": func(_about: String) -> Dictionary: return {"places": [{"title": "Oldtown Museum", "rank": 1.0, "item": "", "at": [1.0, 1.0]}, {"title": "Oldtown Church", "rank": 2.0, "item": "Q1", "at": [48.0, 11.0]}]},
+		"houses": func(_about: String) -> Dictionary: return Footprint.read(JSON.parse_string(JSON.stringify(stands[0]))),
+		"article": func(_about: String) -> Dictionary: return {"text": "Oldtown Church is a church built of sandstone. It is 60 metres long, 16 metres wide and 18 metres high. It has a tower 44 metres high with a copper spire. The nave has twelve bays with pointed arches."}}
+	shop.made = "building"
+	shop.look_for("oldtown church")
+	_check(shop.view() == "outline" and shop.item.get("as") == "building" and shop.item.next.kind == "measured" and shop._says.text.contains("OpenStreetMap"), "a real building by its name: %s" % shop._says.text)
+	var seen := {}
+	var bad := []
+	var try_all := func(what: String) -> void:
+		for view: String in shop.from.views:
+			for how in 4:
+				shop._choose("building", how, {"view": view, "detail": how % 3, "roof": PrintShop.ROOFS.keys()[(how * 3 + number) % PrintShop.ROOFS.size()], "paint": how % 2, "floors": 1 + how % 3})
+				if shop.item.is_empty() or not World.is_sound(JSON.parse_string(JSON.stringify(shop.item))):
+					bad.append("%s %s %d" % [what, view, how])
+					continue
+				seen["%s by %s" % [what, view]] = true
+				for side in 4:
+					var plan := PlanSheet.placed(shop.item, Vector2(30, 40), side)
+					var area := Blueprint.area_of(plan)
+					if not Blueprint.is_sound(plan) or Blueprint.side_of(area, Vector2(plan.openings[0][0], plan.openings[0][1])) != side or not area.size.is_equal_approx(PlanSheet.size_of(shop.item, side)) or not world.buildings.could_stand(plan, []) or Blueprint.blocks(plan).size() < 60:
+						bad.append("%s %s %d turned %d" % [what, view, how, side])
+		shop.want.merge({"roof": "", "paint": 0, "floors": 1, "view": "", "detail": 1, "size": 1}, true)
+	try_all.call("church")
+	for place: String in ["palace", "tower", "house"]:
+		stands[0] = MadeUpPlaces.new().call(place)
+		shop.take_place(48.0, 11.0)
+		_check(shop.view() == "outline", "a %s on the map: %s" % [place, shop.told()], true)
+		try_all.call(place)
+	Services.pretended = {}
+	shop.made = "building"
+	shop.take_picture(MadeUpPlaces.plan_picture(), "my flat")
+	var plan: Dictionary = shop.from.views.get("drawing", {}).get("survey", {})
+	_check(shop.view() == "drawing" and plan.rooms >= 4 and plan.doors >= 5, "a floor plan: %d rooms, %d doors, %.1f meters wide" % [plan.get("rooms", 0), plan.get("doors", 0), plan.get("wide", 0) * plan.get("cell", 0.0)])
+	try_all.call("flat")
+	_check(FloorPlan.read(web._browser.call("paint", Rect2(0, 0, 400, 300))).is_empty(), "and any other picture is none", true)
+	_check(bad.is_empty() and seen.size() >= 6, "%d ways to a building, every size, roof and side %s" % [seen.size(), str(bad.slice(0, 6)) if not bad.is_empty() else ""])
+	# A statue gets finer the bigger it is.
+	shop.take_shape(Cards.recipe("lighthouse"), "lighthouse", "")
+	var many := []
+	for how in 4:
+		shop._choose("statue", how, {"base": how % 3, "turn": how, "matter": Monument.MATTERS.keys()[(how + number) % Monument.MATTERS.size()]})
+		_check(World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "a statue, size %d: %s" % [how, shop.told()])
+		many.append(shop._blocks.size())
+	var green: Array = Garden.layout(shop.item.next).things.filter(func(t: Array) -> bool: return t[0] != Monument.STYLE) if shop.item.has("next") else [1]
+	_check(many[3] > many[0] * 1.8 and green.is_empty(), "the bigger, the more small blocks %s, on nothing but a plate of stone" % str(many))
+	# And the right button.
+	web.open(Web.pictures_of("lighthouse", "cat"))
+	web.desk.open_app("browser")
+	for i in 10:
+		web._process(0.1)
+	var rows: Array = web._browser._page.rows
+	for i in rows.size():
+		if rows[i][0] == "picture":
+			var at: Array = web._browser._box(i)
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_RIGHT
+			click.pressed = true
+			web.pass_on(click, Vector2(at[0] + 20, at[1] + 20 + Web.BAR))
+			break
+	_check(web._menu != null, "a right click on a picture opens a menu")
+	if web._menu:
+		var all := web._menu.find_children("*", "Button", true, false)
+		_check(all.any(func(b: Button) -> bool: return b.text.contains("statue")) and all.any(func(b: Button) -> bool: return b.text.contains("building")), "with %s" % ", ".join(all.map(func(b: Button) -> String: return b.text)))
+		all[0].pressed.emit()
+		_check(web._menu == null and web.desk.app == "printer" and web.desk.shop.item.get("type") == "drawing", "and prints it")
+	Services.pretended = before
 
 
 func _check_carrying(number: int) -> void:

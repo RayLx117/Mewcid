@@ -125,6 +125,7 @@ var _let_them_finish := false     # it stops before Enter, and looks what other 
 var _listening := false
 var _aside := {}                  # something else caught its eye: {"from": the page where it was, "goal", "finding", "for", "at", "kept"}
 var _strayed := 0
+var _nobody := 0                  # so many places didn't answer
 var _asked_on := 0                # questions of others it followed
 var _came_from := ""              # the page before this one
 var _pressed := {}                # the link it has just clicked, and where it was then: {"to", "at"}
@@ -1135,7 +1136,8 @@ func _on_lost(why: String) -> void:
 	if not _fetching.is_empty():
 		_stand_before_it()
 		return
-	if why == "NOBODY ANSWERS":
+	_nobody += 1
+	if why == "NOBODY ANSWERS" and _nobody > 1: # one place may be gone. Two, and it's the internet
 		if _f.now.calm > -0.6:
 			_f.feel("the internet didn't answer", {"calm": -0.08, "interest": -0.04}, "The tower is quiet today. I'll think my own things.|Nobody answers in there. I still have my own head.")
 		_state = "over"
@@ -1182,8 +1184,8 @@ func _on_arrived(page: Page) -> void:
 	_page = page
 	if other:
 		var shot := SurfLog.shoot(_name, _web)
-		_log("PAGE", "%s | %s | %s | %d texts, %d things, %d pictures, %d high, waited %.1f s%s%s%s" % [page.address.left(200), page.title.left(90), page.about.left(120), page.text.size(), page.things.size(), page.pictures.size(), page.tall, _wait,
-				", asks for something secret" if page.secret else "", ", it answers: " + page.answer.left(160) if page.answer != "" else "", " | " + shot if shot != "" else ""])
+		_log("PAGE", "%s | %s | %s | %d texts, %d things, %d pictures, %d high, waited %.1f s%s%s%s%s" % [page.address.left(200), page.title.left(90), page.about.left(120), page.text.size(), page.things.size(), page.pictures.size(), page.tall, _wait,
+				" (its own size is %d x %d)" % [page.own.x, page.own.y] if page.own != page.size else "", ", asks for something secret" if page.secret else "", ", it answers: " + page.answer.left(160) if page.answer != "" else "", " | " + shot if shot != "" else ""])
 	if not _hunting.is_empty() or not _fetching.is_empty():
 		_lines = {} # what it read on the page before doesn't stand here
 	if not _hunting.is_empty():
@@ -1409,7 +1411,7 @@ func _press_on_the_film(at: Rect2) -> void:
 func _an_ad(it: Dictionary, since: float) -> void:
 	if _film.ad == 0.0:
 		_film.ads += 1
-		_log("AD", "number %d in front of \"%s\", %d s, %s" % [_film.ads, _page.title.left(60), it.left, "it can be skipped" if it.skip.has_area() else "no button to skip it yet"])
+		_log("AD", "number %d in front of \"%s\", %d s, %s" % [_film.ads, _page.title.left(60), it.left, ("it can be skipped" if it.skip.has_area() else "no button to skip it yet") + " | " + SurfLog.shoot(_name, _web)])
 		if _film.ads == 1 and _mind.senses.ready_for("ad", 420.0):
 			_f.say("an ad. where's the skip button?|skip, skip, skip!|i didn't come for that." if _name == "cat" else "ugh, an ad. where do i skip it?|no thanks, i don't need to buy that.|come on, skip!", "plain", 0.5)
 	_film.ad += since + 0.01
@@ -1696,6 +1698,10 @@ func options() -> Array[Dictionary]:
 		if t.kind == "field" and not _word_in("(?i)search|find|look|explore|type|guess|word", t.words) and not Web.is_search(_page.host()):
 			continue
 		out.append(t)
+	# The menus of a site, and the rooms where its people talk about their work, only if there's nothing else to go to.
+	var about_it := out.filter(func(t: Dictionary) -> bool: return t.kind != "link" or not (t.get("side", false) or Useful.is_back_room(t.to)))
+	if about_it.any(func(t: Dictionary) -> bool: return t.kind == "link"):
+		out = about_it
 	# Where they always end up isn't offered again, as long as there is something else.
 	var here := Web.site_of(_page.host())
 	var new := out.filter(func(t: Dictionary) -> bool: return t.kind != "link" or Web.site_of(Page.host_of(t.to)) == here or _fresh(t.to) > 0.3)

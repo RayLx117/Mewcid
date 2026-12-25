@@ -80,7 +80,7 @@ static func of(plan: Dictionary) -> PackedFloat32Array:
 		strong += color.s / colors.size()
 		warm += (color.r - color.b) / colors.size()
 	var area: Array = plan.get("area", [0.0, 0.0, 8.0, 8.0])
-	var high: float = 1.0 if kind in ["mega", "raised"] else clampf((int(plan.get("rise", 0)) + (1 if not plan.get("loft", {}).is_empty() else 0)) / 3.0, 0.0, 1.0)
+	var high: float = 1.0 if kind in ["mega", "raised", "measured"] else clampf((int(plan.get("rise", 0)) + (1 if not plan.get("loft", {}).is_empty() else 0)) / 3.0, 0.0, 1.0)
 	var from := SEES.size()
 	for v: float in [high, float(m.get("windows", 0.4)), float(m.get("green", 0.0)), bright, strong, warm, clampf(minf(area[2], area[3]) / 20.0, 0.0, 1.0)]:
 		x[from] = clampf(v, -1.0, 1.0)

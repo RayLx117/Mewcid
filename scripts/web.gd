@@ -76,6 +76,8 @@ var _star: Button
 var _lines: Button
 var _paper: Button              # to print something of this page
 var _picker: PagePicker
+var _menu: PageMenu              # after a right click
+var _asks_under := Vector2(-1, -1) # where that was
 var _list: ShelfList
 var speaker: Speaker              # what it sounds like
 var sounds_from := Vector3(0, 2.0, 0) # where the computer is
@@ -208,6 +210,7 @@ func show_desk() -> void:
 		if _list:
 			show_list()
 		_stop_picking()
+		close_menu()
 		var had := _view.gui_get_focus_owner()
 		if had:
 			had.release_focus()
@@ -227,6 +230,7 @@ func give_back(who: String) -> void:
 		if _list:
 			show_list()
 		_stop_picking()
+		close_menu()
 		in_use = ""
 		seen = null
 		_idle = 0.0
@@ -288,6 +292,7 @@ func _wake() -> void:
 		_browser.set("size", Vector2(SIZE))
 		_connect("load_started", func(_url: String) -> void:
 			ready_at = 0.0
+			close_menu()
 			seen = null)
 		_connect("url_changed", func(url: String) -> void:
 			_title = ""
@@ -456,6 +461,96 @@ func pick_something() -> void:
 	look()
 
 
+## What can be done with what lies there, as soon as the page has said what that is.
+func right_click(at: Vector2) -> void:
+	close_menu()
+	if _browser == null or _picker or not is_on_page() or in_use != "you":
+		return
+	_asks_under = at
+	_browser.call("eval", FileAccess.get_file_as_string("res://web/under.js").replace("X = 0, Y = 0", "X = %d / %d * innerWidth, Y = %d / %d * innerHeight" % [int(at.x), SIZE.x, int(at.y), SIZE.y]))
+
+
+func close_menu() -> void:
+	_asks_under = Vector2(-1, -1)
+	if _menu:
+		_menu.queue_free()
+		_menu = null
+
+
+## what: as web/under.js sends it, checked.
+func _open_menu(what: Dictionary) -> void:
+	var gold := Color("ffd36b")
+	var rows := []
+	var name: String = what.name
+	if what.picture.has_area():
+		for kind: String in ["picture", "thing", "statue", "building"]:
+			rows.append([{"picture": "print it on paper", "thing": "print it as an object", "statue": "print it as a statue", "building": "print a building out of it"}[kind], func() -> void: _print_that(what.picture, name, what.from, kind), gold])
+	if what.place.size() == 2:
+		rows.append(["print the building that stands here", func() -> void: desk.to_print().take_place(what.place[0], what.place[1]), gold])
+	elif what.stands and what.title.length() > 2:
+		rows.append(["print the building: " + what.title.left(24), func() -> void: desk.to_print().build_that(what.title), gold])
+	var file: String = what.to.get_slice("?", 0).get_extension().to_lower()
+	if file in ["glb", "stl", "obj"]:
+		rows.append(["print this 3D file", func() -> void: desk.to_print().fetch(what.to, what.link if what.link.length() > 2 else name), gold])
+	if not rows.is_empty():
+		rows.append([])
+	rows.append(["cut out a piece of the page", pick_something])
+	if what.marked.length() > 1:
+		rows.append(["search for \"%s\"" % what.marked.left(24), func() -> void: open(ask_address(what.marked, "you"))])
+	if what.to != "":
+		rows.append(["go there", func() -> void: open(what.to)])
+	rows.append([])
+	rows.append(["back", func() -> void: back()])
+	rows.append(["keep this page" if shelf.find(address()).is_empty() else "don't keep this page", keep_or_not])
+	if beside:
+		rows.append(["show it to the cat and the raccoon", show_them])
+	_menu = PageMenu.new(_asks_under + Vector2(0, BAR), rows)
+	_menu.chosen.connect(func(does: Callable) -> void:
+		close_menu()
+		if does.is_valid():
+			does.call())
+	_view.add_child(_menu)
+
+
+## First what is on the screen, right away. If the page has it bigger, that comes after.
+func _print_that(at: Rect2, name: String, from: String, kind: String) -> void:
+	if not stand_in.is_valid(): # without the menu over it
+		for i in 2:
+			await RenderingServer.frame_post_draw
+		if in_use != "you":
+			return
+	var image := piece(at)
+	var shop := desk.to_print()
+	if shop == null:
+		return
+	shop.made = kind
+	shop.take_picture(image, name if name.strip_edges().length() > 2 else _title)
+	if from != "":
+		shop.take_bigger(from, image.get_width() if image else 0)
+
+
+func _under_is(message: String) -> void:
+	var d: Variant = JSON.parse_string(message.left(20000))
+	if not d is Dictionary or _asks_under.x < 0.0 or in_use != "you" or not is_on_page():
+		return
+	var word := func(v: Variant, most: int) -> String: return Page._words(v, most)
+	var own := Vector2(Page._number(d.get("wide")), Page._number(d.get("high")))
+	Page._by = Vector2(SIZE) / own if own.x > 100.0 and own.y > 100.0 else Vector2.ONE
+	var out := {"picture": Rect2(), "name": "", "from": "", "to": "", "link": "", "marked": word.call(d.get("marked"), 200), "title": word.call(d.get("title"), 90), "place": [], "stands": d.get("stands") == true}
+	if d.get("picture") is Dictionary:
+		out.picture = Page._box(d.picture.get("at")).intersection(Rect2(Vector2.ZERO, SIZE))
+		out.name = word.call(d.picture.get("words"), 140)
+		out.from = word.call(d.picture.get("from"), 1500)
+	if d.get("link") is Dictionary:
+		out.to = word.call(d.link.get("to"), 1400)
+		out.link = word.call(d.link.get("words"), 90)
+	if minf(out.picture.size.x, out.picture.size.y) < 24.0:
+		out.picture = Rect2()
+	if d.get("place") is Array and d.place.size() == 2 and d.place.all(func(v: Variant) -> bool: return v is float and is_finite(v)) and absf(d.place[0]) < 85.0 and absf(d.place[1]) <= 180.0:
+		out.place = d.place
+	_open_menu(out)
+
+
 func _stop_picking() -> void:
 	if _picker:
 		_view.remove_child(_picker)
@@ -570,6 +665,7 @@ func _drop() -> void:
 		speaker.queue_free()
 		speaker = null
 	_list = null
+	_menu = null
 	desk = null
 	_star = null
 	_lines = null
@@ -688,6 +784,9 @@ func look(only_the_film := false) -> void:
 
 
 func _on_message(message: String) -> void:
+	if message.begins_with("{\"under\":1"):
+		_under_is(message)
+		return
 	if not _looking:
 		return
 	var page := Page.from_message(message)
@@ -796,6 +895,12 @@ func pass_on(event: InputEvent, at := Vector2.ZERO) -> void:
 		event = event.duplicate()
 		event.position = at
 		event.global_position = at
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and is_on_page() and not _picker:
+			if event.pressed and at.y > BAR and not (_list and at.x > _list.position.x):
+				right_click(at - Vector2(0, BAR))
+			return
+	elif event is InputEventKey and event.pressed and _menu:
+		close_menu()
 	_send(event)
 
 

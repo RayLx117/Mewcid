@@ -10,6 +10,7 @@ const MOST := 7000
 const LAST := 6                # so many are remembered, because everybody asks for the same one a few times
 
 static var _known := {}
+static var _lock := Mutex.new()
 
 
 ## The masses with their place, in metres of the game: [mass, middle, y, turned around y, leans to]
@@ -278,8 +279,11 @@ static func _key(plan: Dictionary) -> int:
 
 static func blocks(plan: Dictionary) -> Array:
 	var key := _key(plan)
-	if _known.has(key):
-		return _known[key][0].duplicate()
+	_lock.lock()
+	var had: Array = _known.get(key, [])
+	_lock.unlock()
+	if not had.is_empty():
+		return had[0].duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(plan.seed)
 	var out := []
@@ -316,9 +320,12 @@ static func blocks(plan: Dictionary) -> Array:
 		k[Mega.BASIS] = way * k[Mega.BASIS]
 	if out.size() > MOST:
 		out.resize(MOST)
+	var row := [out, _cells(out)]
+	_lock.lock()
 	if _known.size() >= LAST:
 		_known.erase(_known.keys()[0])
-	_known[key] = [out, _cells(out)]
+	_known[key] = row
+	_lock.unlock()
 	return out.duplicate()
 
 
@@ -807,11 +814,19 @@ static func _cells(all: Array) -> Dictionary:
 
 static func _runs(plan: Dictionary) -> Array:
 	var key := _key(plan)
-	if not _known.has(key):
-		blocks(plan)
-	var cells: Dictionary = _known[key][1]
-	if _known[key].size() > 2:
-		return _known[key][2]
+	_lock.lock()
+	var had: Array = _known.get(key, [])
+	_lock.unlock()
+	if had.is_empty():
+		var all := blocks(plan)
+		had = [all, _cells(all)]
+	if had.size() < 3:
+		had.append(_boxes(had[1]))
+	return had[2]
+
+
+## The same squares in a few boxes.
+static func _boxes(cells: Dictionary) -> Array:
 	var out := []
 	var rows := {}
 	for c: Vector2i in cells:
@@ -842,7 +857,6 @@ static func _runs(plan: Dictionary) -> Array:
 				out.append(open[r])
 		open = next
 	out.append_array(open.values())
-	_known[key].append(out)
 	return out
 
 

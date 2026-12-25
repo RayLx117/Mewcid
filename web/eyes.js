@@ -47,6 +47,8 @@
   const LONG = /^[\s\d:.,]*(now playing)?$/i;
   const address = el => el.href.split('#')[0].split('&')[0];
   const called = el => all.filter(o => o.tagName === 'A' && o !== el && o.href && address(o) === address(el)).map(o => clean(o.innerText || o.getAttribute('aria-label') || o.title, 90)).filter(w => !LONG.test(w)).sort((a, b) => b.length - a.length)[0] || '';
+  // What stands in the menus of a site is about the site, and not about what one came for.
+  const MENUS = 'nav,header,footer,[role=navigation],[role=banner],[role=contentinfo],[role=menu]';
   const FIELDS = ['text', 'search', '', 'url', 'number'];
   for (const el of all) {
     if (things.length >= 90) break;
@@ -65,7 +67,7 @@
     const p = spot(b), key = kind + '|' + words + '|' + (el.href || Math.round(p[0] / 8) + ',' + Math.round(p[1] / 8));
     if (taken.has(key) || (!words && kind !== 'canvas' && kind !== 'field')) continue;
     taken.add(key);
-    things.push({ kind, words, at: b, to: kind === 'link' ? el.href.slice(0, 400) : '', ad: isPaid(el) });
+    things.push({ kind, words, at: b, to: kind === 'link' ? el.href.slice(0, 400) : '', ad: isPaid(el), side: !!el.closest(MENUS) });
   }
 
   // What a box offers under the words somebody is writing in it, whatever it's made of.
@@ -289,17 +291,19 @@
   let answer = '';
   if (/(^|\.)(brave|duckduckgo|bing|google)\.[a-z.]+$/.test(location.hostname)) {
     const long = el => clean(el?.innerText, 2600);
+    const TALKS = /([a-z\u00e0-\u00ff']+,? ){5}[a-z]/; // a menu has words, but no sentence
     const named = [...document.querySelectorAll('[id*="chatllm" i],[class*="chatllm" i],[class*="llm-output" i],[data-testid*="assist" i],[data-testid*="duckassist" i],[class*="ai-answer" i],[data-attrid*="AIOverview" i],[data-type="llm"]')].map(long);
     const said = [];
     for (const el of all) {
       if (el.childElementCount > 3 || !/^(ai[- ](answers?|overview|generated)|answers? (with|by|from) ai|search assist|assist|quick answer|leo)\b/i.test((el.textContent || '').trim().slice(0, 40))) continue;
       let up = el;
-      for (let i = 0; i < 6 && up && long(up).length < 160; i++) up = up.parentElement;
+      for (let i = 0; i < 6 && up && long(up).length < 160 && !TALKS.test(long(up)); i++) up = up.parentElement;
+      while (up && up !== document.body && !TALKS.test(long(up)) && long(up).length < 900) up = up.parentElement;
       if (up && up !== document.body && up.innerText.length < 6000) said.push(long(up));
     }
     const asks = /^\/ask\b/.test(location.pathname); // there the answer is the page, and may be one short sentence
     if (asks && !named.length) named.push(long(document.querySelector('main article,main [class*="answer" i],main [class*="message" i],[role="main"],main')));
-    answer = [...named, ...said].filter(s => s.length > (asks ? 3 : 80)).sort((a, b) => b.length - a.length)[0] || '';
+    answer = [...named, ...said].filter(s => s.length > (asks ? 3 : 80) && (asks || TALKS.test(s))).sort((a, b) => b.length - a.length)[0] || '';
   }
   const code = [...document.querySelectorAll('pre,textarea[readonly],.rle code')].filter(el => onScreen(box(el))).slice(0, 3).map(el => (el.value || el.innerText || '').slice(0, 5000));
   window.sendIpcMessage(JSON.stringify({

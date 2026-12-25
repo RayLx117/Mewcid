@@ -315,6 +315,17 @@ func eval(script: String) -> void:
 		return
 	if _page.is_empty() or _wait > 0.0:
 		return
+	if script.contains("under: 1"):
+		var p := Vector2(script.get_slice("X = ", 1).to_float(), script.get_slice(", Y = ", 1).to_float())
+		var it := {"under": 1, "wide": Web.SIZE.x, "high": Web.SIZE.y, "address": url, "picture": null, "link": null, "marked": "", "place": null, "stands": _page.get("stands", false), "title": _page.title}
+		for i in _page.rows.size():
+			var at := _box(i)
+			if Rect2(at[0], at[1], at[2], at[3]).has_point(p):
+				match _page.rows[i][0]:
+					"picture": it.picture = {"at": at, "words": _page.rows[i][1], "from": "https://pictures.example.org/big.png"}
+					"link": it.link = {"to": _page.rows[i][2], "words": _page.rows[i][1]}
+		ipc_message.emit(JSON.stringify(it, "", false))
+		return
 	var out := {"eyes": 1, "address": url, "title": _page.title, "about": _page.get("about", ""), "size": [Web.SIZE.x, Web.SIZE.y], "down": _down, "tall": _tall(),
 		"secret": _page.get("secret", false), "answer": _page.get("answer", ""), "things": [], "pictures": [], "text": [], "tiles": []}
 	for i in _page.rows.size():

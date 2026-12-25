@@ -7,7 +7,7 @@ extends RefCounted
 ## Nothing of the model stays in the game but the blocks. If he needs it again, he gets it again.
 
 const LONGEST := [48, 88]          # cubes along its longest side: for something as big as a car, and for the biggest
-const MOST := 5200                 # blocks
+const MOST := 9000                 # blocks
 
 ## "make me a small lighthouse" is something for the cat.
 const SMALL := "\\b(?:small|smaller|little|tiny|mini|miniature|toy|model of|figurine|baby|pocket|cute)\\b"

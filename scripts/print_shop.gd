@@ -1,16 +1,22 @@
 class_name PrintShop
 extends Control
 ## The printer's window on the desktop. Something comes in: a piece of a page, a 3D file, a word, a file from outside, or something that
-## stands here already. Then you say what it should be (a picture on paper, a thing, something huge, a house), how big, and what it's called.
+## stands here already. Then you say what it should be (a picture on paper, an object, a statue, a building, a house shaped like it), and
+## everything that can be chosen about that. What a building is made from, see plan_sources.gd.
 
-const MADE := {"picture": "a picture", "thing": "a thing", "giant": "something huge", "house": "a house"}
-const BIG := ["small", "medium", "big"]
+const MADE := {"picture": "on paper", "thing": "object", "statue": "statue", "building": "building", "house": "house of its shape"}
+const BIG := ["small", "medium", "big", "huge"]
+const FINE := ["chunky", "fine", "very fine"]
+const UNDER := ["the floor", "steps", "a pedestal"]
+const ROOFS := {"": "its own", "flat": "flat", "gabled": "gabled", "hipped": "hipped", "pyramidal": "pointed", "mansard": "mansard", "dome": "a dome", "onion": "an onion", "round": "a barrel", "open": "none"}
 const LEFT := 456.0
 const WAITS := "Bring me something: a picture or a 3D file from a page, a word, or a file dropped onto the game."
 
-var from := {}                  # {"image", "recipe", "name"}: at least one of the first two
+## {"image", "recipe", "name", "bytes": a 3D file, "word": you only typed it, "fine": see plan_sources.gd, "views": what a building could be
+## made from, "looking"}: at least one of the first two, or a word
+var from := {}
 var made := "thing"
-var big := 1
+var want := {"size": 1, "detail": 1, "matter": "as it is", "base": 0, "turn": 0, "view": "", "roof": "", "floors": 1, "paint": 0}
 var item := {}                  # what would be printed now
 
 var _desk: Desktop
@@ -20,7 +26,7 @@ var _says: Label
 var _facts: Label
 var _word: LineEdit
 var _kinds := {}
-var _sizes: Array[Button] = []
+var _rows: VBoxContainer         # what can be chosen
 var _print: Button
 var _show: TextureRect
 var _view: SubViewport
@@ -30,6 +36,7 @@ var _list: ScrollContainer
 var _again: HBoxContainer
 var _number := 1
 var _asked := 0                 # only the last thing you wanted counts
+var _blocks: Array = []         # of what would be printed
 
 
 func _init(desk: Desktop, world: World) -> void:
@@ -69,36 +76,35 @@ func _init(desk: Desktop, world: World) -> void:
 
 	var x := LEFT + 48.0
 	var wide := size.x - x - 20.0
-	_title("where from", x, 14)
-	_desk._spots["from a page"] = _desk._button(self, "from a page", Rect2(x, 42, 190, 42), func() -> void: _desk.web.pick_something())
-	_desk._spots["what stands here"] = _desk._button(self, "what stands here", Rect2(x + 200, 42, 236, 42), _show_what_stands_here)
+	_desk._spots["from a page"] = _desk._button(self, "from a page", Rect2(x, 20, 170, 42), func() -> void: _desk.web.pick_something())
+	_desk._spots["what stands here"] = _desk._button(self, "what stands here", Rect2(x + 180, 20, 210, 42), _show_what_stands_here)
 	_word = _desk._line("", "or type a word", func(text: String) -> void: look_for(text), self)
-	_word.position = Vector2(x + 446, 42)
-	_word.size = Vector2(wide - 446, 42)
+	_word.position = Vector2(x + 400, 20)
+	_word.size = Vector2(wide - 400, 42)
 	_says = SoftUi.label(self, 20, 0.8)
-	_says.position = Vector2(x, 94)
-	_says.size = Vector2(wide, 52)
+	_says.position = Vector2(x, 72)
+	_says.size = Vector2(wide, 76)
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_says.text = WAITS
-	_title("what should it be?", x, 160)
 	var at := x
 	for kind: String in MADE:
-		var w: float = {"picture": 126, "thing": 108, "giant": 204, "house": 120}[kind]
-		_kinds[kind] = _desk._button(self, MADE[kind], Rect2(at, 188, w, 46), func() -> void: _choose(kind))
+		var w: float = {"picture": 104, "thing": 90, "statue": 92, "building": 110, "house": 176}[kind]
+		_kinds[kind] = _desk._button(self, MADE[kind], Rect2(at, 156, w, 46), func() -> void: _choose(kind))
 		_desk._spots[kind] = _kinds[kind]
-		at += w + 10.0
-	_title("how big?", x, 250)
-	for i in 3:
-		_sizes.append(_desk._button(self, BIG[i], Rect2(x + i * 136, 278, 126, 46), func() -> void: _choose(made, i)))
-		_desk._spots[BIG[i]] = _sizes[i]
-	_print = _desk._button(self, "print", Rect2(x, 352, 270, 70), print_it, 40)
+		at += w + 6.0
+	_rows = VBoxContainer.new()
+	_rows.position = Vector2(x, 216)
+	_rows.size = Vector2(wide, 270)
+	_rows.add_theme_constant_override("separation", 6)
+	add_child(_rows)
+	_print = _desk._button(self, "print", Rect2(x, size.y - 100, 250, 72), print_it, 40)
 	_desk._spots["print"] = _print
-	_title("once more", x, 448)
+	_title("once more", x + 270, size.y - 124)
 	_again = HBoxContainer.new()
-	_again.position = Vector2(x, 476)
-	_again.size = Vector2(wide, 92)
-	_again.add_theme_constant_override("separation", 12)
+	_again.position = Vector2(x + 270, size.y - 100)
+	_again.size = Vector2(wide - 270, 60)
+	_again.add_theme_constant_override("separation", 6)
 	add_child(_again)
 	_show_the_last()
 	_refresh()
@@ -130,7 +136,7 @@ func take_picture(image: Image, name: String) -> void:
 			return
 		_number = randi() % 100000
 		from = {"image": image, "recipe": recipe, "name": name}
-		if recipe.is_empty():
+		if recipe.is_empty() and made != "building":
 			made = "picture"
 		_name.text = name
 		say(how)
@@ -156,18 +162,20 @@ func take_model(bytes: PackedByteArray, name: String) -> void:
 	var mine := _asked
 	name = PlanSheet.called(name.get_basename().replace("_", " ").replace("-", " ") if name.contains(".") or name.contains("_") else name)
 	say("Counting its corners...")
+	var keep := bytes
 	var plain := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
 	_work(func() -> Array: return [ShapeReader.from_model(bytes, name, plain), ShapeReader.why_not], func(recipe: Dictionary, why: String) -> void:
 		if mine == _asked:
-			take_shape(recipe, name, "A real 3D file. It looks right from every side." if not recipe.is_empty() else ("I can't read that one. " + why).strip_edges()))
+			take_shape(recipe, name, "A real 3D file. It looks right from every side." if not recipe.is_empty() else ("I can't read that one. " + why).strip_edges(), {"bytes": keep}))
 
 
-func take_shape(recipe: Dictionary, name: String, how: String) -> void:
+## more: what else is known about it, see from.
+func take_shape(recipe: Dictionary, name: String, how: String, more := {}) -> void:
 	say(how)
 	if recipe.is_empty():
 		return
 	_number = randi() % 100000
-	from = {"image": null, "recipe": recipe, "name": PlanSheet.called(name)}
+	from = {"image": null, "recipe": recipe, "name": PlanSheet.called(name)}.merged(more, true)
 	_name.text = from.name
 	_make()
 
@@ -186,6 +194,35 @@ func fetch(address: String, name: String) -> void:
 		take_file(bytes, address.get_slice("?", 0).get_file().uri_decode(), name))
 
 
+## The page has that picture bigger than one saw it.
+func take_bigger(address: String, wide: int) -> void:
+	var mine := _asked
+	_world.services.fetch_picked(address, func(bytes: PackedByteArray) -> void:
+		if not is_instance_valid(self) or mine != _asked or from.is_empty():
+			return
+		var picture := ShapeReader.picture_from(bytes) if not bytes.is_empty() else null
+		if picture and picture.get_width() > wide * 1.25:
+			take_picture(picture, from.name))
+
+
+## A spot on a map, or a building somebody wrote a page about.
+func take_place(latitude: float, longitude: float) -> void:
+	_word_of("that building", {"at": [latitude, longitude]})
+
+
+func build_that(name: String) -> void:
+	_word_of(name, {"word": true})
+
+
+func _word_of(name: String, more: Dictionary) -> void:
+	_asked += 1
+	_number = randi() % 100000
+	made = "building"
+	from = {"image": null, "recipe": {}, "name": PlanSheet.called(name)}.merged(more, true)
+	_name.text = from.name
+	_make()
+
+
 ## Any file: a picture or a shape.
 func take_file(bytes: PackedByteArray, file: String, name := "") -> void:
 	if name.strip_edges().length() < 3 or name.is_valid_int():
@@ -202,11 +239,14 @@ func look_for(text: String) -> void:
 	var name := text.strip_edges().to_lower().trim_prefix("a ").trim_prefix("an ").trim_prefix("the ")
 	if name.length() < 2:
 		return
+	if made == "building": # that needs no shape first
+		build_that(name)
+		return
 	_asked += 1
 	var mine := _asked
 	var known := func() -> void:
 		if Cards.can_make(name) or Show.get_to_know(name):
-			take_shape(Cards.recipe(name), name, "I know that one.")
+			take_shape(Cards.recipe(name), name, "I know that one.", {"word": true})
 		else:
 			say("I've never seen one. Look for a picture of it, and press the printer in the bar.")
 			_desk.open_app("browser")
@@ -221,7 +261,7 @@ func look_for(text: String) -> void:
 		if recipe.is_empty():
 			known.call()
 		else:
-			take_shape(recipe, name, "\"%s\" by %s." % [pick.name, pick.credit]))
+			take_shape(recipe, name, "\"%s\" by %s." % [pick.name, pick.credit], {"word": true}))
 
 
 ## Everything you could have twice.
@@ -298,22 +338,117 @@ func _call_it(text: String) -> void:
 		item.recipe.name = name
 
 
-func _choose(kind: String, how := -1) -> void:
-	if from.is_empty():
-		return
+## how: how big, 0 is small. more: anything else of want.
+func _choose(kind: String, how := -1, more := {}) -> void:
+	if made != kind or more.has("view"):
+		say("")
 	made = kind
+	want.merge(more, true)
 	if how >= 0:
-		big = how
+		want.size = how
+	if from.get("word", false) and from.recipe.is_empty() and kind != "building": # now it does need a shape
+		look_for(from.name)
+		return
 	_make()
 
 
+## Everything below is made again after every change. What takes long happens on the side, and calls this once more.
 func _make() -> void:
 	item = {}
-	if not from.is_empty():
-		item = a_picture() if made == "picture" else PlanSheet.made(made, from.recipe, from.name, big, _number)
-		if item.is_empty() and made != "picture":
-			say("That shape doesn't work for this. Try something else.")
+	if from.is_empty():
+		_refresh()
+		return
+	var mine := _asked
+	match made:
+		"picture":
+			item = a_picture()
+		"thing", "house":
+			item = PlanSheet.made(made, from.recipe, from.name, mini(want.size, 2), _number)
+		"statue":
+			if not from.has("fine"):
+				if from.get("no_fine", false):
+					say("I can't tell what shape that has.")
+				else:
+					say("Cutting it into small blocks...")
+					var it := from
+					PlanSources.fine(_world, it, _work, func(shape: Dictionary) -> void:
+						it.no_fine = shape.is_empty()
+						if mine == _asked and is_same(it, from) and made == "statue":
+							if not shape.is_empty():
+								say(it.get("thanks", "It gets more detail the bigger it is."))
+							_make())
+				if not from.has("fine"):
+					_refresh()
+					return
+			var big := how_big()
+			item = PlanSheet.statue(PlanSources.cut(from.fine, big, want.detail), from.name, big, want)
+		"building":
+			if not from.has("views"):
+				_find_views()
+			var which := view()
+			if which != "":
+				_say_what_from()
+				item = PlanSources.sheet(from.views[which], which, from.name, want, _number, from.views.get("picture", {}))
+				if item.is_empty():
+					say("No door fits into that. Choose something else it could be made from, or a house of its shape.")
+	if item.is_empty() and made in ["thing", "house", "statue"]:
+		say("That shape doesn't work for this. Try something else.")
 	_refresh()
+
+
+## Metres along its longest side.
+func how_big() -> float:
+	if want.size < 4 or SizeSense.of(from.name).is_empty():
+		return PlanSheet.SIZES.statue[mini(want.size, 3)]
+	var box := Vector3(from.fine.size[0], from.fine.size[1], from.fine.size[2])
+	return SizeSense.step(SizeSense.of(from.name), box) * maxf(box.x, maxf(box.y, box.z))
+
+
+## What the building is made from now: what you chose, or the best there is.
+func view() -> String:
+	var views: Dictionary = from.get("views", {})
+	if views.has(want.view):
+		return want.view
+	for which: String in PlanSources.ORDER:
+		if views.has(which) and not (which == "drawing" and (views.drawing.survey.rooms < 2 or views.drawing.survey.doors < 2)):
+			return which
+	return views.keys()[0] if not views.is_empty() else ""
+
+
+func _find_views() -> void:
+	from.views = {}
+	from.looking = true
+	say("Looking for its real measures: the map, plans, models, what is written about it...")
+	var it := from
+	var mine := _asked
+	PlanSources.find(_world, it, _work, func(which: String, what: Dictionary) -> void:
+		if which == "":
+			it.looking = false
+		else:
+			it.views[which] = what
+			if which == "outline" and it.has("at") and what.survey.get("title", "") != "":
+				it.name = PlanSheet.called(what.survey.title)
+				if is_same(it, from):
+					_name.text = it.name
+		if mine != _asked or not is_same(it, from) or made != "building":
+			return
+		_say_what_from()
+		_make())
+
+
+func _say_what_from() -> void:
+	match view():
+		"":
+			if not from.get("looking", false):
+				say("I found nothing to build it from. Bring me a picture of it, or its floor plan.")
+		"drawing": say("I read the floor plan: every wall, door and window stays where it is.")
+		"outline":
+			var s: Dictionary = from.views.outline.survey
+			say("The real \"%s\": %d meters long and %s. (%s)" % [s.get("title", from.name), roundi(s.wide), "nobody wrote down how high, so I guessed" if s.guessed else "%d high" % roundi(s.tall), Footprint.THANKS])
+		"model": say("After a 3D model%s, with a door in it." % (": " + from.thanks if from.has("thanks") else ""))
+		"words": say("After what is written about it.")
+		"picture": say("After the picture: how wide, how high, and what repeats.")
+		"shape": say("Its own shape, with a door in it.")
 
 
 ## The picture as it was, on a stand.
@@ -324,7 +459,7 @@ func a_picture() -> Dictionary:
 		return {}
 	recipe = recipe.duplicate()
 	recipe.name = from.name
-	var out := YourHands.FRESH.duplicate(true).merged({"type": "drawing", "kind": from.name, "paper": 0, "seed": 7, "recipe": recipe, "colors": Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false)), "big": PlanSheet.SIZES.picture[big], "called": true}, true)
+	var out := YourHands.FRESH.duplicate(true).merged({"type": "drawing", "kind": from.name, "paper": 0, "seed": 7, "recipe": recipe, "colors": Design.colors_of(recipe).map(func(c: Color) -> String: return c.to_html(false)), "big": PlanSheet.SIZES.picture[mini(want.size, 2)], "called": true}, true)
 	if image == null:
 		image = Sketch.picture_of(World.design_of(recipe), PlanSheet.colors_of(out), CanvasBoard.PIXELS.x, CanvasBoard.PIXELS.y)
 	var text := YourHands.picture_text(on_paper(image))
@@ -348,32 +483,105 @@ static func on_paper(image: Image) -> Image:
 
 func _refresh() -> void:
 	for kind: String in _kinds:
-		_kinds[kind].add_theme_color_override("font_color", Desktop.GOLD if kind == made and not from.is_empty() else Desktop.INK)
-		_kinds[kind].disabled = from.is_empty() or kind != "picture" and from.recipe.is_empty()
-	for i in 3:
-		_sizes[i].add_theme_color_override("font_color", Desktop.GOLD if i == big else Desktop.INK)
-		_sizes[i].disabled = from.is_empty() or made == "thing"
+		_kinds[kind].add_theme_color_override("font_color", Desktop.GOLD if kind == made else Desktop.INK)
+		_kinds[kind].disabled = not from.is_empty() and not from.get("word", false) and (kind in ["thing", "house"] and from.recipe.is_empty() or kind == "statue" and from.recipe.is_empty() and from.get("no_fine", from.image == null))
+	_show_rows()
 	_print.disabled = item.is_empty() or _world.printer.is_full()
 	_print.text = "it's full" if _world.printer.is_full() else "print"
+	_blocks = PlanSheet.blocks_of(item) if not item.is_empty() and item.type == "plan" else []
 	_facts.text = told()
 	_preview()
+
+
+## What can be chosen about it.
+func _show_rows() -> void:
+	for old in _rows.get_children():
+		_rows.remove_child(old)
+		old.queue_free()
+	if from.is_empty(): # a copy, or nothing yet
+		return
+	match made:
+		"picture":
+			_row("how big", BIG.slice(0, 3), "size")
+		"house":
+			_row("how big", BIG.slice(0, 3), "size")
+		"statue":
+			var sizes := BIG.duplicate()
+			if not SizeSense.of(from.name).is_empty():
+				sizes.append("like a real one")
+			_row("how big", sizes, "size")
+			_row("blocks", FINE, "detail")
+			_row("made of", Monument.MATTERS.keys(), "matter", Monument.MATTERS.keys())
+			_row("stands on", UNDER, "base")
+			_row("looks", ["to the front", "left", "back", "right"], "turn")
+		"building":
+			var views: Dictionary = from.get("views", {})
+			var there := PlanSources.ORDER.filter(func(v: String) -> bool: return views.has(v))
+			if not there.is_empty():
+				_row("made from", there.map(func(v: String) -> String: return PlanSources.NAMES[v]), "view", there, view())
+			_row("how big", BIG.slice(0, 3) + ["like the real one"], "size")
+			var measured: bool = view() != "" and views[view()].has("survey")
+			if measured:
+				_row("blocks", FINE, "detail")
+				if views[view()].survey["from"] != "model":
+					_row("roof", ROOFS.values(), "roof", ROOFS.keys())
+			if view() == "drawing":
+				_row("floors", ["1", "2", "3", "4"], "floors", [1, 2, 3, 4])
+			_row("colors", ["its own", "others"], "paint", [0, 1], mini(want.paint, 1), true)
+	if made in ["house", "building"] and not item.is_empty():
+		var b := _desk._button(_rows.get_child(-1), "another one", Rect2(0, 0, 136, 38), another_one)
+		_desk._spots["another one"] = b
+
+
+## The same with other dice.
+func another_one() -> void:
+	_number = randi() % 100000
+	_make()
+
+
+## words to click, or one word with an arrow on each side if they are too many. again: clicking it once more gives another one.
+func _row(title: String, words: Array, key: String, values := [], now: Variant = null, again := false) -> void:
+	if values.is_empty():
+		values = range(words.size())
+	var is_now: int = values.find(now if now != null else want[key])
+	if is_now < 0: # there is no such choice here
+		is_now = clampi(int(want[key]), 0, values.size() - 1) if want[key] is int else 0
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 5)
+	_rows.add_child(line)
+	var l := SoftUi.label(line, 20, 0.6)
+	l.text = title
+	l.custom_minimum_size = Vector2(98, 38)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var letters: int = words.reduce(func(sum: int, w: String) -> int: return sum + w.length() + 3, 0)
+	if letters > 56:
+		for step: int in [-1, 0, 1]:
+			var b := _desk._button(line, ["<", words[is_now], ">"][step + 1], Rect2(0, 0, 220 if step == 0 else 44, 38), func() -> void: _choose(made, -1, {key: values[posmod(is_now + (step if step != 0 else 1), values.size())]}))
+			if step == 0:
+				b.add_theme_color_override("font_color", Desktop.GOLD)
+			else:
+				_desk._spots["%s %s" % [title, "<" if step < 0 else ">"]] = b
+		return
+	for i in words.size():
+		var b := _desk._button(line, words[i], Rect2(0, 0, maxf(words[i].length() * 9.4 + 22.0, 44.0), 38), func() -> void: _choose(made, -1, {key: (int(want[key]) + 1 if again and values[i] != values[0] else values[i])}))
+		b.add_theme_color_override("font_color", Desktop.GOLD if i == is_now else Desktop.INK)
+		_desk._spots[words[i]] = b
 
 
 func told() -> String:
 	if item.is_empty():
 		return ""
 	if item.type == "drawing":
-		return "%.1f metres wide, on a stand" % (1.4 * item.big)
-	var blocks := PlanSheet.blocks_of(item)
+		return "%.1f meters wide, on a stand" % (1.4 * item.big)
 	var box := AABB()
 	var begun := false
-	for b: Array in blocks:
+	for b: Array in _blocks:
 		var one := AABB(b[Blueprint.AT] - b[Blueprint.SIZE] * 0.5, b[Blueprint.SIZE])
-		if item.as == "giant" and one.end.y < 0.2: # what it stands on
+		if item.as != "thing" and one.end.y < 0.2: # what it stands on
 			continue
 		box = box.merge(one) if begun else one
 		begun = true
-	return "%.1f metres wide, %.1f high, %d blocks" % [maxf(box.size.x, box.size.z), box.end.y, blocks.size()]
+	return "%.1f meters wide, %.1f high, %d blocks" % [maxf(box.size.x, box.size.z), box.end.y, _blocks.size()]
 
 
 func print_it() -> void:
@@ -395,7 +603,7 @@ func _show_the_last() -> void:
 	for one: Dictionary in _world.printer.last:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(92, 92)
+		b.custom_minimum_size = Vector2(60, 60)
 		b.icon = ImageTexture.create_from_image(Printer.picture_of(one))
 		b.expand_icon = true
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -418,7 +626,7 @@ func _preview() -> void:
 	if _turning:
 		_turning.queue_free()
 		_turning = null
-	if item.is_empty() or VoxelPiece.skip_meshes:
+	if item.is_empty() or VoxelPiece.skip_meshes or item.type == "plan" and _blocks.is_empty():
 		return
 	if item.type == "drawing":
 		_paper.texture = ImageTexture.create_from_image(Printer.picture_of(item))
@@ -447,7 +655,7 @@ func _preview() -> void:
 	_show.visible = true
 	_turning = Node3D.new()
 	_view.add_child(_turning)
-	var blocks := PlanSheet.blocks_of(item)
+	var blocks := _blocks
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

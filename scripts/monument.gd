@@ -198,7 +198,7 @@ static func foot(work: Dictionary) -> float:
 
 ## How many tiles the place for it needs.
 static func tiles(work: Dictionary) -> Vector2i:
-	return Vector2i.ONE * (clampi(ceili((foot(work) * 2.0 + 2.8) / Halls.TILE), 4, 15) if work.has("spread") else clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8))
+	return Vector2i.ONE * (clampi(ceili((foot(work) * 2.0 + 2.8) / Halls.TILE), 4, 20) if work.has("spread") else clampi(ceili((foot(work) * 2.0 + 5.4) / Halls.TILE), 5, 8))
 
 
 ## [Rect2, how high], from the middle: what nobody walks through. One can walk through an arch.
@@ -232,7 +232,8 @@ static func blocks(out: Array, plan: Dictionary, colors: Array, pave: Color, rng
 	var water := Color.from_ok_hsl(0.56, 0.5, 0.55)
 	var y := 0.05
 	if w.has("alone"):
-		_figure(out, w, Vector3(0, y, 0), tall, r + 0.05, base, rng, 0, RealThing.MOST if w.has("real") else ALONE)
+		var under := _base(part, w, base if MATTERS[w.matter] != "" else pave.lerp(Color(MATTERS.stone), 0.5), y)
+		_figure(out, w, Vector3(0, y + under, 0), tall - under, r + 0.05, base, rng, layer[0], RealThing.MOST if w.has("real") else ALONE)
 		return
 	if w.form == "machine": # and what moves on it, see machines.gd
 		Machine.blocks(w, colors, base, part)
@@ -406,6 +407,35 @@ static func _figure(out: Array, w: Dictionary, at: Vector3, high: float, wide: f
 		Blueprint._add(out, 5, at + p, Vector3(unit * r[1], unit, unit), Manner.quiet(c) if w.matter != "as it is" else c, shade, 0.06 if w.matter == "as it is" else 0.0, false, 0.0, 60 + first + y)
 
 
+## What a figure of yours stands on, if you want it to stand on something: how high that is.
+static func high_of_base(kind: int, wide: float) -> float:
+	return [0.0, clampf(wide * 0.09, 0.3, 0.9), clampf(wide * 0.32, 0.8, 4.0)][kind]
+
+
+static func _base(part: Callable, w: Dictionary, color: Color, y: float) -> float:
+	var kind := int(w.get("base", 0))
+	if kind == 0 or not w.has("spread"):
+		return 0.0
+	var wide := Vector2(w.spread[0], w.spread[1]) * 2.0
+	var high := high_of_base(kind, maxf(wide.x, wide.y) / 1.18)
+	var rows := [[0.0, 0.34, 1.0], [0.34, 0.67, 0.93], [0.67, 1.0, 0.86]] if kind == 1 else [[0.0, 0.14, 1.0], [0.14, 0.24, 0.92], [0.24, 0.8, 0.84], [0.8, 0.9, 0.9], [0.9, 1.0, 0.96]]
+	for i in rows.size():
+		var row: Array = rows[i]
+		var size := wide * float(row[2])
+		var tall: float = (row[1] - row[0]) * high
+		var n := Vector2i(maxi(roundi(size.x / 1.1), 1), maxi(roundi(size.y / 1.1), 1))
+		var lines := maxi(roundi(tall / 0.55), 1)
+		for l in lines:
+			for x in n.x:
+				for z in n.y:
+					if x > 0 and z > 0 and x < n.x - 1 and z < n.y - 1: # nobody sees in there
+						continue
+					var each := Vector3(size.x / n.x, tall / lines, size.y / n.y)
+					part.call(Vector3((x + 0.5) * each.x - size.x * 0.5, y + row[0] * high + (l + 0.5) * each.y, (z + 0.5) * each.z - size.y * 0.5), each - Vector3.ONE * 0.02, color, 0.7 + 0.07 * ((x + z + l) % 2) + (0.1 if i in [1, 3] else 0.0), 0.0, 1)
+		part.call(Vector3(0, y + (row[1]) * high - 0.02, 0), Vector3(size.x - 0.04, 0.04, size.y - 0.04), color, 0.84, 0.0, 1)
+	return high
+
+
 ## Arms that go up around a middle, and what he felt decides how.
 static func _feeling(part: Callable, w: Dictionary, y: float, wide: float, high: float, colors: Array, tint: Callable, base: Color, layer: Array, rng: RandomNumberGenerator) -> void:
 	var way: Dictionary = w.way
@@ -471,11 +501,15 @@ static func is_sound(w: Variant) -> bool:
 	for row: Array in [["tall", TALL[0] if not w.has("real") else 0.5, TALL[1] if not w.has("real") else SizeSense.HIGHEST + 0.1], ["steps", 1, 4], ["bowls", 1, 4], ["jets", 0, 8]]:
 		if not (w.get(row[0]) is float or w.get(row[0]) is int) or not is_finite(w[row[0]]) or w[row[0]] < row[1] or w[row[0]] > row[2]:
 			return false
+	if w.has("base"):
+		if not (w.base is float or w.base is int) or not int(w.base) in [0, 1, 2]:
+			return false
+		w.base = int(w.base)
 	for key: Variant in w.way:
 		if not WAYS.has(key) or not (w.way[key] is float or w.way[key] is int) or not is_finite(w.way[key]):
 			return false
 		w.way[key] = clampf(w.way[key], WAYS[key][0], WAYS[key][1])
-	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= (10.2 if not w.has("real") else SizeSense.WIDEST * 0.5 + 0.2))) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
+	if w.has("spread") and not (w.spread is Array and w.spread.size() == 2 and w.spread.all(func(v: Variant) -> bool: return (v is float or v is int) and v > 0.0 and v <= (10.2 if not w.has("real") else 15.3))) or w.has("alone") and not (w.has("cubes") and w.has("spread")):
 		return false
 	if w.has("cubes") and not (w.cubes is String and w.cubes.length() < (CUBES * 5 if w.has("real") else (90000 if w.has("alone") else 40000)) and w.get("colors") is Array and not w.colors.is_empty() and w.colors.size() <= 8 and w.colors.all(func(c: Variant) -> bool: return c is String and Color.html_is_valid(c))):
 		return false

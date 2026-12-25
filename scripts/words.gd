@@ -113,9 +113,10 @@ func _add(text: String, tone: String) -> void:
 	node.layers = 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.extra_cull_margin = 3.0
-	node.sorting_offset = 3.0 # over the blocks
+	node.ignore_occlusion_culling = true
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
+	mat.render_priority = 100 # what is said is in front of everything
 	mat.set_shader_parameter("tone", TONES[tone][0])
 	node.material_override = mat
 	add_child(node)

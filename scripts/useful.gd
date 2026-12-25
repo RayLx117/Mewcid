@@ -24,6 +24,15 @@ static func is_shop(page: Page) -> bool:
 	return basket >= 3 or (basket >= 1 and prices >= 2) or prices >= 8
 
 
+static var _back: RegEx
+
+## A page about how a place is run, not about anything in the world: who changed what, how to write there, its own front page.
+static func is_back_room(url: String) -> bool:
+	if _back == null:
+		_back = RegEx.create_from_string("(?i)/wiki/(?!category(?:%3a|:)|file(?:%3a|:))[a-z_]+(?:%3a|:)(?!_)|/wiki/main_page|[?&](?:action|oldid|diff|title=[a-z_]+(?::|%3a))=?|\\btoolforge\\.|\\bwmcloud\\.|/(?:help|about|about-us|contact|terms|privacy|legal|careers|press|sitemap)/?(?:$|[?#])")
+	return _back.search(url) != null
+
+
 ## How much a link in a list of what was found promises for this, 0 to 1. step: "know", "how" or "look".
 static func promise(t: Dictionary, asked: String, step: String) -> float:
 	var out := 0.35

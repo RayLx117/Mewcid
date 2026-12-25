@@ -340,14 +340,13 @@ func _planned_big(item: Dictionary, from: Vector3, along: Vector3) -> Dictionary
 		return {}
 	var you := Vector2(from.x, from.z)
 	var flat := Vector2(along.x, along.z)
-	var half := PlanSheet.size_of(item).x * 0.5
-	var ahead := clampf(from.y / -along.y * flat.length() if along.y < -0.02 else 99.0, half + 1.2, half + 9.0)
-	var spot: Rect2 = main.world.sites.plot(item, you + flat.normalized() * ahead)
-	var way := you - spot.get_center()
-	var side := (0 if way.x > 0.0 else 2) if absf(way.x) > absf(way.y) else (1 if way.y > 0.0 else 3)
+	var side := (0 if flat.x < 0.0 else 2) if absf(flat.x) > absf(flat.y) else (1 if flat.y < 0.0 else 3)
 	side = posmod(side + turned, 4)
 	if item.as == "copy":
 		side = int(item.next.get("door", PlanSheet.DOOR))
+	var half := PlanSheet.size_of(item, side).dot(flat.normalized().abs()) * 0.5
+	var ahead := clampf(from.y / -along.y * flat.length() if along.y < -0.02 else 99.0, half + 1.2, half + 9.0)
+	var spot: Rect2 = main.world.sites.plot(item, you + flat.normalized() * ahead, side)
 	var key := [spot, side]
 	var now := Time.get_ticks_msec()
 	if _checked.get("key") != key or not is_same(_checked.get("of"), item):

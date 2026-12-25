@@ -506,7 +506,7 @@ func _could_have_loft() -> Dictionary:
 
 
 func _told(plan: Dictionary) -> String:
-	return Drafting.told(plan) if plan.kind == "raised" else Garden.told(plan) if plan.kind == "garden" else WayLook.told(plan.look) if plan.has("look") else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
+	return Drafting.told(plan) if plan.kind == "raised" else Measured.told(plan) if plan.kind == "measured" else Garden.told(plan) if plan.kind == "garden" else WayLook.told(plan.look) if plan.has("look") else ("%d stones laid in %s, and %d lamps" % [Blueprint.blocks(plan).size(), plan.manner.get("paving", "rows"), plan.posts.filter(func(p: Array) -> bool: return int(p[2]) == Streets.LAMP).size()] if plan.kind == "street" else Grown.told(plan.bent) if plan.has("bent") else Manner.told(plan.manner))
 
 
 func _workshop() -> Dictionary:
@@ -1125,9 +1125,10 @@ func _as_a_statue(r: Dictionary) -> void:
 ## You gave him a plan, see plan_sheet.gd. Where it goes is his business, how it looks isn't.
 func _from_sheet(sheet: Dictionary, r := {}) -> bool:
 	var order: Order = _m._order
-	var size := PlanSheet.size_of(sheet)
-	var green: bool = sheet.next.kind == "garden"
+	var green: bool = sheet.next.kind != "house"
 	for i in 6:
+		var across: bool = i % 2 == 1 and sheet.as != "copy" # what isn't square lies across every other time
+		var size := PlanSheet.size_of(sheet, 0 if across else PlanSheet.DOOR)
 		var spot := order.find_plot(size, {}, {}, _m._rng, green)
 		if spot.size.x <= 0.0:
 			continue
@@ -1138,6 +1139,8 @@ func _from_sheet(sheet: Dictionary, r := {}) -> bool:
 		if sheet.as == "copy":
 			sides = [int(sheet.next.door)]
 		for side: int in sides:
+			if sheet.as != "copy" and not PlanSheet.size_of(sheet, side).is_equal_approx(size):
+				continue
 			var plan := PlanSheet.placed(sheet, c, side)
 			var door := Vector2(plan.openings[0][0], plan.openings[0][1])
 			if not order._plot_is_free(spot, door) or not _all().could_stand(plan, []):
@@ -1266,7 +1269,7 @@ func is_at_something_big() -> float:
 	if _b.is_empty() or _b.get("phase", "") != "work" or not (STATES.has(_m.doing) or GOING.has(_m.doing)) or _m.doing in ["look_in", "look_in_go", "ask_room", "ask_room_go", "stroll", "stroll_go", "water", "water_go"]:
 		return 0.0
 	var plan := _plan()
-	if plan.is_empty() or not plan.kind in ["house", "raised"] and not _b.has("great") and not plan.has("work"):
+	if plan.is_empty() or not plan.kind in ["house", "raised", "measured"] and not _b.has("great") and not plan.has("work"):
 		return 0.0
 	return 0.45 if _m.doing in ["tea", "tea_go", "stand_back", "clear"] else 1.0
 
@@ -1901,7 +1904,7 @@ func _raise(delta: float) -> void:
 
 ## Too high to do it from the ground.
 func _is_high() -> bool:
-	return _plan().get("kind", "") in ["mega", "raised"] or _plan().get("work", {}).get("real") == true and _plan().work.tall > 5.0
+	return _plan().get("kind", "") in ["mega", "raised", "measured"] or _plan().get("work", {}).get("real") == true and _plan().work.tall > 5.0
 
 
 ## A part of it stands. He steps back, says something, or takes a break. Sometimes that's enough for now.

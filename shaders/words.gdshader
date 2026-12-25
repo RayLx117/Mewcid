@@ -1,6 +1,6 @@
-// One line of floating pixel words, always facing you. See scripts/words.gd.
+// One line of floating pixel words, always facing you, in front of whatever is in the way, walls too. See scripts/words.gd.
 shader_type spatial;
-render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
 
 #include "res://shaders/look.gdshaderinc"
 

@@ -72,7 +72,7 @@ func bare_place(but: Array = []) -> Variant:
 		return null
 	if not has.has("middle") and _tops().size() >= 2:
 		return "middle"
-	var could := _world.buildings.done().filter(func(b: Dictionary) -> bool: return not has.has(str(int(b.id))) and b.plan.get("kind", "") in ["house", "raised"] and not _roof(b).is_empty())
+	var could := _world.buildings.done().filter(func(b: Dictionary) -> bool: return not has.has(str(int(b.id))) and b.plan.get("kind", "") in ["house", "raised", "measured"] and not _roof(b).is_empty())
 	could.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _far(a) < _far(b))
 	return int(could[0].id) if not could.is_empty() else null
 

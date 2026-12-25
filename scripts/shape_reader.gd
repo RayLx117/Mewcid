@@ -544,23 +544,125 @@ static func fine(bytes: PackedByteArray, colors: Array, long: int, most: int) ->
 		var flies := _drop_loose(cells)
 		if cells.size() < 60:
 			return {}
-		var six := colors
 		var painted := _painted(cells, colors)
-		six = painted.colors
 		var many := Monument.rows(painted.cells).size()
 		if many <= most and painted.cells.size() < Monument.CUBES:
-			var low := Vector3i.MAX
-			var top := Vector3i.MIN
-			for c: Vector3i in painted.cells:
-				low = low.min(c)
-				top = top.max(c)
-			var down := {}
-			for c: Vector3i in painted.cells:
-				down[c - Vector3i((low.x + top.x) / 2, low.y, (low.z + top.z) / 2)] = painted.cells[c]
-			var size := top - low + Vector3i.ONE
-			return {"cubes": Design.packed(down), "colors": six, "size": [size.x, size.y, size.z], "flies": flies, "many": down.size()}
+			var out := _on_the_ground(painted.cells, painted.colors)
+			out.flies = flies
+			return out
 		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
 	return {}
+
+
+static func _on_the_ground(cells: Dictionary, colors: Array) -> Dictionary:
+	var low := Vector3i.MAX
+	var top := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = low.min(c)
+		top = top.max(c)
+	var down := {}
+	for c: Vector3i in cells:
+		down[c - Vector3i((low.x + top.x) / 2, low.y, (low.z + top.z) / 2)] = cells[c]
+	var size := top - low + Vector3i.ONE
+	return {"cubes": Design.packed(down), "colors": colors, "size": [size.x, size.y, size.z], "many": down.size()}
+
+
+## A picture of a thing, blown up like from_picture does it, but out of as many cubes as something huge deserves. As fine() gives it.
+static func fine_picture(picture: Image, long: int, most: int) -> Dictionary:
+	for attempt in 4:
+		var by := float(long) / TALL
+		var sums := _blown_up(picture, roundi(46 * by), roundi(WIDE * by), long, 7.0 * by)
+		if sums.size() < 60:
+			return {}
+		var painted := _painted(_only_outside(sums), [])
+		var many := Monument.rows(painted.cells).size()
+		if many <= most and painted.cells.size() < Monument.CUBES:
+			return _on_the_ground(painted.cells, painted.colors)
+		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
+	return {}
+
+
+## A shape there is only in big cubes, once more in small ones: what was a step becomes a curve. As fine() gives it.
+static func finer(cells: Dictionary, colors: Array, long: int, most: int) -> Dictionary:
+	if cells.is_empty():
+		return {}
+	var low := Vector3i.MAX
+	var top := Vector3i.MIN
+	for c: Vector3i in cells:
+		low = low.min(c)
+		top = top.max(c)
+	var size := top - low + Vector3i.ONE
+	var times := clampi(long / maxi(size.x, maxi(size.y, size.z)), 1, 5)
+	while times > 1:
+		var big := {}
+		for c: Vector3i in cells:
+			var skin := false # nothing changes deep inside
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					for z in range(-1, 2):
+						skin = skin or not cells.has(c + Vector3i(x, y, z))
+			if not skin:
+				continue
+			for x in times:
+				for y in times:
+					for z in times:
+						# How much of what's around this small spot is full?
+						var p := (Vector3(x, y, z) + Vector3.ONE * 0.5) / times - Vector3.ONE * 0.5
+						var full := 0.0
+						for k in 8:
+							var corner := Vector3i(int(signf(p.x)) if k & 1 else 0, int(signf(p.y)) if k & 2 else 0, int(signf(p.z)) if k & 4 else 0)
+							var weight := (absf(p.x) if k & 1 else 1.0 - absf(p.x)) * (absf(p.y) if k & 2 else 1.0 - absf(p.y)) * (absf(p.z) if k & 4 else 1.0 - absf(p.z))
+							if cells.has(c + corner) or c.y + corner.y < low.y: # the ground holds it
+								full += weight
+						if full > 0.44:
+							big[(c - low) * times + Vector3i(x, y, z)] = cells[c]
+		big = _only_outside_of(big, cells, low, times)
+		if Monument.rows(big).size() <= most and big.size() < Monument.CUBES:
+			return _on_the_ground(big, colors)
+		times -= 1
+	var plain := _only_outside(cells)
+	return _on_the_ground(plain, colors) if plain.size() < Monument.CUBES else {}
+
+
+## Only the skin was cut, so behind it is nothing. That's no outside.
+static func _only_outside_of(big: Dictionary, cells: Dictionary, low: Vector3i, times: int) -> Dictionary:
+	var out := {}
+	for c: Vector3i in big:
+		for d: Vector3i in Design.DIRECTIONS:
+			if not big.has(c + d) and not (cells.has(low + Vector3i((Vector3(c + d) / times).floor())) and _is_deep(cells, low + Vector3i((Vector3(c + d) / times).floor()))):
+				out[c] = big[c]
+				break
+	return out
+
+
+static func _is_deep(cells: Dictionary, c: Vector3i) -> bool:
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				if not cells.has(c + Vector3i(x, y, z)):
+					return false
+	return true
+
+
+## The same in cubes that are step times as big.
+static func coarser(shape: Dictionary, step: int) -> Dictionary:
+	if step < 2:
+		return shape
+	var votes := {}
+	var from := Design.unpacked(shape.cubes, Monument.CUBES)
+	for c: Vector3i in from:
+		var p := Vector3i((Vector3(c) / step).floor())
+		if not votes.has(p):
+			votes[p] = PackedInt32Array([0, 0, 0, 0, 0, 0])
+		votes[p][from[c]] += 1
+	var out := {}
+	for p: Vector3i in votes:
+		var most := 0
+		for i in 6:
+			if votes[p][i] > votes[p][most]:
+				most = i
+		out[p] = most
+	return _on_the_ground(out, shape.colors)
 
 
 ## What air from outside gets to. What is in there, floors, engines and all, nobody would see.
@@ -899,13 +1001,19 @@ static func _fill_inside(cells: Dictionary) -> void:
 
 ## A picture of a thing, blown up like a cushion. It has to stand clear of what's behind it.
 static func from_picture(picture: Image, name: String) -> Dictionary:
+	var sums := _blown_up(picture, 46, WIDE, TALL, 7.0)
+	return _finished(sums, name, []) if not sums.is_empty() else {}
+
+
+## pixels: how many of the picture's it looks at, along its longer side. room: how many cubes there are across and up. fat: half as deep at most.
+static func _blown_up(picture: Image, pixels: int, room_x: int, room_y: int, fat: float) -> Dictionary:
 	why_not = "I can't tell what's the thing and what's behind it."
 	if picture == null or picture.get_width() < 24 or picture.get_height() < 24:
 		return {}
 	var small := picture.duplicate() as Image
 	small.convert(Image.FORMAT_RGBA8)
 	var shape := float(small.get_height()) / small.get_width()
-	var h := 46 if shape >= 1.0 else maxi(roundi(46 * shape), 12)
+	var h := pixels if shape >= 1.0 else maxi(roundi(pixels * shape), 12)
 	var w := maxi(roundi(h / shape), 12)
 	small.resize(w, h, Image.INTERPOLATE_TRILINEAR)
 	# What's behind is whatever the edge is mostly made of.
@@ -955,9 +1063,9 @@ static func from_picture(picture: Image, name: String) -> Dictionary:
 		low = Vector2i(mini(low.x, p.x), mini(low.y, p.y))
 		high = Vector2i(maxi(high.x, p.x), maxi(high.y, p.y))
 	var size := high - low + Vector2i.ONE
-	var by := maxf(float(size.x) / WIDE, float(size.y) / TALL)
+	var by := maxf(float(size.x) / room_x, float(size.y) / room_y)
 	var sums := {}
-	var most := minf(step / by, 7.0)
+	var most := minf(step / by, fat)
 	for y in range(0, ceili(size.y / by)):
 		for x in range(0, ceili(size.x / by)):
 			var p := low + Vector2i(int((x + 0.5) * by), int((y + 0.5) * by))
@@ -970,7 +1078,7 @@ static func from_picture(picture: Image, name: String) -> Dictionary:
 			for z in range(-thick, thick + 1):
 				# Mirrored, because it is looked at from its front, which is -z.
 				sums[Vector3i(int(size.x / by * 0.5) - x, int(size.y / by) - y, z)] = [tint, 1]
-	return _finished(sums, name, [])
+	return sums
 
 
 static func _biggest_blob(there: Dictionary) -> Dictionary:

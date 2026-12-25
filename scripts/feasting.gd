@@ -75,7 +75,7 @@ func hears(said: String) -> Array:
 	var places := []
 	for b in _m._world.buildings.done():
 		var name := str(b.get("name", "")).to_lower().trim_prefix("the ")
-		if name.length() > 3 and said.contains(name) and b.plan.get("kind", "") in ["house", "raised"]:
+		if name.length() > 3 and said.contains(name) and b.plan.get("kind", "") in ["house", "raised", "measured"]:
 			places.append(int(b.id))
 	if places.is_empty():
 		for i in Festoons.MOST if YourWords._has("\\b(?:everything|everywhere|all|whole|every)\\b", said) else 3:

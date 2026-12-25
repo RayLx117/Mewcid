@@ -228,6 +228,9 @@ class Model extends Node3D:
 				"raised":
 					for f: Array in Raised.from_afar(plan):
 						put.call(f[0], f[1], f[2], colors[f[3]])
+				"measured":
+					for f: Array in Measured.from_afar(plan):
+						put.call(f[0], f[1], f[2], colors[f[3]])
 				"arcade":
 					for f: Array in Blueprint.arches(plan):
 						put.call(Rect2(f[0], Vector2.ZERO).grow(0.7), 0.25, 2.6, colors[1])
