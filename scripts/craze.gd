@@ -219,8 +219,8 @@ func has_more() -> bool:
 func read(page: Page, said: String, liking: float, name: String) -> void:
 	var title := Surfing.short_title(page.title)
 	var key := Surfing.page_key(page.address)
-	if liking > 0.55:
-		var what := name if name != "" else title
+	if liking > 0.55 and not Surfing.is_an_address(title):
+		var what := name if name != "" else Surfing.in_plain_letters(title, page.about, said)
 		strike(what, (liking - 0.4) * 1.3, "I read \"%s\"" % title)
 	if now.is_empty():
 		return

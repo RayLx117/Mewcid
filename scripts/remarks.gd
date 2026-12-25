@@ -226,7 +226,7 @@ func fill(text: String, facts: Dictionary) -> String:
 		text = text.replace("{%s}" % key, str(facts[key]))
 	if facts.has("x"):
 		var many: bool = facts.many if facts.has("many") else Cards.many(facts.x) or facts.has("about") and facts.x != Cards.plural(facts.x) and facts.x.to_lower() == Cards.plural(facts.about.to_lower()) and facts.x.to_lower() != facts.about.to_lower()
-		text = text.replace("{ax}", Cards.a(facts.x)).replace("{is}", "are" if many else "is").replace("{it}", "them" if many else "it")
+		text = text.replace("{ax}", Cards.a_made(facts.x)).replace("{is}", "are" if many else "is").replace("{it}", "them" if many else "it")
 	for i in 3:
 		var from := text.find("{")
 		if from < 0:
@@ -446,6 +446,8 @@ func _watch_the_place(there: Vector2, here: bool) -> void:
 		if new.has("recipe") and not new.has("unfinished"):
 			var by := World.maker_of(new)
 			var facts := {"x": _one(new), "about": _one(new), "n": world.items.size()}
+			if by == _m.whose and Cards.is_no_thing(facts.x): # "my tango" would be something else
+				facts.x += " thing"
 			saw("made mine" if by == _m.whose else ("made yours" if by == "you" else "made his"), facts, 40.0)
 			if world.items.size() % 50 == 0:
 				saw("round number", facts, 60.0)

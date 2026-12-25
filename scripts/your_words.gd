@@ -595,7 +595,14 @@ static func is_from(says: String, line: String) -> bool:
 func has_news() -> bool:
 	while not news.is_empty() and Days.day_number() - int(news[0].day) > TOO_OLD:
 		news.pop_front()
+	while not news.is_empty() and not news[0].found and _is_here(news[0].word): # "i didn't find a windmill", and there it stands
+		news.pop_front()
 	return not news.is_empty()
+
+
+func _is_here(word: String) -> bool:
+	var low := word.to_lower()
+	return _m._world.buildings.list.any(func(b: Dictionary) -> bool: return str(b.get("name", "")).to_lower().contains(low)) or _m._world.items.any(func(i: Dictionary) -> bool: return World.name_of(i).to_lower() == low)
 
 
 ## What it calls out first, and what it then says.
@@ -645,6 +652,8 @@ static func of_many(line: String) -> String:
 	line = RegEx.create_from_string("\\b(on|with|in|by|of|from|to|and|has|have|its) its? (back|head|tail|body|mouth|nose|belly|side|neck|tongue|beak|shell)\\b").sub(line, "$1 their $2s", true).replace("bodys", "bodies").replace("bellys", "bellies")
 	line = RegEx.create_from_string("\\bits\\b").sub(line, "their", true) # "they float on their backs"
 	var hit := _has("^it(?:'s|( [a-z]+))\\b", line)
+	if hit == null and _has("^(?:people|children|kids|you|they|players) ", line): # "people jump on it"
+		return RegEx.create_from_string("\\b(on|in|with|at|to|into|for|of|from|over|under) it\\b").sub(line, "$1 them", true)
 	if hit == null or _has("^it(?:'s| is| was) (?:an?|the|one|any)\\b", line):
 		return line
 	if hit.get_string(1) == "":

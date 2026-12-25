@@ -101,7 +101,7 @@ func _run() -> void:
 	for it in world.items: var w: String = World.maker_of(it) + ":" + it.type + ":" + World.name_of(it); kinds[w] = kinds.get(w, 0) + 1
 	print("ITEMS ", kinds)
 	print("BUILDINGS ", world.buildings.list.map(func(b): return "%s(%s,%s,%s)" % [b.name, Buildings.plan_of(b).get("kind", ""), b.phase, b.get("wished", "")]))
-	print("PASTIMES ", Pastime.known.keys(), " GAMES ", Game.known.keys(), " FEASTS ", Feast.known.keys())
+	print("PASTIMES ", Pastime.known.keys(), " GAMES ", Game.known.keys(), " FEASTS ", Feast.known.keys(), [main.mind, world.friend].map(func(m): return m._feasting.counts))
 	print("ASKS ", world.creator.asks.map(func(w): return "%s (%s)" % [w.doing, w.from]))
 	for l in talk: print("SAY ", l)
 	quit()

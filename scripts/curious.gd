@@ -63,7 +63,7 @@ func take_in(title: String, address: String, text: String, liking: float, about 
 		_finds_out(name, all, text)
 	for u: Dictionary in all:
 		understood += 1
-		if u.sure < 0.4:
+		if u.sure < 0.4 or Feast.is_called(u.doing): # nobody can do Christmas. One keeps it, on its day
 			continue
 		var c := meet(u, name, address, liking)
 		var with := sort.duplicate()
@@ -94,6 +94,9 @@ func first_pull(u: Dictionary, liking: float) -> float:
 ## It came across this. Returns the card if it's news, or {}.
 func meet(u: Dictionary, title: String, address := "", liking := 0.5) -> Dictionary:
 	var doing: String = u.doing
+	var verb := doing.trim_suffix("ing")
+	if not doing.contains(" ") and (Reading.PALE.contains(" %s " % verb) or Reading.PALE.contains(" %se " % verb)) or Pastime._match("(?i) (?:it|them|him|her|this|that)\\b").search(doing): # "loving", "making it sit": that's nothing one can take up
+		return {}
 	var same := same_as(doing, u.on)
 	if same != "":
 		var c: Dictionary = cards[same]
@@ -582,7 +585,7 @@ func says_about(r: Dictionary) -> String:
 	var c: Dictionary = cards.get(u.doing, {})
 	var core: String = c.tell if c.get("tell", "") != "" else u.says
 	var of := Surfing.core_of(r.title.to_lower())
-	var many := Cards.plural(of) if Kinds.is_a_thing(of) and Kinds.one(of) == of else of
+	var many := of if Cards.is_no_thing(of) else (Cards.plural(of) if Kinds.is_a_thing(of) and Kinds.one(of) == of or Cards._way(of) == "c" and Pastime.one_of(of) == of else of)
 	var line := YourWords.in_its_words(core, of)
 	line = YourWords.of_many(line) if many != of else line
 	return "about %s. %s" % [many, line if line.right(1) in [".", "!", "?"] else line + "."]

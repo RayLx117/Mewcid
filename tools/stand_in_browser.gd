@@ -148,7 +148,7 @@ static func rolled() -> Dictionary:
 	if offline:
 		return {}
 	var name: String = _all().keys()[randi() % _all().size()]
-	return {"number": str(randi_range(1, 82000000)), "name": name.capitalize(), "is": _all()[name][0], "to": "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")}
+	return {"number": str(randi_range(1, 82000000)), "name": Surfing.in_plain_letters(name.left(1).to_upper() + name.substr(1), _all()[name][0], ""), "is": _all()[name][0], "to": "https://en.wikipedia.org/wiki/" + name.replace(" ", "_")}
 
 
 static func _all() -> Dictionary:

@@ -401,6 +401,12 @@ func _begin() -> void:
 			_mind.errand.kind = "building"
 		_search(asks)
 		return
+	if _goal.ends_with(" architecture"): # he wants to see how such buildings look. Not one of them to put on a table
+		_set_out(_goal.trim_suffix(" architecture"))
+		if _finding == _goal.trim_suffix(" architecture"):
+			_mind.errand.kind = "building"
+		_search(_goal)
+		return
 	if _goal != "":
 		if _goal.get_slice_count(" ") < 5:
 			_set_out(_goal)
@@ -598,9 +604,9 @@ func _after_the_aside() -> bool:
 	if _aside.is_empty() or pages <= _aside.at or Web.is_search(_page.host()):
 		return false
 	if not _aside.has("kept"):
-		var name := short_title(_page.title)
+		var name := in_plain_letters(short_title(_page.title), _page.about, "\n".join(PackedStringArray(_lines.keys())))
 		var about := _page.about.left(110)
-		_aside.kept = _liking > 0.45 and Roller.is_something({"name": name, "is": about})
+		_aside.kept = _liking > 0.45 and not is_an_address(name) and not Feast.is_called(name) and Roller.is_something({"name": name, "is": about})
 		if _aside.kept:
 			_f.takes_up(name, clampf(0.3 + 0.5 * _liking, 0.4, 0.85))
 			if about != "" and _f.subjects.has(name):
@@ -1321,6 +1327,7 @@ func _first_look() -> void:
 			_blind = true
 			_go(Roller.somewhere(_rng))
 			return
+		name = in_plain_letters(name, _page.about, "")
 		_rolled = {"number": "", "name": name, "is": _page.about.left(110), "to": _page.address}
 		_goal = _rolled.name
 		_f.takes_up(_goal, _rng.randf_range(0.55, 0.9), _rolled)
@@ -2284,13 +2291,14 @@ func _take_in() -> void:
 	var name := learn_from(_page, said)
 	_it_is_called(name, title)
 	_mind.craze.read(_page, said, _liking, name)
+	title = in_plain_letters(title, _page.about, said)
 	_mind._practice.read(_page, said, _liking)
 	_mind._imagining.heard(_page, said, _liking)
 	var game := Game.from_text(short_title(_page.title), _page.about, said)
 	if not game.is_empty() and Game.learn(game):
 		_f.feel("it read about a game", {"interest": 0.2, "joy": 0.08}, "There's a game called \"%s\". %s. I want to try that with somebody." % [game.name, Senses._first(Game.told(game))])
 	_a_special_day(_page, said)
-	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title):
+	if name == "" and _liking > 0.5 and title.length() > 2 and Gate.kind_words(title) and not is_an_address(title):
 		# It can't picture this, but there may be something in it: a place, a law, a rule, something it does.
 		var some := Cards.scraps_in(_page, said, Cards.scraps_of(title))
 		if not moving.is_empty():
@@ -2365,7 +2373,7 @@ func _see_how_it_looks(name: String) -> void:
 
 ## It has no shape for this. It thinks about how it could be made of blocks all the same, before it only paints it.
 func _try_to_shape(title: String, what: String, said: String, liking: float, find := "") -> void:
-	if not Sculptor.could_try(title, what) or Pastime.is_doing(title, what):
+	if not Sculptor.could_try(title, what) or Pastime.is_doing(title, what) or Feast.is_called(title) or is_an_address(title):
 		return
 	var picture := _piece
 	Sculptor.attempt(_world, who_i_am(), title, what, said, picture, func(name: String) -> void:
@@ -2457,6 +2465,26 @@ static func core_of(asked: String) -> String:
 	return RegEx.create_from_string("(?i) (?:shape|sound|tune|today|building|mountains map|where they live|for beginners|step by step|3d model)$").sub(asked, "").strip_edges()
 
 
+## A description that says there's only one of it: "Amphitheatre in Rome", "2011 video game", "Capital of France".
+const ONE_OF_ITS_KIND := "\\b(?:in|of|near|by|from) (?:the )?[A-Z][a-z]|(?i:\\b(?:video game|film|movie|series|band|brand|company|franchise|city|town|village|country|capital|island|river|monument|novel|song|album|character|website|software|planet|trademark)\\b)"
+
+## "Tawny Owl" at the top of a page is the tawny owl, the Eiffel Tower stays the Eiffel Tower.
+static func in_plain_letters(title: String, about: String, text: String) -> String:
+	var low := title.to_lower()
+	if text.contains(low) or title.contains(" ") and text.contains(title.left(1) + title.substr(1).to_lower()): # Written Like This On The Page, but not a name
+		return low
+	if _word_in(ONE_OF_ITS_KIND, about) or _word_in("^(?:[A-Z][a-z]+(?:ian|ese|ish)|French|Dutch|Greek|Swiss|Thai|German|Roman|Celtic)\\b", title):
+		return title
+	if not title.contains(" "):
+		return low if about != "" or Spelling.is_common(low, 2) or Kinds.is_a_thing(low) or Takes.what_is(low) != "" else title
+	return low if title.left(1) + title.substr(1).to_lower() == title and (Spelling.is_common(low.get_slice(" ", 0), 2) or Takes.what_is(low) != "") else title # "Glass frog", but "Persian rug"
+
+
+## "Mint.gg", "YouTube.com": that's where one is, not what one likes.
+static func is_an_address(title: String) -> bool:
+	return _word_in("^\\S+\\.[a-z]{2,5}$", title.to_lower())
+
+
 static func learn_from(page: Page, text: String) -> String:
 	var called := core_of(page.title.get_slice(" - ", 0)) if page.address != "" and Web.is_search(Page.host_of(page.address)) else page.title
 	var title := called.get_slice(" - ", 0).get_slice(" | ", 0).get_slice(" – ", 0).get_slice(" — ", 0).get_slice(" (", 0).strip_edges()
@@ -2468,10 +2496,9 @@ static func learn_from(page: Page, text: String) -> String:
 	if RegEx.create_from_string("^\\S+\\.[a-z]{2,5}$").search(title.to_lower()) or page.address != "" and title.to_lower().replace(" ", "") == Page.host_of(page.address).trim_prefix("www.").get_slice(".", 0): # that's only how the place is called
 		return ""
 	var clean := Gate.plain(Gate.opening(title, text))
-	if clean.contains(title.to_lower()) or title.contains(" ") and clean.contains(title.left(1) + title.substr(1).to_lower()): # Written Like This On The Page, but not a name
-		title = title.to_lower()
+	title = in_plain_letters(title, page.about, clean)
 	var what := page.about if page.about != "" and page.about.length() < 90 else meaning(clean, title)
-	if what == "" or not Gate.lets_in(title, what, clean) or Pastime.is_doing(title, what):
+	if what == "" or not Gate.lets_in(title, what, clean) or Pastime.is_doing(title, what) or Feast.is_called(title):
 		return ""
 	var plan := Reader.plan_for(title, what)
 	if plan[0] == "":

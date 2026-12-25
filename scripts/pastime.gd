@@ -90,6 +90,7 @@ static func from_text(title: String, about: String, text: String) -> Dictionary:
 ## "Gardening" stays; "How to Make a Kite" is "making a kite"; a page on bread that tells how it's made is "making bread".
 static func _name_of(title: String, about: String, start: String) -> String:
 	var t := _match(" (?:for beginners|step by step|shape|sound|tune|today|building|architecture)$").sub(title.to_lower(), "") # that's how it was asked for
+	t = _match("^(?:how (?:does|do) (?:an? |the )?(.+) works?|what (?:is|are) (?:an? |the )?(.+))$").sub(t, "$1$2")
 	t = _match("^(?:how to )?(?:do|doing|go|going) (?=[a-z]+ing\\b)").sub(t, "") # "how to do gardening"
 	if _match("^how (?:to|do you|i) (?:an?|the|do|is)\\b").search(t):
 		return ""
@@ -104,9 +105,12 @@ static func _name_of(title: String, about: String, start: String) -> String:
 		return ""
 	if (t.get_slice(" ", 0).ends_with("ing") or t.ends_with("ing") or t.ends_with("ery") or t.ends_with("craft") or t.ends_with("culture")) and _match("(?i)" + IS_DOING).search(start):
 		return t
-	if _match("(?i)" + IS_DOING).search(start.left(260)) or _match("(?i)^(?:\\w+ ){0,3}(?:practice|art|craft|hobby|method|activity|process|technique) of\\b|\\bhobby$").search(about):
+	var alive := _match("(?i)\\bspecies\\b|\\bgenus\\b|\\bfamily of\\b").search(about + " " + start.left(200)) != null or Cards.can_make(t) # one can't do a tree
+	if _match("^(?!spring|string|sling|pudding|morning|evening|wedding|dressing|stocking)[a-z]{3,}ing [a-z]").search(t) and _match("(?i)" + IS_MADE).search(start): # "bouncing into air": nobody makes that
 		return t
-	if _match("(?i)" + IS_MADE).search(start) and not _match("(?i)\\bspecies\\b|\\bgenus\\b|\\bfamily of\\b").search(about + " " + start.left(200)):
+	if not alive and _match("(?i)" + IS_DOING).search(start.left(260)) or _match("(?i)^(?:\\w+ ){0,3}(?:practice|art|craft|hobby|method|activity|process|technique) of\\b|\\bhobby$").search(about):
+		return t
+	if _match("(?i)" + IS_MADE).search(start) and (not alive or Cards.can_make(t) and not _match("(?i)\\bspecies\\b|\\bgenus\\b").search(about + " " + start.left(200))):
 		var several := t + ("es" if t.ends_with("sh") or t.ends_with("ch") or t.ends_with("s") or t.ends_with("x") else "s")
 		return "making " + (Cards.a(t) if Cards.can_make(t) else (several if _match("(?i)\\b%s\\b" % several).search(start) else t))
 	return ""

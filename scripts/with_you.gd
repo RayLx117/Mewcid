@@ -40,6 +40,7 @@ var _said_guess := ""
 var _hour_at := -1e6
 var made_alone := -1          # the best thing it made while you were gone. It wants you to know
 var _bring_soon := false
+var _waits := -1.0              # a present from last time that it couldn't give you any more
 var reading := ""              # something it loves, that you have on your screen right now
 var _reading_at := -1e6
 var _recall := {}              # something from another day it wants to ask you about: {"about", "says"}
@@ -94,6 +95,10 @@ func wish(w: Dictionary) -> void:
 	var near: bool = _m.senses.unheard < 20.0 and _m.senses.distance < 14.0
 	if made_alone >= 0 and _m.senses.distance < 40.0 and _f().you.warmth > -0.2:
 		w.visit = w.get("visit", 0.0) + 5.0
+	if _waits >= 0.0:
+		_thing = _m._world.by_id(int(_waits))
+		_bring_soon = not _thing.is_empty()
+		_waits = -1.0
 	if _bring_soon and near: # it still has to tell you
 		w.bring = 30.0
 		return
@@ -176,6 +181,8 @@ func start(what: String) -> bool:
 		"bring":
 			if comes_to_tell():
 				return true
+			if _bring_soon:
+				return false
 			for_you = gift_idea()
 			if for_you == "":
 				return false
@@ -942,9 +949,9 @@ func finished(item: Dictionary) -> void:
 func comes_to_tell() -> bool:
 	if not _bring_soon:
 		return false
-	_bring_soon = false
-	if _m.senses.distance > 40.0:
+	if _m.senses.distance > 40.0: # you're far away. It keeps it for when you're back
 		return false
+	_bring_soon = false
 	var world := _m._world
 	if World.is_handy(_thing) and not is_same(world.by_id(int(_thing.id)), {}) and not world.is_in_use(_thing) and world.pocket.any(func(p: Dictionary) -> bool: return p.is_empty()):
 		_go("fetch_go", _m._in_front_of(_thing)) # it puts it in your hand
@@ -961,7 +968,10 @@ func holds_out() -> Dictionary:
 func _fetch() -> void:
 	var world := _m._world
 	if world.by_id(int(_thing.id)).is_empty() or not World.is_handy(_thing) or world.is_in_use(_thing): # you were quicker, maybe
-		_m._rest()
+		if _asked_for or world.by_id(int(_thing.id)).is_empty():
+			_m._rest()
+		else: # then it only tells you
+			_go("bring_go", _m._beside_you())
 		return
 	_m._hold = {"item": _thing, "from": World.place_of(_thing), "to": World.place_of(_thing), "swapped": false, "how": "for you"}
 	_thing.lifted = true
@@ -1047,7 +1057,7 @@ func _give() -> void:
 # --- Saving --------------------------------------------------------------------------------
 
 func to_data() -> Dictionary:
-	return {"beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate(), "remarks": _m.remarks.to_data(), "ahead": {"names": _m.deeds.names_ahead.duplicate(), "places": _m.deeds.places_ahead.duplicate(true)}}
+	return {"gift": float(_thing.get("id", -1)) if _bring_soon else _waits, "beliefs": beliefs.duplicate(true), "answers": answers.duplicate(true), "errand": errand, "colors": colors_next, "ignored": ignored, "made_alone": made_alone, "heard": heard.to_data(), "stories": _m.telling.to_data(), "given": _m.given, "riddles": _m.games.asked.keys(), "tales": _m.tales.told.duplicate(), "remarks": _m.remarks.to_data(), "ahead": {"names": _m.deeds.names_ahead.duplicate(), "places": _m.deeds.places_ahead.duplicate(true)}}
 
 
 func from_data(d: Variant) -> void:
@@ -1066,6 +1076,8 @@ func from_data(d: Variant) -> void:
 		colors_next = d.colors
 	if d.get("ignored") is float:
 		ignored = clampi(int(d.ignored), 0, 10)
+	if d.get("gift") is float and is_finite(d.gift):
+		_waits = d.gift
 	if d.get("made_alone") is float:
 		made_alone = int(d.made_alone)
 	heard.from_data(d.get("heard"))

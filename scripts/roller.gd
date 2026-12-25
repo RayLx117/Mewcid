@@ -254,6 +254,7 @@ static func _one(number: Variant, name: Variant, what: Variant, to: String) -> D
 	if not name is String or not (number is String or number is float or number is int):
 		return {}
 	var called := Services.words(name.replace("(", ", ").replace(")", ""), 80).replace(" , ", ", ").strip_edges()
+	called = Surfing.in_plain_letters(called, what if what is String else "", "")
 	return {"number": number.left(16) if number is String else str(int(number)), "name": called, "is": Services.words(what, 110), "to": to if to.begins_with("https://") and to.length() < 600 else ""}
 
 

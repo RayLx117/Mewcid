@@ -232,13 +232,17 @@ static func first_part(text: String) -> String:
 ## The next thing it knows about this that it hasn't told you yet. "" if that was all.
 func next_line() -> String:
 	var heard := _m._with_you.heard
-	var line := heard.line_about(about, told)
-	if line == "" and told == 0:
-		line = Cards.fact_of(about)
-	if line == "":
-		return ""
-	told += 1
-	return YourWords.in_its_words(line, about)
+	for i in 5:
+		var line := heard.line_about(about, told)
+		if line == "" and told == 0:
+			line = Cards.fact_of(about)
+		if line == "":
+			return ""
+		told += 1
+		var says := YourWords.in_its_words(line, about)
+		if not _m.talking.lines.slice(-4).any(func(l: Array) -> bool: return str(l[1]).to_lower().contains(says.right(24).trim_suffix("."))): # not what it said a moment ago
+			return says
+	return ""
 
 
 # --- Answering -----------------------------------------------------------------------------------

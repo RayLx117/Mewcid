@@ -1739,7 +1739,7 @@ func _check_rolling(number: int) -> void:
 		Services.pretended.erase(need)
 	var title := {"normalized": "Glass harmonica"}
 	for row: Array in [
-		["roll_day", {"news": [{"links": [{"titles": title, "description": "Musical instrument"}]}]}, "Glass harmonica"]]:
+		["roll_day", {"news": [{"links": [{"titles": title, "description": "Musical instrument"}]}]}, "glass harmonica"]]:
 		var got: Array = Roller.read(row[0], row[1]).get("found", [])
 		_check(got.size() == 1 and got[0].name == row[2] and Roller.is_something(got[0]), "%s: %s" % [row[0], got])
 		for junk: Variant in [null, 4.0, "x", [], {}, {"query": 3.0}, {"entities": []}, {"results": [4.0, {"taxon": 5.0}]}, {"title": 9.0}, {"news": [{"links": "x"}]}]:
@@ -1781,6 +1781,7 @@ func _check_rolling(number: int) -> void:
 		f.takes_up("thing number %d" % i, 0.5)
 	_check(f.subjects.size() == Feelings.SUBJECTS, "it doesn't remember more than %d subjects" % f.subjects.size())
 	f.turns_out("thing number 399", "Glass harmonica")
+	_check(Surfing.in_plain_letters("Red panda", "Mammal with a long tail", "") == "red panda" and Surfing.in_plain_letters("Kalimba", "Thumb piano", "") == "kalimba" and Surfing.in_plain_letters("Colosseum", "Amphitheatre in Rome", "") == "Colosseum" and Surfing.in_plain_letters("Tetris", "1985 video game", "") == "Tetris" and Surfing.is_an_address("mint.gg") and not Surfing.is_an_address("St. Ives"), "a thing is written small, a name isn't, and an address is neither")
 	_check(f.subjects.has("Glass harmonica") and not f.subjects.has("thing number 399"), "a thing can turn out to have another name")
 	for row: Array in [["draw a whale", "draw", "whale"], ["Look up volcanoes.", "look up", "volcanoes"], ["build me a library for owls", "build", "library for owls"], ["make some teapots", "make", "teapots"], ["volcanoes", "look up", "volcanoes"]]:
 		_check(Agenda.read(row[0]) == [row[1], row[2]], "\"%s\" is %s" % [row[0], Agenda.read(row[0])])
@@ -4661,6 +4662,16 @@ func _check_you(number: int) -> void:
 		i += 1
 	var gift := world.items.filter(func(g: Dictionary) -> bool: return g.has("for_you"))
 	_check(w.gave > 0 and not gift.is_empty(), "it made you something after %.1f hours: %s" % [i / 72000.0, gift[0].why if not gift.is_empty() else ""])
+	if not gift.is_empty():
+		w._thing = gift[0]
+		w._bring_soon = true
+		var kept: Variant = JSON.parse_string(JSON.stringify(w.to_data()))
+		w._thing = {}
+		w._bring_soon = false
+		w.from_data(kept)
+		w.wish({})
+		_check(w._bring_soon and w._thing.id == gift[0].id, "and what it couldn't give you before you left, it gives you next time")
+		w._bring_soon = false
 	# A drawing, as you'd do it with the mouse.
 	hands.start_drawing()
 	if hands.doing == "draw":
@@ -7147,6 +7158,15 @@ func _check_nerves(number: int) -> void:
 ## You tell it your favorites. It keeps them, and what it makes for you comes out of them.
 func _check_favorites(it: CatMind) -> void:
 	var said := func(text: String) -> String: return str(it.plain.reply(text).get("says", ""))
+	_check(Cards.a_made("tango") == "something about tango" and Cards.a_made("christmas") == "something for christmas" and Cards.a_made("kite") == "a kite" and Cards.a_made("sushi") == "some sushi" and Cards.a_made("mushroom hunting") == "something about mushroom hunting", "nobody makes \"some tango\"")
+	_check(Pastime._name_of("How does origami work", "", "Origami is the art of folding paper.") == "origami" and Pastime._name_of("Giant sequoia", "species of tree", "Climbing is an activity. The giant sequoia is a practice for some.") == "" and Pastime._name_of("Bouncing into air", "", "A mat is made of cloth.") != "making bouncing into air", "and what one can do has a name one can say")
+	_check(YourWords.of_many("people jump on it.") == "people jump on them." and YourWords.of_many("it sleeps.") == "they sleep.", "and many of a thing are \"them\"")
+	var heard: YourWords = it._with_you.heard
+	heard.news.append({"word": "windmill", "lines": [], "found": false, "own": "", "day": Days.day_number()})
+	_check(heard.has_news(), "it tells you that it found nothing")
+	it._world.buildings.list.append({"name": "Windmill"})
+	_check(not heard.has_news(), "but not when the thing stands there")
+	it._world.buildings.list.pop_back()
 	said.call("my favorite color is blue")
 	said.call("my favorite color is red now")
 	_check(said.call("what's my favorite color?").contains("red") and not said.call("do you remember my favorite color").contains("blue"), "it knows your favorite color, the last one you said")

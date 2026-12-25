@@ -371,7 +371,7 @@ func _did_lately(many: int) -> String:
 	var world := _m._world
 	var made: Array = world.names_made(1, _m.whose)
 	if not made.is_empty():
-		out.append("made %s" % Cards.a(made[0]))
+		out.append("made %s" % Cards.a_made(made[0]))
 	elif _m.whose == "raccoon" and not world.buildings.done().is_empty():
 		out.append("finished \"%s\"" % world.buildings.done()[-1].name)
 	var read := _m._about if _m._about != "" else _f().favorite()

@@ -358,6 +358,21 @@ static func a(name: String) -> String:
 	return ("an " if an or low.begins_with("hour") or low.begins_with("heir") or low.begins_with("honest") else "a ") + name
 
 
+## What came of it when somebody made something out of that: "a kite", but "something about tango", "something for christmas".
+static func a_made(name: String) -> String:
+	if Feast.is_called(name):
+		return "something for " + name
+	return "something about " + name if is_no_thing(name) else a(name)
+
+
+## Tango, skateboarding, chess: one can dance, do or play that, and nobody can put it on a table.
+static func is_no_thing(name: String) -> bool:
+	if Pastime.is_doing(name, "") or Feast.is_called(name) or name.contains(" ") and name.ends_with("ing") and _way(name) == "m":
+		return true
+	var short := Takes.in_short(name) if not name.contains(" ") else ""
+	return short.contains("dance") or short.contains("music") or short in ["a sport", "a game"] and _way(name) == "m"
+
+
 static func the(name: String) -> String:
 	name = _spoken(name)
 	for word: String in ["a ", "an ", "some "]:

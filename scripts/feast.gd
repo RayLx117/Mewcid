@@ -145,6 +145,12 @@ static func learn(card: Dictionary) -> bool:
 	return new
 
 
+## Is that the name of such a day, and not something one does?
+static func is_called(name: String) -> bool:
+	var low := name.to_lower()
+	return known.keys().any(func(n: String) -> bool: return n.to_lower() == low) or _match("(?i)^(?:christmas|easter|halloween|thanksgiving|hanukkah|diwali|carnival|new year)$| (?:day|eve|festival|holiday)$", low) != null
+
+
 ## Is it on this date? {"year", "month", "day", "weekday"}
 static func is_on(c: Dictionary, date: Dictionary) -> bool:
 	if int(c.month) != int(date.month):
