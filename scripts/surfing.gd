@@ -596,7 +596,7 @@ func _looks_at_its_tabs() -> bool:
 			if done_with.is_empty() or t.at < done_with.at:
 				done_with = t
 			continue
-		var pull: float = (1.6 if Tabs.is_halfway(t) else (0.9 if t.later else 0.35)) * (0.6 + 0.6 * s.get("interest", 0.4)) * _rng.randf_range(0.5, 1.2)
+		var pull: float = (1.6 if Tabs.is_halfway(t) else (0.9 if t.later else 0.2)) * (0.6 + 0.6 * s.get("interest", 0.4)) * _rng.randf_range(0.5, 1.2)
 		if pull > most:
 			most = pull
 			back_to = t
@@ -607,7 +607,7 @@ func _looks_at_its_tabs() -> bool:
 				var i := _web.tabs.place_of(_name, done_with)
 				if i >= 0:
 					_web.close_tab(i)
-				_did("closed the tab \"%s\", it doesn't need that any more" % done_with.title.left(50))
+				_did("closed the tab \"%s\", it doesn't need that any more" % (done_with.title if done_with.title != "" else Page.host_of(done_with.address)).left(50))
 				_state = "start"
 				_timer = _rng.randf_range(0.3, 0.8)))
 		return true

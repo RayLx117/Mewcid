@@ -112,6 +112,8 @@ static func _name_of(title: String, about: String, start: String) -> String:
 		return t
 	if _match("(?i)" + IS_MADE).search(start) and (not alive or Cards.can_make(t) and not _match("(?i)\\bspecies\\b|\\bgenus\\b").search(about + " " + start.left(200))):
 		var several := t + ("es" if t.ends_with("sh") or t.ends_with("ch") or t.ends_with("s") or t.ends_with("x") else "s")
+		if t.ends_with("ing") and not Cards.can_make(t) and _match(" (?!building|clothing|painting|ceiling|earring|wedding|drawing)[a-z]{3,}ing$").search(t): # one does that, one doesn't make it
+			return t
 		return "making " + (Cards.a(t) if Cards.can_make(t) else (several if _match("(?i)\\b%s\\b" % several).search(start) else t))
 	return ""
 
