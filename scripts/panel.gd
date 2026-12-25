@@ -385,7 +385,9 @@ func _sound_page(box: VBoxContainer) -> void:
 
 func _picture_page(box: VBoxContainer) -> void:
 	_tick(box, "Full screen", func() -> bool: return main.is_full(), func(on: bool) -> void: main.set_full(on))
-	_tick(box, "Lighter picture", func() -> bool: return main.settings.light > 0.5, func(on: bool) -> void: _put("light", float(on)), "For a slower computer")
+	_tick(box, "Lighter picture", func() -> bool: return main.settings.light > 0.5, func(on: bool) -> void:
+		main.settings.lit = 1.0
+		_put("light", float(on)), "For a slower computer")
 	_tick(box, "At most 60 pictures a second", func() -> bool: return main.settings.calm > 0.5, func(on: bool) -> void: _put("calm", float(on)), "Quieter, and a laptop lasts longer")
 	_gap(box)
 	for def: Array in SLIDERS:
@@ -426,6 +428,7 @@ func _controls_page(box: VBoxContainer) -> void:
 
 func _animals_page(box: VBoxContainer) -> void:
 	_slider(box, "Their pace", 0.25, 12.0, func() -> float: return main.settings.pace, func(v: float) -> void: _put("pace", v), _times)
+	_tick(box, "Show what they are doing", func() -> bool: return main.settings.doings > 0.5, func(on: bool) -> void: _put("doings", float(on)), "Two small lines in the corner")
 	_gap(box)
 	var web := _tick(box, "Internet", func() -> bool: return main.world.web.on, func(on: bool) -> void: main.world.web.on = on, "They surf the real web on the big computer")
 	_search_row(box, "They search with", "their_search", Web.THEIRS)

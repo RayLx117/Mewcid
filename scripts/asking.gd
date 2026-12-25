@@ -81,6 +81,11 @@ func is_somebody_there() -> bool:
 	return (DisplayServer.get_name() != "headless" or pretend) and not SurfTest.is_wanted() and not main.world.away
 
 
+## Whether that line is up there now.
+func is_calling() -> bool:
+	return visible and _strip.visible
+
+
 func is_open() -> bool:
 	return _box.visible
 

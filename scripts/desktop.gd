@@ -522,6 +522,9 @@ static func rows_of(m: CatMind, tab: String) -> Array:
 					"more": {"heard": "read about it", "wonders": "how does it go?", "knows": "wants to try it" if c.pull >= Curious.WANTS_AT else "knows how it goes", "asked": "asked the creator", "did": "did it"}[c.state],
 					"up": func() -> void: c.pull = minf(c.pull + 0.2, 1.0), "down": func() -> void: c.pull = maxf(c.pull - 0.2, 0.0), "drop": func() -> void: m.curious.cards.erase(c.doing)})
 		"Plans":
+			out.append({"text": "right now: " + Doings.told(m)})
+			if m.architect.is_first_job(): # that can't be crossed out
+				out.append({"text": "first of all: the middle and the four main roads", "more": "comes before everything else"})
 			for p: Dictionary in m.agenda.list:
 				out.append({"text": Agenda.told(p), "more": "from you" if p.by == "you" else "", "set": func(to: String) -> void:
 						var what := Agenda.read(to)

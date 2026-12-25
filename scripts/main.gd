@@ -27,6 +27,8 @@ const DEFAULTS := {
 	"light": 0.0,
 	"updates": 1.0,
 	"calm": 0.0,
+	"doings": 1.0,
+	"lit": 0.0,                 # it was made lighter by itself once, or you have chosen
 }
 const KEPT := "user://settings.json"
 const LINE_SPEED := 0.5
@@ -43,6 +45,7 @@ var watching: Watching
 var updates := Updates.new()
 
 var _time := 0.0
+var _slow_for := 0.0
 var _shift_time := 0.0
 var _quick := 1.0
 var _jitter := 1.0
@@ -102,6 +105,7 @@ func _ready() -> void:
 	asking = Asking.new()
 	asking.name = "Asking"
 	add_child(asking)
+	add_child(Doings.new())
 	world.asking = asking
 	e_box = EBox.new()
 	e_box.name = "EBox"
@@ -259,3 +263,19 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("fx_time", _time)
 	RenderingServer.global_shader_parameter_set("shift_time", _shift_time)
 	finish.material.set_shader_parameter("t", _time)
+	_goes_easy(delta)
+
+
+## A computer that can't keep up gets the lighter picture, once. If you don't like that, it stays as you want it.
+func _goes_easy(delta: float) -> void:
+	if settings.lit > 0.5 or world.away or DisplayServer.get_name() == "headless":
+		return
+	_slow_for = _slow_for + delta if world.strain.is_slow else 0.0
+	if _slow_for < 12.0:
+		return
+	settings.lit = 1.0
+	if settings.light < 0.5:
+		settings.light = 1.0
+		apply_settings()
+		chat._put("", "This computer has a lot to do, so the picture is a little lighter now. You can change that in the menu under Picture.")
+	keep_settings()

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "tabs", "films", "errands", "nose", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "sizes", "belts", "walls", "begin", "city", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -81,6 +81,8 @@ func _run() -> void:
 		await _check_pastimes(number)
 	if part in ["", "bare"]:
 		await _check_bare(number)
+	if part in ["", "begin"]:
+		await _check_begin(number)
 	if part in ["", "city"]:
 		await _check_city(number)
 	if part in ["", "raised"]:
@@ -3672,13 +3674,97 @@ func _check_raised(number: int) -> void:
 	await _frames(3)
 
 
+## You say how it should look, and then he really begins, soon, also on a slow computer.
+func _check_begin(number: int) -> void:
+	for how: String in ["fast", "slow", "alone"]: # alone: without the internet
+		seed(number)
+		var there := Web.stand_in
+		if how == "alone":
+			Web.stand_in = Callable()
+		var main := _open_world()
+		await _frames(3)
+		var world: World = main.world
+		main.mind.with_pictures = false
+		VoxelPiece.skip_meshes = true
+		if world.friend == null:
+			world.arrive()
+		var he: CatMind = world.friend
+		he.with_pictures = false
+		main.mind.use_rng_seed(number)
+		he.use_rng_seed(number + 100)
+		if how == "slow":
+			world.strain.pretend = 1.0
+			world.strain.take_in(1.0)
+			_check(world.strain.is_slow and not world.strain.is_full, "a slow computer still has room for a beginning")
+		Asking.pretend = true
+		CityLook.searches = true
+		var city := he.architect.city
+		var time := 0.0
+		var answered := -1.0
+		var began := -1.0
+		var told := {}
+		while time < 400.0 and began < 0.0:
+			for i in 10:
+				main.mind.tick(CatMind.STEP)
+				he.tick(CatMind.STEP)
+				world.web._process(CatMind.STEP)
+			time += 10 * CatMind.STEP
+			if answered < 0.0 and time > 8.0 + number and city.phase == "asks":
+				answered = time
+				world.asking.give("a rgb gamer lounge with black roads and rgb lines")
+			if answered > 0.0:
+				told[Doings.told(he)] = true
+				if not world.buildings.list.is_empty():
+					began = time - answered
+			if fmod(time, 5.0) < 0.5:
+				await process_frame
+		if how == "alone": # all of it, and nothing in between, whatever else there would be
+			world.buildings.requests.append({"by": "you", "for": "owls", "building": "library", "words": "build a library for owls"})
+			var other := {}
+			while time < 1500.0 and he.architect.is_first_job():
+				for i in 10:
+					main.mind.tick(CatMind.STEP)
+					he.tick(CatMind.STEP)
+				time += 10 * CatMind.STEP
+				if not he.doing in Architect.STATES and not he.doing in Architect.GOING and he.architect.must_build():
+					other[he.doing] = other.get(he.doing, 0.0) + 10 * CatMind.STEP
+				if fmod(time, 5.0) < 0.5:
+					await process_frame
+			var streets := world.buildings.list.filter(func(b: Dictionary) -> bool: return Buildings.plan_of(b).kind == "street" and b.phase == "done")
+			var aside := 0.0
+			for t: float in other.values():
+				aside += t
+			_check(streets.size() >= 5 and world.buildings.list.size() == streets.size(), "the middle and the four roads come first, before what you order: %d of them after %d s" % [streets.size(), time - answered])
+			_check(aside < 90.0, "and hardly anything in between: %s" % other)
+			_check(streets.all(func(b: Dictionary) -> bool: return b.plan.look == city.look), "all of them look the way he decided for the middle")
+			var kept := CityLook.new(he)
+			kept.from_data(JSON.parse_string(JSON.stringify(city.to_data())))
+			_check(WayLook.told(kept.look) == WayLook.told(city.look) and kept.said == city.said and kept.said.contains("lounge"), "and he still knows it after a break: \"%s\"" % kept.said)
+		Asking.pretend = false
+		CityLook.searches = false
+		_check(answered > 0.0 and began > 0.0 and began < 150.0, "%s: he begins %d s after your answer" % [how, began])
+		_check(Color(str(city.look.get("ground", ["fff"])[0])).v < 0.2, "with black roads")
+		_check(told.keys().any(func(t: String) -> bool: return t.contains("gamer lounge") or t.contains("how it should look")), "and one can see what he's doing: %s" % ", ".join(PackedStringArray(told.keys())))
+		if how == "fast": # the game was closed after you answered
+			city.look = {}
+			world.buildings.list.clear()
+			city.tick(0.1)
+			_check(city.counts.get("asked", 0) == 1 and city.look.size() > 3, "he doesn't ask twice what you told him already")
+		Web.stand_in = there
+		main.queue_free()
+		await _frames(3)
+
+
 func _check_city(number: int) -> void:
 	for row: Array in [["make the roads black with red lights", true], ["can the paths look like lava", true], ["raccoon, i want the spawn area to be a candy forest style", true], ["build me a road to the castle", false],
 			["who made the roads?", false], ["i like the roads", false], ["make a lamp", false], ["build moving walkways", false]]:
 		_check(CityLook.is_about(row[0]) == row[1], "\"%s\" is %s wish about all the ways" % [row[0], "a" if row[1] else "no"], true)
-	_check(CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something") == "RGB gamer lounge RGB", "what he types: \"%s\"" % CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something"))
+	_check(CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something") == "RGB gamer lounge", "what he types: \"%s\"" % CityLook.topic("I want it to look like a RGB gamer lounge in the spawn area, and the roads to be, like, black with RGB lines or something"))
 	var words := WayLook.read("the roads black with red lights, and pink trees")
 	_check(Color(words.ground[0]).v < 0.15 and words.light[0] == WayLook.COLORS.red and words.plant == WayLook.COLORS.pink and words.moves == "still", "every color goes where it belongs")
+	var both := WayLook.read("a rgb gamer lounge with black roads and rgb lines", "a rgb gamer lounge with black roads and rgb lines")
+	_check(Color(both.ground[0]).v < 0.15 and both.moves == "rainbow" and not both.has("light"), "black roads and rgb lines: the roads are black, the lines aren't")
+	_check(WayLook.read("black and white roads").ground == [WayLook.COLORS.black, WayLook.COLORS.white], "black and white roads are both")
 	_check(WayLook.read("a cyberpunk castle in a palm jungle with lava and candy").is_empty(), "he doesn't know what a castle or a jungle looks like. He has to go and see")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number

@@ -129,8 +129,18 @@ static func read(text: String, title := "") -> Dictionary:
 		out[field] = best[1].duplicate(true) if best[1] is Array else best[1]
 	# "Black roads with red lines": a color belongs to what stands beside it.
 	var named := "|".join(PackedStringArray(COLORS.keys()))
+	var parts := []
 	for part in Pastime._match("(?i)[^.,;:!?]+?(?= and (?:the|some|with) | with | but |[.,;:!?]|$)").search_all(all.left(1200)):
-		var words := part.get_string()
+		var sides := part.get_string().split(" and ")
+		var last := ""
+		for side in sides: # "black roads and rgb lines" are two things, "black and white roads" is one
+			if last != "" and _is_named(last) and _is_named(side):
+				parts.append(last)
+				last = side
+			else:
+				last = side if last == "" else last + " and " + side
+		parts.append(last)
+	for words: String in parts:
 		var found := []
 		for hit in Pastime._match("(?i)\\b(%s)(?:ish)?\\b" % named).search_all(words):
 			found.append(COLORS[hit.get_string(1).to_lower()])
@@ -153,6 +163,11 @@ static func read(text: String, title := "") -> Dictionary:
 		elif not out.has("accent"):
 			out.accent = found[0]
 	return out
+
+
+## Whether it says which part it's about.
+static func _is_named(words: String) -> bool:
+	return Pastime._match("(?i)\\b(?:%s|%s|%s|%s)\\b" % [IS_LIGHT, IS_PLANT, IS_GROUND, IS_POST]).search(words) != null
 
 
 ## A picture of it: what there is most of becomes the ground, what stands out the pattern, what is strongest the light.

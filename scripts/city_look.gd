@@ -7,7 +7,8 @@ extends RefCounted
 ## something out there himself and begins with that. Whenever you want, he does it all over again, see is_about. How a look is made: way_look.gd
 
 const WAITS := 75.0            # seconds for you, before he goes with his own idea
-const LOOKS_FOR := 170.0       # seconds he may look things up before he starts anyway
+const LOOKS_FOR := 90.0        # seconds he may look things up before he starts anyway
+const NO_SEAT := 30.0          # and as long as this he waits for a place at the computer, or for the internet
 const ENOUGH := 3              # pictures
 const PEOPLE := "(?i)\\b(?:born|politician|player|footballer|actor|actress|singer|writer|company|surname|given name|album|season|election|list of|code|language|award|law|software)\\b" # what doesn't look like a place
 const FILLER := "(?i)\\b(?:uh+|um+|like|maybe|please|just|kind of|sort of|kinda|sorta|you know|or something|something|i (?:want|would like|think|guess|wanna)|i'?d (?:like|love)|can you|could you|would you|make|want|do|have|give|it|them|this|that|to|be|look|looks|looking|really|very|some|the|a|an|with|and|in|for|of|all|so|should|is|are|raccoon|spawn(?: area)?|area|middle|lobby|plaza|roads?|paths?|streets?|sidewalks?|ground|floor|theme|themed|style|styled|vibes?|everything|whole|world|place|please)\\b"
@@ -47,16 +48,27 @@ func is_ready() -> bool:
 
 func tick(delta: float) -> void:
 	if phase == "":
-		if look.is_empty() and _m.architect.is_beginning() and _m._world.buildings.list.is_empty():
-			_ask_you()
+		if _m.doing == "tap" and _m._desk and _m.architect.must_build(): # not now. First the ground
+			_m._desk._left = minf(_m._desk._left, 1.0)
+		if look.is_empty() and _m.architect.is_beginning(): # also if something of yours stands there already
+			if said != "": # you answered, and then the game was closed
+				_search_for(topic(said))
+			else:
+				_ask_you()
 		return
 	_since += delta
 	if phase == "searches":
+		if not _went and _m.doing == "tap" and _m._desk and about != "": # he was there for something else. This comes first
+			_m._get_down()
+		if not _went and _since > 1.0 and about != "" and not _m._can_surf(): # a slow computer only has one place. The other one lets him
+			var other := _m._world.other_of(_m.whose)
+			if other and other._desk:
+				other._desk._left = minf(other._desk._left, 1.0)
 		if not _went and _m._can_surf() and not _m.doing.begins_with("tap") and _m.feelings.talks <= 0.0:
 			_went = true
 			_m.go_surfing(about)
 		var back: bool = _went and not _m.doing.begins_with("tap") and _since > 8.0
-		if _since > LOOKS_FOR or back or _pictures.size() >= ENOUGH and (_asks_shapes == 0 and _since > 25.0) or not searches:
+		if _since > LOOKS_FOR or back or _since > NO_SEAT and not _went and about != "" or _pictures.size() >= ENOUGH and (_asks_shapes == 0 and _since > 25.0) or not searches:
 			_decide()
 
 
@@ -98,7 +110,11 @@ static func topic(words: String) -> String:
 			best += (" " if best != "" else "") + p
 	# The colors he heard already. What he has to see is the rest: "haunted lighthouse", not "haunted lighthouse black red".
 	var rest := RegEx.create_from_string("(?i)\\b(?:%s|lights?|lines?|strips?|colou?rs?)\\b" % "|".join(PackedStringArray(WayLook.COLORS.keys()))).sub(best, " ", true)
-	rest = " ".join(rest.split(" ", false))
+	var once: Array[String] = []
+	for w in rest.split(" ", false):
+		if not once.any(func(o: String) -> bool: return o.to_lower() == w.to_lower()):
+			once.append(w)
+	rest = " ".join(PackedStringArray(once))
 	if rest.length() > 3:
 		return rest
 	return best if best.length() > 2 else Gate.cut(words, 60)
@@ -246,6 +262,15 @@ func _decide() -> void:
 			again.append(int(b.id))
 	_m.feelings.feel("he knows how it will look", {"interest": 0.3, "joy": 0.2, "pride": 0.1}, "%s. That's what the ground will be. %s" % [WayLook.told(look).capitalize().left(1) + WayLook.told(look).substr(1), "You wanted it, and I found out how." if said != "" else "It's from \"%s\". Nobody else has a place like that." % about if about != "" else "I made it up while I looked at nothing."])
 	_m.feelings.say(_m.feelings.pick("okay, i know how it should look!|i got it! watch this!|now i know what to do. here we go!"), "happy", 0.95)
+
+
+## What he is busy with before the first stone lies, for whoever wonders. "" afterwards.
+func told() -> String:
+	if phase != "searches":
+		return ""
+	if about == "" or YourWords.is_private(said):
+		return "thinking about how it should look here"
+	return "%s \"%s\" for the ground and the roads" % ["looking at pictures of" if _went else "about to look up", Gate.cut(about, 40)]
 
 
 ## The next piece that still looks like before, or {}.

@@ -103,6 +103,7 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 	add_child(tiles)
 	add_child(strain)
 	web.strain = strain
+	strain.buildings = func() -> int: return buildings.list.size()
 	beside = SideBySide.new(self)
 	web.beside = beside
 	beside.shown.connect(func(_to: String) -> void:

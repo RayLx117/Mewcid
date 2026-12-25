@@ -18,6 +18,11 @@ var most := 0:                # as many things as belong in this world, your cho
 		most = v
 		count(_things)
 
+const ALWAYS_THINGS := 40      # a world this empty has room even on a slow computer: it isn't slow because of them
+const ALWAYS_BUILDINGS := 14
+
+var buildings := Callable()    # how many there are
+
 var _crowded := false
 var _things := 0
 var _views: Array[RID] = []
@@ -61,7 +66,7 @@ func take_in(level: float) -> void:
 		is_slow = true
 	elif now < EASY:
 		is_slow = false
-	is_full = is_slow or _crowded
+	_judge()
 
 
 ## How many things there are now. A few have to go before there's room again.
@@ -71,7 +76,12 @@ func count(things: int) -> void:
 		_crowded = false
 	elif things >= most:
 		_crowded = true
-	is_full = is_slow or _crowded
+	_judge()
+
+
+## Slow alone isn't full: whoever starts with nothing may always begin.
+func _judge() -> void:
+	is_full = _crowded or is_slow and (_things >= ALWAYS_THINGS or buildings.is_valid() and buildings.call() >= ALWAYS_BUILDINGS)
 
 
 ## The slower of the processor and the graphics card, as a share of the time there is for a frame.

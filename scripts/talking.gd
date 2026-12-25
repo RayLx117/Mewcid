@@ -1506,10 +1506,13 @@ static func sayable(text: String) -> String:
 func doing_now() -> String:
 	var job := _m.job
 	var name := World.name_of(job) if job.has("recipe") else ""
+	var building := _m.architect.doing_now()
+	if building != "":
+		return building
 	match _m.doing:
 		"work", "imagine", "go", "move": return "building %s" % Cards.a(name) if name != "" else "building something"
 		"draw": return "drawing %s" % Cards.a(name) if name != "" else "drawing"
-		"tap", "tap_up": return "reading on the computer"
+		"tap", "tap_up": return _m.at_the_computer()
 		"ponder": return "thinking"
 		"play", "play_wait", "play_go", "game": return "trying something out"
 		"look", "look_go", "carry", "lift", "lift_go": return "putting things where they belong"
@@ -1586,7 +1589,7 @@ func _order_a_building(meant: Dictionary) -> void:
 			says = "okay, i'll tell the raccoon!|the raccoon can do that. i'll tell him."
 		else:
 			var has: Array = world.buildings.list.filter(func(b: Dictionary) -> bool: return b.name.trim_prefix("the ").to_lower() == what.to_lower())
-			says = ("another %s? okay!|we already have one, but sure! i'll make another %s." % [what, what]) if not has.is_empty() else ("%s? okay, after this one!|okay, %s is next." if busy else "%s? okay, i'll build it!|sure! i'll make %s.").replace("%s", Cards.a(what))
+			says = "%s? yes! first i finish the middle and the big roads, then i'll build it.|okay! the roads come first, then %s.".replace("%s", Cards.a(what)) if _m.architect.is_first_job() else ("another %s? okay!|we already have one, but sure! i'll make another %s." % [what, what]) if not has.is_empty() else ("%s? okay, after this one!|okay, %s is next." if busy else "%s? okay, i'll build it!|sure! i'll make %s.").replace("%s", Cards.a(what))
 			f.feel("you ordered a building", {"joy": 0.2, "pride": 0.15, "interest": 0.2, "you.warmth": 0.02}, "%s wants %s. From me! I'm sharpening everything." % [Senses._first(f.your_name()), Cards.a(what)])
 	_later(f.pick(says), "idea" if takes else "plain", "nothing", meant.about, 0.5 + _m._rng.randf() * 0.8, meant)
 

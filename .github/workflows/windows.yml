@@ -59,7 +59,7 @@ jobs:
           }
           touch first_try.txt
           runs=""
-          for part in lived quick bare web tabs films errands nose doors saving two builds walls pastimes visions you wishes says chats megas belts machines grown plans reads nerves sizes talk stacks hands; do
+          for part in lived quick bare begin web tabs films errands nose doors saving two builds walls pastimes visions you wishes says chats megas belts machines grown plans reads nerves sizes talk stacks hands; do
             while [ "$(jobs -rp | wc -l)" -ge 8 ]; do sleep 1; done # more at once, and what measures time measures the others
             check $part &
             runs="$runs $!:$part"

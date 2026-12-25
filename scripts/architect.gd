@@ -368,12 +368,12 @@ func _next_job(only_look := false) -> Dictionary:
 			var p := world.order.part(int(r.part))
 			if p.is_empty() or not all.of_part(int(p.id)).is_empty():
 				all.requests.erase(r)
+	if is_beginning(): # nobody finds anything where there are no ways, so whatever you ordered comes right after them
+		return {"what": "street"} if city.is_ready() else {}
 	if all.list.size() < Buildings.MOST: # you, then what holds the place together, then whoever wants something
 		for r in all.requests:
 			if r.by == "you" and not r.has("change") and not _is_finding_out(r):
 				return {"what": "room", "request": r}
-		if is_beginning():
-			return {"what": "street"} if city.is_ready() else {}
 		if city.phase == "" and not city.to_lay_again().is_empty():
 			return {"what": "again", "b": city.to_lay_again()}
 		if all.done().any(func(b: Dictionary) -> bool: return b.has("built_by")): # what you built gets a way to its door before anything of his
@@ -471,8 +471,25 @@ func is_beginning() -> bool:
 	return not there.has_all(["lobby", "long 0", "long 1", "long 2", "long 3"])
 
 
+## The first ways aren't all laid yet. Nothing else gets built before that.
+func is_first_job() -> bool:
+	if not _m._world.bare or not _his():
+		return false
+	for b in _all().list:
+		if b.phase != "done" and Buildings.plan_of(b).kind == "street":
+			return true
+	return is_beginning()
+
+
+## He knows how it should look, so now he builds it, whatever else there would be to do.
+func must_build() -> bool:
+	return is_first_job() and city.is_ready() and (is_beginning() or city.again.is_empty())
+
+
 ## Whether he'd rather go on with it now than do anything else: the first ways, or what somebody asked him for.
 func is_eager() -> bool:
+	if must_build():
+		return true
 	if not _his() or _f().now.energy < -0.6 or _m._world.strain.is_full:
 		return false
 	if is_beginning() and not city.is_ready():
@@ -527,7 +544,7 @@ func _go_on() -> bool:
 	_wake()
 	_b = _all().unfinished()
 	_flaw = -1
-	if _b.is_empty() and not _all().requests.is_empty() and _m._can_surf():
+	if _b.is_empty() and not is_first_job() and not _all().requests.is_empty() and _m._can_surf():
 		var r: Dictionary = _all().requests[0]
 		var like: String = Grown.wish(r.get("words", "")).of
 		if like != "" and int(r.get("sought", 0)) < 4 and shape_of(like).is_empty() and _m._can_surf(): # he has never seen one of those
@@ -1561,6 +1578,44 @@ func next(doing: String) -> void:
 		_: _m._rest()
 
 
+## What he's at, in words, or "" if it isn't about building.
+func doing_now() -> String:
+	if _his() and is_beginning():
+		var first := city.told()
+		if first != "":
+			return first
+	if not _m.doing in STATES and not _m.doing in GOING:
+		return ""
+	var it := str(_b.get("name", ""))
+	if it == "" or not Gate.kind_words(it):
+		it = "a building"
+	elif it == "home":
+		it = "the cat's home"
+	elif not RegEx.create_from_string("(?i)^(?:the|a|an|my|your|our) |'s ").search(it):
+		it = "the " + it
+	match _m.doing:
+		"measure_out", "measure": return "measuring the ground for %s" % it
+		"sketch_go", "sketch": return "drawing the plan for %s" % it
+		"permit_go", "permit": return "making sure nobody minds %s" % it
+		"clear": return "making room for %s" % it
+		"raise_go", "raise": return "building %s" % it
+		"stand_back": return "looking at %s from a distance" % it
+		"tea_go", "tea": return "having a tea break"
+		"knock_go", "knock": return "checking if %s holds" % it
+		"ribbon_go", "ribbon": return "opening %s" % it
+		"carve_go", "carve": return "making a pedestal"
+		"up_go", "up": return "climbing up %s" % it
+		"ask_room_go", "ask_room": return "asking for a place to live" if _asks == "home" else "asking for a building"
+		"look_on_go", "look_on": return "watching %s get built" % it
+		"look_in_go", "look_in": return "looking around in %s" % it
+		"water_go", "water": return "watering the plants"
+		"model_go", "model": return "looking at a small model of %s" % it
+		"stroll_go", "stroll": return "taking a walk through the garden"
+		"ride_go", "ride_to", "ride_back", "ride_look", "ride", "ride_against": return "riding a moving walkway"
+		"mech_go", "mech_look", "mech_on", "mech", "mech_off": return "trying out a machine"
+	return ""
+
+
 ## He can't get to where he wanted to go. Then from here: a builder has long arms and a loud voice.
 func blocked() -> void:
 	match _m.doing:
@@ -1920,7 +1975,7 @@ func _part_is_done(stage: int) -> void:
 		f.feel("another piece of it stands", {"pride": 0.12, "joy": 0.06}, ["\"%s\" has feet now. Everything else is just going up.", "\"%s\" is higher than my house. I waved at it.", "I can't throw that high any more. The crane does it. I point.", "There are houses on it already, and it isn't even done. Somebody could live there and hear me work.", "I looked up at \"%s\" and fell over. That's a good sign."][clampi(stage, 0, 4)].replace("%s", _b.name))
 	if r.randf() < 0.3 and _all().shown(_b).pile.is_finite():
 		_go("tea_go", _near(_all().shown(_b).pile, 1.3))
-	elif r.randf() < 0.14:
+	elif r.randf() < 0.14 and not is_first_job():
 		_since.rest = f.age
 		f.write("Enough for now. It won't run away. It has a foundation.")
 		_m._rest()

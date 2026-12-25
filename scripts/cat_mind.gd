@@ -551,7 +551,7 @@ func _be(what: String, seconds := 0.0) -> void:
 
 
 func _rest() -> void:
-	_be("rest", _rng.randf_range(4.0, 12.0))
+	_be("rest", _rng.randf_range(4.0, 12.0) if not architect or not architect.must_build() else _rng.randf_range(0.4, 1.2))
 	_mutter()
 
 
@@ -601,6 +601,8 @@ func _decide() -> void:
 			_go_to_work()
 		return
 	var what := _choose()
+	if what in ["piece", "drawing", "furniture", "pastime", "try"] and architect.is_first_job(): # nothing long before the ground lies there
+		what = "visit"
 	_last = what
 	balance.began(what)
 	nerves.decided(what)
@@ -695,6 +697,8 @@ func _decide() -> void:
 
 
 func _choose() -> String:
+	if not _feasting.wanted.is_empty() and not architect.must_build(): # you asked for lights
+		return "feast"
 	if architect.is_eager(): # nothing stands yet, or somebody is waiting for it
 		return "build"
 	if _rng.randf() < 0.85:
@@ -1071,6 +1075,14 @@ func _leave_desk() -> void:
 		balance.came_back()
 		curious.came_back()
 	_desk = null
+
+
+## In words: what it is there for, unless that stays between you two.
+func at_the_computer() -> String:
+	var goal := _desk._goal if _desk else ""
+	if goal == "" or goal.length() > 44 or not Gate.kind_words(goal) or YourWords.is_private(goal):
+		return "reading on the computer"
+	return "looking up \"%s\" on the computer" % goal
 
 
 func _get_down() -> void:
