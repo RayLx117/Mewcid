@@ -2367,6 +2367,10 @@ func _check_feasts(number: int) -> void:
 	_check(not hung.is_empty() and Air.is_sound(hung[0].feast), "lights hang over %d things" % hung.size())
 	Feast.from_data(JSON.parse_string(JSON.stringify(Feast.known)))
 	_check(Feast.today().get("name") == "Lantern Festival", "the calendar is kept", true)
+	for one: String in ["put up some red lights", "can you hang christmas lights?", "decorate everything", "please put fairy lights on the library"]:
+		_check(mind._feasting.hears(one).size() == 2, "hears \"%s\"" % one, true)
+	for one: String in ["i like the lights", "turn off the lights", "make a lamp", "did you put up the lights?", "put a cat on the table", "we decorated our tree"]:
+		_check(mind._feasting.hears(one).is_empty(), "leaves \"%s\" alone" % one, true)
 	# The raccoon lights up what he built.
 	var part := {"id": 991, "kind": "things", "area": [-40.0, -40.0, 9.0, 9.0], "door": [-35.5, -31.0]}
 	var house := world.buildings.plan_house(part, Manner.born(world.rng), world.rng)
@@ -2385,6 +2389,25 @@ func _check_feasts(number: int) -> void:
 	var strings: Array = JSON.parse_string(JSON.stringify(world.festoons.to_data()))
 	world.festoons.from_data(strings)
 	_check(world.festoons.list.size() == strings.size(), "and hang there after a break, too", true)
+	# Because you asked.
+	if world.friend == null:
+		world.arrive()
+	var he: CatMind = world.friend
+	he.with_pictures = false
+	he.set_process(false)
+	mind._feasting.hears("take down the lights")
+	_check(world.festoons.list.is_empty(), "the lights come down when you say so", true)
+	he.talking.hear("raccoon, can you put red and blue lights on the lit hut?")
+	_check(he._feasting.wanted.get("places") == [int(hut.id)] and he._feasting.wanted.get("colors") == [Reader.COLORS.red, Reader.COLORS.blue], "he knows where you want them, and in which colors: %s" % he._feasting.wanted)
+	for i in 24000:
+		if world.festoons.list.is_empty() or he.doing.begins_with("feast"):
+			he.tick(CatMind.STEP)
+			world.web._process(CatMind.STEP)
+	_check(world.festoons.list.size() == 1 and int(world.festoons.list[0].of) == int(hut.id) and world.festoons.list[0].because == Festoons.YOU, "and hangs them up there")
+	Feasting.take_down(world)
+	_check(world.festoons.list.size() == 1, "they stay until you want them down", true)
+	world.festoons.clear()
+	world.festoons.hang(int(hut.id), "Lantern Festival", Feast.colors_of(lantern))
 	Days.ahead += 1
 	if mind.doing == "sleep":
 		mind.doing = "rest"

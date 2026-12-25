@@ -7,6 +7,7 @@ extends Node3D
 const STEP := 0.55              # from one light to the next
 const SAG := 0.55
 const MOST := 8
+const YOU := "you"              # you asked for them. They hang until you want them down
 const SEEN_FROM := 90.0
 const LIGHTS := "
 shader_type spatial;
@@ -65,9 +66,9 @@ func renew() -> void:
 
 
 ## What has no lights yet: the middle first, then the nearest roofs. Nothing if everything has some.
-func bare_place() -> Variant:
-	var has := list.map(func(s: Dictionary) -> String: return str(s.of))
-	if list.size() >= MOST:
+func bare_place(but: Array = []) -> Variant:
+	var has := (list.map(func(s: Dictionary) -> Variant: return s.of) + but).map(func(of: Variant) -> String: return str(of))
+	if has.size() >= MOST:
 		return null
 	if not has.has("middle") and _tops().size() >= 2:
 		return "middle"
@@ -87,6 +88,7 @@ func stand_at(of: Variant) -> Vector2:
 
 
 func hang(of: Variant, because: String, colors: Array) -> void:
+	list = list.filter(func(o: Dictionary) -> bool: return str(o.of) != str(of)) # new ones instead of the old ones
 	var s := {"of": of, "because": because, "colors": colors}
 	list.append(s)
 	_hang(s, true)
@@ -94,9 +96,18 @@ func hang(of: Variant, because: String, colors: Array) -> void:
 
 func take_down(but := "") -> void:
 	for s: Dictionary in list.duplicate():
-		if s.because != but or but == "":
+		if s.because != YOU and (s.because != but or but == ""):
 			list.erase(s)
 			_drop(str(s.of))
+
+
+## You want them down, all of them.
+func clear() -> int:
+	var n := list.size()
+	for s: Dictionary in list:
+		_drop(str(s.of))
+	list.clear()
+	return n
 
 
 func _drop(of: String) -> void:
@@ -244,7 +255,7 @@ func to_data() -> Array:
 
 
 func from_data(d: Variant) -> void:
-	take_down()
+	clear()
 	if d is Array:
 		for s: Variant in d.slice(0, MOST):
 			if s is Dictionary and (s.get("of") is float or s.get("of") is int or (s.get("of") is String and s.of == "middle")) and s.get("because") is String \

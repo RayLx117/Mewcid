@@ -875,6 +875,9 @@ and hiding things, racing, a drawing half each, being awake at night)
 - *Built:* what the search engine answers by itself counts as found, so "look up capybaras" nearly always comes back with something
 - *Built:* things people do (juggling, stargazing) are learned or wished for, never sculpted; places are called after what stands in them
 - *Built:* "make it bigger" means what was just made or talked about; if they have to ask which one, they say what the things are, not their pet names
+- *Built:* on a special day the raccoon hangs strings of lights around the middle and along his roofs, in the colors the page about it speaks of (`scripts/festoons.gd`). You can ask for some any time: "put red and blue lights on the library", "take the lights down"
+- *Built:* the cat asks for its home sooner, and somebody without a home comes before everybody who wants one more room
+- *Built:* what he read about a building stays, however many pictures he sees of it; a finished present waits until you are near; nobody says the same line twice in a row
 - `tools/live_through.gd` is the recorder for this: `-- <seed> <hours> <most seconds>` lives a whole day without a window and writes down everything that was said and made
 
 ## Trying it on your PC

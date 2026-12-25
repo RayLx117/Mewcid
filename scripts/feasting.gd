@@ -16,6 +16,8 @@ var _last := -1e6
 var _what := ""
 var _card := {}
 var _item := {}
+var wanted := {}              # lights you asked for: {"places", "colors"}
+var _colors := []
 var _place: Variant = null    # where he hangs lights over a whole building, see festoons.gd
 var _time := 0.0
 
@@ -55,7 +57,50 @@ func look_at_the_calendar() -> void:
 		f.feel("tomorrow is a special day", {"interest": 0.25, "calm": -0.05}, "Tomorrow is \"%s\". I have to think about what I need for that." % next.name)
 
 
+## "Can you put up some red lights?", "decorate the library", "take the lights down". What it answers and how, or nothing.
+func hears(said: String) -> Array:
+	const LIGHTS := "(?:string |fairy |christmas |holiday |party |twinkl\\w+ )*(?:lights|festoons?|garlands?|decorations)"
+	if YourWords._has("\\b(?:roads?|streets?|paths?|lamps?|cake|turn (?:on|off)|did|do you like|who|why|when|where)\\b|^(?:i|he|she|they|we) (?:put|hung|like|love|saw|decorated)\\b", said):
+		return []
+	var all := _m._world.festoons
+	if YourWords._has("\\b(?:take|pull|get|bring) (?:down )?(?:all )?(?:the |those |these |your |of )*%s(?: down| off| away)?\\b|\\bno more %s\\b" % [LIGHTS, LIGHTS], said) and (YourWords._has("\\b(?:down|off|away|no more)\\b", said) != null):
+		for m: CatMind in _m._world.minds():
+			m._feasting.wanted = {}
+		return ["okay, they're down.|okay, all gone!", "plain"] if all.clear() > 0 else ["there are no lights up right now.", "plain"]
+	if YourWords._has("\\b(?:put|hang|string|set)(?: up)? .{0,30}\\b%s\\b|\\bdecorate\\b|\\bmake it (?:look )?(?:festive|christmassy)\\b" % LIGHTS, said) == null:
+		return []
+	var o: CatMind = _m._world.friend
+	if o == null:
+		return ["i can't reach that high. we need somebody with a ladder.", "idea"]
+	var places := []
+	for b in _m._world.buildings.done():
+		var name := str(b.get("name", "")).to_lower().trim_prefix("the ")
+		if name.length() > 3 and said.contains(name) and b.plan.get("kind", "") in ["house", "raised"]:
+			places.append(int(b.id))
+	if places.is_empty():
+		for i in Festoons.MOST if YourWords._has("\\b(?:everything|everywhere|all|whole|every)\\b", said) else 3:
+			var place: Variant = all.bare_place(places)
+			if place != null:
+				places.append(place)
+	if places.is_empty():
+		return ["there are lights on everything already!" if not all.list.is_empty() else "there's nothing to hang them on yet. we have to build something first!", "plain"]
+	var colors := []
+	for word in said.replace(",", " ").split(" ", false):
+		var w := word.rstrip("?!. ")
+		if Reader.COLORS.has(w):
+			colors.append(Reader.COLORS[w])
+	if colors.is_empty():
+		colors = Feast.colors_of(Feast.today() if not Feast.today().is_empty() else {"air": "stars"})
+	o._feasting.wanted = {"places": places, "colors": colors.slice(0, 6)}
+	if _m.whose == "raccoon":
+		return ["ooh, lights! okay, i'll hang them up.|sure! i'll get the ladder.|good idea! i'll put them up.", "happy"]
+	return ["he can reach higher. i told him!|ooh, lights! i'll tell him.", "happy"]
+
+
 func wish(w: Dictionary) -> void:
+	if not wanted.is_empty() and not _m._world.away:
+		w.feast = 90.0
+		return
 	var card := Feast.today()
 	if card.is_empty() or _m._world.away or _m.feelings.age - _last < 260.0:
 		return
@@ -63,6 +108,17 @@ func wish(w: Dictionary) -> void:
 
 
 func start() -> bool:
+	if not wanted.is_empty():
+		_what = "light"
+		_item = {}
+		_place = wanted.places.pop_front()
+		_colors = wanted.colors
+		if wanted.places.is_empty():
+			wanted = {}
+		if _place is String or not _m._world.buildings.by_id(int(_place)).is_empty():
+			_card = {"name": Festoons.YOU}
+			_go(_m._world.festoons.stand_at(_place))
+			return true
 	_card = Feast.today()
 	if _card.is_empty():
 		return false
@@ -130,8 +186,7 @@ func next(doing: String) -> void:
 		_time = 0.0
 		_m._be("feast", {"light": 6.0, "sing": 11.0, "dance": 13.0}.get(_what, 9.0))
 		if _what == "light" and _place != null:
-			if not str(_place) in _m._world.festoons.list.map(func(s: Dictionary) -> String: return str(s.of)):
-				_m._world.festoons.hang(_place, _card.name, Feast.colors_of(_card))
+			_m._world.festoons.hang(_place, _card.name, _colors if _card.name == Festoons.YOU else Feast.colors_of(_card))
 			_m.cat.hop = 0.6
 		elif _what == "light" and not _item.is_empty() and not _item.has("air"):
 			var stuff: String = _card.air if _card.air != "" else "stars"
@@ -143,6 +198,12 @@ func next(doing: String) -> void:
 		return
 	_m.cat.pose = Vector4.ZERO
 	var f := _m.feelings
+	if _card.name == Festoons.YOU:
+		f.feel("he hung up lights for you", {"joy": 0.15, "pride": 0.2, "you.warmth": 0.05}, "You wanted lights. I hung them %s, and stood there until they all glowed." % ("around the middle" if _place is String else "along a roof"))
+		if wanted.is_empty():
+			f.say("the lights are up! do you like them?|done! look at all the lights!", "happy", 0.95)
+		_m._rest()
+		return
 	f.feel("it kept \"%s\"" % _card.name, {"joy": 0.2, "company": 0.12, "calm": 0.08}, {
 		"light": "I hung lights %s. Now one can see from far away that it's \"%s\"." % ["around the middle" if _place is String else "along a roof", _card.name] if _place != null else "I hung something bright over %s, because of \"%s\"." % [Feelings.the(World.name_of(_item)) if not _item.is_empty() else "it", _card.name],
 		"sing": "I sang for \"%s\". I don't know the real song. It was mine." % _card.name, "dance": "I danced, because it's \"%s\"." % _card.name,

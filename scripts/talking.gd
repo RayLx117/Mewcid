@@ -982,6 +982,10 @@ func hear(text: String, the_rest := false) -> void:
 	if not game.is_empty(): # "let's play tag"
 		_later(f.pick(game[0]), game[1], "play" if game[2] else "nothing", "", 0.5, {"kind": "talk"})
 		return
+	var lights := _m._feasting.hears(said) if f.you.hurt < 0.8 else []
+	if not lights.is_empty(): # "put up some red lights"
+		_later(f.pick(lights[0]), lights[1], "nothing", "", 0.5, {"kind": "talk"})
+		return
 	var two := _two_in(said) if not the_rest and _m.doing != "sleep" and f.you.hurt < 0.8 else []
 	if not two.is_empty(): # one after the other
 		hear(two[0], true)
