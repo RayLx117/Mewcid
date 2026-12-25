@@ -53,14 +53,14 @@ hang up lights, sing, dance, and each makes a present, one for you, too.
 there? Do they ever press the ad itself or "Learn more"? Do the words under the video come on, and does FILM show some of what was said? After one to three videos they should go on to something else.
 Clicks: MISS should be rare now, because they wait up to six seconds for the page. Do they still open "Terms", "Guide" or sponsored cards?
 
-**3f. Clicks and menus (new in 97).** PAGE lines may now say "its own size is ... x ...": that means Windows shows everything bigger, and before 97 they aimed beside the links. MISS should be
+**3f. Clicks and menus (new in 100).** PAGE lines may now say "its own size is ... x ...": that means Windows shows everything bigger, and before 100 they aimed beside the links. MISS should be
 rare now; if not, send that size. HEAR should have the answer and never the search engine's menu ("Open menu All Images ..."). Do they stay out of Wikipedia's back rooms (Talk:, Help:, page history)?
 No more "how big is a real christmas". One dead link shouldn't end a visit. AD lines have a picture now.
 
-**3g. The printer (new in 97), needs the window.** Right-click a picture: does the menu open at the pointer, and does each kind of printing work? In the printer, building mode: `notre dame`, `white house`,
+**3g. The printer (new in 100), needs the window.** Right-click a picture: does the menu open at the pointer, and does each kind of printing work? In the printer, building mode: `notre dame`, `white house`,
 `colosseum`. Which source did it find ("The real ..." is the outline from the map)? Does it look like the real one? On openstreetmap.org, zoom in on a house and right-click it.
 
-**3h. Tabs and channels (new in 98).** In `todo.txt`: `videos by mark rober`, `videos by practical engineering`, then the first one again. Do they find the channel, open its videos and take the newest?
+**3h. Tabs and channels (new in 100).** In `todo.txt`: `videos by mark rober`, `videos by practical engineering`, then the first one again. Do they find the channel, open its videos and take the newest?
 The second time it must be another film. In `log.txt` look for "The tab stays open for later" and "went back to the tab": does the film go on where it stopped? Do they close tabs with the x, and do they hit it?
 In the window: Ctrl+T, Ctrl+W, Ctrl+Tab, the middle mouse button on a link, and right-click, "open it in a new tab". Tell the cat "you should watch videos by ..." and look into its app, Channels.
 
