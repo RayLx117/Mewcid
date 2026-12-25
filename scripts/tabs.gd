@@ -120,7 +120,7 @@ static func without_time(address: String) -> String:
 ## may_keep: func(who, address). What you do in private isn't written down.
 func to_data(may_keep: Callable) -> Dictionary:
 	var out := {}
-	for who: String in open:
+	for who: String in ["you", "cat", "raccoon"]: # and not what the talks ask under the table
 		out[who] = of(who).filter(func(t: Dictionary) -> bool: return not is_empty(t) and may_keep.call(who, t.address)).map(func(t: Dictionary) -> Dictionary:
 			return {"address": t.address, "title": t.title, "at": t.at, "down": t.down, "past": t.past, "left": t.left, "for": t["for"], "later": t.later})
 	return out

@@ -4213,6 +4213,15 @@ func _check_sounds() -> void:
 
 
 func _check_answers() -> void:
+	var found := Page.new()
+	for words: String in ["Why do cats purr? - Pet pages", "Cats are popular. Cats purr because it calms them and helps them heal.", "Buy cat food today."]:
+		found.text.append({"words": words, "at": Rect2(0, 0, 100, 20), "big": false})
+	_check(AskWeb.from_results(found, "why do cats purr?").contains("calms them") and AskWeb.from_results(found, "why do you like cats?") == "" and AskWeb.from_results(found, "how tall is the eiffel tower") == "", "no answer of its own? then a sentence out of the results: %s" % AskWeb.from_results(found, "why do cats purr?"), true)
+	for row: Array in [["how to juggle video", "juggling", true, true], ["videos of glass frogs", "glass frogs", false, true], ["how to juggle", "juggling", true, false], ["How do you ride a unicycle?", "riding a unicycle", true, false], ["how to make a paper crane", "paper crane", false, false],
+			["how to bake bread for beginners", "bread", false, false], ["what is a kalimba?", "kalimba", false, false], ["why do cats purr", "", false, false], ["lighthouse", "lighthouse", false, false], ["how is cheese made", "cheese", false, false], ["video game", "video game", false, false],
+			["what holiday is today", "", false, false], ["Can Can", "Can Can", false, false], ["christmas", "christmas", false, false], ["home video", "home", false, true]]:
+		var it := Surfing.about_what(row[0])
+		_check([it.of, it.doing, it.films] == row.slice(1), "\"%s\" is about \"%s\"" % [row[0], it.of], true)
 	_check(Services.read("weather", {"current": {"wind_speed_10m": 12.5, "precipitation": "x"}}) == {"wind": 12.5}, "only sound numbers are taken from an answer", true)
 	_check(Services.read("sunstorm", [["time_tag", "Kp"], ["2026", "4.33"]]).get("sunstorm") == 4.33 and Services.read("sunstorm", [{"time_tag": "x", "Kp": 2.0}]).get("sunstorm") == 2.0, "both kinds of table are read", true)
 	for need: String in Services.LINES:

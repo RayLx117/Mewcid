@@ -156,7 +156,7 @@ func _init(mind: CatMind, goal := "") -> void:
 	_web.arrived.connect(_on_arrived)
 	_web.lost.connect(_on_lost)
 	_began = _f.age
-	_log("BEGIN", "wants \"%s\". errand: \"%s\" (%s, %s). %d pages, %d s" % [_goal, _mind.errand.of, _mind.errand.kind, _mind.errand.next(), _most, _left])
+	_log("BEGIN", "wants \"%s\". still open from last time: \"%s\" (%s, %s). %d pages, %d s" % [_goal, _mind.errand.of, _mind.errand.kind, _mind.errand.next(), _most, _left])
 
 
 func leave() -> void:
@@ -423,8 +423,7 @@ func _begin() -> void:
 		_as_said = _mind.to_type[_goal]
 		_mind.to_type = {}
 		if Gate.kind_words(_as_said) and Gate.kind_words(_goal):
-			if _goal.get_slice_count(" ") < 5:
-				_set_out(_goal)
+			_goes_for(_goal)
 		else: # it types what you said, and that's all
 			_goal = ""
 		_search(_as_said)
@@ -445,9 +444,12 @@ func _begin() -> void:
 		_search(_goal)
 		return
 	if _goal != "":
-		if _goal.get_slice_count(" ") < 5:
-			_set_out(_goal)
-		_search(_goal)
+		var it := _goes_for(_goal)
+		if it.films:
+			_did("went to see videos of %s" % it.of)
+			_go(Web.videos_of(_goal, _name))
+		else:
+			_search(_goal)
 		return
 	if _look_at_this():
 		return
@@ -947,6 +949,42 @@ func _fresh(address: String) -> float:
 
 # --- One thing after the other (errand.gd) -------------------------------------------------
 
+## What somebody types is one thing, what it is about another: "how to juggle video" is about juggling. {"of": "" for a question that is about
+## nothing in particular, "doing": something people do, "films": it should be a film}
+static func about_what(goal: String) -> Dictionary:
+	var out := {"of": goal.strip_edges().rstrip("?!. "), "doing": false, "films": false}
+	var films := RegEx.create_from_string("(?i)^(?:some |a |the |funny |good |new )*(?:videos?|films?|clips?) (?:of|about|on|with) (?:a |an |the )?(.{3,})$|^(.{3,}?) (?:videos?|clips?|on youtube)$").search(out.of)
+	if films:
+		out.films = true
+		out.of = films.get_string(1) + films.get_string(2)
+	var how := RegEx.create_from_string("(?i)^(?:how to|how (?:do|does|can|would) (?:you|one|i|we|they|people|somebody|someone)) (?:do |go |learn (?:to )?)?([a-z]{2,})(?: (.+))?$").search(out.of)
+	if how:
+		var verb := how.get_string(1).to_lower()
+		var rest := RegEx.create_from_string("(?i) (?:for beginners|at home|step by step|easily|fast|from scratch|yourself)$").sub(how.get_string(2), "")
+		if verb in ["make", "build", "draw", "paint", "bake", "cook", "grow", "sew", "knit", "fold", "craft"] and rest != "": # then it's about that thing
+			out.of = RegEx.create_from_string("(?i)^(?:a|an|the|your own|some|my) ").sub(rest, "")
+		else:
+			out.doing = true
+			out.of = Reading.gerund(verb) + ("" if rest == "" else " " + rest)
+		return out
+	var what := RegEx.create_from_string("(?i)^(?:what (?:is|are|was|were)|what's|who (?:is|was)|tell me about|all about|facts about|pictures of) (?:a |an |the )?(.{3,})$|^how (?:is|are) (?:a |an |the )?(.{3,}?) (?:made|built|grown)$").search(out.of)
+	if what:
+		out.of = what.get_string(1) + what.get_string(2)
+	elif _word_in("(?i)^(?:why|how|when|where|who|whose|which|what|do|does|did|is|are|was|were|can|could|will|would|should)\\b", out.of) and out.of.get_slice_count(" ") > 2:
+		out.of = ""
+	return out
+
+
+func _goes_for(goal: String) -> Dictionary:
+	var it := about_what(goal)
+	if it.of != "" and it.of.get_slice_count(" ") < 5:
+		_set_out(it.of)
+		if it.doing and _finding == it.of:
+			_mind.errand.kind = "doing"
+		_mind.errand.hurry = _mind.errand.hurry or _finding != "" and _mind.agenda.wants(goal)
+	return it
+
+
 ## It wants to know what that is, and in the end to do something with it.
 func _set_out(name: String, what := "") -> void:
 	if _most < 3 or name.length() < 3 or name.length() > 60 or name.begins_with("https://") or not Gate.kind_words(name + ". " + what) or not Roller.is_something({"name": name, "is": what}):
@@ -1388,6 +1426,8 @@ func _on_lost(why: String) -> void:
 	if not _fetching.is_empty():
 		_stand_before_it()
 		return
+	if why == "NOTHING THERE" and _seeking != "" and Web.is_search(Page.host_of(_web.address())): # this search doesn't want to right now. The other one, then
+		_asked_for_it = maxi(_asked_for_it, 2)
 	_nobody += 1
 	if why == "NOBODY ANSWERS" and _nobody > 1: # one place may be gone. Two, and it's the internet
 		if _f.now.calm > -0.6:

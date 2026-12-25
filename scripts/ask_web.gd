@@ -161,6 +161,11 @@ func _sees(page: Page) -> void:
 			_over(all)
 		return
 	if page.answer.length() < 12:
+		if _now.way == "searches": # no answer of its own there. Then what the pages it found say about it
+			var from_them := from_results(page, _now.said)
+			_now.again = _now.again + 1 if from_them != "" else 0
+			if _now.again > 2:
+				_over(from_them)
 		return
 	_now.again = _now.again + 1 if page.answer == _now.words else 0
 	_now.words = page.answer
@@ -169,8 +174,40 @@ func _sees(page: Page) -> void:
 
 
 func _is_lost(_why: String) -> void:
-	if not _now.is_empty():
-		_over("")
+	if _now.is_empty():
+		return
+	if _now.way == "asks": # the page that answers isn't there. The one with the results may be
+		_now.way = "searches"
+		_look = 1.5
+		_page.open(Web.ask_address(_now.said.left(150), "asks"))
+		return
+	_over("")
+
+
+## Somebody wants to know something, and the results say it in a sentence. "" if none of them does, or if it was about the two of you.
+static func from_results(page: Page, said: String) -> String:
+	if not Surfing._word_in("(?i)^(?:(?:hey|so|and|ok|okay|but|hm+),? )*(?:what|who|where|when|why|how|which|do|does|did|is|are|was|were|can)\\b", said) or Surfing._word_in("(?i)\\b(?:you|your|yours|i|me|my|we|us|our)\\b", said):
+		return ""
+	var about := {}
+	for w in said.to_lower().replace("'s", "").split(" ", false):
+		w = w.rstrip("?!.,").lstrip("\"'")
+		if w.length() > 2 and not Surfing._word_in("^(?:what|who|where|when|why|how|which|does|did|are|was|were|can|the|and|for|that|this|there|have|has|had|much|many|hey|okay|but|its|with|from)$", w):
+			about[w.trim_suffix("s")] = true
+	var best := ""
+	var most := 0.0
+	for t in page.text:
+		if t.words.length() < 25:
+			continue
+		for one in Life.sentences(t.words):
+			var s := one.strip_edges()
+			if s.length() < 20 or s.contains("?") or s.contains("...") or s.contains("…") or not s.right(1) in [".", "!"] or clean(s, "", said).is_empty():
+				continue
+			var low := s.to_lower()
+			var hits := about.keys().filter(func(w: String) -> bool: return low.contains(w)).size() / maxf(about.size(), 1.0) - s.length() * 0.0005
+			if hits > most:
+				most = hits
+				best = s
+	return best if most > 0.55 else ""
 
 
 func _over(words: String) -> void:
