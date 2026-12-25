@@ -176,8 +176,12 @@ static func somewhere(rng: RandomNumberGenerator) -> String:
 	return Web.DICE + str(small[rng.randi() % small.size()][1]).replace(" ", "_")
 
 
+## What somebody types isn't what a thing is called.
+const A_SEARCH := "(?i)\\b(?:for (?:two|beginners|kids|children|adults|sale|free)|near me|to play|step by step|at home)\\b|^(?:how|why|when|where|which) "
+
+
 static func is_something(one: Dictionary) -> bool:
-	return one.name.length() > 2 and one.name.length() < 60 and not Surfing._word_in(EMPTY, one.name) and not Surfing._word_in(NOT_SAYING, one.get("is", "")) \
+	return one.name.length() > 2 and one.name.length() < 60 and not Surfing._word_in(EMPTY, one.name) and not Surfing._word_in(A_SEARCH, one.name) and not Surfing._word_in(NOT_SAYING, one.get("is", "")) \
 		and not Surfing._word_in(NOT_FOR_THEM, one.get("is", "")) and Gate.kind_words(one.name + ". " + one.get("is", "")) and Surfing._word_in("(?i)[a-z]{2}", one.name)
 
 

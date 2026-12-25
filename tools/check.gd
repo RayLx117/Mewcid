@@ -2877,6 +2877,7 @@ func _check_trodden(world: World, mind: CatMind) -> void:
 	_check_balance(world, mind)
 	# In a list of what was found, the place it always ends up at is not the one it takes.
 	world.trodden.from_data(null)
+	mind.nose = Nose.new() # an empty page at another address of example.com counts for all of that site
 	var s := Surfing.new(mind, "lighthouse")
 	s._looked_up["lighthouse"] = true
 	s._page = Page.new()
@@ -4213,6 +4214,10 @@ func _check_sounds() -> void:
 
 
 func _check_answers() -> void:
+	for row: Array in [["games for two outside", false], ["juggling for beginners", false], ["glass frog", true], ["howler monkey", true]]:
+		_check(Roller.is_something({"name": row[0], "is": ""}) == row[1], "\"%s\" is %s" % [row[0], "something" if row[1] else "only a search"], true)
+	for row: Array in [["wikipedia.org", "", false], ["Reddit", "Social news website", false], ["lighthouse", "Tower with a lamp", true]]:
+		_check(SizeSense.is_a_thing(row[0], row[1]) == row[2], "%s: %s" % [row[0], "one can measure that" if row[2] else "nobody asks how big that is"], true)
 	var found := Page.new()
 	for words: String in ["Why do cats purr? - Pet pages", "Cats are popular. Cats purr because it calms them and helps them heal.", "Buy cat food today."]:
 		found.text.append({"words": words, "at": Rect2(0, 0, 100, 20), "big": false})

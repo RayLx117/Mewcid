@@ -216,9 +216,9 @@ static func question(name: String) -> String:
 
 ## Something one could stand next to. what: what it is, as far as somebody knows.
 static func is_a_thing(name: String, what := "") -> bool:
-	if name.split(" ", false).size() > 5 or Pastime._match("(?i)^(?:how|why|what|when|where|who|which)\\b|\\b(?:videos?|tutorials?|songs?|recipes?|music|history of|theory)\\b").search(name):
+	if Surfing.is_an_address(name) or name.split(" ", false).size() > 5 or Pastime._match("(?i)^(?:how|why|what|when|where|who|which)\\b|\\b(?:videos?|tutorials?|songs?|recipes?|music|history of|theory)\\b").search(name):
 		return false
-	return Pastime._match("(?i)\\b(?:holidays?|festivals?|celebrations?|skills?|sports?|games?|events?|genres?|songs?|albums?|films?|movies?|series|theor(?:y|ies)|concepts?|activit(?:y|ies)|processe?s?|languages?|religions?|eras?|periods?|battles?|wars?|emotions?|feelings?|colou?rs?|techniques?|professions?|phenomen(?:on|a)|diseases?)\\b").search(what.get_slice(".", 0).left(90)) == null
+	return Pastime._match("(?i)\\b(?:holidays?|festivals?|celebrations?|skills?|sports?|games?|events?|genres?|songs?|albums?|films?|movies?|series|theor(?:y|ies)|concepts?|activit(?:y|ies)|processe?s?|languages?|religions?|eras?|periods?|battles?|wars?|emotions?|feelings?|colou?rs?|techniques?|professions?|phenomen(?:on|a)|diseases?|websites?|web ?pages?|platforms?|software|apps?|search engines?|compan(?:y|ies)|brands?|channels?|newspapers?|magazines?|encyclop(?:a?edia)s?|organi[sz]ations?|teams?|bands?|singers?|actors?|actress(?:es)?|writers?|politicians?|memes?|words?|names?|days?|months?|years?)\\b").search(what.get_slice(".", 0).left(90)) == null
 
 
 ## done gets it, or {} if nobody has an idea. text: what was read about it already.
