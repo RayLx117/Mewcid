@@ -6,7 +6,12 @@ extends Control
 ## A pick: as in model_hunt.gd, and "thumb": the address of a picture of it, "from": which place, or "special": something else one could
 ## do with that word. Where a place has no pictures, the model itself is fetched and shown in cubes.
 
-const PLACES := ["Sketchfab", "Smithsonian", "Wikimedia", "NASA", "Mint"]
+const PLACES := ["Sketchfab", "Smithsonian", "Gazebo", "BlenderKit", "Poly Haven", "Amazon", "OpenGameArt", "3D Scans", "Zenodo", "3DMR", "NASA", "Mint", "Wikimedia"]
+## Where one has to look oneself: they want no programs, but in the browser here one can walk in like anybody. What one downloads there
+## goes to the printer.
+const DOORS := [["Thingiverse", "https://www.thingiverse.com/search?q=%s&type=things&sort=relevant"], ["Printables", "https://www.printables.com/search/models?q=%s"], ["MakerWorld", "https://makerworld.com/en/search/models?keyword=%s"],
+	["Thangs", "https://thangs.com/search/%s?scope=all"], ["MyMiniFactory", "https://www.myminifactory.com/search/?query=%s"], ["Cults", "https://cults3d.com/en/search?q=%s&only_free=true"], ["Poly Pizza", "https://poly.pizza/search/%s"],
+	["Free3D", "https://free3d.com/3d-models/%s"], ["CGTrader", "https://www.cgtrader.com/free-3d-models?keywords=%s"], ["TurboSquid", "https://www.turbosquid.com/Search/3D-Models/free/%s"], ["3D Warehouse", "https://3dwarehouse.sketchup.com/search/models?q=%s"], ["NIH 3D", "https://3d.nih.gov/discover?search=%s"]]
 const MUSEUM := "https://3d-api.si.edu/content/document/"
 const PICTURES := ["https://media.sketchfab.com/", "https://upload.wikimedia.org/wikipedia/commons/", MUSEUM] # they only come from here
 const AT_ONCE := 4               # pictures on their way
@@ -33,6 +38,8 @@ var _says: Label
 var _scroll: ScrollContainer
 var _grid: GridContainer
 var _chips := {}
+var _row: HFlowContainer
+var _wide := Vector2.ZERO
 var _open := 0                   # questions nobody has answered yet
 var _next := ""                  # where Sketchfab goes on
 var _had := {}
@@ -52,18 +59,24 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 	add_child(bed)
 	_says = SoftUi.label(self, 20, 0.9)
 	_says.position = Vector2(20, 18)
-	_says.size = Vector2(440, 30)
+	_says.size = Vector2(wide.x - 130, 30)
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_says.clip_text = true
-	var x := 464.0
+	_wide = wide
+	_row = HFlowContainer.new()
+	_row.position = Vector2(16, 56)
+	_row.size = Vector2(wide.x - 30, 38)
+	_row.add_theme_constant_override("h_separation", 5)
+	_row.add_theme_constant_override("v_separation", 5)
+	add_child(_row)
 	for place: String in ["all"] + PLACES:
-		var w: float = {"all": 52, "Sketchfab": 112, "Smithsonian": 126, "Wikimedia": 114, "NASA": 66, "Mint": 60}[place]
-		_chips[place] = desk._button(self, place, Rect2(x, 12, w, 38), func() -> void: show_only("" if place == "all" else place))
-		x += w + 5.0
+		_chips[place] = desk._button(_row, place, Rect2(0, 0, 52, 36), func() -> void: show_only("" if place == "all" else place))
+		_chips[place].clip_text = false
+	_row.resized.connect(_make_way)
 	desk._spots["back to the printer"] = desk._button(self, "back", Rect2(wide.x - 90, 12, 72, 38), func() -> void: left.emit())
 	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(16, 62)
-	_scroll.size = wide - Vector2(30, 70)
+	_scroll.position = Vector2(16, 100)
+	_scroll.size = wide - Vector2(30, 108)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_scroll)
 	_grid = GridContainer.new()
@@ -101,6 +114,8 @@ func look_for(name: String, firsts: Array) -> void:
 	for p: Dictionary in firsts:
 		_add(p)
 	# What is known here comes at once.
+	for place: String in _chips: # each comes once it has something
+		_chips[place].visible = place == "all"
 	_later = ModelShelf.several(name, 30)
 	_some_from_the_shelf(7)
 	for row: Array in Ways.shapes_like(name, 12):
@@ -109,10 +124,27 @@ func look_for(name: String, firsts: Array) -> void:
 		_ask("sketch", name, _from_sketchfab)
 		_ask("museum", name, _from_the_museum)
 		_ask("sketch_liked", name, _from_sketchfab)
+		for place: String in ModelSites.PLACES:
+			_open += 1
+			ModelSites.ask(_world, place, name, func(found: Array) -> void: _answered(name, func() -> void: _from_a_site(place, found)), true)
+		_ask("sketch_built", name, _from_sketchfab)
 		_ask("model", name, _from_commons) # they want to be asked slowly, so they come last
 	else:
 		_some_from_the_shelf(99)
+		_doors()
 	_tell()
+
+
+func _doors() -> void:
+	for door: Array in DOORS:
+		_add({"special": "door", "name": door[0], "from": "look there yourself", "at": door[1] % " ".join(PackedStringArray(ModelShelf.words_of(word))).uri_encode()})
+
+
+## The chips take one row or two.
+func _make_way() -> void:
+	var down := _row.position.y + _row.size.y + 8.0
+	_scroll.position.y = down
+	_scroll.size.y = _wide.y - down - 8.0
 
 
 ## A few at first, so that the other places come soon, too. The rest once they have all said something.
@@ -126,13 +158,27 @@ func _ask(need: String, about: String, then: Callable) -> void:
 	_open += 1
 	var mine := word
 	_world.services.ask(need, about, func(found: Dictionary) -> void:
-		if not is_instance_valid(self) or mine != word:
-			return
-		_open -= 1
-		then.call(found)
-		if _open == 0:
-			_some_from_the_shelf(99)
-		_tell(), true)
+		if is_instance_valid(self):
+			_answered(mine, func() -> void: then.call(found)), true)
+
+
+## Somebody said something about that word.
+func _answered(mine: String, then: Callable) -> void:
+	if mine != word:
+		return
+	_open -= 1
+	then.call()
+	if _open == 0:
+		_some_from_the_shelf(99)
+		_doors()
+	_tell()
+
+
+func _from_a_site(place: String, found: Array) -> void:
+	var most := 40 if place != "Amazon" else 16
+	for i in mini(found.size(), most): # not sixteen beige ones, but some of every color
+		var m: Dictionary = found[i * found.size() / mini(found.size(), most)]
+		_add(m.merged({"from": place}, true))
 
 
 func _from_sketchfab(found: Dictionary) -> void:
@@ -168,6 +214,7 @@ func _tell() -> void:
 	if _open == 0 and many == 0:
 		_says.text = "Nobody shares a \"%s\"." % Gate.cut(word, 22) if only == "" else "None from %s." % only
 	for place: String in _chips:
+		_chips[place].visible = place == "all" or picks.any(func(p: Dictionary) -> bool: return p.from == place and not p.has("special"))
 		_chips[place].add_theme_color_override("font_color", Desktop.GOLD if place == (only if only != "" else "all") else Desktop.INK)
 
 
@@ -181,7 +228,7 @@ func show_only(place: String) -> void:
 
 ## One more on the wall.
 func _add(p: Dictionary) -> void:
-	if picks.any(func(o: Dictionary) -> bool: return o.has("file") and o.file == p.get("file", "")):
+	if picks.any(func(o: Dictionary) -> bool: return o.has("file") and o.file == p.get("file", "") or p.has("at") and o.get("at", "") == p.at):
 		return
 	picks.append(p)
 	var card := Button.new()
@@ -200,7 +247,7 @@ func _add(p: Dictionary) -> void:
 	card.add_child(shot)
 	card.set_meta("shot", shot)
 	var empty := SoftUi.label(card, 40, 0.25)
-	empty.text = "..." if not p.has("special") else {"real": "?", "known": "!", "picture": "+"}.get(p.special, "")
+	empty.text = "..." if not p.has("special") else {"real": "?", "known": "!", "picture": "+", "door": ">"}.get(p.special, "")
 	empty.position = Vector2(6, 50)
 	empty.size = Vector2(SHOT.x, 60)
 	card.set_meta("empty", empty)
@@ -248,6 +295,8 @@ func _get_picture(p: Dictionary, card: Control) -> bool:
 		return true
 	var thumb: String = p.get("thumb", "")
 	var address: String = thumb if thumb != "" else p.get("file", "")
+	if thumb == "" and p.get("from") in ["3D Scans"]: # those are huge
+		address = ""
 	if address == "" or p.get("bytes", 0.0) > LIGHT and thumb == "":
 		card.set_meta("asked", true)
 		_hang(card, null)
@@ -262,7 +311,7 @@ func _get_picture(p: Dictionary, card: Control) -> bool:
 	if hands.is_empty() or not _world.web.on:
 		return false
 	card.set_meta("asked", true)
-	if not _is_ours(address, PICTURES if thumb != "" else Services.FILES):
+	if not _is_ours(address, PICTURES + ModelSites.THUMBS if thumb != "" else Services.FILES):
 		_hang(card, null)
 		return true
 	_drawing = _drawing or thumb == ""

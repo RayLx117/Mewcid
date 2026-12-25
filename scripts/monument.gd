@@ -568,7 +568,7 @@ static func is_sound(w: Variant) -> bool:
 		if not (w.base is float or w.base is int) or not int(w.base) in [0, 1, 2]:
 			return false
 		w.base = int(w.base)
-	for row: Array in [["much", 2], ["turned", 3]]:
+	for row: Array in [["much", FineSkin.LONG], ["turned", 3]]:
 		if w.has(row[0]):
 			if not (w[row[0]] is float or w[row[0]] is int) or not int(w[row[0]]) in range(row[1] + 1):
 				return false

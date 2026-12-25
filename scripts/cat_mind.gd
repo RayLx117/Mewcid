@@ -144,6 +144,7 @@ var smalltalk := Smalltalk.new(self) # everyday talk
 var refer := Referring.new(self)  # which thing you mean, and what there is to say about it
 var remarks := Remarks.new(self) # what it says without being asked
 var showing := Showing.new(self)  # what you hold out to it
+var gallery := Gallery.new(self)  # what it shows in pictures, because nobody has it in 3D
 var agenda := Agenda.new(self)    # what it means to do, and what you asked for
 var nose := Nose.new()           # which places on the web were a waste of time, and how one smells them
 var errand := Errand.new()       # what it is finding out now, step by step, until it can do something with it
@@ -730,6 +731,12 @@ func _choose() -> String:
 			return "browse"
 	if _found != "" and not _world.strain.is_full:
 		return "drawing"
+	if not gallery.without_a_sign().is_empty() and _rng.randf() < 0.7:
+		return "furniture"
+	if not gallery.now().is_empty() and _rng.randf() < 0.7:
+		_about = ""
+		_imagining.next = {}
+		return "drawing"
 	if not _imagining.next.is_empty() and _rng.randf() < 0.4 and (not _world.strain.is_full or _imagining.next.what == "act"):
 		_about = ""
 		return _imagining.next.what
@@ -855,6 +862,9 @@ func _ponder(what: String) -> void:
 			_idea.why = find.why
 			_idea.map = true
 			_found = ""
+			shapes = [_shape(_idea.recipe)]
+		"drawing" when _about == "" and _imagining.next.is_empty() and not gallery.now().is_empty() and _wall_is_ready().is_empty():
+			_idea.merge(gallery.idea())
 			shapes = [_shape(_idea.recipe)]
 		"drawing" when _about == "" and _wants_a_map():
 			_idea.recipe = _order.map_recipe()
@@ -1560,6 +1570,9 @@ func _plan_piece() -> void:
 func _plan_furniture(only := {}, along := 0) -> void:
 	var item := _new_job("furniture")
 	var order := _order
+	if only.is_empty() and along == 0 and not gallery.without_a_sign().is_empty(): # nobody could tell what it is
+		only = gallery.without_a_sign()
+		only.no_sign = feelings.age
 	var parts := order.my_parts()
 	parts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return hash([a.id, item.seed]) < hash([b.id, item.seed]))
 	var hall := _world.halls.lacks(whose)
@@ -1684,6 +1697,9 @@ func _plan_drawing() -> void:
 	var waits := _wall_is_ready()
 	if not waits.is_empty() and _paint_the_wall(waits):
 		return
+	if _idea.has("shows"):
+		gallery.set_up(_on_paper)
+		return
 	var big := _how_big()
 	if big > 1.5 and _set_up_a_canvas(big):
 		return
@@ -1743,13 +1759,16 @@ func _set_up_a_canvas(big: float) -> bool:
 
 
 ## A canvas this big belongs on a wall. If there is none where it would go, it asks for one first, and paints it when that stands.
-func _waits_for_a_wall(item: Dictionary, place: Dictionary) -> bool:
+## big: and that's how big it is meant to be then.
+func _waits_for_a_wall(item: Dictionary, place: Dictionary, big := 0.0) -> bool:
 	var p := _order.part(int(place.part))
 	if whose != "cat" or _world.friend == null or _world.strain.is_full or p.is_empty() or _order.has_walls(p) or p.has("asked") or _order.my_parts().any(func(q: Dictionary) -> bool: return q.has("canvas")):
 		return false
 	if place.new:
 		_with_you.heard.name_a_place(p)
 	item.placed = 0
+	if big > 0.0:
+		item.big = snappedf(big, 0.01)
 	p.canvas = item
 	p.since = feelings.age
 	feelings.feel("it thought of a picture that needs a wall", {"interest": 0.25, "joy": 0.05}, "I want to paint %s so big that it needs a wall. There isn't one. But I know somebody." % Feelings.the(World.name_of(item)))

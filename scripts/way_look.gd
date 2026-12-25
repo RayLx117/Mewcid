@@ -986,6 +986,7 @@ static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) ->
 	var wild: bool = look.swing > WINDS
 	var could := ["stones", "steps"] if wild else (["ribbon", "diamonds", "planks", "steps"] if smooth else ["planks", "steps", "stones", "diamonds"])
 	var style: String = could[rng.randi() % could.size()]
+	style = plan.get("paved", style)
 	var own: float = [1.7, 2.1, 2.5][rng.randi() % 3]
 	var a := Color(str(look.ground[0]))
 	var b := Color(str(look.ground[1]))
@@ -993,6 +994,7 @@ static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) ->
 	if absf(a.get_luminance() - b.get_luminance()) < 0.04:
 		b = walk_color(look)
 	var many := rng.randi_range(3, 6)
+	var bed: bool = not wild
 	var runs := Streets.runs(plan)
 	var from := Vector2.INF
 	var side := 0
@@ -1011,16 +1013,22 @@ static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) ->
 		var mid := r.get_center()
 		var start := mid - d * r.size.dot(d.abs()) * 0.5
 		var end := mid + d * r.size.dot(d.abs()) * 0.5
+		var turns := Callable()
 		if i > 0: # where it came around the corner
 			start = from
 		if i + 1 < runs.size():
-			end += d * ((runs[i + 1].get_center() - end).dot(d) + own * 0.5)
+			end += d * ((runs[i + 1].get_center() - end).dot(d) - own * 0.5)
 			var next := _leads(r, runs[i + 1])
-			from = end - d * own * 0.5 + next * own * 0.5
+			var at := end + d * own * 0.5
+			from = at + next * own * 0.5
+			turns = func(number: int) -> void: _corner(out, look, style, at - c, d, next, own, [a, b, accent], number, rng)
 		elif plan.has("meets"): # up to the sidewalk, not under it
 			end += d * (Vector2(plan.meets[0], plan.meets[1]) - end).dot(d)
 		var long := (end - start).dot(d)
 		if long < 0.2:
+			if turns.is_valid():
+				turns.call(side)
+				side += 1
 			continue
 		var turned := Basis(Vector3.UP, -d.angle())
 		var row: float = {"stones": 0.85, "steps": 1.05, "planks": 0.425, "ribbon": 1.7, "diamonds": 1.275}[style]
@@ -1030,6 +1038,8 @@ static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) ->
 			var p := start + d * (k + 0.5) * row - c
 			var number := side + k
 			var phase := float(number) * row * 0.06
+			if bed and style in ["stones", "steps"]: # what they lie in
+				_put(out, 0, Vector3(p.x, 0.004, p.y), Vector3(row + 0.004, 0.008, own), a.lerp(b, 0.5).darkened(0.45), 0.75, 0.0, turned, number, WHOLE)
 			match style:
 				"stones": # two, close together, none quite like the other
 					var cut := rng.randf_range(0.36, 0.64)
@@ -1069,6 +1079,67 @@ static func _path(out: Array, plan: Dictionary, look: Dictionary, c: Vector2) ->
 		for s: float in [-1.0, 1.0]:
 			Tiny.along(out, look, long, func(at: float) -> Array: return [start + d * at + e * s * own * 0.5 - c, e * s] if at > 1.0 else [], func(at: float) -> int: return begun + int(at / long * n), hash([plan.key, i, s]))
 		side += n
+		if turns.is_valid():
+			turns.call(side)
+			side += 1
+
+
+## Where a path turns: one square piece that belongs to its kind. Every line that comes in goes around and out again, so nothing
+## ends in the middle of nowhere. d: which way it comes, n: which way it goes on.
+static func _corner(out: Array, look: Dictionary, style: String, at: Vector2, d: Vector2, n: Vector2, own: float, tones: Array, number: int, rng: RandomNumberGenerator) -> void:
+	var a: Color = tones[0]
+	var b: Color = tones[1]
+	var accent: Color = tones[2]
+	var turned := Basis(Vector3.UP, -d.angle())
+	var smooth: bool = look.get("joint", "slabs") == "none"
+	# Something that runs along both ways, `off` beside the middle: up to where the two meet, and on from there.
+	var around := func(off: float, wide: float, does: Callable) -> void:
+		var meet := at + (d.orthogonal() + n.orthogonal()) * off
+		var came := at - d * own * 0.5 + d.orthogonal() * off
+		var goes := at + n * own * 0.5 + n.orthogonal() * off
+		var first := (meet - came).dot(d) + wide * 0.5
+		var second := (goes - meet).dot(n) - wide * 0.5
+		if first > 0.02:
+			does.call(came + d * first * 0.5, first, turned, d)
+		if second > 0.02:
+			does.call(goes - n * second * 0.5, second, Basis(Vector3.UP, -n.angle()), n)
+	if style in ["stones", "steps"] and look.swing <= WINDS:
+		_put(out, 0, Vector3(at.x, 0.004, at.y), Vector3(own + 0.004, 0.008, own + 0.004), a.lerp(b, 0.5).darkened(0.45), 0.75, 0.0, turned, number, WHOLE)
+	match style:
+		"stones": # four that hold together, the outer one biggest
+			var far := (d - n) * 0.5
+			for s: Array in [[far, 0.56], [far.orthogonal(), 0.44], [-far.orthogonal(), 0.44], [-far, 0.38]]:
+				var mid: Vector2 = s[0]
+				var q := at + mid.sign() * (own * 0.5 - own * float(s[1]) * 0.5)
+				var tone := (a if rng.randf() < 0.55 else b).lightened(rng.randf_range(0.0, 0.07))
+				_put(out, 0, Vector3(q.x, 0.012, q.y), Vector3(own * s[1] - 0.1, 0.024, own * s[1] - 0.1), tone, 0.8, 0.0, Basis(Vector3.UP, rng.randf_range(-0.06, 0.06)), number)
+		"steps": # one big slab, as far from its neighbours as they are from each other
+			var q := at + (d - n) * 0.05
+			_put(out, 0, Vector3(q.x, 0.014, q.y), Vector3(own - 0.1, 0.028, own - 0.1), accent.lerp(a, 0.35), 0.8, 0.0, turned, number)
+			if look.edge > 0.3:
+				for side: Array in [[at - d * own * 0.5, turned], [at + n * own * 0.5, Basis(Vector3.UP, -n.angle())]]:
+					_shine(out, look, Vector3(side[0].x, 0.012, side[0].y), Vector3(0.06, 0.02, own * 0.92), side[1], number, float(number) * 0.06, number)
+		"planks": # a landing: a frame, and boards in it that already lie the new way
+			_put(out, 0, Vector3(at.x, 0.006, at.y), Vector3(own, 0.012, own), accent, 0.79, 0.0, turned, number, WHOLE)
+			var inside := own - 0.24
+			var many := maxi(roundi(inside / 0.4), 3)
+			var gap := 0.0 if smooth else 0.05
+			for k in many:
+				var q := at + n * ((k + 0.5) / many - 0.5) * inside
+				_put(out, 0, Vector3(q.x, 0.012, q.y), Vector3(inside / many - gap + (0.004 if smooth else 0.0), 0.012, inside), a if k % 2 == 0 else b, 0.8, 0.0, Basis(Vector3.UP, -n.angle()), number + k, WHOLE if smooth else 0)
+		_:
+			_put(out, 0, Vector3(at.x, 0.007, at.y), Vector3(own + 0.004, 0.014, own + 0.004), a, 0.79, 0.0, turned, number, WHOLE)
+			if style == "ribbon":
+				for s: float in [-1.0, 1.0]:
+					around.call(own * 0.31 * s, own * 0.09, func(q: Vector2, long: float, basis: Basis, _way: Vector2) -> void:
+						_put(out, 0, Vector3(q.x, 0.012, q.y), Vector3(long, 0.014, own * 0.09), accent, 0.82, 0.0, basis, number, WHOLE))
+			else:
+				_put(out, 0, Vector3(at.x, 0.012, at.y), Vector3(own * 0.36, 0.014, own * 0.36), accent, 0.82, 0.0, Basis(Vector3.UP, -d.angle() + PI * 0.25), number)
+				_put(out, 0, Vector3(at.x, 0.02, at.y), Vector3(own * 0.16, 0.008, own * 0.16), b, 0.83, 0.0, turned, number)
+	if style in ["ribbon", "diamonds", "planks"]:
+		for s: float in [-1.0, 1.0]:
+			around.call((own * 0.5 + 0.02) * s, 0.06, func(q: Vector2, long: float, basis: Basis, _way: Vector2) -> void:
+				_edge(out, look, q, long, basis, number, float(number) * 0.06, 0 if s < 0.0 else 1))
 
 
 ## Which way it goes from one stretch to the next: they touch on one side.

@@ -6,8 +6,10 @@ extends RefCounted
 ##
 ##  1. Sketchfab: the search page, or what it says when a program asks. Only what everybody may use (CC BY, CC0). Whose it is stays with it.
 ##  2. The files themselves lie in Objaverse, a public library on Hugging Face with 800,000 of those. It says at once which ones it has.
-##  3. Wikimedia Commons.
-##  4. The shelf (model_shelf.gd): always there, always tidy, but small.
+##  3. All the other places in model_sites.gd and the Smithsonian. If Sketchfab had enough, only two of them, by chance, so that not
+##     everything comes from the same place. If it had nothing, all of them.
+##  4. Wikimedia Commons.
+##  5. The shelf (model_shelf.gd): always there, always tidy, but small.
 ## Then the same for what it is a kind of: a beagle is a dog.
 ##
 ## A pick: {"name", "file": address, "page": where one can look at it, "credit", "off": how far off the name is, "uid"}
@@ -73,7 +75,10 @@ static func _look_for(world: World, names: Array, at: int, what: String, seen: A
 			for p: Dictionary in picks:
 				p.off += at * 0.5
 			done.call(_not_always_the_same(picks, world.rng))
-	_sketchfab(world, names[at], what, seen, ["sketch", "sketch_liked"], func(picks: Array) -> void:
+	var ways := ["sketch", "sketch_liked"]
+	if ModelShelf.sort_of(what) == "building":
+		ways.push_front("sketch_built")
+	_sketchfab(world, names[at], what, seen, ways, func(some: Array) -> void: _elsewhere(world, names[at], what, some, func(picks: Array) -> void:
 		if not picks.is_empty():
 			next.call(picks)
 		else:
@@ -84,7 +89,51 @@ static func _look_for(world: World, names: Array, at: int, what: String, seen: A
 				var shelf := ModelShelf.find(names[at], what, world.rng)
 				if not shelf.is_empty():
 					shelf.credit = "Mint, CC0"
-				next.call([] if shelf.is_empty() else [shelf])))
+				next.call([] if shelf.is_empty() else [shelf]))))
+
+
+## What the other places have. picks: what it has already.
+static func _elsewhere(world: World, name: String, what: String, picks: Array, done: Callable) -> void:
+	var sort := ModelShelf.sort_of(what)
+	var asked := ModelShelf.words_of(name.get_slice("(", 0))
+	var places: Array = ModelSites.PLACES.keys() + ["Smithsonian"]
+	if picks.size() >= SOME:
+		var fits := places.filter(func(p: String) -> bool: return (ModelSites.PLACES.get(p, ["", "statues"])[1] == "buildings") == (sort == "building"))
+		places = []
+		while places.size() < 2 and not fits.is_empty():
+			places.append(fits.pop_at(world.rng.randi() % fits.size()))
+	var open := [places.size()]
+	var all := picks.duplicate()
+	for place: String in places:
+		var then := func(found: Array) -> void:
+			for m: Dictionary in found:
+				var off := fit(asked, {"name": ModelSites.split_up(m.name), "shelves": []}, sort) - 0.3 # somebody there looked through them
+				if place == "Amazon": # nobody makes statues of a sofa for being a sofa, but as a sofa it's perfect
+					off += 0.1
+				if off <= GOOD and m.get("bytes", 0.0) < BIGGEST * 2.0:
+					all.append(m.merged({"off": off, "for": name, "uid": m.file}, true))
+			open[0] -= 1
+			if open[0] == 0:
+				all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.off < b.off)
+				done.call(_from_everywhere(all))
+		if place == "Smithsonian":
+			world.services.ask("museum", name, func(found: Dictionary) -> void: then.call(found.get("models", [])))
+		else:
+			ModelSites.ask(world, place, name, then, true)
+	if places.is_empty():
+		done.call(picks)
+
+
+## At most two in a row from one place, or a shop with forty sofas would be all there is.
+static func _from_everywhere(all: Array) -> Array:
+	var many := {}
+	var out := []
+	var rest := []
+	for p: Dictionary in all:
+		var from: String = p.get("from", "Sketchfab")
+		many[from] = many.get(from, 0) + 1
+		(out if from == "Sketchfab" or many[from] <= 2 else rest).append(p)
+	return out + rest
 
 
 static func _sketchfab(world: World, name: String, what: String, seen: Array, ways: Array, done: Callable, had := []) -> void:
@@ -199,9 +248,9 @@ static func thank(name: String, pick: Dictionary) -> void:
 ## The shape itself. done gets the recipe and the pick it came from, or {} and {}. first: picks it has already.
 static func bring(world: World, name: String, what: String, done: Callable, first := []) -> void:
 	if first.is_empty():
-		look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), {}, done))
+		look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES * 2), {}, done))
 	else:
-		_take(world, name, first.slice(0, TRIES), {}, done)
+		_take(world, name, first.slice(0, TRIES * 2), {}, done)
 
 
 ## The same thing once more, but in a lot more cubes, for something that gets as big as it is out there. The one it has already, if
@@ -215,15 +264,15 @@ static func bring_fine(world: World, name: String, what: String, long: int, most
 			if _is_good(shape):
 				done.call(shape, {})
 			else: # good enough small. That big one sees what's wrong with it
-				look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), fine, done, [] if shape.is_empty() else [_seen(shape, {})])), fine)
+				look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES * 2), fine, done, [] if shape.is_empty() else [_seen(shape, {})])), fine)
 		return
-	look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES), fine, done))
+	look(world, name, what, func(picks: Array) -> void: _take(world, name, picks.slice(0, TRIES * 2), fine, done))
 
 
 ## Out there are odd ones, too: a lighthouse with a face, half a windmill, a rocket for a cartoon mouse. Whoever looks at a few of them sees
 ## what such a thing mostly looks like. So it takes some home, and builds the one that is most like the others.
 static func _take(world: World, name: String, picks: Array, fine: Dictionary, done: Callable, had := []) -> void:
-	if picks.is_empty():
+	if picks.is_empty() or had.size() >= TRIES: # what didn't come doesn't count
 		var one := typical(had)
 		done.call(one.get("shape", {}), one.get("pick", {}))
 		return

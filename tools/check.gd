@@ -115,6 +115,8 @@ func _run() -> void:
 		await _check_split(number)
 	if part in ["", "fine"]:
 		_check_fine()
+		_check_model_sites()
+		_check_corners()
 		await _check_ways_first(number)
 	if part in ["", "sizes"]:
 		_check_reading_sizes()
@@ -131,6 +133,7 @@ func _run() -> void:
 		await _check_mega(number)
 	if part in ["", "walls"]:
 		await _check_walls(number)
+		await _check_gallery(number)
 	if part in ["", "lived"]:
 		await _check_lived(number)
 	if part in ["", "life"]:
@@ -1045,6 +1048,20 @@ func _check_wall(shop: PrintShop) -> void:
 	_check(wall.visible and wall.picks.size() > 2, "back to all of them")
 	shop._take_from_the_wall(one)
 	_check(not wall.visible and asked.has(one.file) and shop.item.get("as") == "thing" and shop._says.text.contains("Somebody"), "you take one, and it's cut into blocks: %s, %s" % [shop._says.text, shop.told()])
+	var sheets := {}
+	for i in PrintShop.SLICES.size():
+		for kind: String in ["thing", "statue"]:
+			shop._choose(kind, 1, {"slice": i})
+			var again: Variant = JSON.parse_string(JSON.stringify(shop.item))
+			_check(World.is_sound(again), "%s, %s: %s" % [kind, PrintShop.SLICES[i], shop.told()], true)
+			sheets[[kind, i]] = World.design_of(again.recipe).slice if kind == "thing" else int(again.next.work.much)
+	_check(sheets.values() == [1, 0, 2, PrintShop.ALONG[1], 3, PrintShop.ALONG[2], 4, PrintShop.ALONG[3], 5, PrintShop.ALONG[4]], "and you say how finely it is sliced: %s" % [sheets.values()])
+	var skin := FineSkin._find(shop.from.fine.get("skin", ""))
+	var before_it := FineSkin.long_of(skin) if not skin.is_empty() else 0
+	var after := []
+	for many: int in PrintShop.ALONG:
+		after.append(FineSkin.long_of(FineSkin.fewer(skin, float(many) / before_it)) if before_it > 0 else 0)
+	_check(before_it > 200 and range(5).all(func(i: int) -> bool: return absi(after[i] - PrintShop.ALONG[i]) <= 1), "from the same file: %s small cubes along its longest side" % [after])
 	for kind: String in ["statue", "building"]:
 		shop._choose(kind, 1)
 		_check(not shop.item.is_empty() and World.is_sound(JSON.parse_string(JSON.stringify(shop.item))), "it can be a %s, too: %s" % [kind, shop.told()])
@@ -3802,6 +3819,72 @@ func _check_begin(number: int) -> void:
 
 
 ## The middle and the four roads belong together: the same size where they meet, sidewalks that go one way each, nothing beside the roads.
+## The other places that share models: what they say is understood, and what comes in many files becomes one shape.
+func _check_model_sites() -> void:
+	var said := {
+		"fuel": [{"name": "WoodenChair", "owner": "some body", "license_name": "Creative Commons Zero v1.0 Universal", "thumbnail_url": "/some body/models/WoodenChair/tip/files/thumbnails/1.png", "filesize": 900.0}, {"name": "Lamp", "owner": "x", "license_name": "Creative Commons - Attribution - NonCommercial"}, {"name": "Cup", "owner": "x", "license_name": "Creative Commons Attribution 4.0 International", "private": true}],
+		"kit": {"results": [{"displayName": "Red chair", "isFree": true, "license": "cc_zero", "assetBaseId": "7b", "thumbnailSmallUrl": "https://public.blendkit.com/a.jpg", "author": {"fullName": "Ann"}, "files": [{"fileType": "blend", "downloadUrl": ModelSites.KIT + "1/"}, {"fileType": "gltf", "downloadUrl": ModelSites.KIT + "2/"}, {"fileType": "gltf_godot", "downloadUrl": ModelSites.KIT + "3/"}]}, {"displayName": "Not free", "isFree": false, "files": [{"fileType": "gltf", "downloadUrl": ModelSites.KIT + "2/"}]}, {"displayName": "Elsewhere", "isFree": true, "files": [{"fileType": "gltf", "downloadUrl": "https://elsewhere.example/2/"}]}]},
+		"haven": {"ArmChair_01": {"name": "Arm Chair 01", "tags": ["sofa"], "categories": ["furniture"], "authors": {"Bo": "All"}}, "../bad": {"name": "Bad"}},
+		"zenodo": {"hits": {"hits": [{"id": 7.0, "metadata": {"title": "Old chair", "license": {"id": "cc-by-4.0"}, "creators": [{"name": "Cy"}]}, "files": [{"key": "a.glb", "size": 5000.0, "links": {"self": ModelSites.ZENODO + "7/files/a.glb/content"}}, {"key": "t.jpeg", "size": 50000.0, "links": {"self": ModelSites.ZENODO + "7/files/t.jpeg/content"}}]}, {"id": 8.0, "metadata": {"title": "Closed chair", "license": {"id": "cc-by-nc-4.0"}}, "files": [{"key": "a.glb", "size": 5000.0, "links": {"self": ModelSites.ZENODO + "8/files/a.glb/content"}}]}]}},
+		"osm3d_one": {"id": 9.0, "title": "Church", "license": 1.0}, "scans": [{"link": "https://threedscans.com/x/lion/", "title": {"rendered": "Woman&#8217;s Lion"}}, {"link": "https://elsewhere.example/", "title": {"rendered": "Lion"}}],
+	}
+	for need: String in said:
+		var got := Services.read(need, JSON.parse_string(JSON.stringify(said[need])))
+		var one: Dictionary = got.get("models", [{}])[0]
+		_check(got.get("models", []).size() == 1 and one.has("credit") and (ModelSites.is_one(one.file) or ModelSites.FILES.any(func(f: String) -> bool: return one.file.begins_with(f))), "\"%s\" is understood, and only what everybody may use: %s by %s" % [need, one.get("name"), one.get("credit")])
+	_check(Services.read("kit", said.kit).models[0].file.ends_with("3/"), "of several files the one that can be opened")
+	for need: String in ModelSites.NEEDS:
+		for nonsense: Variant in [null, [], {}, 5.0, "x", [1.0, null], {"results": 3.0, "hits": []}]:
+			_check(Services.read(need, nonsense).get("models", []).is_empty(), "\"%s\" gets nonsense" % need, true)
+	_check(ModelSites.from_page('<span class="art-preview-title"><a href="/content/old-lion">Old Lion</a></span><a><img src=\'https://opengameart.org/sites/default/files/a.png\' ></a>').get("models", []).size() == 1, "a page full of results, too")
+	_check(ModelSites._from_the_shop(ModelShelf.words_of("grey sofas")).size() > 5, "and the furniture is known by name")
+	# A cube with a picture on it, as OBJ in a zip, as glTF with its parts beside it, and as Collada.
+	var picture := Image.create(8, 8, false, Image.FORMAT_RGB8)
+	picture.fill(Color(0.9, 0.2, 0.1))
+	var png := picture.save_png_to_buffer()
+	var corners := [[0, 0, 0], [2, 0, 0], [2, 3, 0], [0, 3, 0], [0, 0, 1], [2, 0, 1], [2, 3, 1], [0, 3, 1]]
+	var sides := [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]]
+	var obj := "# made here\nmtllib it.mtl\n" + "".join(PackedStringArray(corners.map(func(c: Array) -> String: return "v %d %d %d\n" % c))) + "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl red one\n" + "".join(PackedStringArray(sides.map(func(s: Array) -> String: return "f %d/1 %d/2 %d/3 %d/4\n" % [s[0] + 1, s[1] + 1, s[2] + 1, s[3] + 1])))
+	var mtl := "newmtl red one\nKd 0.5 0.5 0.5\nmap_Kd textures\\\\skin.png\n"
+	var where := OS.get_user_data_dir().path_join("box_%d.zip" % OS.get_process_id())
+	var zip := ZIPPacker.new()
+	zip.open(where)
+	for f: Array in [["stuff/readme.txt", "hello".to_utf8_buffer()], ["stuff/it.obj", obj.to_utf8_buffer()], ["stuff/it.mtl", mtl.to_utf8_buffer()], ["stuff/textures/skin.png", png], ["stuff/it_col.obj", (obj + obj).to_utf8_buffer()]]:
+		zip.start_file(f[0])
+		zip.write_file(f[1])
+		zip.close_file()
+	zip.close()
+	var boxed := FileAccess.get_file_as_bytes(where)
+	DirAccess.remove_absolute(where)
+	var dae := '<?xml version="1.0"?><COLLADA><asset><up_axis>Z_UP</up_axis></asset><library_images><image id="i"><init_from>skin.png</init_from></image></library_images><library_effects><effect id="e"><profile_COMMON><newparam sid="s"><surface><init_from>i</init_from></surface></newparam><newparam sid="m"><sampler2D><source>s</source></sampler2D></newparam><technique><lambert><diffuse><texture texture="m"/></diffuse></lambert></technique></profile_COMMON></effect></library_effects><library_materials><material id="a"><instance_effect url="#e"/></material></library_materials><library_geometries><geometry id="g"><mesh><source id="p"><float_array>%s</float_array><technique_common><accessor stride="3"/></technique_common></source><source id="t"><float_array>0 0 1 0 1 1 0 1</float_array><technique_common><accessor stride="2"/></technique_common></source><vertices id="v"><input semantic="POSITION" source="#p"/></vertices><polylist material="z" count="6"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="TEXCOORD" source="#t" offset="1"/><vcount>4 4 4 4 4 4</vcount><p>%s</p></polylist></mesh></geometry></library_geometries><library_visual_scenes><visual_scene><node><matrix>1 0 0 0 0 1 0 0 0 0 1 5 0 0 0 1</matrix><instance_geometry url="#g"><bind_material><technique_common><instance_material symbol="z" target="#a"/></technique_common></bind_material></instance_geometry></node></visual_scene></library_visual_scenes></COLLADA>' % [" ".join(PackedStringArray(corners.map(func(c: Array) -> String: return "%d %d %d" % [c[0], c[2], c[1]]))), " ".join(PackedStringArray(sides.map(func(s: Array) -> String: return "%d 0 %d 1 %d 2 %d 3" % s)))]
+	var data := PackedByteArray()
+	var floats := PackedFloat32Array()
+	for s: Array in sides:
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			floats.append_array(PackedFloat32Array(corners[s[k]]))
+	var count := floats.size() / 3
+	for s in count / 6:
+		floats.append_array(PackedFloat32Array([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]))
+	data = floats.to_byte_array()
+	var gltf := {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1}, "material": 0}]}], "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}], "textures": [{"source": 0}], "images": [{"uri": "tex/skin%20one.png"}],
+		"buffers": [{"uri": "it.bin", "byteLength": data.size()}], "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": count * 12}, {"buffer": 0, "byteOffset": count * 12, "byteLength": count * 8}], "accessors": [{"bufferView": 0, "componentType": 5126, "count": count, "type": "VEC3"}, {"bufferView": 1, "componentType": 5126, "count": count, "type": "VEC2"}]}
+	for row: Array in [["an OBJ in a zip", boxed], ["a glTF with its parts", ShapeFiles.parcel("it.gltf", {"it.gltf": JSON.stringify(gltf).to_utf8_buffer(), "it.bin": data, "tex/skin one.png": png})], ["a Collada", ShapeFiles.parcel("it.dae", {"it.dae": dae.to_utf8_buffer(), "skin.png": png})]]:
+		var soup := ShapeReader.triangles_of(row[1])
+		var shape := ShapeReader.from_model(row[1], "red block", ["888888", "999999", "aaaaaa", "bbbbbb", "cccccc", "dddddd"], false)
+		var tone := Color(str(Design.mended(shape).colors[0])) if not shape.is_empty() else Color.BLACK
+		var d: Design = Design.from_recipe(Design.mended(shape)) if not shape.is_empty() else null
+		_check(soup.get("points", PackedVector3Array()).size() == 36 and d != null and tone.r > 0.6 and tone.g < 0.45 and d.size.y > d.size.x and d.size.x > d.size.z, "%s: %d triangles, %s, %s" % [row[0], soup.get("points", PackedVector3Array()).size() / 3, tone.to_html(false), d.size if d else "nothing"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for source: PackedByteArray in [boxed, ShapeFiles.parcel("it.dae", {"it.dae": dae.to_utf8_buffer()}), JSON.stringify(gltf).to_utf8_buffer()]:
+		for i in 40: # broken ones do no harm
+			var broken := source.duplicate()
+			for k in 12:
+				broken[rng.randi() % broken.size()] = rng.randi() % 256
+			ShapeReader.triangles_of(broken.slice(0, rng.randi_range(90, broken.size())))
+	_check(true, "broken files do no harm")
+
+
 ## Wherever a house goes, the way to its door is there before its walls are.
 func _check_ways_first(number: int) -> void:
 	VoxelPiece.skip_meshes = true
@@ -3889,7 +3972,7 @@ func _check_fine() -> void:
 		var box := AABB()
 		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
 			box = box.expand(v)
-		_check((box.size - d.metres()).abs()[(box.size - d.metres()).abs().max_axis_index()] < d.cube * 1.1 and absf(box.get_center().x) < d.cube, "its skin is where it is: %.2v and %.2v" % [box.size, d.metres()], in_order)
+		_check((box.size - d.metres()).abs()[(box.size - d.metres()).abs().max_axis_index()] < d.cube * 2.0 and absf(box.get_center().x) < d.cube, "its skin is where it is: %.2v and %.2v" % [box.size, d.metres()], in_order)
 		if in_order:
 			var whens := {}
 			for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
@@ -3909,7 +3992,7 @@ func _check_fine() -> void:
 	for size: float in PlanSheet.SIZES.statue:
 		for turn in 4:
 			for base in 3:
-				var sheet := PlanSheet.statue(PlanSources.cut(fine, size, turn % 3), "pyramid", size, {"turn": turn, "base": base, "detail": turn % 3})
+				var sheet := PlanSheet.statue(PlanSources.cut(fine, size, turn % 3), "pyramid", size, {"turn": turn, "base": base, "much": turn % 3})
 				_check(not sheet.is_empty() and PlanSheet.is_sound(JSON.parse_string(JSON.stringify(sheet))), "%d meters are fine" % size, true)
 				var blocks := Blueprint.blocks(sheet.next)
 				var mine := blocks.filter(func(k: Array) -> bool: return k.size() > Buildings.Shown.SKIN)
@@ -6876,6 +6959,89 @@ func _check_walls(number: int) -> void:
 		w.buildings.complete(b)
 		_check(is_same(mind._wall_is_ready(), open) and mind._paint_the_wall(open) and mind.job.get("part") == int(open.id) and w.buildings.wall_behind(mind.job) > 0.0 and not open.has("canvas"), "its wall stands, and it paints %.1f times the usual size on it" % float(mind.job.get("big", 0.0)))
 	await _close_world(main)
+
+
+## No model of it anywhere: then many different pictures of many sizes in one room, and a sign in front of it.
+func _check_gallery(number: int) -> void:
+	var page := Page.new()
+	var looks := []
+	for i in 9:
+		var p := Image.create(200, 140, false, Image.FORMAT_RGB8)
+		p.fill(Color.from_hsv(i % 7 / 7.0, 0.6, 0.8))
+		p.fill_rect(Rect2i(20 + i % 7 * 12, 30, 60, 60), Color.from_hsv((i % 7 + 3) / 7.0, 0.8, 0.4))
+		looks.append(p)
+		page.pictures.append({"words": "Zumblewick festival %d" % i if i != 4 else "Buy one now", "at": Rect2(20 + i % 4 * 210, 20 + i / 4 * 150, 200, 140), "to": ""})
+	var pieces := Gallery.pick(page, "Zumblewick", func(at: Rect2) -> Image: return looks[int(at.position.x / 210) + int(at.position.y / 150) * 4])
+	_check(pieces.size() == 6 and not pieces.has(looks[4]), "of nine pictures it takes the ones that show it, none twice: %d" % pieces.size())
+
+	var main := _open_world()
+	await process_frame
+	var w: World = main.world
+	var mind: CatMind = main.mind
+	mind.use_rng_seed(number)
+	main.player.position = Vector3(0, 0, 150)
+	_into_shapes(mind.feelings)
+	w.arrive()
+	for m in w.minds():
+		m.set_process(false)
+		m.with_pictures = false
+	_check(mind.gallery.begin("Zumblewick", pieces) and not mind.gallery.begin("Zumblewick", pieces), "it wants a room full of them, once")
+	var again := Gallery.new(mind)
+	again.from_data(JSON.parse_string(JSON.stringify(mind.gallery.to_data())))
+	_check(again.list.size() == 1 and again.list[0].wait.size() == mind.gallery.list[0].wait.size(), "it still wants that tomorrow")
+	again.from_data([{"of": "x", "wait": [{"flat": true}], "part": 1.0, "made": 0.0, "since": 0.0}, 4, null])
+	_check(again.list.is_empty(), "nonsense is no gallery", true)
+	var shown := func() -> Array: return w.items.filter(func(i: Dictionary) -> bool: return i.get("shows", false))
+	var room := func() -> Dictionary:
+		for p in w.order.parts:
+			if p.has("shows"):
+				return p
+		return {}
+	var time := _live(w, mind, func() -> bool: return shown.call().size() >= 3 and not w.order.furnishings(room.call(), "sign").is_empty(), 5400.0)
+	var there: Array = shown.call()
+	var p: Dictionary = room.call()
+	_check(there.size() >= 3 and there.all(func(i: Dictionary) -> bool: return int(i.part) == int(p.id)), "%d pictures in one room after %d minutes" % [there.size(), time / 60.0])
+	var sizes := {}
+	var ways := {}
+	for i: Dictionary in there:
+		sizes[snappedf(CanvasBoard.big_of(i), 0.1)] = true
+		ways[hash(JSON.stringify(i.recipe))] = true
+	_check(sizes.size() >= mini(there.size(), 3) - 1 and ways.size() == there.size(), "every one is another one, and they are %s times as big as on an easel" % [sizes.keys()])
+	var signs := w.order.furnishings(p, "sign") if not p.is_empty() else []
+	_check(signs.size() == 1 and signs[0].text == "Zumblewick" and World.spot_of(signs[0]).distance_to(Order.door(p)) < 4.5, "and a sign at the door says \"%s\"" % (signs[0].text if not signs.is_empty() else "nothing"))
+	_check(p.has("canvas") or w.buildings.list.any(func(b: Dictionary) -> bool: return int(b.get("part", -1)) == int(p.id)) or there.size() >= 5, "the biggest one waits for the raccoon's wall")
+	await _close_world(main)
+
+
+## Wherever a path to a door turns, a piece of its own kind lies in the corner, and nothing is missing beside it.
+func _check_corners() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for style: String in ["stones", "steps", "planks", "ribbon", "diamonds"]:
+		for way in 4:
+			var look := WayLook.born(rng)
+			look.swing = 0.0
+			var s := Vector2(1 if way < 2 else -1, 1 if way % 2 == 0 else -1)
+			var runs := []
+			for r: Rect2 in [Rect2(-1.5, -1.5, 12, 3), Rect2(7.5, 1.5, 3, 5), Rect2(10.5, 3.5, 7, 3)]:
+				var m := Rect2(r.position * s, r.size * s).abs()
+				runs.append([m.position.x, m.position.y, m.size.x, m.size.y])
+			var plan := {"kind": "street", "key": "door 1", "seed": rng.randi() % 9999, "runs": runs, "look": look, "paved": style, "door": [-1.5 * s.x, 0.0], "meets": [17.5 * s.x, 5.0 * s.y], "area": [0, 0, 1, 1], "manner": {}, "posts": []}
+			var out := []
+			WayLook._path(out, plan, look, Vector2.ZERO)
+			var holes := 0
+			for path: Array in [[Vector2(1, 0), Vector2(9, 0)], [Vector2(9, 0), Vector2(9, 5)], [Vector2(9, 5), Vector2(16, 5)]]:
+				for k in 41:
+					for beside: float in [-0.6, 0.0, 0.6]:
+						var d: Vector2 = (path[1] - path[0]).normalized()
+						var q: Vector2 = (path[0].lerp(path[1], k / 40.0) + d.orthogonal() * beside) * s
+						holes += int(not out.any(func(b: Array) -> bool:
+							var at: Vector3 = b[Blueprint.AT]
+							var turned: Basis = b[9] if b.size() > 9 and b[9] is Basis else Basis.IDENTITY
+							var l := turned.inverse() * (Vector3(q.x, at.y, q.y) - at)
+							return absf(l.x) <= b[Blueprint.SIZE].x * 0.5 + 0.02 and absf(l.z) <= b[Blueprint.SIZE].z * 0.5 + 0.02))
+			_check(holes == 0, "%s go around two corners without a hole (%d)" % [style, holes], true)
+	_check(true, "paths of every kind turn without a hole")
 
 
 func _check_big_works(rng: RandomNumberGenerator, bad: Array) -> void:

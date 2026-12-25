@@ -89,12 +89,22 @@ static func cut(cells: Dictionary, k: int, big: Dictionary, six: Array) -> Dicti
 			var open := false
 			for d in Design.DIRECTIONS:
 				open = open or not big.has(c + d)
-			if open:
+			if open and not _is_in_it(c, k, least, tones):
 				for x in k:
 					for y in k:
 						for z in k:
 							calm[Vector3i(c.x * k + x - k / 2, (c.y - least) * k + y, c.z * k + z - k / 2)] = clampi(int(big[c]), 0, 5) * 4 + 1
 	return _shell(calm, k)
+
+
+## The big cubes and the small ones don't end at the same spot: is there anything of it within that big one after all?
+static func _is_in_it(c: Vector3i, k: int, least: int, tones: Dictionary) -> bool:
+	for y in range(-(k / 2), k / 2 + 1):
+		for x in range(-(k / 2) - 1, k / 2 + 2):
+			for z in range(-(k / 2) - 1, k / 2 + 2):
+				if tones.has(Vector3i(c.x * k + x, (c.y - least) * k + y, c.z * k + z)):
+					return true
+	return false
 
 
 static func _tone(c: Color, paints: Array[Color]) -> int:
@@ -157,6 +167,37 @@ static func halved(skin: Dictionary) -> Dictionary:
 	for i in range(0, bytes.size(), 5):
 		tones[Vector3i(bytes[i] / 2, bytes[i + 1] / 2, bytes[i + 2] / 2)] = bytes[i + 3]
 	return _shell(tones, 4)
+
+
+## The same in fewer cubes: by of them where there was one. Whatever is most in a spot is what it becomes. half: where a big cube begins, so
+## that the small ones still fill it, see mesh_for.
+static func fewer(skin: Dictionary, by: float, half := false) -> Dictionary:
+	if skin.is_empty() or by >= 0.999:
+		return skin
+	var from := Vector3.ONE * 0.5
+	var k := maxi(roundi(skin.k * by), 1)
+	if half:
+		from += Vector3(skin.x + (skin.k - 1) * 0.5, 0, skin.z + (skin.k - 1) * 0.5)
+	var votes := {}
+	var bytes: PackedByteArray = skin.bytes
+	for i in range(0, bytes.size(), 5):
+		var c := Vector3i(((Vector3(bytes[i], bytes[i + 1], bytes[i + 2]) + from) * by).floor())
+		var v := Vector4i(c.x, c.y, c.z, bytes[i + 3])
+		votes[v] = votes.get(v, 0) + 1
+	var tones := {}
+	var most := {}
+	for v: Vector4i in votes:
+		var c := Vector3i(v.x, v.y, v.z)
+		if votes[v] > most.get(c, 0):
+			most[c] = votes[v]
+			tones[c] = v.w
+	var out := _shell(tones, 4)
+	if half and not out.is_empty():
+		out.k = k
+		out.x -= (k - 1) * 0.5
+		out.z -= (k - 1) * 0.5
+		out.by = skin.get("by", 1.0)
+	return out
 
 
 ## Only big cubes there are: their steps become curves.
@@ -391,7 +432,7 @@ static func _keep(key: String, skin: Dictionary) -> void:
 static func mesh_for(design: Design, colors: Array[Color], in_order: bool, done: Callable) -> void:
 	if design.key == "" or design.problem != "" or colors.is_empty():
 		return
-	var name := "%s %s %.4f %s" % [design.key, "".join(PackedStringArray(colors.map(func(c: Color) -> String: return c.to_html(false)))), design.cube, in_order]
+	var name := "%s %s %.4f %s %d" % [design.key, "".join(PackedStringArray(colors.map(func(c: Color) -> String: return c.to_html(false)))), design.cube, in_order, design.slice]
 	var had: ArrayMesh = _meshes[name].get_ref() if _meshes.has(name) else null
 	if had:
 		done.call(had)
@@ -400,6 +441,8 @@ static func mesh_for(design: Design, colors: Array[Color], in_order: bool, done:
 		var skin := _find(design.key)
 		if skin.is_empty():
 			skin = rounded(design.cells)
+		if design.slice < TIMES:
+			skin = fewer(skin, minf(float(design.slice) / skin.get("k", 1), 1.0), true)
 		if skin.is_empty():
 			return []
 		var unit: float = design.cube / skin.k * skin.get("by", 1.0)
@@ -410,7 +453,7 @@ static func mesh_for(design: Design, colors: Array[Color], in_order: bool, done:
 
 
 ## The same for something big that isn't carried around: one metre along its longest side, its middle at 0 and its foot on the ground.
-## much: 1 or 2, how fine. cubes: what it looks like in big ones, if nobody has its skin.
+## much: 1 or 2, how fine, or how many small cubes there are along its longest side. cubes: what it looks like in big ones, if nobody has its skin.
 static func figure(key: String, colors: Array[Color], much: int, cubes: String, done: Callable) -> void:
 	if colors.is_empty() or not is_key(key) and cubes == "":
 		return
@@ -429,6 +472,8 @@ static func figure(key: String, colors: Array[Color], much: int, cubes: String, 
 			skin = rounded(cells, ROUND if box.get_longest_axis_size() < 78.0 else 2)
 		elif much < 2:
 			skin = halved(skin)
+		if much > 2 and not skin.is_empty():
+			skin = fewer(skin, float(much) / long_of(skin))
 		if skin.is_empty():
 			return []
 		var top := Vector3i.ZERO
@@ -440,6 +485,14 @@ static func figure(key: String, colors: Array[Color], much: int, cubes: String, 
 		return arrays(skin, colors, unit, Vector3(-size.x * 0.5, 0.0, -size.z * 0.5) * unit, null))
 	_todo.append(_made.bind(name, done))
 	_next()
+
+
+static func long_of(skin: Dictionary) -> int:
+	var top := 0
+	var bytes: PackedByteArray = skin.bytes
+	for i in range(0, bytes.size(), 5):
+		top = maxi(top, maxi(bytes[i], maxi(bytes[i + 1], bytes[i + 2])))
+	return top + 1
 
 
 static func _made(made: Array, name: String, done: Callable) -> void:

@@ -888,7 +888,7 @@ func lacks(p: Dictionary, rng: RandomNumberGenerator) -> String:
 		return _home_lacks(p)
 	var n := members(p).size()
 	var builder := _has_a_builder()
-	if furnishings(p, "sign").is_empty() and (n >= 2 or p.kind != "things"):
+	if furnishings(p, "sign").is_empty() and (n >= 2 or p.has("shows") or p.kind != "things"):
 		return "sign"
 	if p.kind == "home":
 		return ""

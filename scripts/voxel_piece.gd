@@ -73,7 +73,7 @@ func place(count: int) -> void:
 
 ## Its fine skin comes a moment later. Until then one sees the big cubes, and from far away always.
 func _dress() -> void:
-	if skip_meshes or placed == 0 or reflection_only:
+	if skip_meshes or placed == 0 or reflection_only or design.slice < 2:
 		return
 	var want := 2 if placed == design.order.size() else 1
 	if _fine:
@@ -106,7 +106,7 @@ func _puts_on(mesh: ArrayMesh, what: int) -> void:
 		for mi in _big:
 			mi.visibility_range_begin = FineSkin.NEAR
 	_fine.mesh = mesh
-	fineness = clampf(design.cube / FineSkin.TIMES / 0.05, 0.16, 1.0)
+	fineness = clampf(design.cube / design.slice / 0.05, 0.16, 1.0)
 	if _open_shader == null: # one looks into it while it isn't closed yet
 		_open_shader = Shader.new()
 		_open_shader.code = PAINT_SHADER.code.replace("render_mode unshaded", "render_mode cull_disabled, unshaded")

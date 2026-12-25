@@ -15,6 +15,7 @@ const PLACES := {
 	"Gazebo": ["fuel", "things"], "BlenderKit": ["kit", "things"], "Poly Haven": ["haven", "things"], "Amazon": ["", "things"],
 	"OpenGameArt": ["oga", "things"], "3D Scans": ["scans", "statues"], "Zenodo": ["zenodo", "buildings"], "3DMR": ["osm3d", "buildings"],
 }
+const NEEDS := ["fuel", "kit", "haven", "oga", "scans", "zenodo", "osm3d", "osm3d_one"]
 const FUEL := "https://fuel.gazebosim.org/1.0"
 const KIT := "https://www.blenderkit.com/api/v1/downloads/"
 const HAVEN := "https://api.polyhaven.com/files/"
@@ -128,7 +129,7 @@ static func read(need: String, said: Variant) -> Dictionary:
 			for m in Services._list(said, "results"):
 				var file := ""
 				for f in Services._list(m, "files"):
-					if f.get("fileType") == "gltf" and f.get("downloadUrl") is String and f.downloadUrl.begins_with(KIT):
+					if f.get("fileType") in ["gltf", "gltf_godot"] and f.get("downloadUrl") is String and f.downloadUrl.begins_with(KIT) and (file == "" or f.fileType == "gltf_godot"): # they pack the other one very tightly
 						file = f.downloadUrl
 				if file == "" or m.get("isFree") != true or m.get("sexualizedContent") == true:
 					continue
@@ -322,7 +323,7 @@ static func _worth(address: String, words: PackedStringArray) -> float:
 
 
 ## One file from a place it knows.
-static func _load(on: Node, address: String, most: int) -> PackedByteArray:
+static func _load(on: Node, address: String, most: int, code := []) -> PackedByteArray:
 	if not Services.is_public(address) or most < 1000:
 		return PackedByteArray()
 	var one := HTTPRequest.new()
@@ -337,6 +338,8 @@ static func _load(on: Node, address: String, most: int) -> PackedByteArray:
 	var out := PackedByteArray()
 	if one.request(address, ["User-Agent: " + Services.WHO]) == OK:
 		var r: Array = await one.request_completed
+		if not code.is_empty():
+			code[0] = r[1]
 		if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200:
 			out = r[3]
 	one.queue_free()

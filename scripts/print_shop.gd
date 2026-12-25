@@ -7,6 +7,8 @@ extends Control
 const MADE := {"picture": "on paper", "thing": "object", "statue": "statue", "building": "building", "house": "house of its shape"}
 const BIG := ["small", "medium", "big", "huge", "gigantic", "gargantuan"]
 const FINE := ["chunky", "fine", "very fine"]
+const SLICES := ["blocky", "coarse", "medium", "fine", "finest"]
+const ALONG := [24, 48, 84, 140, FineSkin.LONG] # small cubes along the longest side of a statue
 const UNDER := ["the floor", "steps", "a pedestal"]
 const ROOFS := {"": "its own", "flat": "flat", "gabled": "gabled", "hipped": "hipped", "pyramidal": "pointed", "mansard": "mansard", "dome": "a dome", "onion": "an onion", "round": "a barrel", "open": "none"}
 const LEFT := 456.0
@@ -16,7 +18,7 @@ const WAITS := "Search for 3D models, or bring me something: a picture or a 3D f
 ## made from, "looking"}: at least one of the first two, or a word
 var from := {}
 var made := "thing"
-var want := {"size": 1, "detail": 2, "matter": "as it is", "base": 0, "turn": 0, "view": "", "roof": "", "floors": 1, "paint": 0}
+var want := {"size": 1, "detail": 2, "slice": 4, "matter": "as it is", "base": 0, "turn": 0, "view": "", "roof": "", "floors": 1, "paint": 0}
 var item := {}                  # what would be printed now
 
 var _desk: Desktop
@@ -39,6 +41,8 @@ var _again: HBoxContainer
 var _number := 1
 var _asked := 0                 # only the last thing you wanted counts
 var _blocks: Array = []         # of what would be printed
+var _slices: HBoxContainer      # the same thing cut coarsely, less coarsely, ... finely, side by side
+var _sliced := ""               # what is on those
 
 
 func _init(desk: Desktop, world: World) -> void:
@@ -286,6 +290,11 @@ func _take_from_the_wall(pick: Dictionary) -> void:
 			_desk.open_app("browser")
 			_desk.web.open(Web.pictures_of(name, "you"))
 			return
+		"door":
+			say("Download the one you like. It comes here instead of into a folder.")
+			_desk.open_app("browser")
+			_desk.web.open(pick.at)
+			return
 	say("Fetching \"%s\"..." % Gate.cut(pick.name, 40))
 	_asked += 1
 	var mine := _asked
@@ -399,6 +408,8 @@ func _make() -> void:
 			item = a_picture()
 		"thing", "house":
 			item = PlanSheet.made(made, from.recipe, from.name, mini(want.size, 2), _number)
+			if made == "thing" and not item.is_empty() and slice() < SLICES.size() - 1:
+				item.recipe.slice = slice() + 1
 		"statue":
 			if not from.has("fine"):
 				if from.get("no_fine", false):
@@ -416,7 +427,8 @@ func _make() -> void:
 					_refresh()
 					return
 			var big := how_big()
-			item = PlanSheet.statue(PlanSources.cut(from.fine, big, want.detail), from.name, big, want)
+			var along: int = ALONG[slice()]
+			item = PlanSheet.statue(PlanSources.cut(from.fine, big, mini(slice(), 2), along), from.name, big, want.merged({"much": along if slice() > 0 else 0}))
 		"building":
 			if not from.has("views"):
 				_find_views()
@@ -429,6 +441,11 @@ func _make() -> void:
 	if item.is_empty() and made in ["thing", "house", "statue"]:
 		say("That shape doesn't work for this. Try something else.")
 	_refresh()
+
+
+## How finely it gets cut, 0 to 4.
+func slice() -> int:
+	return clampi(want.slice, 0, SLICES.size() - 1)
 
 
 ## Metres along its longest side.
@@ -532,7 +549,8 @@ func _refresh() -> void:
 func _show_rows() -> void:
 	for old in _rows.get_children():
 		_rows.remove_child(old)
-		old.queue_free()
+		if old != _slices:
+			old.queue_free()
 	if from.is_empty(): # a copy, or nothing yet
 		return
 	match made:
@@ -540,12 +558,14 @@ func _show_rows() -> void:
 			_row("how big", BIG.slice(0, 3), "size")
 		"house":
 			_row("how big", BIG.slice(0, 3), "size")
+		"thing":
+			_show_slices()
 		"statue":
 			var sizes := BIG.duplicate()
 			if not SizeSense.of(from.name).is_empty():
 				sizes.append("like a real one")
 			_row("how big", sizes, "size")
-			_row("blocks", FINE, "detail")
+			_show_slices()
 			_row("made of", Monument.MATTERS.keys(), "matter", Monument.MATTERS.keys())
 			_row("stands on", UNDER, "base")
 			_row("looks", ["to the front", "left", "back", "right"], "turn")
@@ -566,6 +586,74 @@ func _show_rows() -> void:
 	if made in ["house", "building"] and not item.is_empty():
 		var b := _desk._button(_rows.get_child(-1), "another one", Rect2(0, 0, 136, 38), another_one)
 		_desk._spots["another one"] = b
+
+
+## All the ways it can be sliced, next to each other. Click one and the big one is cut like that.
+func _show_slices() -> void:
+	var what := _figure()
+	if what.is_empty():
+		return
+	var name := "%s %s %s %s" % [made, what.key, what.colors, what.cubes.length()]
+	if _slices == null or name != _sliced:
+		if _slices:
+			_slices.queue_free()
+		_sliced = name
+		_slices = HBoxContainer.new()
+		_slices.add_theme_constant_override("separation", 5)
+		var l := SoftUi.label(_slices, 20, 0.6)
+		l.text = "sliced"
+		l.custom_minimum_size = Vector2(98, 38)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		for i in SLICES.size():
+			var b := _desk._button(_slices, SLICES[i], Rect2(0, 0, 91, 92), func() -> void: _choose(made, -1, {"slice": i}))
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.tooltip_text = "%d cubes along its longest side" % what.along[i]
+			_desk._spots[SLICES[i]] = b
+			if VoxelPiece.skip_meshes:
+				continue
+			var small := _stage(Vector2i(160, 116))
+			small.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			b.add_child(small)
+			b.icon = small.get_texture()
+			var id := small.get_instance_id()
+			FineSkin.figure(what.key, what.colors, what.along[i], what.cubes, func(mesh: ArrayMesh) -> void:
+				var there := instance_from_id(id) as SubViewport
+				if there == null:
+					return
+				var one := MeshInstance3D.new()
+				one.mesh = mesh
+				one.material_override = _paint()
+				one.rotation.y = -0.5
+				there.add_child(one)
+				_look_at(there, mesh.get_aabb(), 0.66)
+				if there.is_inside_tree(): # its camera has to be there first
+					await there.get_tree().process_frame
+				there = instance_from_id(id) as SubViewport
+				if there:
+					there.render_target_update_mode = SubViewport.UPDATE_ONCE)
+	_rows.add_child(_slices)
+	for i in SLICES.size():
+		_slices.get_child(i + 1).add_theme_color_override("font_color", Desktop.GOLD if i == slice() else Desktop.INK)
+
+
+## What gets sliced: {"key", "colors", "cubes": what it looks like in big ones, "along": small cubes along its longest side for each of SLICES}
+func _figure() -> Dictionary:
+	var paints: Array[Color] = []
+	if made == "statue":
+		if not from.has("fine"):
+			return {}
+		paints.assign(from.fine.colors.map(func(c: Variant) -> Color: return Color(str(c))))
+		return {"key": from.fine.get("skin", ""), "colors": paints, "cubes": from.fine.cubes, "along": ALONG}
+	if from.recipe.is_empty():
+		return {}
+	var design := World.design_of(from.recipe)
+	if design.problem != "":
+		return {}
+	paints.assign(Design.colors_of(from.recipe))
+	var long := maxi(design.size.x, maxi(design.size.y, design.size.z))
+	return {"key": design.key, "colors": paints, "cubes": Design.packed(design.cells), "along": range(1, SLICES.size() + 1).map(func(k: int) -> int: return long * k)}
 
 
 ## The same with other dice.
@@ -616,7 +704,11 @@ func told() -> String:
 			continue
 		box = box.merge(one) if begun else one
 		begun = true
-	return "%.1f meters wide, %.1f high, %d blocks" % [maxf(box.size.x, box.size.z), box.end.y, _blocks.size()]
+	var what := _figure() if made in ["thing", "statue"] and not from.is_empty() else {}
+	if what.is_empty():
+		return "%.1f meters wide, %.1f high, %d blocks" % [maxf(box.size.x, box.size.z), box.end.y, _blocks.size()]
+	var small: float = box.get_longest_axis_size() / what.along[slice()] * 100.0
+	return "%.1f meters wide, %.1f high, cut into %d cubes along its longest side, %s cm each" % [maxf(box.size.x, box.size.z), box.end.y, what.along[slice()], ("%.1f" if small < 3.0 else "%.0f") % small]
 
 
 func print_it() -> void:
@@ -668,25 +760,9 @@ func _preview() -> void:
 		_paper.texture = ImageTexture.create_from_image(Printer.picture_of(item))
 		return
 	if _view == null:
-		_view = SubViewport.new()
-		_view.size = Vector2i(int(LEFT), int(LEFT))
-		_view.own_world_3d = true
-		_view.msaa_3d = Viewport.MSAA_4X
+		_view = _stage(Vector2i(int(LEFT), int(LEFT)))
 		_view.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 		add_child(_view)
-		var env := WorldEnvironment.new()
-		env.environment = Environment.new()
-		env.environment.background_mode = Environment.BG_COLOR
-		env.environment.background_color = Color("16305e")
-		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.environment.ambient_light_color = Color("aebfe8")
-		env.environment.ambient_light_energy = 0.55
-		_view.add_child(env)
-		var sun := DirectionalLight3D.new()
-		sun.rotation_degrees = Vector3(-42, -38, 0)
-		sun.light_energy = 0.95
-		_view.add_child(sun)
-		_view.add_child(Camera3D.new())
 		_show.texture = _view.get_texture()
 	_show.visible = true
 	_turning = Node3D.new()
@@ -705,12 +781,9 @@ func _preview() -> void:
 		box = box.expand(k[Blueprint.AT] + k[Blueprint.SIZE] * 0.5).expand(k[Blueprint.AT] - k[Blueprint.SIZE] * 0.5)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.9
-	mi.material_override = mat
+	mi.material_override = _paint()
 	_turning.add_child(mi)
+	_put_skin_on(blocks, mm)
 	var floor_of_it := MeshInstance3D.new()
 	floor_of_it.mesh = PlaneMesh.new()
 	floor_of_it.mesh.size = Vector2.ONE * maxf(box.size.x, box.size.z) * 1.35
@@ -720,15 +793,77 @@ func _preview() -> void:
 	blue.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	floor_of_it.material_override = blue
 	_turning.add_child(floor_of_it)
-	var cam: Camera3D = _view.get_child(2)
-	var far := box.size.length() * 0.5 / sin(deg_to_rad(20.0)) * 1.02
+	_look_at(_view, box, 1.02)
+	_turning.rotation.y = PI + 0.5 if not item.has("next") else -0.5
+
+
+## A small world to look at one thing in.
+static func _stage(wide: Vector2i) -> SubViewport:
+	var out := SubViewport.new()
+	out.size = wide
+	out.own_world_3d = true
+	out.msaa_3d = Viewport.MSAA_4X
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("16305e")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("aebfe8")
+	env.environment.ambient_light_energy = 0.55
+	out.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, -38, 0)
+	sun.light_energy = 0.95
+	out.add_child(sun)
+	out.add_child(Camera3D.new())
+	return out
+
+
+static func _look_at(view: SubViewport, box: AABB, room: float) -> void:
+	var cam: Camera3D = view.get_child(2)
+	var far := box.size.length() * 0.5 / sin(deg_to_rad(20.0)) * room
 	cam.fov = 40.0
 	cam.near = far * 0.02
 	cam.far = far * 4.0
-	var mid := box.get_center()
-	cam.position = Vector3(0, mid.y, 0) + Vector3(0, 0.42, 0.9).normalized() * far
-	cam.look_at_from_position(cam.position, Vector3(0, mid.y, 0))
-	_turning.rotation.y = PI + 0.5 if not item.has("next") else -0.5
+	var mid := Vector3(0, box.get_center().y, 0)
+	cam.transform = Transform3D(Basis(), mid + Vector3(0, 0.42, 0.9).normalized() * far).looking_at(mid)
+
+
+static func _paint() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.9
+	return mat
+
+
+## As finely as it will really be, a moment later.
+func _put_skin_on(blocks: Array, mm: MultiMesh) -> void:
+	var skin := {}
+	var gone := []
+	for i in blocks.size():
+		if blocks[i].size() > Buildings.Shown.SKIN:
+			skin = blocks[i][Buildings.Shown.SKIN]
+			gone.append(i)
+	if skin.is_empty() and item.as == "thing" and int(item.recipe.get("slice", 9)) > 1:
+		var design := World.design_of(item.recipe)
+		var long := maxi(design.size.x, maxi(design.size.y, design.size.z))
+		skin = {"key": design.key, "cubes": Design.packed(design.cells), "colors": PlanSheet.colors_of(item), "much": long * design.slice, "at": Vector3.ZERO, "turned": Basis(), "long": long * design.cube}
+		gone = range(blocks.size())
+	if skin.is_empty():
+		return
+	var id := _turning.get_instance_id()
+	FineSkin.figure(skin.key, skin.colors, skin.much, skin.cubes, func(mesh: ArrayMesh) -> void:
+		var stand := instance_from_id(id) as Node3D
+		if stand == null or stand != _turning:
+			return
+		for i: int in gone:
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -0.1, 0)))
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		one.material_override = _paint()
+		one.transform = Transform3D(skin.turned * Basis.from_scale(Vector3.ONE * skin.long), skin.at)
+		stand.add_child(one))
 
 
 func _process(delta: float) -> void:

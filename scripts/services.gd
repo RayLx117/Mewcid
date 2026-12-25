@@ -124,6 +124,8 @@ func ask(need: String, about: String, done: Callable, first := false) -> void:
 		return
 	if pretend:
 		done.call(pretended[need].call(about) if pretended.has(need) else {})
+	elif first and need in ModelSites.NEEDS:
+		_ask_beside(need, about, done)
 	elif _waiting.size() > (40 if not first else 90):
 		done.call({})
 	elif first: # behind the others of that kind. Which of them can be had comes before anything else
@@ -133,6 +135,35 @@ func ask(need: String, about: String, done: Callable, first := false) -> void:
 		_waiting.insert(at, [need, about, done, true])
 	else:
 		_waiting.append([need, about, done])
+
+
+var _beside_at := {}            # host -> when it may be asked again
+
+## Somebody sits there and waits, and every one of these lives somewhere else. So they can all be asked at once, each of them slowly.
+func _ask_beside(need: String, about: String, done: Callable) -> void:
+	var address := address_of(need, about)
+	var host := Page.host_of(address)
+	var kept := _kept(address, LINES[need][1])
+	var found: Variant = parse(kept.get_string_from_utf8()) if not kept.is_empty() else null
+	if found is Dictionary:
+		_give(done, found)
+		return
+	found = {}
+	if web.on and _now() >= _rest.get(host, [0.0])[0] and _asked.get(host, 0) < A_DAY:
+		var at := maxf(_beside_at.get(host, 0.0), _now())
+		_beside_at[host] = at + APART
+		_asked[host] = _asked.get(host, 0) + 1
+		if at > _now():
+			await get_tree().create_timer(at - _now(), true, false, true).timeout
+		var code := [0]
+		var body := await ModelSites._load(self, address, MOST, code)
+		if code[0] in [401, 403, 429, 500, 502, 503]:
+			_rest[host] = [_now() + (21600.0 if code[0] < 429 else 90.0), 180.0]
+		if not body.is_empty():
+			found = ModelSites.from_page(body.get_string_from_utf8()) if need == "oga" else read(need, parse(body.get_string_from_utf8()))
+			if not found.is_empty():
+				_keep(address, JSON.stringify(found).to_utf8_buffer())
+	_give(done, found)
 
 
 ## The bytes of a file from one of the known corners, or empty.

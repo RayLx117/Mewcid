@@ -95,11 +95,12 @@ static func fine(world: World, from: Dictionary, work: Callable, done: Callable)
 
 
 ## As many cubes as something that big needs: the bigger it gets, the more of what's on it one can see. detail: 0 to 2.
-static func cut(shape: Dictionary, big: float, detail: int) -> Dictionary:
+## along: never more than so many.
+static func cut(shape: Dictionary, big: float, detail: int, along := FINE) -> Dictionary:
 	if shape.is_empty():
 		return {}
 	var most: int = maxi(shape.size[0], maxi(shape.size[1], shape.size[2]))
-	var wanted := clampf(maxf(big / [0.8, 0.4, 0.2][detail], [14.0, 24.0, 40.0][detail]), 10.0, FINE)
+	var wanted := clampf(maxf(big / [0.8, 0.4, 0.2][detail], [14.0, 24.0, 40.0][detail]), 10.0, minf(along, FINE))
 	return ShapeReader.coarser(shape, maxi(roundi(most / wanted), 1))
 
 

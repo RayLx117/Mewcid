@@ -1232,6 +1232,12 @@ func _make_it_after_a_picture() -> void:
 		return
 	_keep_picture(e.got if Cards.can_make(e.got) else "", e.of)
 	var name := e.of
+	if not Cards.can_make(e.got) and e.came.get("shape", "x") == "" and e.kind != "doing" and _mind.gallery.begin(e.of, Gallery.pick(_page, e.of, _web.piece)):
+		_log("GOT", "%d different pictures of \"%s\", for a room of its own" % [_mind.gallery.list[-1].wait.size(), e.of])
+		if _rng.randf() < 0.6: # now and then it tries to make one all the same
+			e.done("look", "pictures")
+			_state = "over"
+			return
 	if Cards.can_make(e.got): # its picture helps that one, too
 		_see_how_it_looks(e.got)
 		e.done("look", e.got)

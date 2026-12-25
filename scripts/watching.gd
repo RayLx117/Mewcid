@@ -477,7 +477,7 @@ func _find_a_place(m: CatMind, seen: Dictionary, fresh := false) -> void:
 	var best := now
 	var to := Vector2(_yaw, _pitch)
 	for i in 16:
-		for pitch: float in DOWN[way]:
+		for pitch: float in DOWN.get(way, DOWN[FOLLOW]):
 			var yaw := i * TAU / 16.0
 			var good := how_good(m, seen, yaw, pitch) - 0.12 * absf(angle_difference(_yaw, yaw)) / PI
 			if good > best:

@@ -11,6 +11,7 @@ const WIDE := 23
 const TALL := 27
 const MOST_TRIANGLES := 90000
 const MOST_POINTS := 900000
+const MOST_DUST := 400000
 
 static var why_not := ""        # why the last one didn't work, in the cat's words
 
@@ -25,18 +26,24 @@ static func from_model(bytes: PackedByteArray, name: String, colors: Array, fine
 		if why_not == "":
 			why_not = "I couldn't read its shape."
 		return {}
-	return from_triangles(_broadside(soup.points), soup.colors, name, colors, soup)
+	return from_triangles(_broadside(soup), soup.colors, name, colors, soup)
 
 
 ## Turned so that its long side is the one you see.
-static func _broadside(points: PackedVector3Array) -> PackedVector3Array:
+static func _broadside(soup: Dictionary) -> PackedVector3Array:
+	var points: PackedVector3Array = soup.points
 	var box := AABB()
 	var begun := false
 	for p in points:
 		if p.is_finite() and p.length_squared() < 1e18:
 			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
 			begun = true
-	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO) * points if box.size.z > box.size.x * 1.25 else points
+	if box.size.z <= box.size.x * 1.25:
+		return points
+	var turned := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	if soup.has("dust"):
+		soup.dust = turned * (soup.dust as PackedVector3Array)
+	return turned * points
 
 
 ## {"points": three for every triangle, "colors": one for every triangle or none}. y is up.
@@ -142,6 +149,10 @@ static func _scene(plan: Dictionary, data: PackedByteArray) -> Dictionary:
 		for p in _all(m, "primitives"):
 			total += int(_count_of(plan, p.get("indices", p.get("attributes", {}).get("POSITION") if p.get("attributes") is Dictionary else null))) / 3
 	out.skip = maxi(ceili(float(total) / MOST_TRIANGLES), 1)
+	if out.skip > 1: # the rest of them are too small to matter one by one, but together there would be holes
+		out.dust = PackedVector3Array()
+		out.dust_colors = PackedColorArray()
+		out.dusty = maxi(ceili(float(total) / MOST_DUST), 1)
 	out.pictures = {}
 	out.bones = {}
 	var scenes := _all(plan, "scenes")
@@ -198,6 +209,7 @@ static func _without_a_sky(out: Dictionary) -> void:
 		var end := begins[sky + 1] if sky + 1 < begins.size() else points.size() / 3
 		if points.size() / 3 - (end - from) < 100: # there's hardly anything else
 			return
+		out.erase("dust")
 		points = points.slice(0, from * 3) + points.slice(end * 3)
 		out.points = points
 		out.spots = out.spots.slice(0, from * 3) + out.spots.slice(end * 3)
@@ -311,7 +323,26 @@ static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, h
 	var pull := _column(plan, data, p.attributes.get("WEIGHTS_0"), 4) if not joints.is_empty() else PackedFloat32Array()
 	var by_bone := joints.size() == count * 4 and pull.size() == count * 4
 	var first: int = out.points.size() / 3
-	for i in range(0, order.size() - 2, 3 * int(out.skip)):
+	# If there are too many, the small ones are left out. A big one would leave a hole.
+	var left_out := PackedByteArray()
+	left_out.resize(order.size() / 3)
+	var small := 0.0
+	if out.skip > 1:
+		var box := AABB(Vector3(where[0], where[1], where[2]), Vector3.ZERO)
+		for n in range(0, count, maxi(count / 3000, 1)):
+			box = box.expand(Vector3(where[n * 3], where[n * 3 + 1], where[n * 3 + 2]))
+		small = pow(box.get_longest_axis_size() / 300.0, 2.0)
+	for i in range(0, order.size() - 2, 3):
+		if i / 3 % int(out.skip) != 0:
+			left_out[i / 3] = 1
+			if out.points.size() > MOST_TRIANGLES * 6 or maxi(order[i], maxi(order[i + 1], order[i + 2])) >= count or mini(order[i], mini(order[i + 1], order[i + 2])) < 0:
+				continue
+			var one := Vector3(where[order[i] * 3], where[order[i] * 3 + 1], where[order[i] * 3 + 2])
+			var two := Vector3(where[order[i + 1] * 3], where[order[i + 1] * 3 + 1], where[order[i + 1] * 3 + 2])
+			var three := Vector3(where[order[i + 2] * 3], where[order[i + 2] * 3 + 1], where[order[i + 2] * 3 + 2])
+			if one.distance_squared_to(two) < small and two.distance_squared_to(three) < small and three.distance_squared_to(one) < small:
+				continue
+			left_out[i / 3] = 0
 		if maxi(order[i], maxi(order[i + 1], order[i + 2])) >= count or mini(order[i], mini(order[i + 1], order[i + 2])) < 0:
 			continue
 		var paint := Color(0, 0, 0)
@@ -338,6 +369,42 @@ static func _primitive(plan: Dictionary, data: PackedByteArray, p: Dictionary, h
 		out.which.append(on_it)
 	if out.points.size() / 3 > first:
 		out.begins.append(first)
+	if not out.has("dust"):
+		return
+	for i in range(0, order.size() - 2, 3 * int(out.dusty)):
+		if left_out[i / 3] == 0 or maxi(order[i], maxi(order[i + 1], order[i + 2])) >= count or mini(order[i], mini(order[i + 1], order[i + 2])) < 0:
+			continue
+		var at := Vector3.ZERO
+		var spot := Vector2.ZERO
+		var paint := Color(0, 0, 0)
+		for k in 3:
+			var n := order[i + k]
+			at += Vector3(where[n * 3], where[n * 3 + 1], where[n * 3 + 2])
+			if on_it >= 0:
+				spot += Vector2(spots[n * 2], spots[n * 2 + 1])
+			if not painted.is_empty():
+				paint += Color(painted[n * each], painted[n * each + 1], painted[n * each + 2])
+		var color: Color = look.flat
+		if not painted.is_empty():
+			color *= Color(paint.r / 3.0, paint.g / 3.0, paint.b / 3.0).linear_to_srgb()
+		if on_it >= 0 and spot.is_finite():
+			var there := picture.get_pixel(int(fposmod(spot.x / 3.0, 1.0) * (picture.get_width() - 1)), int(fposmod(spot.y / 3.0, 1.0) * (picture.get_height() - 1)))
+			if look.holes and there.a < 0.4:
+				continue
+			color *= there
+		color.a = 1.0
+		var to := here
+		if by_bone:
+			var n := order[i]
+			var most := 0
+			for b in range(1, 4):
+				if pull[n * 4 + b] > pull[n * 4 + most]:
+					most = b
+			var bone := int(joints[n * 4 + most])
+			if bone >= 0 and bone < bones.size():
+				to = bones[bone]
+		out.dust.append(to * (at / 3.0))
+		out.dust_colors.append(color)
 
 
 ## What color is a material? {"flat", "picture", "set": which places on the picture, "holes": may parts of it be see-through, "unseen"}
@@ -560,7 +627,7 @@ static func fine(bytes: PackedByteArray, colors: Array, long: int, most: int) ->
 	var got := triangles_of(bytes)
 	if got.is_empty() or got.points.is_empty():
 		return {}
-	var points: PackedVector3Array = _broadside(got.points)
+	var points: PackedVector3Array = _broadside(got)
 	var above: float = _without_plate(points, got.colors, got).get("above", -INF)
 	for attempt in 5:
 		var sums := _cubes_of(points, got.colors, got, above, Vector2(long, long))
@@ -581,7 +648,7 @@ static func fine(bytes: PackedByteArray, colors: Array, long: int, most: int) ->
 				var again := triangles_of(bytes)
 				if again.is_empty():
 					return {}
-				var small := _cubes_of(_broadside(again.points), again.colors, again, above, Vector2.ONE * FineSkin.LONG)
+				var small := _cubes_of(_broadside(again), again.colors, again, above, Vector2.ONE * FineSkin.LONG)
 				return _skin_of(small.cells, shape) if not small.is_empty() else {})
 			return out
 		long = maxi(int(long * clampf(sqrt(minf(float(most) / many, float(Monument.CUBES) / painted.cells.size())) * 0.98, 0.5, 0.95)), 20)
@@ -922,6 +989,16 @@ static func _cubes_of(points: PackedVector3Array, tints: PackedColorArray, skin:
 				if not sums.has(cell):
 					sums[cell] = [Color(0, 0, 0, 0), 0]
 				sums[cell][0] += its
+				sums[cell][1] += 1
+	if room.x > 100.0 and skin.has("dust"):
+		var dust: PackedVector3Array = skin.dust
+		var within := box.grow(longest)
+		for i in dust.size():
+			if within.has_point(dust[i]) and dust[i].y >= above:
+				var cell := Vector3i(((dust[i] - middle) * by).round())
+				if not sums.has(cell):
+					sums[cell] = [Color(0, 0, 0, 0), 0]
+				sums[cell][0] += skin.dust_colors[i]
 				sums[cell][1] += 1
 	return {"cells": sums, "low": box.position.y, "by": by.y}
 

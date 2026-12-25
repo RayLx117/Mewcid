@@ -63,6 +63,9 @@ and every find remembers the page it came from.
 | [Sketchfab](https://sketchfab.com) | Where they look for the 3D shape of a thing. Only models everybody may use and change (CC BY or CC0). Who made it is written on the thing |
 | [Objaverse](https://huggingface.co/datasets/allenai/objaverse) by the Allen Institute for AI (ODC-By 1.0) | Where the files of those models lie |
 | [Free 3D Models by Mint](https://github.com/mintdotgg/free-3d-models) (CC0) | What things look like from all sides. `data/models.txt` lists their names, each file is fetched when somebody wants it |
+| [Smithsonian 3D](https://3d.si.edu) (CC0) | Things out of a museum |
+| [Gazebo](https://app.gazebosim.org), [BlenderKit](https://www.blenderkit.com), [Poly Haven](https://polyhaven.com), [OpenGameArt](https://opengameart.org), [3D Scans](https://threedscans.com), [Zenodo](https://zenodo.org), [3DMR](https://3dmr.eu) | More 3D models, for the animals and for the printer. Only ones that are free to use and change (CC0, CC BY, CC BY-SA, BlenderKit's royalty free ones). Who made it is written on the thing |
+| [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com) by Amazon.com (CC BY 4.0) | Furniture and lamps. `data/furniture.txt` says what each file is (made by `tools/make_furniture.py`), each file is fetched when somebody wants it |
 | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) | Real shapes: spacecraft, craters, asteroids, storms |
 | [Terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/) | The ground of real places |
 | [Wikimedia Commons](https://commons.wikimedia.org) and [Openverse](https://openverse.org) (with Freesound) | Recordings. Only ones that are free to use and change; who made it is written on the thing that uses it |

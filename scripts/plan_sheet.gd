@@ -109,7 +109,7 @@ static func statue(fine: Dictionary, name: String, big: float, more := {}) -> Di
 	if FineSkin.is_key(fine.get("skin")):
 		work.skin = fine.skin
 		work.turned = quarter
-	work.much = clampi(more.get("detail", 2), 0, 2)
+	work.much = clampi(more.get("much", 2), 0, FineSkin.LONG)
 	var sheet := of_work(work, name, fine.colors)
 	return sheet if is_sound(sheet) else {}
 
