@@ -61,6 +61,7 @@ var _seen := {}                   # addresses, this time
 var _tried := {}                  # things already clicked on this page
 var _tried_at := {}                # the same for every page of this time: {address: {…}}
 var _times := {}                  # how often it was on each
+var _wonders := ""               # what it came to look up because somebody said it in passing
 var _looked_up := {}              # the words it searched for, this time
 var _waits := 0                   # how often it gave this page a moment more
 var _over_it := false             # the field may have something in it already
@@ -165,6 +166,9 @@ func leave() -> void:
 	if _puzzling or _steps > 0 or pages > 0 or _state != "over":
 		_log("END", "%d pages in %d s, %d steps, while \"%s\": %s. liked most: %s. errand: \"%s\" %s, now %s, can be made: \"%s\"" % [pages, _f.age - _began, _steps, _state, " > ".join(PackedStringArray(path)),
 				best.get("title", "nothing"), _mind.errand.of, _mind.errand.came, _mind.errand.next(), _mind.errand.got])
+	if _wonders != "" and _world.wonder_about == "": # it never got there. Next time
+		_world.wonder_about = _wonders
+	_wonders = ""
 	_state = "over"
 	_puzzling = null
 	_mind.online.is_over()
@@ -464,6 +468,7 @@ func _begin() -> void:
 	if _world.wonder_about != "": # where that small visitor came from, or what day it is. That can't wait for long
 		var words := _world.wonder_about
 		_world.wonder_about = ""
+		_wonders = words
 		_search(words)
 		return
 	if _rng.randf() < 0.65 and _goes_online():
@@ -1459,6 +1464,8 @@ func _look() -> void:
 
 
 func _on_arrived(page: Page) -> void:
+	if _wonders != "" and page.address.uri_decode().replace("+", " ").to_lower().contains(_typing(_wonders)):
+		_wonders = ""
 	if _state == "watching":
 		_sees_the_film(page)
 		return

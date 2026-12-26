@@ -2381,6 +2381,11 @@ func _leave_ruin() -> void:
 # --- Trying things from out there -----------------------------------------------------------
 
 func _go_and_try() -> void:
+	if _try == null: # something came in between, and it let go of it
+		thought.forget()
+		_idea = {}
+		_rest()
+		return
 	if _try.is_far() and _can_surf():
 		_errand = _try.search_words()
 		_seat = _free_side()

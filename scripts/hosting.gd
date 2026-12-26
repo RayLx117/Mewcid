@@ -11,6 +11,7 @@ var hosted := 0
 
 var _m: CatMind
 var _guest: Visitors.Visitor
+var _heard: Visitors.Visitor   # the last one it noticed from the computer
 var _glance := 0.0
 
 
@@ -93,6 +94,14 @@ func tick(delta: float) -> void:
 	_glance = maxf(_glance - delta, 0.0)
 	if _m.doing == "sleep":
 		return
+	if _m.doing == "tap" and _m._desk and _m._try == null: # a page is still there tomorrow, somebody small isn't
+		var far := _m._world.visitors.for_whom(_m.whose, _m._here(), 55.0)
+		if far and far != _heard:
+			_heard = far
+			var w := {}
+			wish(w)
+			if _m._rng.randf() < w.get("host", 0.0) / 18.0:
+				_m._desk.make_room()
 	var v := _m._world.visitors.for_whom(_m.whose, _m._here(), 13.0)
 	if v and _guest != v and _m.senses.ready_for("guest " + v.about, 90.0):
 		_guest = v
