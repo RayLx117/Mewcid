@@ -90,6 +90,11 @@ func is_open() -> bool:
 	return _box.visible
 
 
+## You are typing an answer right now.
+func is_writing() -> bool:
+	return is_open() and _field.text != "" and _time - _touched < 60.0
+
+
 ## false if too many of them want something already.
 func ask(q: Dictionary) -> bool:
 	if waiting.size() >= MOST or waiting.any(func(o: Dictionary) -> bool: return o.key == q.key):

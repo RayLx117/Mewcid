@@ -595,7 +595,7 @@ static func is_from(says: String, line: String) -> bool:
 func has_news() -> bool:
 	while not news.is_empty() and Days.day_number() - int(news[0].day) > TOO_OLD:
 		news.pop_front()
-	while not news.is_empty() and not news[0].found and _is_here(news[0].word): # "i didn't find a windmill", and there it stands
+	while not news.is_empty() and not news[0].found and is_known(news[0].word) and _is_here(news[0].word): # "i didn't find a windmill", and there it stands
 		news.pop_front()
 	return not news.is_empty()
 
@@ -611,6 +611,8 @@ func telling(n: Dictionary) -> PackedStringArray:
 	var word: String = n.word
 	if not n.found and is_known(word):
 		return PackedStringArray(["hey, i looked up %s for you." % word, "but i didn't find much. i'll try again another time.|i didn't find anything good today, though."])
+	if not n.found and _is_here(word): # it decided what that is, and has made one already
+		return PackedStringArray(["hey, i looked up \"%s\" for you." % word, "nobody knows what that is! so i made one up. do you want to see it?|i found nothing about it, so i made my own. did i get it right?"])
 	if not n.found:
 		return PackedStringArray(["hey, i looked up \"%s\" for you." % word, "i couldn't find anything about it! what is it?|but i found nothing. what does it mean?"])
 	var open := "hey, i looked up %s for you!|you know what? i read about %s." % [word, Remarks._many(word)]

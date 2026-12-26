@@ -7,6 +7,7 @@ extends RefCounted
 ## something out there himself and begins with that. Whenever you want, he does it all over again, see is_about. How a look is made: way_look.gd
 
 const WAITS := 75.0            # seconds for you, before he goes with his own idea
+const PATIENCE := 300.0        # and never longer than that, even if you had no chance to see the question
 const LOOKS_FOR := 90.0        # seconds he may look things up before he starts anyway
 const NO_SEAT := 30.0          # and as long as this he waits for a place at the computer, or for the internet
 const ENOUGH := 3              # pictures
@@ -64,6 +65,12 @@ func tick(delta: float) -> void:
 				_ask_you()
 		return
 	_since += delta
+	if phase == "asks" and _since > PATIENCE and not (_asking() and _asking().is_writing()): # you sit at the computer, or are gone. He doesn't stand around forever
+		if _asking():
+			_asking().drop("look")
+		counts.alone = counts.get("alone", 0) + 1
+		_heard("")
+		return
 	if phase == "searches" and _only_things:
 		if not _brings or _since > LOOKS_FOR:
 			_decide_things()

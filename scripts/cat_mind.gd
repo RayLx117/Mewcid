@@ -59,6 +59,8 @@ var _goal := Vector2.ZERO
 var _walking := false
 var _tries := 0
 var _rounds := 0              # how often it has waited for the way to be free
+var _held := 0.0                # how long the other one has been right in its way
+var _near := 0.0                # how long it has stood beside whoever stands where it wants to be
 var _waited := 0.0
 var _patience := WAITS        # seconds it still stands there while something is where its work goes
 var _put_off := 0              # how often it has gone to do something else because of that
@@ -423,6 +425,12 @@ func tick(delta: float) -> void:
 		return
 	if doing != "act":
 		_velocity = _velocity.lerp(Vector3.ZERO, 1.0 - exp(-6.0 * delta))
+	var o := _world.other_of(whose)
+	if doing != "game" and o and not o.in_bed and absf(o.cat.level - cat.level) < 0.8: # whoever swims around as a fish doesn't swim through the other one
+		var off := _here() - o._here()
+		var into := _flat(_velocity).dot(off.normalized())
+		if off.length() < 0.9 and into < 0.0:
+			_velocity -= Vector3(off.normalized().x, 0, off.normalized().y) * into
 	cat.position += _velocity * delta
 	cat.speed = _velocity.length()
 	if _flight > 0.0:
@@ -569,15 +577,15 @@ func call_out(what: String, loud := 0.6) -> void:
 func _mutter() -> void:
 	var now: Dictionary = feelings.now
 	match feelings.mood():
-		"happy": feelings.say("today is a good day!|la la la!|i'm so happy today!", "happy", now.joy)
-		"sad": feelings.say("i'm a bit sad today.|today isn't so good.", "sad", -now.joy * 1.2)
-		"frustrated": feelings.say("argh, nothing works today!|i'm so mad!", "angry", -now.calm * 1.2)
-		"scared": feelings.say("it's too loud here.|this is too much.", "scared", -now.safety * 1.2)
-		"bored": feelings.say("i'm bored.|i need something new to do.", "sleepy", -now.interest * 1.1)
+		"happy": feelings.say("today is a good day!|la la la!|i'm so happy today!", "happy", now.joy, "happy", 900.0)
+		"sad": feelings.say("i'm a bit sad today.|today isn't so good.", "sad", -now.joy * 1.2, "sad", 1200.0)
+		"frustrated": feelings.say("argh, nothing works today!|i'm so mad!", "angry", -now.calm * 1.2, "frustrated", 900.0)
+		"scared": feelings.say("it's too loud here.|this is too much.", "scared", -now.safety * 1.2, "scared", 600.0)
+		"bored": feelings.say("i'm bored.|i need something new to do.", "sleepy", -now.interest * 1.1, "bored", 1800.0)
 	# Rarely, a question it has carried for a while slips out.
 	if not feelings.wonders.is_empty():
 		var w: Dictionary = feelings.wonders[0]
-		feelings.say(w.q, "idea", 0.35 + 0.4 * _rng.randf() * clampf((feelings.age - w.born) / 900.0, 0.0, 1.0))
+		feelings.say(w.q, "idea", 0.35 + 0.4 * _rng.randf() * clampf((feelings.age - w.born) / 900.0, 0.0, 1.0), w.q, 1800.0)
 
 
 # --- Choosing ------------------------------------------------------------------------------
@@ -585,6 +593,9 @@ func _mutter() -> void:
 func _decide() -> void:
 	if not job.has("tried"):
 		_let_go_of_it() # whatever came of it, that's over
+	if _world.playing.waits_for(self):
+		_be("rest", 9.0)
+		return
 	if not job.is_empty():
 		if feelings.now.energy < -0.75:
 			_go_to_bed()
@@ -1206,9 +1217,11 @@ func _sit_with_you() -> void:
 		feelings.say("you're back! i missed you.|where were you?", "plain", 0.6 + 0.4 * feelings.you.missing)
 	elif petting.welcome() > 0.5:
 		call_out("trill", 0.45)
-		var may := petting.invitation()
+		var may := petting.invitation() if feelings.may_hint("pet me", 600.0) else ""
 		if may != "":
-			feelings.say(may, "plain", 1.0)
+			feelings.say(may, "plain", 1.0, "pet me", 600.0)
+		elif not craze.something_to_tell().is_empty() and senses.ready_for("told you a fact", 420.0):
+			feelings.say(craze.tell(), "idea", 1.0)
 	elif feelings.you.warmth > 0.0 and not craze.something_to_tell().is_empty() and senses.ready_for("told you a fact", 420.0):
 		feelings.say(craze.tell(), "idea", 1.0) # it doesn't ask whether you want to know
 	elif feelings.you.warmth < 0.2 and senses.ready_for("who are you", 3600.0):
@@ -3096,7 +3109,8 @@ func _act_out(delta: float) -> void:
 	# Stay out of things: look ahead, and steer away or stop.
 	var ahead := -Vector3(cat.basis.z.x, 0, cat.basis.z.z).normalized()
 	if speed > 0.0:
-		if not _world.ground.is_walkable(_here() + _flat(ahead) * 0.8) or _here().distance_to(_flat(_player.position) - _flat(ahead)) < 1.3:
+		if not _world.ground.is_walkable(_here() + _flat(ahead) * 0.8) or _here().distance_to(_flat(_player.position) - _flat(ahead)) < 1.3 \
+				or _world.other_of(whose) and _world.other_of(whose)._here().distance_to(_here() + _flat(ahead) * 0.7) < 0.7:
 			speed = 0.0
 			turn = 1.1
 	var way := ahead * speed
@@ -3207,6 +3221,7 @@ func _walk(delta: float) -> void:
 	if _route.is_empty() or (_route.size() == 1 and _here().distance_to(_route[0]) < 0.2):
 		_walking = false
 		return
+	var at_least := architect.riding.against(_route)
 	var way := _route[0] - _here()
 	var blocker := _in_front(way)
 	if blocker.is_finite():
@@ -3217,7 +3232,8 @@ func _walk(delta: float) -> void:
 			_try_again(blocker)
 	else:
 		# It turns first and mostly walks the way it faces, so it never slides sideways.
-		var quick := gait.goes(delta, _route)
+		_waited = maxf(_waited - delta, 0.0)
+		var quick := maxf(gait.goes(delta, _route), at_least)
 		var facing := atan2(-way.x, -way.y)
 		cat.rotation.y = lerp_angle(cat.rotation.y, facing, 1.0 - exp(-(4.0 + 1.6 * (quick / SPEED - 1.0)) * hurry * delta))
 		var ahead := -cat.basis.z
@@ -3233,9 +3249,27 @@ func _walk(delta: float) -> void:
 	var o := _world.other_of(whose)
 	if o and not o.in_bed and doing != "game" and absf(o.cat.level - cat.level) < 0.8:
 		var now := _here().distance_to(o._here())
-		if now < 0.6 and now < _flat(was).distance_to(o._here()): # no room to lean aside: then not another step that way
-			cat.position = Vector3(was.x, cat.position.y, was.z)
-			_velocity *= 0.5
+		if now < 1.1 and _route.size() == 1 and not o._walking and o._here().distance_to(_goal) < 0.95 and _here().distance_to(_goal) < 1.3:
+			_near += delta
+			if _near > 1.0: # the other one stands right where it wants to be. This is close enough
+				_near = 0.0
+				_held = 0.0
+				_walking = false
+				return
+		if now > 1.0:
+			_held = maxf(_held - delta, 0.0)
+			_near = 0.0
+		elif now < 0.6 and now < _flat(was).distance_to(o._here()): # no room to lean aside: then not another step that way
+			_held += delta
+			if _held < 3.0:
+				cat.position = Vector3(was.x, cat.position.y, was.z)
+				_velocity *= 0.5
+			elif _held < 3.5 and not o._walking and Company.IDLE.has(o.doing): # it asks the other one to move over
+				_held = 3.5
+				o.doing = "wander"
+				o._go(_world.ground.nearest_free(_here() + (o._here() - _here()).normalized().rotated(1.2) * 2.6))
+			elif _held > 8.0: # it got past by now
+				_held = 0.0
 	_shoulder_past(delta)
 	cat.speed = _velocity.length()
 	_check_timer += delta

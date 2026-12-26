@@ -2283,7 +2283,7 @@ func _check_surfing(number: int) -> void:
 	world.web._idle = 999.0
 	world.web._process(0.1)
 	world.web._process(0.1)
-	Guesser.new()
+	Guesser._open()
 	for i in 12:
 		StandInBrowser.answer = Guesser._common[(number * 31 + i * 77) % 950]
 		var s := Surfing.new(mind, "https://www.nytimes.com/games/wordle/index.html")
@@ -3842,7 +3842,7 @@ func _check_raised(number: int) -> void:
 
 ## You say how it should look, and then he really begins, soon, also on a slow computer.
 func _check_begin(number: int) -> void:
-	for how: String in ["fast", "slow", "alone"]: # alone: without the internet
+	for how: String in ["fast", "slow", "silent", "alone"]: # alone: without the internet. silent: you sit at the computer and never answer
 		seed(number)
 		var there := Web.stand_in
 		if how == "alone":
@@ -3869,7 +3869,7 @@ func _check_begin(number: int) -> void:
 		var answered := -1.0
 		var began := -1.0
 		var told := {}
-		while time < 400.0 and began < 0.0:
+		while time < (700.0 if how == "silent" else 400.0) and began < 0.0:
 			for i in 10:
 				main.mind.tick(CatMind.STEP)
 				he.tick(CatMind.STEP)
@@ -3877,7 +3877,10 @@ func _check_begin(number: int) -> void:
 			time += 10 * CatMind.STEP
 			if answered < 0.0 and time > 8.0 + number and city.phase == "asks":
 				answered = time
-				world.asking.give("a rgb gamer lounge with black roads and rgb lines")
+				if how == "silent":
+					main.player.seated = true
+				else:
+					world.asking.give("a rgb gamer lounge with black roads and rgb lines")
 			if answered > 0.0:
 				told[Doings.told(he)] = true
 				if not world.buildings.list.is_empty():
@@ -3908,6 +3911,13 @@ func _check_begin(number: int) -> void:
 			_check(WayLook.told(kept.look) == WayLook.told(city.look) and kept.said == city.said and kept.said.contains("lounge"), "and he still knows it after a break: \"%s\"" % kept.said)
 		Asking.pretend = false
 		CityLook.searches = false
+		if how == "silent":
+			main.player.seated = false
+			_check(began > 0.0 and began < 480.0 and city.look.size() > 3, "you never answer: he begins with an idea of his own after %d s" % began)
+			Web.stand_in = there
+			await _close_world(main)
+			_clear_folder()
+			continue
 		_check(answered > 0.0 and began > 0.0 and began < 150.0, "%s: he begins %d s after your answer" % [how, began])
 		_check(Color(str(city.look.get("ground", ["fff"])[0])).v < 0.2, "with black roads")
 		_check(told.keys().any(func(t: String) -> bool: return t.contains("gamer lounge") or t.contains("how it should look")), "and one can see what he's doing: %s" % ", ".join(PackedStringArray(told.keys())))
@@ -6034,6 +6044,27 @@ func _check_two(goal: int, number: int) -> void:
 	_check(by.cat > goal * 0.25 and by.raccoon + by.buildings > goal * 0.3 and by.raccoon > 2, "both make things: %s in %.1f hours" % [by, seconds / 3600.0])
 	_check(mind.rescues + his.rescues == 0, "neither got stuck (%d and %d rescues, gave up %d and %d times)" % [mind.rescues, his.rescues, mind.given_up, his.given_up])
 	_check(closest > 0.45, "they don't walk through each other (closest %.2f m, %s)" % [closest, how])
+	# One of them stands exactly where the other one wants to go, and doesn't move. Polite is good, forever isn't.
+	for pair: Array in [[his, mind], [mind, his]]:
+		var goes: CatMind = pair[0]
+		var stands: CatMind = pair[1]
+		var spot := world.ground.nearest_free(Vector2(30, 30))
+		stands.cat.position = Vector3(spot.x, 0, spot.y)
+		stands.in_bed = false
+		stands.doing = "work"
+		stands._walking = false
+		var from := world.ground.nearest_free(spot + Vector2(5, 1))
+		goes.cat.position = Vector3(from.x, 0, from.y)
+		goes.cat.level = 0.0
+		goes.in_bed = false
+		goes.doing = "raise_go"
+		goes._blocked = 0.0
+		goes._go(spot + Vector2(0.2, 0.0))
+		var took := 0
+		while goes._walking and took < 6000:
+			goes._walk(CatMind.STEP)
+			took += 1
+		_check(not goes._walking and goes._here().distance_to(spot) < 1.2 and took < 900, "the %s gets there, even if the %s stands right on it: %d s, %.1f m away" % [goes.whose, stands.whose, took / 20, goes._here().distance_to(spot)])
 	_check(mind.pages_read > 5 and his.pages_read > 5, "both used the computer: %d and %d pages" % [mind.pages_read, his.pages_read])
 	print("      cat: ", mind._company.counts, "\n      raccoon: ", his._company.counts, "\n      liking over time: ", " ".join(PackedStringArray(liked)), "\n      cat about him: ", mind.feelings.them, "\n      he about it: ", his.feelings.them)
 	_check(mind._company.counts.merged(his._company.counts).merged(mind.architect.counts).size() >= (4 if seconds > 7200.0 else 2), "they have to do with each other in different ways")
@@ -7823,6 +7854,33 @@ func _check_belts(number: int) -> void:
 	hours = _live(world, mind, func() -> bool: return his.architect.riding.knows and mind.architect.riding.knows, 5400.0)
 	_check(his.architect.riding.knows and mind.architect.riding.knows, "both know what it's for after %d minutes: he %s, the cat %s" % [roundi(hours / 60.0), his.architect.riding.knows, mind.architect.riding.knows])
 	for m in world.minds():
+		m._rest()
+		m.cat.position = Vector3(3, 0, 3 if m == his else 5)
+	# A floor that goes the other way: nobody walks on the spot.
+	for m: CatMind in world.minds():
+		for one: Dictionary in moving.belts.slice(0, 6):
+			if one.long < 4.0:
+				continue
+			var starts: Vector2 = one.a + one.dir * (one.long * 0.6)
+			var ends: Vector2 = one.a - one.dir * 1.0
+			if moving.belts.find(one) % 2 == 1: # and once to something on the other side of it
+				starts -= one.dir.orthogonal() * (one.wide * 0.5 + 0.6)
+				ends = one.a + one.dir * (one.long * 0.55) + one.dir.orthogonal() * (one.wide * 0.5 + 1.2)
+				if not world.ground.is_walkable(starts) or not world.ground.is_walkable(ends):
+					continue
+			m.doing = "raise_go"
+			m.cat.level = 0.0
+			m.cat.position = Vector3(starts.x, 0, starts.y)
+			m._blocked = 0.0
+			m._go(ends)
+			var took := 0
+			while m._walking and took < 6000:
+				m.feelings.age += CatMind.STEP
+				m.architect.riding.carried(CatMind.STEP)
+				m._walk(CatMind.STEP)
+				took += 1
+			var by_foot := starts.distance_to(ends) / CatMind.SPEED
+			_check(not m._walking and m._here().distance_to(ends) < 1.0 and took * CatMind.STEP < by_foot * 2.0 + 10.0, "the %s walks against a floor that moves: %.0f m in %.0f s, stepped off %d times" % [m.whose, starts.distance_to(ends), took * CatMind.STEP, m.architect.riding.beside], one != moving.belts[0])
 		m._rest()
 		m.cat.position = Vector3(3, 0, 3 if m == his else 5)
 	var line: Dictionary = moving.lines[0]

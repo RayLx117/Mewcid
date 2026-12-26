@@ -908,6 +908,13 @@ and hiding things, racing, a drawing half each, being awake at night)
 - *Nobody shares a model of it:* pictures on canvases of different sizes, and signs in front that say what this place is about
 - *Later:* upper floors in walk-in houses; poses and gestures for you; clothes the cat makes for you; the look of a character as something to share
 
+**Living together without getting stuck** (December 26)
+- *The raccoon starts by himself* if his question about the starting area isn't answered within 5 minutes, also while you sit at the computer. After an answer he begins in under a minute
+- *Nobody walks on the spot:* on a moving floor that goes the other way they step off and walk beside it. They don't walk through each other, move over when asked, and count as there when the other one stands on the spot
+- *Nothing said over and over:* what they bring up by themselves takes longer and longer to come again if nobody reacts
+- *Playing:* a game the other one had no time for is made up for later; "stop" is stop for both
+- *News about a word nobody knows:* it tells you that it made one up, and asks whether it got it right
+
 **Tabs and favorite channels** (same day)
 - *Built:* tabs in the browser (`tabs.gd`, `tab_strip.gd`). You, the cat and the raccoon each have their own, also after a reload. A tab is only a note (page, how far down, how far
   into the film), so many open ones cost nothing. The animals open things for later, come back to them, and close what no longer interests them

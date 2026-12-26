@@ -195,6 +195,7 @@ func _end() -> void:
 func _over() -> void:
 	_end()
 	var who := _f().your_name()
+	_f().was_heard("pet me")
 	if _nice > 0.12: # any real stroke counts, also one it only half likes
 		var much := clampf(_nice / 6.0, 0.3, 1.0)
 		var note := "%s petted me. I stayed.|A hand on my %s. I would do that every day.|%s has a warm hand." % [Senses._first(who), _part, Senses._first(who)]
@@ -214,7 +215,7 @@ func invitation() -> String:
 		return ""
 	if full > 0.3 or welcome() < 0.5 or not _m.senses.ready_for("invitation", 300.0):
 		return ""
-	return ("you could pet me. the %s, if you want.|i thought of your hands. and of my %s." if _m.whose == "cat" else ("my %s itch. just saying.|the" if favorite().ends_with("s") else "my %s itches. just saying.|the") + " %s. go on. you know you want to.") % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
+	return ("you could pet me. i like it best on the %s.|can you pet me? on the %s, please." if _m.whose == "cat" else ("my %s itch. just saying.|can you scratch my %s?" if favorite().ends_with("s") else "my %s itches. just saying.|can you scratch my %s?")) % [favorite(), favorite()] if favorite() != "tail" else "you may touch the tail. only you."
 
 
 func to_data() -> Dictionary:

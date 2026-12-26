@@ -563,13 +563,26 @@ static func _freshest(text: String, used: Array) -> String:
 
 
 var talks := 0.0                # above 0 while you talk with it
+var _hinted := {}               # what it brings up by itself -> [when it last did, how many times]
+
+
+func may_hint(about: String, wait: float) -> bool:
+	var had: Array = _hinted.get(about, [-1e9, 0])
+	return age - had[0] >= minf(wait * pow(2.0, maxi(had[1] - 1, 0)), 10800.0)
+
+
+## Somebody did something about it, so it may come up again soon.
+func was_heard(about: String) -> void:
+	_hinted.erase(about)
 
 
 ## Says something out loud, if the urge (0 to 1) is strong enough. It is a quiet cat: words are for
 ## very strong feelings, for needing something from you, and for what it truly loves. The rest
 ## shows in what it does, in the thought above its head, and in the notebook.
 ## tone is how it says it, see Words.TONES.
-func say(text: String, tone: String, urge: float) -> void:
+## about, wait: for what it brings up by itself. It says that once, and if nobody does anything about it, it waits for so long
+## before it says it again, and each time twice as long.
+func say(text: String, tone: String, urge: float, about := "", wait := 0.0) -> void:
 	# After speaking it has had enough of that for a while.
 	if talks > 0.0 and urge < 0.95: # you two are talking about something else right now
 		return
@@ -579,6 +592,11 @@ func say(text: String, tone: String, urge: float) -> void:
 	text = pick(text)
 	if said.slice(-8).has(text):
 		return # it said that already
+	if about != "":
+		if not may_hint(about, wait):
+			return
+		var had: Array = _hinted.get(about, [-1e9, 0])
+		_hinted[about] = [age, had[1] + 1 if age - had[0] < 14400.0 else 1]
 	_spoke_at = age
 	it_said(text)
 	spoke.emit(text, tone)

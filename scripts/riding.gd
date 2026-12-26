@@ -17,6 +17,11 @@ var _line := {}
 var _with_you := false
 var _still := 0.0
 var _spoke := -1e5
+var _next_step := -1e5         # when it may look for a way beside a belt again
+var _heading := Vector2.INF
+var _stepped := 0
+var _beside := []
+var beside := 0                # how often it stepped off one that went the other way
 
 
 func _init(mind: CatMind) -> void:
@@ -65,6 +70,53 @@ func carried(delta: float) -> float:
 		cat.position.z = to.y
 		_moving().rode[_m.whose] = _moving().rode.get(_m.whose, 0.0) + push.length() * delta
 	return 0.0
+
+
+## The floor goes the other way? Nobody walks on the spot forever: it steps off to the side and goes along beside it.
+## Returns how fast it has to be at least, if there is no room beside it.
+func against(route: PackedVector2Array) -> float:
+	if route.is_empty() or _m.cat.level > 0.0 or _m.doing.begins_with("ride") or _moving().belts.is_empty():
+		return 0.0
+	var here := _m._here()
+	var push3 := _moving().push(Vector3(here.x, 0.0, here.y))
+	var push := Vector2(push3.x, push3.z)
+	var way := (route[0] - here).normalized()
+	if push.length() < 0.1 or way.dot(push.normalized()) > -0.3:
+		return 0.0
+	if _m.feelings.age < _next_step:
+		return push.length() + 0.9
+	_next_step = _m.feelings.age + 1.0
+	if _heading != _m._goal:
+		_heading = _m._goal
+		_stepped = 0
+	if _stepped >= 4: # enough of that. It hurries
+		return push.length() + 0.9
+	while _m._route.size() > 1 and _beside.has(_m._route[0]): # what it had in mind a moment ago
+		_m._route.remove_at(0)
+	var next := _m._route[0]
+	var ground := _m._world.ground
+	var along := push.normalized()
+	var far := maxf((here - next).dot(along), 0.0)
+	var over := (next - here).dot(along.orthogonal())
+	var there := signf(over) if absf(over) > 0.3 else 1.0 # on the side where it wants to go anyway
+	var sides := [0.9, 1.4, 2.0, 2.8, 3.6, -0.9, -1.4, -2.0, -2.8, -3.6] if absf(over) > 0.3 else [0.9, -0.9, 1.4, -1.4, 2.0, -2.0, 2.8, -2.8, 3.6, -3.6]
+	for side: float in sides:
+		var off := along.orthogonal() * side * there
+		var to := here + off
+		var on := to - along * far
+		if ground.is_walkable(to) and ground.is_straight(here, to) and ground.is_straight(to, on) and not _pushes(to, along) and not _pushes(on, along) and not _pushes((to + on) * 0.5, along):
+			_beside = [on, to - along * minf(0.6, far)]
+			_m._route.insert(0, _beside[0])
+			_m._route.insert(0, _beside[1])
+			beside += 1
+			_stepped += 1
+			return 0.0
+	return push.length() + 0.9
+
+
+func _pushes(p: Vector2, along: Vector2) -> bool:
+	var push := _moving().push(Vector3(p.x, 0.0, p.y))
+	return Vector2(push.x, push.z).dot(along) > 0.1
 
 
 # --- For fun, and the first time ---------------------------------------------------------------

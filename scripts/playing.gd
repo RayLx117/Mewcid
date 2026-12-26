@@ -310,6 +310,12 @@ func next(m: CatMind, doing: String) -> void:
 	_ask(m)
 
 
+## The other one stands beside it and wants to play. When it's done with what it was doing, it looks up.
+func waits_for(m: CatMind) -> bool:
+	return is_on() and _phase == "going" and _with == m.whose and host != m and host._here().distance_to(m._here()) < 6.0 \
+			and m.feelings.now.energy > -0.75 and m.feelings.them.hurt < 0.5 and not m.architect.must_build()
+
+
 func _ask(m: CatMind) -> void:
 	var o := _world.other_of(m.whose)
 	var f := m.feelings
@@ -319,7 +325,7 @@ func _ask(m: CatMind) -> void:
 			m.doing = "game_go"
 			m._go(_world.ground.nearest_free(o._here() + (m._here() - o._here()).normalized() * 2.0))
 			return
-		if not (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing)) and not o.in_bed and _waits < 6: # in the middle of something. It sits down and waits
+		if not (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing)) and not o.in_bed and _waits < 10: # in the middle of something. It sits down and waits
 			_waits += 1
 			m._be("game_go", 4.0)
 			return

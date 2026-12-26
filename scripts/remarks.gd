@@ -121,7 +121,7 @@ func _you_spoke_of(name: String) -> bool:
 ## Something happened. facts: what the words for it need, {"x": "a lamp"}. It stays worth a word for that many seconds.
 func saw(what: String, facts := {}, lasts := 5.0) -> void:
 	_open()
-	if not _all.has(what) or _now() - float(said_of.get(what, -1e6)) < _all[what].wait * maxf(_m.pace, 1.0):
+	if not _all.has(what) or _now() - float(said_of.get(what, -1e6)) < _all[what].wait * (1.0 + 0.3 * mini(ignored, 8)) * maxf(_m.pace, 1.0): # nobody answered: less often
 		return
 	for m in _moments:
 		if m.what == what:
