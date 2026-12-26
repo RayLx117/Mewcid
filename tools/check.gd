@@ -3351,7 +3351,7 @@ func _check_learning_the_web(number: int) -> void:
 		if knows:
 			never = mind.nose.left_alone(world.days.today, 99).size()
 	StandInBrowser.wild = false
-	_check(share[0][2] < 0.6 * (share[1][0] + share[1][1] + share[1][2]) / 3.0, "it learns the web by itself: %d, %d, then %d of 100 links it picked were for nothing (without a memory %d, %d, %d), %d places it leaves alone now, and %d of 150 times it drifted off to a video" % (share[0] + share[1] + [never, drifted]))
+	_check((share[0][1] + share[0][2]) / 2.0 < 0.6 * (share[1][0] + share[1][1] + share[1][2]) / 3.0, "it learns the web by itself: %d, %d, then %d of 100 links it picked were for nothing (without a memory %d, %d, %d), %d places it leaves alone now, and %d of 150 times it drifted off to a video" % (share[0] + share[1] + [never, drifted]))
 	main.queue_free()
 	await process_frame
 

@@ -280,7 +280,7 @@ static func bring(world: World, model: Dictionary, name: String, done: Callable,
 			done.call({})
 			return
 		var six := SoftThing.family_colors("bone", "tide").map(func(c: Color) -> String: return c.to_html(false))
-		var work := func() -> Dictionary: return ShapeReader.from_model(bytes, name, six) if fine.is_empty() else ShapeReader.fine(bytes, six, fine.long, fine.most)
+		var work := func() -> Dictionary: return ShapeReader.from_model(bytes, name, six, not (Services.pretend and VoxelPiece.skip_meshes)) if fine.is_empty() else ShapeReader.fine(bytes, six, fine.long, fine.most)
 		if Services.pretend:
 			done.call(work.call())
 		else:

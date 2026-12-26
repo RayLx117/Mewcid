@@ -3230,6 +3230,12 @@ func _walk(delta: float) -> void:
 		_velocity *= 0.2
 		gait.bumps()
 	_squeeze_past(delta)
+	var o := _world.other_of(whose)
+	if o and not o.in_bed and doing != "game" and absf(o.cat.level - cat.level) < 0.8:
+		var now := _here().distance_to(o._here())
+		if now < 0.6 and now < _flat(was).distance_to(o._here()): # no room to lean aside: then not another step that way
+			cat.position = Vector3(was.x, cat.position.y, was.z)
+			_velocity *= 0.5
 	_shoulder_past(delta)
 	cat.speed = _velocity.length()
 	_check_timer += delta

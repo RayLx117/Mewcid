@@ -16,6 +16,7 @@ var players: Array[String] = [] # "cat", "raccoon", "you"
 var score := {}
 var record := {}                # who -> {name: {"played", "won", "love"}}
 var played := 0
+var _owed := ""                # who wanted to play when the other one had no time
 var last := {}                  # how the last one ended, for the checks
 
 var wanted := {}                # the game you asked for
@@ -93,6 +94,10 @@ func hears(m: CatMind, said: String) -> Array:
 	if is_on() and players.has("you") and Game._match(ENOUGH).search(bare):
 		_with_you_last = {"card": card, "at": now}
 		_stop()
+		_owed = ""
+		for who in ["cat", "raccoon"]: # and none of them starts another one right away
+			if _mind(who):
+				_asked[who] = _mind(who).feelings.age
 		return ["okay! that was fun.|okay. good game!", "happy", false]
 	if is_on() and players.has(m.whose):
 		if players.has("you"):
@@ -205,6 +210,7 @@ func _agrees(m: CatMind, c: Dictionary) -> Array:
 	if c.play in ["copy", "toss"] and _partner(m) in ["", "you"]:
 		return ["we need one more for %s. let's play it when %s has time, too." % [c.name, "the raccoon" if m.whose == "cat" else "the cat"], "plain", false]
 	wanted = c
+	_owed = "" # you come first
 	if not m.deeds._can_now() and m.doing != "tap":
 		var then := "we race" if c.name.contains("rac") else "we play %s" % c.name
 		return ["yes! i'll just finish this, then %s.|okay! one moment, then %s." % [then, then], "happy", true]
@@ -226,11 +232,20 @@ func _you_are_there(m: CatMind, far: float) -> bool:
 
 
 func wish(m: CatMind, w: Dictionary) -> void:
-	if Game.known.is_empty() or is_on() or _world.away or m.feelings.age - _asked.get(m.whose, -1e6) < AGAIN or _partner(m) == "":
+	if Game.known.is_empty() or is_on() or _world.away or _partner(m) == "":
 		return
 	var f := m.feelings
-	var long := clampf((f.age - _asked.get(m.whose, 0.0)) / 1500.0, 0.0, 2.0)
+	var o := _world.other_of(m.whose)
+	# Last time one of them had no time for it. As soon as both do, they make up for it.
+	var now: bool = _owed != "" and o != null and Company.IDLE.has(o.doing) and not o.in_bed and f.age - float(_asked.get(m.whose, -1e6)) > 45.0
+	if not now and f.age - _asked.get(m.whose, -1e6) < AGAIN:
+		return
+	var long := clampf((f.age - _asked.get(m.whose, 0.0)) / 900.0, 0.0, 6.0) # the longer ago, the more it wants to
 	w.game = 4.5 * (0.8 + long) * maxf(0.35 + 0.5 * f.who.playful + 0.4 * f.now.joy + 0.3 * f.now.energy - 0.4 * maxf(f.now.company, 0.0), 0.0)
+	if now:
+		w.game = maxf(w.game, 20.0) * 2.0
+	elif o and not Company.IDLE.has(o.doing) and not Company.BUSY.has(o.doing): # it sees that the other one is in the middle of something
+		w.game *= 0.6
 
 
 func start(m: CatMind) -> bool:
@@ -252,6 +267,11 @@ func start(m: CatMind) -> bool:
 	_waits = 0
 	players = [m.whose]
 	_phase = "going"
+	if with != "you": # it sees somebody coming, and waits a moment
+		var o := _mind(with)
+		if o.doing in ["rest", "wander"]:
+			o._walking = false
+			o._be("rest", clampf(m._here().distance_to(o._here()) / 0.9, 4.0, 20.0))
 	m.doing = "game_go"
 	m._go(_world.ground.nearest_free(_at(with) + (m._here() - _at(with)).normalized() * 2.0))
 	return true
@@ -304,7 +324,8 @@ func _ask(m: CatMind) -> void:
 			m._be("game_go", 4.0)
 			return
 	if not _yours:
-		f.say("do you want to play?|let's play!", "happy", 0.86)
+		f.say("do you want to play?|let's play!" if _owed == "" else ("do you have time to play now?|now we can play!" if _owed == m.whose else "you wanted to play, right?|okay, let's play now!"), "happy", 0.86)
+		_owed = ""
 	m._be("game", 60.0)
 	if o and o._here().distance_to(m._here()) < (12.0 if _yours else 4.5) and not o.in_bed and (Company.IDLE.has(o.doing) or Company.BUSY.has(o.doing) and 0.45 + o.feelings.them.liking + 0.4 * o.feelings.who.playful - 0.8 * o.feelings.them.hurt > m._rng.randf()):
 		o._walking = false
@@ -314,6 +335,7 @@ func _ask(m: CatMind) -> void:
 		players.append("you")
 	if players.size() < 2:
 		_asked[m.whose] = f.age - AGAIN + 180.0 # soon again
+		_owed = m.whose
 		f.feel("nobody wanted to play", {"company": -0.08, "calm": -0.05}, "I wanted to play %s. Nobody had time. I'll ask again later." % card.name if m.senses.ready_for("nobody plays", 1500.0) else "")
 		_stop()
 		return
@@ -753,6 +775,7 @@ func _say(who: String, words: String) -> void:
 # --- The end -----------------------------------------------------------------------------------
 
 func _finish() -> void:
+	_owed = ""
 	var best := players[0]
 	var most := -1
 	var even := false

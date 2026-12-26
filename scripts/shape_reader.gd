@@ -1135,7 +1135,7 @@ static func _fill_inside(cells: Dictionary) -> void:
 static func from_picture(picture: Image, name: String) -> Dictionary:
 	var sums := _blown_up(picture, 46, WIDE, TALL, 7.0)
 	var out := _finished(sums, name, []) if not sums.is_empty() else {}
-	if not out.is_empty():
+	if not out.is_empty() and not (Services.pretend and VoxelPiece.skip_meshes): # in a check nobody sees it
 		var k := FineSkin.TIMES
 		var small := _blown_up(picture, 46 * k, WIDE * k, TALL * k, 7.0 * k, true)
 		if not small.is_empty():
