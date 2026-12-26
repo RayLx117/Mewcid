@@ -155,8 +155,12 @@ static func told(look: Dictionary) -> Array:
 
 
 ## The one thing about you that stands out most, for "your ...": "red cape". "" if you look like anybody.
-static func stands_out(look: Dictionary, rng: RandomNumberGenerator) -> String:
+## like: whoever looks. What you have of them comes first.
+static func stands_out(look: Dictionary, rng: RandomNumberGenerator, like := "") -> String:
 	var all := told(look).map(func(n: String) -> String: return n.trim_suffix(" on your head").to_lower()).filter(func(n: String) -> bool: return n.length() < 30)
+	var own := all.filter(func(n: String) -> bool: return n.begins_with(like + " ") if like != "" else false)
+	if not own.is_empty():
+		return own[0]
 	return all[rng.randi() % mini(all.size(), 3)] if not all.is_empty() else ""
 
 
@@ -166,7 +170,7 @@ static func read(words: String, now: Dictionary, rng: RandomNumberGenerator) -> 
 	var low := " " + RegEx.create_from_string("[^a-z' -]").sub(words.to_lower(), " ", true).replace("-", " ") + " "
 	var hits := []
 	for who: String in WHOLE:
-		if low.contains(" %s " % who):
+		if RegEx.create_from_string(" %s (?!ears|tail|head|hat|eyes|nose|mask|wings|horns|feet|paws|shoes|print|shirt)" % who).search(low): # "cat ears" are only ears
 			for slot: String in WHOLE[who]:
 				var w: Array = WHOLE[who][slot]
 				look.parts[slot].kind = w[0]
@@ -178,9 +182,16 @@ static func read(words: String, now: Dictionary, rng: RandomNumberGenerator) -> 
 						look.parts[slot].colors = look.parts.skin.colors.duplicate()
 			hits.append(who)
 	for slot: String in SAYS:
-		for word: String in SAYS[slot]:
-			if low.contains(" %s " % word):
+		var ways: Array = SAYS[slot].keys()
+		ways.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+		var had := ""
+		for word: String in ways: # "cat ears" before "ears"
+			if low.contains(" %s " % word) and not (" %s " % had).contains(" %s " % word):
+				had = word
 				var kind: String = SAYS[slot][word]
+				for k: String in KINDS[slot]: # "bunny ears"
+					if kind == "" and low.contains(" %s %s " % [k, word]):
+						kind = k
 				look.parts[slot].kind = kind if kind != "" else KINDS[slot][1 + rng.randi() % (KINDS[slot].size() - 2)]
 				hits.append(word)
 	# A color belongs to what comes right after it, or to all of you.

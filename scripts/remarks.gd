@@ -409,12 +409,12 @@ func _watch_you(delta: float, you: Node3D, there: Vector2, here: bool) -> void:
 		saw("you follow")
 	var body: Variant = you.get("body")
 	if body is PlayerBody and _m.senses.distance < 7.0 and _m.senses.sees:
-		var what := Looks.stands_out(body.look, _m._rng)
+		var what := Looks.stands_out(body.look, _m._rng, _m.whose)
 		var key := "look %d" % hash([body.look.parts, body.look.form])
 		if what != "" and not said_of.has(key): # each of your looks is new to it once
 			var before := said_of.keys().any(func(k: String) -> bool: return k.begins_with("look "))
 			said_of[key] = _now()
-			saw("you look new" if before else "you look special", {"x": what}, 40.0)
+			saw("you look like me" if what.begins_with(_m.whose + " ") else ("you look new" if before else "you look special"), {"x": what}, 40.0)
 	var toward := (_m._here() - there).normalized()
 	if _long("stare", _m.senses.distance < 3.5 and speed < 0.2 and -Vector2(you.global_basis.z.x, you.global_basis.z.z).normalized().dot(toward) > 0.97, delta) > 14.0:
 		_for.stare = 0.0

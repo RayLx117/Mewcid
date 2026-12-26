@@ -4285,6 +4285,8 @@ func _check_mirror(number: int) -> void:
 	_check(var_to_str(Looks.checked({"parts": {"head": {"kind": "gone", "colors": ["zz"], "size": "big"}}, "form": 4})) == var_to_str(Looks.plain()), "a broken look is a plain one")
 	var said := Looks.read("a green robot with a red cape", Looks.plain(), rng)
 	_check(said.hits.size() >= 2 and said.look.parts.back.kind == "cape" and Color(said.look.parts.back.colors[0]).r > Color(said.look.parts.back.colors[0]).g and Color(said.look.parts.skin.colors[0]).g > Color(said.look.parts.skin.colors[0]).r, "\"a green robot with a red cape\" is that: %s" % [Looks.told(said.look)])
+	var ears: Dictionary = Looks.read("a wizard with cat ears", Looks.plain(), rng).look
+	_check(ears.parts.ears.kind == "cat" and ears.parts.tail.kind == "none" and ears.parts.hat.kind == "wizard" and Looks.stands_out(ears, rng, "cat") == "cat ears", "\"cat ears\" are only ears: %s" % [Looks.told(ears)])
 	_check(Looks.read("hmm", Looks.plain(), rng).hits.is_empty(), "\"hmm\" is nobody", true)
 
 	seed(number)
@@ -4385,8 +4387,8 @@ func _check_mirror(number: int) -> void:
 	it.senses.distance = 3.0
 	var at := Vector2(player.position.x, player.position.z)
 	it.remarks._watch_you(0.1, player, at, true)
-	var saw: Array = it.remarks._moments.filter(func(m: Dictionary) -> bool: return m.what == "you look special")
-	_check(saw.size() == 1 and it.remarks.line_for("you look special", saw[0].facts) != "", "and say something by themselves: %s" % (it.remarks.line_for("you look special", saw[0].facts) if not saw.is_empty() else "nothing"))
+	var saw: Array = it.remarks._moments.filter(func(m: Dictionary) -> bool: return m.what in ["you look special", "you look like me"])
+	_check(saw.size() == 1 and it.remarks.line_for(saw[0].what, saw[0].facts) != "", "and say something by themselves: %s" % (it.remarks.line_for(saw[0].what, saw[0].facts) if not saw.is_empty() else "nothing"))
 	player.body.turn_into(Looks.read("a purple dragon", Looks.plain(), rng).look)
 	it.remarks._watch_you(0.1, player, at, true)
 	_check(it.remarks._moments.any(func(m: Dictionary) -> bool: return m.what == "you look new"), "when you are somebody else, that's new")
