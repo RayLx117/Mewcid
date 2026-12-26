@@ -43,9 +43,9 @@ func _init(desk: Desktop, world: World) -> void:
 		x += 160.0
 	said = SoftUi.label(self, 20, 0.75)
 	said.position = Vector2(x + 10, 70)
+	said.clip_text = true
 	said.size = Vector2(size.x - x - 30, 26)
 	said.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	said.clip_text = true
 	_folders = _scrolls(Rect2(20, 116, 236, size.y - 132), VBoxContainer.new())
 	_folders.add_theme_constant_override("separation", 6)
 	var right := _scrolls(Rect2(272, 116, size.x - 288, size.y - 132), VBoxContainer.new())
@@ -150,15 +150,15 @@ func _put(card: Dictionary) -> void:
 	var name := SoftUi.label(bed, 20)
 	name.text = card.name
 	name.position = Vector2(8, PICTURE.y + 8)
+	name.clip_text = true
 	name.size = Vector2(PICTURE.x - 4, 24)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	name.clip_text = true
 	var how := SoftUi.label(bed, 16, 0.55)
 	how.text = card.state
 	how.position = Vector2(8, PICTURE.y + 34)
+	how.clip_text = true
 	how.size = Vector2(PICTURE.x - 4, 22)
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	how.clip_text = true
 	var low := PICTURE.y + 62.0
 	var gone: Button = _desk._button(bed, "delete", Rect2(PICTURE.x * 0.5 + 10, low, PICTURE.x * 0.5 - 4, 34), func() -> void: pass)
 	gone.pressed.connect(func() -> void: _twice(card.key, gone, func() -> void:

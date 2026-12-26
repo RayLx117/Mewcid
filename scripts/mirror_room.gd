@@ -275,8 +275,8 @@ func _tile(name: String, of: Dictionary, what: String, then: Callable, here: boo
 	var l := SoftUi.label(b, 20, 0.85)
 	l.text = CALLED.get(name, name)
 	l.position = Vector2(2, 85)
-	l.size = Vector2(TILE.x - 4, 24)
 	l.clip_text = true
+	l.size = Vector2(TILE.x - 4, 24)
 	b.set_meta("name", name)
 	b.set_meta("shot", shot)
 	b.set_meta("label", l)

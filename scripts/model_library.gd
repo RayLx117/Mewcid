@@ -68,9 +68,9 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 	add_child(bed)
 	_says = SoftUi.label(self, 20, 0.9)
 	_says.position = Vector2(20, 18)
+	_says.clip_text = true
 	_says.size = Vector2(wide.x - 420, 30)
 	_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_says.clip_text = true
 	_wide = wide
 	_row = HFlowContainer.new()
 	_row.position = Vector2(16, 56)
@@ -326,9 +326,9 @@ func _add(p: Dictionary) -> void:
 		var l := SoftUi.label(card, 20, row[2])
 		l.text = row[0]
 		l.position = Vector2(8, row[1])
+		l.clip_text = true
 		l.size = Vector2(CARD.x - 16, 24)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.clip_text = true
 
 
 # --- What they look like --------------------------------------------------------------------------
