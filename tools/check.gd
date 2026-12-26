@@ -190,6 +190,7 @@ func _free_seat(main: Node) -> void:
 	var there: CatMind = main.world.whoever_is_at(0)
 	if there:
 		there._stand_still()
+		there._leave_desk()
 		there._rest()
 
 
@@ -4446,6 +4447,16 @@ func _check_manager(number: int) -> void:
 		var item := {"id": 910000 + i, "type": "piece", "recipe": StarterDesigns.varied(rng, []), "seed": i, "care": 1.0, "fondness": 0.5, "placed": 1, "podium": 0.0, "turn": 0, "at": [0.0, 0.0], "part": -1, "colors": ["c4a050", "70a0c0", "c07090", "80b070", "9070c0", "d0d0c0", "505868", "c08050"]}
 		var spot := world.room_for(item, Vector2(14.0 + i * 6.0, 14.0))
 		world.settle_in(item, spot, 0)
+	# Called away in the middle of it: the page isn't its any more.
+	_free_seat(main)
+	it._walking = false
+	it._seat = 0
+	it._start_at_the_keys()
+	var had := world.web.at_side(0) != null
+	it._be("ponder", 8.0)
+	for i in 20:
+		it.tick(CatMind.STEP)
+	_check(had and world.web.at_side(0) == null, "called away from the keys, it doesn't keep the computer")
 	var web := world.web.at_side(0)
 	_free_seat(main)
 	main.get_node("Journal").sit_down(0)
@@ -4487,6 +4498,8 @@ func _check_manager(number: int) -> void:
 		_check(int(wish.get("change", -1)) == int(house.id) and wish.words.contains("blue walls"), "he found out what you mean: %s" % wish.words)
 		var old := JSON.stringify(house.plan)
 		_live(world, it, func() -> bool: return house.phase == "done" and JSON.stringify(house.plan) != old, 2400.0)
+		if JSON.stringify(house.plan) == old:
+			print("      he %s, %s, %d to do, unfinished %s" % [he.doing, house.phase, world.buildings.requests.size(), world.buildings.unfinished().size()])
 		_check(JSON.stringify(house.plan) != old, "and it is another house now")
 		var part := int(house.part)
 		BuildManager.take_building(world, house)

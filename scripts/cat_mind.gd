@@ -377,6 +377,8 @@ func tick(delta: float) -> void:
 			call_out("trill", 0.8)
 			looks_at_you = 4.0
 		_answers_you()
+		if _desk and not doing in ["tap", "tap_down"]: # something called it away from the keys. The page is free again
+			_leave_desk()
 		if feelings.now.safety < -0.3 and doing in ["rest", "wander", "ponder", "revisit", "revisit_go"]: # something is wrong. It wants to be where you are
 			_get_away()
 	var cell := Vector2i((_here() / Ground.CELL).round())
