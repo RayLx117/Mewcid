@@ -64,6 +64,11 @@ No more "how big is a real christmas". One dead link shouldn't end a visit. AD l
 The second time it must be another film. In `log.txt` look for "The tab stays open for later" and "went back to the tab": does the film go on where it stopped? Do they close tabs with the x, and do they hit it?
 In the window: Ctrl+T, Ctrl+W, Ctrl+Tab, the middle mouse button on a link, and right-click, "open it in a new tab". Tell the cat "you should watch videos by ..." and look into its app, Channels.
 
+**3i. The big update.** *Who you are:* menu, Worlds, a new world, Next. Choose something in every group, roll a few times, say "a purple dragon with a top hat", then search online for a head
+and for a hat. How long until the pictures in the list are there, and does turning stay smooth? Create the world: do you look like that (F5, and in the floor), and do they say something about it?
+*Real pages:* does the skip button of an ad on YouTube get pressed, and how long after it shows? *Printer:* search "dragon", look at which places answer, take one from each, move the slider for how fine.
+Then the Buildings tab: walk through the door of a printed house. *Raccoon:* answer his first question with something odd ("like that clown movie") and later say "redo the starting area, make it a jungle".
+
 **4. Buildings.** `todo.txt`: `build: colosseum`, `build: sagrada familia`, `build: pagoda`, `build: guggenheim museum`, `build: taj mahal`.
 Nobody told him anything about these. Compare `built_*.jpg` with the real one: is the main idea of it there, and does it look well put together?
 

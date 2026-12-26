@@ -30,7 +30,7 @@ varying vec3 paint_pos;
 varying vec3 world_normal;
 varying float view_dist;
 varying vec3 spot_seen;
-varying vec3 cube_color;
+varying vec4 cube_color; // how it's seen is in the fourth: 1 a thing, 0.94 a piece of somebody, 0.69 wanders, 0.44 glows, 0.19 goes through every color
 varying vec3 metres_pos;
 
 void vertex() {
@@ -40,7 +40,7 @@ void vertex() {
 	spot_seen = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	paint_pos = (to_paint * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	cube_color = COLOR.rgb;
+	cube_color = COLOR;
 	metres_pos = VERTEX;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
@@ -56,8 +56,21 @@ vec3 drift(vec3 c, float id, float along) {
 // Cubes keep their own colour; whole patches of them drift together.
 vec3 paint_cubes() {
 	vec3 patch_id = floor(metres_pos / 0.37 + seed);
-	vec3 col = drift(cube_color, seed + hash12(patch_id.xy + patch_id.z * 7.0) * 40.0, 0.0);
+	vec3 col = drift(cube_color.rgb, seed + hash12(patch_id.xy + patch_id.z * 7.0) * 40.0, 0.0);
 	float tone = sin(shift_time * 0.3 + hash12(patch_id.zy + patch_id.x * 5.0) * TAU);
+	if (cube_color.a < 0.97 && cube_color.a > 0.87) { // somebody, not a thing: a face stays a face
+		col = mix(cube_color.rgb, col, 0.22);
+	} else if (cube_color.a < 0.87) {
+		if (cube_color.a > 0.62) {
+			col = turn_hue(cube_color.rgb, 0.75 * sin(shift_time * 0.6 + metres_pos.y * 7.0 + metres_pos.x * 3.0));
+		} else if (cube_color.a > 0.37) {
+			col = mix(cube_color.rgb * 1.25, vec3(1.0), 0.22 + 0.16 * sin(shift_time * 1.3));
+		} else {
+			float bright = max(max(cube_color.r, cube_color.g), cube_color.b);
+			float a = shift_time * 0.5 + metres_pos.y * 5.0 + metres_pos.x * 2.0;
+			col = bright * (0.62 + 0.38 * cos(a + vec3(0.0, 2.094, 4.189)));
+		}
+	}
 	return col * (1.0 + tone * 0.06);
 }
 

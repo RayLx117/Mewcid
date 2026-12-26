@@ -710,7 +710,7 @@ Where new ideas wait, in the order the build steps need them. Nothing here is fo
    fountains, columns, needles, arches, and now and then something that is only how he feels. The ideas come out of random drawers about architecture and sculpture (`WORKS`, `TRADE` in
    `architect.gd`), what the page says decides the form, the height and the material. Requests come first. "Build me a huge golden statue of an owl", later "make it smaller, in marble".
 
-**Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F5 takes you out of your body. The camera follows
+**Only a camera** (your idea of December 22; built, see `scripts/watching.gd`): F2 (it was F5 at first) takes you out of your body. The camera follows
 the cat or the raccoon, looks for the side from which you see both it and what it is busy with, and moves only when something is in
 the way or the view gets much better. Whatever is between it and the camera fades
 away, in a wide cone that starts right before it (not in the free one, not through its eyes, and never while you are yourself). The mouse and the wheel are yours; four seconds after you let go it takes over again. 1 to 5:
@@ -893,6 +893,20 @@ and hiding things, racing, a drawing half each, being awake at night)
 - *Later:* floors and stairs inside real buildings; the raccoon uses real outlines for his own ideas; a whole street from a map; standing in front of a finished one with a photo of the real one beside it;
   blueprints other people share as a source; mixing two sources (the outline of one, the look of another)
 - *Built:* what they say shows in front of everything, also through walls
+
+**The big update** (your messages of December 25, all of them built)
+- *Who you are* (`mirror_room.gd`, `looks.gd`, `cut_out.gd`, `figure.gd`): a room of its own while a new world is made, and later under *Your look* in the menu. Every piece of you has shapes
+  to choose from, two colors, a sheen (still, wanders, glows, rainbow), a size and a place. Head, hair, hat, glasses, neck, shoes, tail and back can also be a 3D model from the internet, cut
+  into cubes. Or you say it: "a green robot with a red cape". The animals notice how you look, and answer when you ask. F5 shows you from outside, F2 is the camera.
+  *Still to decide with you:* what the player really is in this world, and what it should be able to do that nobody else can
+- *Models:* thirteen places are searched at once, and links to twelve more. You choose how fine a model is cut while you look at it. A tab for buildings; those with rooms inside can be walked into
+- *Statues* of every size are cut into very fine blocks. The printer has two new sizes, gigantic and gargantuan
+- *Starting area:* the raccoon asks you first, then builds it by its theme: smooth ground without gaps (except stone), things at the outer edge, straight roads unless the theme wants curves,
+  moving sidewalks in one direction each, colored lights if you ask for them. "Redo the starting area" works by talking; the search engine's AI explains what you mean if he doesn't know
+- *Every building* has a road or path to its door, in its own theme, with a fitting piece in the corners
+- *Builds*, an app on the computer: everything he and the cat made, with pictures, folders, delete and change
+- *Nobody shares a model of it:* pictures on canvases of different sizes, and signs in front that say what this place is about
+- *Later:* upper floors in walk-in houses; poses and gestures for you; clothes the cat makes for you; the look of a character as something to share
 
 **Tabs and favorite channels** (same day)
 - *Built:* tabs in the browser (`tabs.gd`, `tab_strip.gd`). You, the cat and the raccoon each have their own, also after a reload. A tab is only a note (page, how far down, how far

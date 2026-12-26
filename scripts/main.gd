@@ -42,6 +42,7 @@ var chat: Chat
 var e_box: EBox
 var asking: Asking
 var watching: Watching
+var third: ThirdView
 var updates := Updates.new()
 
 var _time := 0.0
@@ -113,6 +114,9 @@ func _ready() -> void:
 	watching = Watching.new()
 	watching.name = "Watching"
 	add_child(watching)
+	third = ThirdView.new()
+	third.name = "Third"
+	add_child(third)
 	_remember_settings()
 	apply_settings()
 	set_filter(true)

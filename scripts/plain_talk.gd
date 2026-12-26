@@ -88,6 +88,10 @@ func likes(word: String) -> float:
 	return 0.25 + 0.75 * _own(one)
 
 
+## What you can wear, and where that is in your look.
+const YOURS := {"hat": "hat", "cap": "hat", "helmet": "hat", "crown": "hat", "hair": "hair", "glasses": "glasses", "shoes": "shoes", "boots": "shoes", "shirt": "top", "clothes": "top", "dress": "top", "pants": "legs", "trousers": "legs", "cape": "back", "wings": "back", "backpack": "back", "tail": "tail", "ears": "ears", "head": "head", "beard": "beard", "eyes": "eyes", "gloves": "hands", "necklace": "neck", "scarf": "neck", "face": "eyes"}
+
+
 func _row(says: String, tone := "plain", wants := "", because := "") -> Dictionary:
 	asked = wants
 	_why = because
@@ -210,12 +214,36 @@ func _named(name: String) -> Dictionary:
 	return _row("%s! that's a good name%s. how old is %s?|%s. i like it. how old is %s?" % [name, " for " + Cards.a(word) if word != "" and Takes.sort_of(word) != "relative" else "", he, name, he], "happy", "old")
 
 
+## "How do I look?", "do you like my hat?" It looks at you first.
+func _your_look(said: String) -> Dictionary:
+	var asks_look := _re("^(?:so )?(?:how|what) do i look(?: like)?(?: to you| today| now)?$|^what am i(?: wearing)?$|^(?:do|did) (?:you|u) (?:like|notice|see) (?:how i look|my (?:new )?(?:look|outfit|style|clothes|character))$|^do i look (?:good|nice|cool|okay|ok|funny|weird|cute|pretty|scary)$").search(said)
+	var one := _re("^(?:(?:do|did) (?:you|u) (?:like|see|notice) my|how(?:'s| is) my|what do you think (?:of|about) my) (?:new )?([a-z ]*?)(%s)$" % "|".join(PackedStringArray(YOURS.keys()))).search(said)
+	var you: Variant = _m._world.player
+	if asks_look == null and one == null or not you is Player:
+		return {}
+	var look: Dictionary = you.body.look
+	if one:
+		var slot: String = YOURS[one.get_string(2)]
+		if look.parts[slot].kind in ["none", "bald"]:
+			return _row("what %s? you don't have one!|haha, there is no %s." .replace("%s", one.get_string(2)) if slot != "hair" else "you don't have any hair!|haha, what hair?", "happy")
+		var color := Showing.color_name(Color(look.parts[slot].colors[0])) if look.parts[slot].kind != "model" and look.parts[slot].fx < 1.0 else ""
+		return _row(("yes! %s is a good color for it.|i do! i like the %s." % [color, color] if color != "" else "yes! where did you find that?|i do! nobody else has that.") + "|yes, it looks great on you!", "happy")
+	var all := Looks.told(look)
+	if all.is_empty():
+		return _row("you look nice! like a friend.|normal! two eyes, one nose. i like it.|good! maybe you need a hat, though.", "happy")
+	var says := all.slice(0, 2).map(func(n: String) -> String: return n.to_lower())
+	return _row("really cool! i like your %s.|you look great! nice %s.|funny, but in a good way! especially your %s.|like nobody else! i like your %s.".replace("%s", " and your ".join(PackedStringArray(says))), "happy")
+
+
 # --- You want to know something about it ----------------------------------------------------------------------
 
 func _about_me(said: String) -> Dictionary:
 	var f := _f()
 	if _re("^(?:why )?do you (?:really |even |still )?(?:want|love|like) me\\b.*(?:why|because)$").search(said):
 		return {}
+	var looks := _your_look(said)
+	if not looks.is_empty():
+		return looks
 	var why_like := _re("^(?:so |but )*why do you (?:even |always |really )?(?:like|love|enjoy) (?!me\\b|it\\b|that\\b)(?:the |a |an |to )?([a-z][a-z' -]{2,28}?)(?: so much| that much| a lot)?$").search(said)
 	if why_like:
 		return _row("because it's fun! and there's always something new.|it makes me happy. what do you like doing?|i don't know, i always did. why, don't you?", "happy")

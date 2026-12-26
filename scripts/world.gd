@@ -159,6 +159,8 @@ func setup(the_player: Node3D, the_cat: MewCat, the_mind: CatMind) -> void:
 		entered = not next.is_empty() or not Menu.first
 		called = next.get("called", "")
 		strain.most = next.get("most", 0)
+		if not next.get("look", {}).is_empty() and player is Player: # who you decided to be, see mirror_room.gd
+			player.body.turn_into(Looks.checked(next.look))
 		next = {}
 		Cards.from_data(null)
 		Pastime.from_data(null)
@@ -974,8 +976,8 @@ func _write(data: Dictionary, older: bool) -> void:
 
 
 ## A new one. The one you were in stays in the list. most: at how many things they start to replace instead of add, 0 for no end.
-func start_over(name := "", most := 0) -> void:
-	next = {"called": name, "most": most}
+func start_over(name := "", most := 0, look := {}) -> void:
+	next = {"called": name, "most": most, "look": look}
 	_put_aside()
 	get_tree().reload_current_scene()
 

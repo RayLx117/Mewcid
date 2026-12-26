@@ -201,6 +201,10 @@ func _open_window(title: String) -> void:
 
 
 func _button(to: Node, text: String, at: Rect2, does: Callable, big := 20) -> Button:
+	return button_on(to, text, at, does, big)
+
+
+static func button_on(to: Node, text: String, at: Rect2, does: Callable, big := 20) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE

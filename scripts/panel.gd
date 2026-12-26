@@ -24,7 +24,7 @@ const SLIDERS := [
 const KEYS := [
 	["W A S D", "walk"], ["Shift", "run"], ["Space", "jump"], ["E", "pick up, meet somebody, use"], ["Click", "place what you hold, if it's green"], ["E, held", "build what a blue plan shows"], ["R", "turn it"], ["Right click, held", "throw it"], ["1 to 5, wheel", "what is in your hand"], ["Enter", "talk"], ["creator, ...", "in the chat: ask for something new"],
 	["R, empty hand", "read about it"], ["T", "touch a thing"], ["G", "do with it what they learned"], ["B", "build with blocks, B again when done"], ["C", "draw, C again when done"], ["Click, wheel", "while you build or draw: put, color"], ["X", "take away something you made"],
-	["F5", "only a camera that follows them, and back"], ["F3", "what they feel"], ["F", "the plain models"], ["F11", "full screen"], ["Drop a file on the window", "a present"],
+	["F5", "see yourself: from behind, from the front, with your own eyes"], ["Ctrl, wheel", "how far behind"], ["F2", "only a camera that follows them, and back"], ["F3", "what they feel"], ["F", "the plain models"], ["F11", "full screen"], ["Drop a file on the window", "a present"],
 ]
 const SECTIONS := [["sound", "Sound"], ["picture", "Picture"], ["controls", "Controls"], ["animals", "The animals"], ["creator", "Link an AI"], ["game", "The game"]]
 const SIZES := [["Small", 80], ["Medium", 200], ["Large", 450], ["No end", 0]] # how many things belong in a world
@@ -42,6 +42,7 @@ static var arrives := false        # you chose another world, and it opens now
 var front := false                # before you walk in, and not only a menu in the middle of it
 var page := "first"
 
+var mirror: MirrorRoom             # while you choose what you look like
 var _sliders := {}
 var _pages := {}
 var _wakes: Array[Callable] = []  # brings what is shown up to date
@@ -227,6 +228,26 @@ func _quote_somebody() -> void:
 	t.tween_property(_quote, "modulate:a", 1.0, 0.9)
 
 
+## The room where you choose what you look like, in front of everything else. then gets what you chose.
+func who_are_you(now: Dictionary, finish: String, then: Callable) -> void:
+	if is_instance_valid(mirror):
+		return
+	mirror = MirrorRoom.new(now, finish)
+	offset = Vector2(0, 20000) # it's still open, only somewhere else
+	main.add_child(mirror)
+	var close := func() -> void:
+		var old := mirror
+		mirror = null
+		old.give_back()
+		main.remove_child(old)
+		old.queue_free()
+		offset = Vector2.ZERO
+	mirror.left.connect(close)
+	mirror.done.connect(func(look: Dictionary) -> void:
+		close.call()
+		then.call(look))
+
+
 # --- Pages ---------------------------------------------------------------------------------------
 
 func turn_to(to: String) -> void:
@@ -306,6 +327,10 @@ func _first_page() -> void:
 		else:
 			main.show_menu(false))
 	var worlds := _item(list, "Worlds", 40, func() -> void: turn_to("worlds"))
+	var you := _item(list, "Your look", 40, func() -> void:
+		who_are_you(main.player.body.worn(), "Done", func(look: Dictionary) -> void:
+			main.player.body.turn_into(look)
+			main.world.save(false)))
 	_item(list, "Settings", 40, func() -> void: turn_to("sound"))
 	var wishes := _item(list, "Wishes", 40, func() -> void: turn_to("creator"))
 	var out := _item(list, "Main menu", 40, func() -> void:
@@ -316,6 +341,7 @@ func _first_page() -> void:
 		on.text = "New world" if front and not main.world.entered else "Continue"
 		worlds.visible = front and (main.world.entered or _has_worlds())
 		out.visible = not front
+		you.visible = main.world.entered
 		leave.text = "Leave" if front else "Save and leave"
 		var open: int = (main.world.creator.waiting("waiting") + main.world.creator.waiting("heavy")).size()
 		wishes.visible = open > 0
@@ -555,23 +581,25 @@ func _new_page() -> void:
 	_link_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_link_box.add_theme_constant_override("separation", 12)
 	side.add_child(_link_box)
-	var make := Item.new("Create this world", 40)
+	var make := Item.new("Next: who are you?", 40)
 	make.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	make.position = Vector2(LEFT - Item.EDGE, -96)
 	make.pointed.connect(func() -> void: make.lit = true)
 	make.chosen.connect(func() -> void:
 		if main.world.creator.is_asking("hello"): # it's just saying hello
 			return
-		first = false
-		arrives = true
-		main.world.start_over(name.text.strip_edges(), most[0]))
+		var called := name.text.strip_edges()
+		who_are_you(Looks.last(), "Create this world", func(look: Dictionary) -> void:
+			first = false
+			arrives = true
+			main.world.start_over(called, most[0], look)))
 	room.add_child(make)
 	_wakes.append(func() -> void:
 		if page != "new":
 			return
 		if name.text == "" and not name.has_focus():
 			name.text = "World %d" % (World.earlier_ones().size() + (2 if main.world.entered else 1))
-		make.text = "One moment..." if main.world.creator.is_asking("hello") else "Create this world")
+		make.text = "One moment..." if main.world.creator.is_asking("hello") else "Next: who are you?")
 
 
 func _search_row(box: Node, text: String, key: String, names: Array) -> void:
@@ -905,7 +933,7 @@ func _tick(parent: Node, text: String, now: Callable, then: Callable, more := ""
 
 ## In front of the game nothing else hears the keys. The arrows go through the list, Esc one step back.
 func _input(event: InputEvent) -> void:
-	if not visible or not event is InputEventKey or not event.pressed:
+	if not visible or is_instance_valid(mirror) or not event is InputEventKey or not event.pressed:
 		return
 	var key: Key = event.physical_keycode
 	if key == KEY_F11 or get_viewport().gui_get_focus_owner() is LineEdit:

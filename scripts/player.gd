@@ -47,7 +47,23 @@ var _glide: Tween             # while they go somewhere else, or come back
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING # the ground is flat for now
-	_rest = camera.position
+	_rest.x = camera.position.x
+	_rest.z = camera.position.z
+	if _rest.y == 0.0:
+		_rest.y = camera.position.y
+	else: # your body was there first
+		camera.position.y = _rest.y
+
+
+## Where your eyes are, from what you look like.
+func stands_tall(high: float) -> void:
+	if camera == null: # nobody is here yet
+		_rest.y = high
+		return
+	if is_equal_approx(_rest.y, high):
+		return
+	camera.position.y += high - _rest.y
+	_rest.y = high
 
 
 ## Your eyes go close to something: a screen, a sheet of paper. to: global.
@@ -178,7 +194,7 @@ func _move_your_eyes(delta: float, stood: bool, before: float) -> void:
 
 ## Whatever the creator made different about you.
 func to_data() -> Dictionary:
-	return {"can": can.duplicate(), "colors": body.colors.duplicate(), "wears": body.wears.duplicate(true)}
+	return {"can": can.duplicate(), "colors": body.colors.duplicate(), "wears": body.wears.duplicate(true), "look": body.look.duplicate(true)}
 
 
 func from_data(d: Variant) -> void:
@@ -193,6 +209,8 @@ func from_data(d: Variant) -> void:
 	for one: Variant in d.wears if d.get("wears") is Array else []:
 		if PlayerBody.is_sound(one):
 			body.wears.append(one)
+	if d.get("look") is Dictionary:
+		body.look = Looks.checked(d.look)
 	body.build()
 
 

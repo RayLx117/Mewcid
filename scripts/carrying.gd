@@ -298,7 +298,7 @@ func _let_go() -> void:
 ## Where it lies in your hand.
 func _in_hand() -> Transform3D:
 	var palm: Transform3D = main.player.body.hand(1)
-	var eyes: Basis = main.player.camera.global_basis.orthonormalized()
+	var eyes: Basis = main.player.body.eyes().basis
 	var by := small(_held_item)
 	return Transform3D(eyes * Basis.from_euler(Vector3(0.12, 2.75, 0)) * Basis.from_scale(Vector3.ONE * by), palm.origin + eyes * Vector3(0.0, 0.028, -0.055))
 
@@ -748,7 +748,7 @@ func _move_hand(free: bool) -> void:
 		return
 	if not free and main.hands._pet:
 		return
-	var up := sin(body._walk * 2.0) * 0.006 * clampf(body.speed, 0.0, 3.0)
+	var up := sin(body.figure._walk * 2.0) * 0.006 * clampf(body.speed, 0.0, 3.0)
 	var back := clampf(_charge / FULL, 0.0, 1.0) if _charge > 0.2 else 0.0
 	var at := Vector3(0.27, -0.25 + up - 0.32 * (1.0 - smoothstep(0.0, 1.0, _in)), -0.5)
 	at += Vector3(0.06, 0.1, 0.26) * back
@@ -758,7 +758,7 @@ func _move_hand(free: bool) -> void:
 		var way: Vector3 = eyes.affine_inverse() * (_to_hand.from as Transform3D).origin
 		at = way.limit_length(1.0) + Vector3(0, 0.1, 0)
 		palm = Basis.from_euler(Vector3(-0.3, 0.1, 0.0))
-	body.reach(1, eyes * at, eyes.basis * palm, 0.45, 15.0)
+	body.reach(1, eyes * at, eyes.basis * palm, 0.45, 15.0, _throw <= 0.0 and _charge <= 0.2 and _to_hand.is_empty())
 
 
 func _show_places(delta: float) -> void:

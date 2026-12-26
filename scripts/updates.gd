@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 
 ## You aren't using the computer, building, typing, petting, riding or reading the menu, nothing is in the air, and nobody is writing an ability.
 func _is_free() -> bool:
-	return (not _main.player.seated or _main.watching.on) and not _main.hands.is_busy() and not _main.hands._field.visible and (not _main.panel.visible or _main.panel.front) and not _main.world.away and _main.world.creator._pid == 0 \
+	return (not _main.player.seated or _main.watching.on) and not _main.hands.is_busy() and not _main.hands._field.visible and (not _main.panel.visible or _main.panel.front) and not is_instance_valid(_main.panel.mirror) and not _main.world.away and _main.world.creator._pid == 0 \
 			and not _main.chat.is_open() and not _main.wheel.is_open() and _main.carrying.loose.is_empty() and _main.hands._pet == null and _main.world.abilities.run_of("you") == null and not _main.player.carried
 
 

@@ -10,6 +10,14 @@
 = why are you jumping?|haha, you jump a lot. can i, too?|careful!|what's up there?
 ~ why are you jumping?|haha, you jump a lot. can i, too?|careful!|what's up there?
 
+[you look special] 0.8 5 happy
+= i like your {x}!|ooh, your {x}! can i touch it?|your {x} looks nice.|is that your {x}? i want one, too.
+~ i like your {x}!|cool {x}!|nice {x}. where did you get that?|haha, your {x} is great.
+
+[you look new] 0.85 5 happy
+= you look different! i like your {x}.|ooh, is your {x} new?|wait, is that you? nice {x}!
+~ hey, you look different! nice {x}.|is your {x} new? it suits you!|whoa, i almost didn't know you. cool {x}!
+
 [you run] 0.45 700 happy
 = where are you going?|wow, you're fast!|wait for me!|are we racing?
 ~ where are you going?|wow, you're fast!|wait for me!|are we racing?

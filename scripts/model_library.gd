@@ -57,6 +57,7 @@ var _drawing := false
 var _view: CubeShot
 
 
+## desk: the one it is at, if it is at one.
 func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 	_desk = desk
 	_world = world
@@ -78,14 +79,17 @@ func _init(desk: Desktop, world: World, wide: Vector2) -> void:
 	_row.add_theme_constant_override("v_separation", 5)
 	add_child(_row)
 	for place: String in ["all"] + PLACES:
-		_chips[place] = desk._button(_row, place, Rect2(0, 0, 52, 36), func() -> void: show_only("" if place == "all" else place))
+		_chips[place] = Desktop.button_on(_row, place, Rect2(0, 0, 52, 36), func() -> void: show_only("" if place == "all" else place))
 		_chips[place].clip_text = false
 	_row.resized.connect(_make_way)
 	for which: String in ["objects", "buildings"]:
 		var at := wide.x - 390 + 142 * _tabs.size()
-		_tabs[which] = desk._button(self, which, Rect2(at, 12, 136, 38), func() -> void: show_kind(which == "buildings"))
-		desk._spots["search " + which] = _tabs[which]
-	desk._spots["back to the printer"] = desk._button(self, "back", Rect2(wide.x - 90, 12, 72, 38), func() -> void: left.emit())
+		_tabs[which] = Desktop.button_on(self, which, Rect2(at, 12, 136, 38), func() -> void: show_kind(which == "buildings"))
+		if desk:
+			desk._spots["search " + which] = _tabs[which]
+	var back := Desktop.button_on(self, "back", Rect2(wide.x - 90, 12, 72, 38), func() -> void: left.emit())
+	if desk:
+		desk._spots["back to the printer"] = back
 	_scroll = ScrollContainer.new()
 	_scroll.position = Vector2(16, 100)
 	_scroll.size = wide - Vector2(30, 108)
@@ -288,6 +292,14 @@ func _add(p: Dictionary) -> void:
 	var at := picks.size()
 	while p.get("rooms", false) and at > 0 and not picks[at - 1].has("special") and not picks[at - 1].get("rooms", false):
 		at -= 1
+	# Then those that are called like all of the word, not only a part of it: a "dinosaur head" before a "horse head".
+	if not buildings and not p.has("special"):
+		var asked := ModelShelf.words_of(word)
+		var has := ModelShelf.words_of(p.name)
+		p.fits = asked.filter(func(w: String) -> bool: return has.has(w) or has.any(func(o: String) -> bool: return w.length() > 3 and o.length() > 3 and (o.begins_with(w) or w.begins_with(o)))).size()
+		if asked.size() > 1:
+			while at > 0 and picks[at - 1].get("fits", 99) < p.fits:
+				at -= 1
 	picks.insert(at, p)
 	var card := Button.new()
 	card.focus_mode = Control.FOCUS_NONE

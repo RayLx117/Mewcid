@@ -1,7 +1,7 @@
 extends SceneTree
 ## Automatic checks that need no graphics. Prints FAIL lines and exits with 1 if any fail.
 ## godot --headless --path . --fixed-fps 30 --script tools/check.gd -- [things to make] [seed] [part]
-## part is "quick", "web", "tabs", "films", "surfs", "errands", "nose", "learns", "online", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "fine", "sizes", "belts", "walls", "begin", "city", "manager", "raised" or "saving"; without it everything runs. The parts can run side by side.
+## part is "quick", "web", "tabs", "films", "surfs", "errands", "nose", "learns", "online", "doors", "bare", "pastimes", "visions", "you", "lived", "life", "two", "order", "wishes", "hands", "talk", "says", "chats", "stacks", "inner", "builds", "megas", "split", "fine", "sizes", "belts", "walls", "begin", "city", "manager", "mirror", "raised" or "saving"; without it everything runs. The parts can run side by side.
 
 const FOLDER := "user://check_world"
 
@@ -90,6 +90,8 @@ func _run() -> void:
 		await _check_city(number)
 	if part in ["", "manager"]:
 		await _check_manager(number)
+	if part in ["", "mirror"]:
+		await _check_mirror(number)
 	if part in ["", "raised"]:
 		await _check_raised(number)
 	if part in ["", "visions"]:
@@ -1776,7 +1778,7 @@ func _check_watching(number: int) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var player: Player = main.player
 	var stood := player.position
-	press.call(KEY_F5)
+	press.call(KEY_F2)
 	_check(c.on and player.position.x > 4000.0 and not player.body.visible and main.get_viewport().get_camera_3d() == c._cam and main.backdrop.get_parent() == c._cam, "F5 makes you a camera")
 	world.save()
 	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(World.folder.path_join("world.json"))) if FileAccess.file_exists(World.folder.path_join("world.json")) else {}
@@ -1867,13 +1869,13 @@ func _check_watching(number: int) -> void:
 	press.call(KEY_LEFT)
 	_check(c.who == who, "and back", true)
 	_check(c.to_data().way == 0 and main.updates._is_free() == (world.creator._pid == 0 and main.carrying.loose.is_empty()), "a new version may come in while you watch", true)
-	press.call(KEY_F5)
+	press.call(KEY_F2)
 	for i in 12:
 		c._process(0.1)
 	_check(c._opened == 0.0, "and every wall is there again")
 	_check(not c.on and player.position.distance_to(stood) < 3.0 and not player.seated and player.body.visible and main.get_viewport().get_camera_3d() == player.camera and main.backdrop.get_parent() == player.camera and not world.watched_from.is_finite() and not world.you_were.is_finite(), "F5 again and you are back")
 	player.seated = true
-	press.call(KEY_F5)
+	press.call(KEY_F2)
 	_check(not c.on, "not from the computer", true)
 	player.seated = false
 	for junk: Variant in [null, 5, {}, {"who": 3, "way": 1.0}, {"who": "cat", "way": "x"}]:
@@ -3468,12 +3470,12 @@ func _check_front() -> void:
 	panel.open_front()
 	await _frames(3)
 	_check(panel.front and panel.visible and main.watching.on and main.watching.aside > 0.0, "the way in is a look at one of them")
-	_key(KEY_F5, true)
+	_key(KEY_F2, true)
 	_key(KEY_H, true)
 	_key(KEY_ESCAPE, true)
 	await _frames(3)
 	_check(panel.visible and panel.front and main.watching.on, "no key of the game works there")
-	for k: Key in [KEY_F5, KEY_H, KEY_ESCAPE]:
+	for k: Key in [KEY_F2, KEY_H, KEY_ESCAPE]:
 		_key(k, false)
 	for name: String in panel._pages:
 		panel.turn_to(name)
@@ -4246,6 +4248,154 @@ func _check_city(number: int) -> void:
 
 
 ## The app with everything that was built: folders, pictures, taking away, making different.
+## Who you are: pieces, colors, your own words, something from the internet, and what the others say about it.
+func _check_mirror(number: int) -> void:
+	Looks.kept = "user://check_me_%d.json" % number
+	MirrorRoom.keeps = "user://check_looks_%d.json" % number
+	for file: String in [Looks.kept, MirrorRoom.keeps]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(file)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = number
+	var empty := []
+	var most := 0
+	for slot: String in Looks.KINDS:
+		for kind: String in Looks.KINDS[slot]:
+			if kind in ["none", "model", "bald", "bare"]:
+				continue
+			var one := Looks.plain()
+			one.parts[slot].kind = kind
+			if slot == "print":
+				one.parts.top.kind = "t-shirt"
+			var cubes := 0
+			for p: Dictionary in CutOut.pieces(slot, one):
+				cubes += p.cells.size()
+			most = maxi(most, cubes)
+			if cubes < 2:
+				empty.append("%s %s" % [slot, kind])
+	_check(empty.is_empty() and most < 60000, "every piece you can choose has a shape %s" % [empty])
+	var same := {}
+	for i in 60:
+		var one := Looks.rolled(rng)
+		same[var_to_str(one)] = true
+		if var_to_str(Looks.checked(JSON.parse_string(JSON.stringify(one)))) != var_to_str(one):
+			_check(false, "a look comes back from a file as it was")
+			break
+	_check(same.size() == 60, "sixty surprises are sixty different people", true)
+	_check(var_to_str(Looks.checked({"parts": {"head": {"kind": "gone", "colors": ["zz"], "size": "big"}}, "form": 4})) == var_to_str(Looks.plain()), "a broken look is a plain one")
+	var said := Looks.read("a green robot with a red cape", Looks.plain(), rng)
+	_check(said.hits.size() >= 2 and said.look.parts.back.kind == "cape" and Color(said.look.parts.back.colors[0]).r > Color(said.look.parts.back.colors[0]).g and Color(said.look.parts.skin.colors[0]).g > Color(said.look.parts.skin.colors[0]).r, "\"a green robot with a red cape\" is that: %s" % [Looks.told(said.look)])
+	_check(Looks.read("hmm", Looks.plain(), rng).hits.is_empty(), "\"hmm\" is nobody", true)
+
+	seed(number)
+	World.folder = "user://check_mirror_%d" % number
+	var main := _open_world()
+	await _frames(3)
+	main.show_menu(true)
+	var got := []
+	main.panel.who_are_you({}, "Done", func(l: Dictionary) -> void: got.append(l))
+	var room: MirrorRoom = main.panel.mirror
+	await _frames(2)
+	_check(room._cam.current and room.figure.m.tall > 1.0, "you stand in front of yourself")
+	for group: String in Looks.GROUPS:
+		for slot: String in Looks.GROUPS[group]:
+			room.go_to(group, slot)
+			if room._tools.get_child_count() < 2 or slot != "form" and room._tiles.get_child_count() < 3:
+				_check(false, "%s has something to choose" % slot)
+	room.look = Looks.plain()
+	room.go_to("Body", "skin")
+	room._remember()
+	room.paint(Color("3f8fe0"))
+	_check(room.look.parts.head.colors[0] == "3f8fe0" and room.look.parts.top.colors[0] != "3f8fe0", "the color of your skin is on your head and ears, too, but not on your shirt")
+	room.undo()
+	_check(var_to_str(room.look) == var_to_str(Looks.plain()), "and undo takes it back")
+	room.go_to("Hair", "hat")
+	room.choose("crown")
+	room._keep.hat = true
+	for i in 6:
+		room.roll()
+	_check(room.look.parts.hat.kind == "crown", "a piece you keep stays while everything else is rolled")
+	# Something from the internet on your head.
+	Services.pretended["file"] = func(_a: String) -> PackedByteArray: return pyramid()
+	room.go_to("Body", "head")
+	room.take({"name": "Little Pyramid", "file": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/x.stl", "credit": "somebody"})
+	var since := Time.get_ticks_msec()
+	while room.look.parts.head.kind != "model" and Time.get_ticks_msec() - since < 20000:
+		await process_frame
+	var worn := CutOut.pieces("head", room.look)
+	_check(room.look.parts.head.kind == "model" and worn.size() == 1 and worn[0].cells.size() > 100 and room.look.parts.eyes.kind == "none", "a model from the internet is your head after %.1f s: %d pieces, %d cubes, %s" % [(Time.get_ticks_msec() - since) / 1000.0, worn.size(), worn[0].cells.size() if not worn.is_empty() else 0, room._says.text])
+	_check(var_to_str(Looks.checked(JSON.parse_string(JSON.stringify(room.look)))) == var_to_str(room.look), "and it can be kept in a file", true)
+	room.save_it()
+	_check(MirrorRoom.saved().size() == 1 and var_to_str(MirrorRoom.saved()[0]) == var_to_str(room.look), "a look you saved is there again")
+	room.choose("soft")
+	_check(room.look.parts.eyes.kind != "none", "with a normal head you have eyes again", true)
+	room.say_it("a dinosaur head")
+	_check(room._library != null and room.slot == "head" and room._library.word == "dinosaur head", "what nobody here can make is looked for: %s" % (room._library.word if room._library else "nothing"))
+	_key(KEY_ESCAPE, true)
+	await _frames(2)
+	_check(is_instance_valid(main.panel.mirror) and room._library == null, "Esc closes the search first", true)
+	room.look = Looks.read("a wizard with cat ears", Looks.plain(), rng).look
+	room.finish()
+	await _frames(2)
+	_check(got.size() == 1 and main.panel.mirror == null and main.panel.visible and main.player.camera.current and var_to_str(Looks.last()) == var_to_str(got[0]), "then it's closed, and the next world knows what you chose")
+
+	# In a new world you are that one, and still are the next time.
+	await _close_world(main)
+	World.folder = "user://check_mirror_%d_new" % number
+	for file in DirAccess.get_files_at(World.folder):
+		DirAccess.remove_absolute(World.folder.path_join(file))
+	World.next = {"called": "Mirror", "most": 0, "look": got[0]}
+	main = _open_world()
+	await _frames(3)
+	_check(main.world.called == "Mirror" and var_to_str(main.player.body.look) == var_to_str(got[0]), "in the new world you look like that")
+	main.world.save()
+	await _close_world(main)
+	main = _open_world()
+	await _frames(3)
+	_check(var_to_str(main.player.body.look) == var_to_str(got[0]), "and the next time, too")
+
+	# From outside, and back.
+	main.show_menu(false)
+	var player: Player = main.player
+	_key(KEY_F5, true)
+	await _frames(4)
+	var cam := root.get_camera_3d()
+	_check(main.third.is_on() and cam != player.camera and cam.global_position.distance_to(player.global_position) < 5.0 and -cam.global_basis.z.dot(player.camera.global_basis.z) < -0.5, "F5 looks at you from behind")
+	_key(KEY_F5, false)
+	_key(KEY_F5, true)
+	await _frames(4)
+	_check(main.third.is_on() and root.get_camera_3d().global_basis.z.dot(player.camera.global_basis.z) < -0.5, "once more, from the front")
+	_key(KEY_F5, false)
+	_key(KEY_F5, true)
+	await _frames(4)
+	_check(not main.third.is_on() and player.camera.current, "and once more, out of your own eyes")
+	_key(KEY_F5, false)
+
+	# They see it, too.
+	var it: CatMind = main.mind
+	it.with_pictures = false
+	it.use_rng_seed(number)
+	var words := []
+	for ask: String in ["how do i look?", "do you like my hat?", "do you like my beard?", "what do you think of my ears"]:
+		words.append(it.plain.reply(ask).get("says", ""))
+	_check(words.all(func(w: String) -> bool: return w != "") and (words[0] as String).contains("hat") or (words[0] as String).contains("ears"), "asked how you look, they look: %s" % [words])
+	it.remarks._was.clear()
+	it.remarks.said_of.clear()
+	it.senses.sees = true
+	it.senses.distance = 3.0
+	var at := Vector2(player.position.x, player.position.z)
+	it.remarks._watch_you(0.1, player, at, true)
+	var saw: Array = it.remarks._moments.filter(func(m: Dictionary) -> bool: return m.what == "you look special")
+	_check(saw.size() == 1 and it.remarks.line_for("you look special", saw[0].facts) != "", "and say something by themselves: %s" % (it.remarks.line_for("you look special", saw[0].facts) if not saw.is_empty() else "nothing"))
+	player.body.turn_into(Looks.read("a purple dragon", Looks.plain(), rng).look)
+	it.remarks._watch_you(0.1, player, at, true)
+	_check(it.remarks._moments.any(func(m: Dictionary) -> bool: return m.what == "you look new"), "when you are somebody else, that's new")
+	it.remarks._moments.clear()
+	it.remarks._watch_you(0.1, player, at, true)
+	_check(not it.remarks._moments.any(func(m: Dictionary) -> bool: return str(m.what).begins_with("you look ") and m.what != "you look up"), "but only once", true)
+	await _close_world(main)
+
+
 func _check_manager(number: int) -> void:
 	for row: Array in [["redo the spawn area", true], ["i don't like the lobby", true], ["rebuild the starting area please", true], ["get rid of the main roads", true], ["who made the lobby?", false], ["i like the lobby", false], ["rebuild the library", false]]:
 		_check(CityLook.wants_it_new(row[0]) == row[1], "\"%s\" %s" % [row[0], "means all of it, new" if row[1] else "means something else"], true)

@@ -1,6 +1,6 @@
 class_name Watching
 extends CanvasLayer
-## F5: you aren't somebody who stands around any more, only a camera. It goes after one of the animals and keeps both
+## F2: you aren't somebody who stands around any more, only a camera. It goes after one of the animals and keeps both
 ## it and whatever it is busy with in the picture. Turn it and zoom it as you like; when you let go, it takes care of
 ## itself again. While you watch, you aren't there: they don't see you, and they do what they do when they're alone.
 
@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_child(_cam)
 	_badge = _row(self, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -26))
 	_says = SoftUi.label(_badge, 20)
-	_key(_badge, "F5", 52.0)
+	_key(_badge, "F2", 52.0)
 	_keys = VBoxContainer.new()
 	_keys.add_theme_constant_override("separation", 6)
 	_keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -665,7 +665,7 @@ func zoom(by: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F5:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F2:
 		if on:
 			stop()
 		else:
